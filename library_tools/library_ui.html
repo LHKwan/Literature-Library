@@ -1,0 +1,1471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<script>
+window.MathJax = {
+  tex: {inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']]},
+  options: {ignoreHtmlClass: 'nomath'},
+  startup: {typeset: false, ready() { MathJax.startup.defaultReady(); window.dispatchEvent(new Event('mathjax-ready')); }}
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+<style>
+  :root {
+    --bg: #f7f6f2; --panel: #ffffff; --fg: #1d2125; --muted: #646d77; --line: #e3e1d9;
+    --accent: #2b5f8e; --accent-fg: #ffffff; --accent-bg: #e8f0f8; --hover: #f2f0e9;
+    --chip: #f0ede4; --chip-fg: #4f4a3d; --pre: #f4f3ee; --danger: #b3261e; --warn-bg: #fff6e0;
+    --s-someday: #8a8f96; --s-next: #2b5f8e; --s-reading: #b26b00; --s-read: #2e7d4f; --star: #e0a100;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #15171a; --panel: #1c1f23; --fg: #e4e4e1; --muted: #9aa2ab; --line: #2e3237;
+      --accent: #86b3df; --accent-fg: #10161c; --accent-bg: #1f2c39; --hover: #22262b;
+      --chip: #2b2e32; --chip-fg: #d3cab4; --pre: #121417; --danger: #f28b82; --warn-bg: #2d2717;
+      --s-someday: #8f959c; --s-next: #86b3df; --s-reading: #e0a85a; --s-read: #7cc99a; --star: #f2c14e;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  button, input, select, textarea { font: inherit; color: var(--fg); }
+  button { background: var(--panel); border: 1px solid var(--line); border-radius: 7px;
+           padding: 5px 11px; cursor: pointer; }
+  button:hover:not(:disabled) { background: var(--hover); }
+  button:disabled { opacity: .5; cursor: default; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+  button.primary:hover:not(:disabled) { filter: brightness(1.08); background: var(--accent); }
+  button.danger { color: var(--danger); }
+  button.link { border: none; background: none; padding: 0; color: var(--accent); }
+  button.link:hover:not(:disabled) { background: none; text-decoration: underline; }
+  input[type=text], input[type=search], select, textarea {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 7px; padding: 6px 9px; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent-bg); border-color: var(--accent); }
+  a { color: var(--accent); }
+  header { position: sticky; top: 0; z-index: 10; background: var(--bg);
+           border-bottom: 1px solid var(--line); padding: 14px 26px 0; }
+  .top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  h1 { font-size: 20px; font-weight: 650; margin: 0; letter-spacing: -0.01em; }
+  .count { color: var(--muted); font-size: 13px; }
+  .spacer { flex: 1; }
+  .banner { margin-top: 10px; padding: 7px 12px; background: var(--warn-bg); border-radius: 7px; font-size: 13.5px; }
+  .filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+  #q { flex: 1 1 320px; min-width: 200px; }
+  .toggle { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; color: var(--muted);
+            cursor: pointer; user-select: none; }
+  .tabrow { display: flex; align-items: flex-end; gap: 8px; margin-top: 10px; padding-bottom: 6px; }
+  .tabs { display: flex; gap: 4px; margin-bottom: -7px; }
+  .tab { border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none;
+         padding: 7px 12px; color: var(--muted); }
+  .tab:hover:not(:disabled) { background: none; color: var(--fg); }
+  .tab.on { color: var(--fg); border-bottom-color: var(--accent); font-weight: 600; }
+  .tab .n { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 4px; border-radius: 9px;
+            background: var(--chip); color: var(--chip-fg); font-size: 11.5px; font-weight: 600; }
+  .tab .n.alert { background: var(--danger); color: #fff; }
+  main { padding: 14px 26px 80px; }
+  table.lib { width: 100%; border-collapse: collapse; background: var(--panel);
+              border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  table.lib th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .05em;
+           color: var(--muted); font-weight: 600; padding: 9px 10px; border-bottom: 1px solid var(--line);
+           white-space: nowrap; user-select: none; }
+  th[data-sort] { cursor: pointer; }
+  th[data-sort]:hover { color: var(--fg); }
+  th.asc::after { content: " \25B2"; font-size: 9px; }
+  th.desc::after { content: " \25BC"; font-size: 9px; }
+  table.lib td { padding: 10px; vertical-align: top; border-bottom: 1px solid var(--line); }
+  tr.paper:hover > td { background: var(--hover); }
+  tr.paper.open > td { border-bottom-color: transparent; background: var(--hover); }
+  .c-star { width: 34px; padding-right: 0 !important; }
+  .c-year { width: 58px; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .c-auth { width: 175px; font-size: 14px; }
+  .c-jour { width: 190px; font-size: 14px; }
+  .c-added { width: 98px; white-space: nowrap; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .c-cite { width: 82px; text-align: right; }
+  .star { border: none; background: none; padding: 0 2px; font-size: 18px; line-height: 1; color: var(--muted); }
+  .star.on { color: var(--star); }
+  .star:hover:not(:disabled) { background: none; color: var(--star); }
+  .star:disabled { opacity: 1; }
+  .title { font-weight: 600; color: var(--fg); text-decoration: none; }
+  .title:hover { color: var(--accent); text-decoration: underline; }
+  .meta { margin-top: 4px; display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+  .chip { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; padding: 0 8px;
+          border-radius: 10px; line-height: 20px; border: 1px solid var(--line); color: var(--chip-fg);
+          background: none; cursor: pointer; white-space: nowrap; }
+  .chip:hover { border-color: var(--accent); }
+  .chip.project { background: var(--accent-bg); border-color: transparent; color: var(--accent); font-weight: 600; }
+  .chip .x { border: none; background: none; padding: 0 0 0 2px; font-size: 13px; line-height: 1; color: inherit; cursor: pointer; }
+  /* tag picker: chips and a text box in one field, with a suggestion menu */
+  .tp { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; min-height: 36px; padding: 4px 6px;
+        background: var(--panel); border: 1px solid var(--line); border-radius: 7px; cursor: text; }
+  .tp:focus-within { outline: 2px solid var(--accent-bg); border-color: var(--accent); }
+  .tp input[type=text] { flex: 1 1 110px; min-width: 110px; border: none; outline: none; background: none;
+                         padding: 3px 4px; font-size: 14px; }
+  .tp input[type=text]:focus { outline: none; }
+  .tp .chip { cursor: default; line-height: 22px; }
+  .tp-chips { display: contents; }
+  .tp-menu { position: fixed; z-index: 200; background: var(--panel); border: 1px solid var(--line);
+             border-radius: 10px; box-shadow: 0 12px 32px rgba(0,0,0,.16), 0 2px 6px rgba(0,0,0,.06);
+             padding: 5px; max-height: 288px; overflow-y: auto; font-size: 14px; }
+  .tp-head { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em;
+             color: var(--muted); padding: 6px 10px 4px; }
+  .tp-item { display: flex; align-items: center; gap: 9px; padding: 6px 10px; border-radius: 7px; cursor: pointer; }
+  .tp-item .dot { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--chip-fg); flex: none; opacity: .7; }
+  .tp-item.project .dot { background: var(--accent); border-color: var(--accent); opacity: 1; }
+  .tp-item .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tp-item .name b { color: var(--accent); font-weight: 700; }
+  .tp-item .cnt { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .tp-item.active { background: var(--accent-bg); }
+  .tp-item.create { color: var(--accent); }
+  .tp-item.create .dot { border-style: dashed; border-color: var(--accent); }
+  .tp-empty { padding: 8px 10px; color: var(--muted); font-size: 13px; }
+  .badge { font-size: 11px; font-weight: 600; padding: 0 7px; border-radius: 10px; line-height: 19px;
+           background: var(--chip); color: var(--chip-fg); white-space: nowrap; }
+  .badge.warn { background: var(--warn-bg); color: var(--s-reading); }
+  .status { font-size: 11.5px; font-weight: 700; padding: 0 8px; border-radius: 10px; line-height: 20px;
+            color: #fff; white-space: nowrap; }
+  .status.someday { background: var(--s-someday); } .status.next { background: var(--s-next); color: var(--accent-fg); }
+  .status.reading { background: var(--s-reading); } .status.read { background: var(--s-read); }
+  .summary { margin: 5px 0 0; font-size: 14px; }
+  .auto { color: var(--muted); font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; margin-right: 6px; }
+  .snippet { margin: 5px 0 0; font-size: 13.5px; color: var(--muted); border-left: 3px solid var(--accent-bg); padding-left: 8px; }
+  .snippet mark { background: var(--warn-bg); color: var(--fg); }
+  .more { margin-top: 4px; font-size: 13px; }
+  .links a { font-size: 12.5px; margin-right: 10px; text-decoration: none; }
+  .links a:hover { text-decoration: underline; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+  .empty { padding: 40px; text-align: center; color: var(--muted); background: var(--panel);
+           border: 1px solid var(--line); border-radius: 10px; }
+  tr.details > td { background: var(--hover); padding: 4px 14px 16px 54px; }
+  .dgrid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 22px; }
+  .field { margin-top: 10px; }
+  .field .lbl, .field > label { display: block; font-size: 11.5px; font-weight: 700; text-transform: uppercase;
+                   letter-spacing: .05em; color: var(--muted); margin-bottom: 4px; }
+  textarea { width: 100%; min-height: 90px; resize: vertical; font: 13.5px/1.45 ui-monospace, SFMono-Regular, Consolas, monospace; }
+  .rendered { background: var(--panel); border: 1px solid var(--line); border-radius: 7px; padding: 8px 11px;
+              font-size: 14px; min-height: 38px; overflow-x: auto; }
+  .rendered p { margin: 0 0 6px; } .rendered p:last-child { margin-bottom: 0; }
+  .rendered ul { margin: 0 0 6px; padding-left: 20px; }
+  .rendered code { background: var(--pre); padding: 0 3px; border-radius: 3px; font-size: 12.5px; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+  .seg button { border: none; border-radius: 0; border-right: 1px solid var(--line); padding: 4px 10px; font-size: 13px; }
+  .seg button:last-child { border-right: none; }
+  .seg button.on { background: var(--accent); color: var(--accent-fg); }
+  .file { display: flex; gap: 8px; align-items: baseline; font-size: 13.5px; flex-wrap: wrap; }
+  .file code { font-size: 12.5px; color: var(--muted); }
+  .hint { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+  .lbl-note { text-transform: none; letter-spacing: 0; font-weight: 500; }
+  ol.steps { margin: 0 0 12px; padding-left: 22px; font-size: 14px; }
+  ol.steps li { margin: 6px 0; }
+  ol.steps code { background: var(--pre); padding: 1px 5px; border-radius: 4px; font-size: 13px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; margin-bottom: 10px; }
+  .card h3 { font-size: 15px; margin: 0 0 3px; }
+  .section-title { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 22px 0 8px; }
+  .section-title:first-child { margin-top: 0; }
+  .intro { color: var(--muted); font-size: 14px; margin: 0 0 14px; max-width: 760px; }
+  #pop { position: fixed; z-index: 40; width: 780px; max-width: calc(100vw - 20px); background: var(--panel);
+         border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 14px 40px rgba(0,0,0,.22);
+         padding: 12px; pointer-events: none; display: none; }
+  #pop img { width: 100%; height: auto; aspect-ratio: 5 / 4; max-height: min(610px, calc(100vh - 170px)); object-fit: cover; object-position: top;
+             border: 1px solid var(--line); border-radius: 4px; display: block; background: #fff; }
+  #pop .ptitle { font-weight: 600; font-size: 14px; margin: 0 0 6px; }
+  #pop .ptext { font-size: 13.5px; margin-top: 8px; max-height: 92px; overflow: hidden; }
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.42); display: flex; align-items: flex-start;
+           justify-content: center; z-index: 50; padding: 6vh 16px; overflow-y: auto; }
+  .modal[hidden] { display: none; }
+  .box { background: var(--panel); border-radius: 12px; width: min(720px, 100%); border: 1px solid var(--line);
+         box-shadow: 0 14px 44px rgba(0,0,0,.3); }
+  .box.wide { width: min(1180px, 100%); }
+  .mhead, .mfoot { display: flex; align-items: center; gap: 10px; padding: 12px 16px; }
+  .mhead { border-bottom: 1px solid var(--line); font-weight: 650; }
+  .mfoot { border-top: 1px solid var(--line); justify-content: flex-end; }
+  .mbody { padding: 14px 16px; }
+  .close { border: none; background: none; font-size: 21px; line-height: 1; padding: 2px 6px; margin-left: auto; }
+  pre.bib { margin: 0; padding: 14px 16px; background: var(--pre); font: 13px/1.45 ui-monospace, SFMono-Regular, Consolas, monospace;
+            white-space: pre-wrap; word-break: break-word; max-height: 60vh; overflow: auto; user-select: all; }
+  .form-grid { display: grid; grid-template-columns: 150px 1fr; gap: 10px 12px; align-items: center; }
+  .form-grid input[type=text], .form-grid select { width: 100%; }
+  table.plain { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  table.plain th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted);
+                   padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  table.plain td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.plain input[type=text] { width: 100%; padding: 4px 7px; }
+  tr.excluded td { opacity: .45; }
+  #job { position: fixed; right: 18px; bottom: 18px; z-index: 60; width: min(470px, calc(100vw - 36px));
+         background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+         box-shadow: 0 10px 30px rgba(0,0,0,.25); padding: 12px 14px; display: none; }
+  #job .jhead { display: flex; gap: 8px; align-items: center; font-weight: 600; font-size: 14px; }
+  #job pre { margin: 8px 0 0; max-height: 160px; overflow: auto; font: 12px/1.4 ui-monospace, Consolas, monospace;
+             white-space: pre-wrap; color: var(--muted); }
+  .spin { width: 13px; height: 13px; border: 2px solid var(--line); border-top-color: var(--accent);
+          border-radius: 50%; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: var(--fg); color: var(--bg);
+           padding: 8px 16px; border-radius: 8px; font-size: 14px; opacity: 0; transition: opacity .2s;
+           pointer-events: none; z-index: 70; }
+  #toast.show { opacity: .94; }
+  #reader { position: fixed; inset: 0; z-index: 30; background: var(--bg); display: none; flex-direction: column; }
+  #reader.on { display: flex; }
+  .rhead { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--line); background: var(--bg); }
+  .rtitle { font-weight: 650; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rbody { flex: 1; display: flex; min-height: 0; }
+  .rpdf { position: relative; min-width: 260px; background: var(--hover); }
+  .rpdf iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .rpdf .nopdf { padding: 40px; text-align: center; color: var(--muted); }
+  .rdiv { width: 7px; cursor: col-resize; background: var(--line); flex: none; }
+  .rdiv:hover { background: var(--accent); }
+  .rside { flex: 1; min-width: 260px; display: flex; flex-direction: column; min-height: 0; background: var(--panel); }
+  .rtabs { display: flex; gap: 4px; padding: 4px 12px 0; border-bottom: 1px solid var(--line); }
+  .rpane { flex: 1; overflow: auto; padding: 4px 16px 16px; }
+  .rpane .dgrid { grid-template-columns: 1fr; gap: 0; }
+  .notes textarea { min-height: 160px; }
+  .rpane .notes textarea { min-height: 38vh; }
+  .rendered h1, .rendered h2, .rendered h3, .rendered h4 { margin: 8px 0 4px; line-height: 1.25; }
+  .rendered h1 { font-size: 18px; } .rendered h2 { font-size: 16px; } .rendered h3, .rendered h4 { font-size: 14.5px; }
+  .rendered ol { margin: 0 0 6px; padding-left: 22px; }
+  .rendered blockquote { margin: 0 0 6px; padding-left: 10px; border-left: 3px solid var(--line); color: var(--muted); }
+  .rendered pre { background: var(--pre); padding: 6px 9px; border-radius: 5px; overflow-x: auto; font-size: 12.5px; }
+  .conflict { background: var(--warn-bg); border-radius: 7px; padding: 7px 10px; margin: 6px 0; font-size: 13.5px; }
+  .stopped { position: fixed; inset: 0; background: var(--bg); z-index: 100; display: flex; align-items: center;
+             justify-content: center; text-align: center; font-size: 17px; padding: 20px; }
+  @media (max-width: 960px) {
+    .c-added, .c-auth { display: none; }
+    header, main { padding-left: 12px; padding-right: 12px; }
+    .dgrid { grid-template-columns: 1fr; }
+    tr.details > td { padding-left: 14px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>__TITLE__</h1>
+    <span class="count" id="count"></span>
+    <span class="spacer"></span>
+    <span id="appbuttons"></span>
+  </div>
+  <div class="banner" id="banner" hidden></div>
+  <div class="filters" id="filters">
+    <input id="q" type="search" placeholder="Search…  (press / to jump here)" autocomplete="off">
+    <select id="field" title="Where to search">
+      <option value="all">All fields</option>
+      <option value="title">Title</option>
+      <option value="author">Author</option>
+      <option value="journal">Journal</option>
+      <option value="year">Year (e.g. 2015-2020)</option>
+      <option value="text">Summary, notes &amp; abstract</option>
+      <option value="fulltext">Inside the PDFs</option>
+    </select>
+    <select id="f-project" title="Show one project"></select>
+    <select id="f-topic" title="Show one topic"></select>
+    <select id="f-status" title="Show one reading status"></select>
+    <label class="toggle" title="Show starred papers only"><input type="checkbox" id="f-star"> ★ Starred</label>
+    <button class="link small" id="clear" hidden>Clear filters</button>
+  </div>
+  <div class="tabrow"><nav class="tabs" id="tabs"></nav><span class="spacer"></span>
+    <button id="copyall" title="Copy the BibTeX of every paper currently shown">Copy BibTeX of shown</button></div>
+</header>
+<main id="main"></main>
+<div id="reader"></div>
+<div id="pop"></div>
+<div class="modal" id="modal" hidden><div class="box" id="mbox"></div></div>
+<div id="job"></div>
+<div id="toast"></div>
+<script id="cfg" type="application/json">__CONFIG__</script>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+(function () {
+  'use strict';
+  const CFG = JSON.parse(document.getElementById('cfg').textContent);
+  let DATA = JSON.parse(document.getElementById('data').textContent);
+  // search and sort keys, built here rather than sent with the data
+  const plain = s => String(s || '').replace(/<[^>]+>/g, ' ').replace(/\\[A-Za-z]+\*?/g, '').replace(/[{}$_^\\]/g, '');
+  function prepare(data) {
+    for (const p of data.papers) prepareOne(p);
+    return data;
+  }
+  function prepareOne(p) {
+    {
+      p._t = fold(plain(p.title)); p._a = fold(p.authors_full); p._f = fold(p.first_author);
+      p._j = fold([p.journal, p.journal_abbr, p.venue].join(' '));
+      p._x = fold(plain([p.summary, p.abstract, p.notes].join(' ')));
+      p._k = fold([p.key, p.tags.join(' '), p.folder_projects.join(' '), p.projects.join(' ')].join(' '));
+      p._all = p._t + ' ' + p._a + ' ' + p._j + ' ' + p.year + ' ' + p._x + ' ' + p._k;
+    }
+  }
+  const APP = CFG.mode === 'app';
+  if (APP) window.LIBRARY_TOKEN = CFG.token;
+  const STATUS_LABEL = {someday: 'Someday', next: 'Next', reading: 'Reading', read: 'Read'};
+  const store = {
+    get(k) { try { return localStorage.getItem('library:' + k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem('library:' + k, v); } catch (e) {} }
+  };
+  const S = {
+    tab: 'library', q: '', field: 'all', project: '', topic: '', status: '', starred: false,
+    sort: store.get('sort') || 'year', dir: Number(store.get('dir')) || -1,
+    open: new Set(), ft: null, ftQuery: '', limit: 150
+  };
+  const PAGE = 150;  // rows drawn at a time; more are added when you scroll to the end
+
+  // ---------- small helpers ----------
+  function el(tag, attrs, ...kids) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v === null || v === undefined || v === false) continue;
+      if (k === 'class') e.className = v;
+      else if (k === 'text') e.textContent = v;
+      else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+      else e.setAttribute(k, v === true ? '' : v);
+    }
+    for (const kid of kids.flat(Infinity)) {
+      if (kid === null || kid === undefined || kid === false) continue;
+      e.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+    }
+    return e;
+  }
+  const $ = id => document.getElementById(id);
+  // replaceChildren would insert the text "null" for empty slots: drop them first
+  const put = (node, ...kids) => node.replaceChildren(...kids.flat(Infinity).filter(k => k !== null && k !== undefined && k !== false));
+  function fold(s) { return (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+  const enc = path => path.split('/').filter(Boolean).map(encodeURIComponent).join('/');
+  const pdfHref = f => enc(CFG.papersDir + '/' + (f.folder ? f.folder + '/' : '')) + '/' + encodeURIComponent(f.name);
+  const thumbHref = sha1 => enc(CFG.thumbDir) + '/' + sha1 + '.png';
+  const onlineHref = p => p.doi ? 'https://doi.org/' + p.doi : p.arxiv ? 'https://arxiv.org/abs/' + p.arxiv : (p.url || '');
+  const paperHref = p => p.files.length ? pdfHref(p.files[0]) : onlineHref(p);
+  const projectsOf = p => [...new Set([...p.folder_projects, ...p.projects])];
+  const byId = id => DATA.papers.find(p => p.id === id);
+  function toast(msg) {
+    const t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2200);
+  }
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); return true; } catch (e) {
+      const ta = el('textarea', {style: 'position:fixed;opacity:0'}); ta.value = text;
+      document.body.append(ta); ta.select(); let ok = false;
+      try { ok = document.execCommand('copy'); } catch (e2) {}
+      ta.remove(); return ok;
+    }
+  }
+
+  // ---------- MathJax ----------
+  let mjReady = false; const mjQueue = [];
+  window.addEventListener('mathjax-ready', () => { mjReady = true; typeset(mjQueue.splice(0)); });
+  function typeset(nodes) {
+    nodes = (Array.isArray(nodes) ? nodes : [nodes]).filter(Boolean);
+    if (!nodes.length) return;
+    if (!mjReady) { mjQueue.push(...nodes); return; }
+    MathJax.typesetPromise(nodes).catch(() => {});
+  }
+  // Notes: Markdown (headings, lists, quotes, code, links, **bold**, *italic*) with $...$ and $$...$$ maths.
+  function renderNotes(text) {
+    const math = [];
+    const keep = m => { math.push(m); return '\u0000' + (math.length - 1) + '\u0000'; };
+    let src = String(text || '').replace(/\r\n/g, '\n')
+      .replace(/\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$[^$\n]+?\$/g, keep);
+    const inline = t => esc(t)
+      .replace(/`([^`\n]+)`/g, '<code>$1</code>')
+      .replace(/\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+      .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,;:!?]|$)/g, '$1<em>$2</em>')
+      .replace(/(^|[\s(])_([^_\n]+)_(?=[\s).,;:!?]|$)/g, '$1<em>$2</em>');
+    const out = []; const lines = src.split('\n'); let i = 0;
+    while (i < lines.length) {
+      const line = lines[i];
+      if (!line.trim()) { i++; continue; }
+      if (/^```/.test(line)) {
+        const buf = []; i++;
+        while (i < lines.length && !/^```/.test(lines[i])) buf.push(lines[i++]);
+        i++; out.push('<pre class="nomath">' + esc(buf.join('\n')) + '</pre>'); continue;
+      }
+      let m = /^(#{1,4})\s+(.*)$/.exec(line);
+      if (m) { out.push('<h' + m[1].length + '>' + inline(m[2]) + '</h' + m[1].length + '>'); i++; continue; }
+      if (/^\s*[-*+]\s+/.test(line) || /^\s*\d+[.)]\s+/.test(line)) {
+        const ordered = /^\s*\d+[.)]\s+/.test(line); const items = [];
+        while (i < lines.length && (ordered ? /^\s*\d+[.)]\s+/ : /^\s*[-*+]\s+/).test(lines[i]))
+          items.push('<li>' + inline(lines[i++].replace(/^\s*(?:[-*+]|\d+[.)])\s+/, '')) + '</li>');
+        out.push((ordered ? '<ol>' : '<ul>') + items.join('') + (ordered ? '</ol>' : '</ul>')); continue;
+      }
+      if (/^>\s?/.test(line)) {
+        const buf = [];
+        while (i < lines.length && /^>\s?/.test(lines[i])) buf.push(inline(lines[i++].replace(/^>\s?/, '')));
+        out.push('<blockquote>' + buf.join('<br>') + '</blockquote>'); continue;
+      }
+      const buf = [];
+      while (i < lines.length && lines[i].trim() && !/^(#{1,4}\s|```|\s*[-*+]\s|\s*\d+[.)]\s|>)/.test(lines[i])) buf.push(inline(lines[i++]));
+      out.push('<p>' + buf.join('<br>') + '</p>');
+    }
+    return out.join('').replace(/\u0000(\d+)\u0000/g, (_, n) => esc(math[Number(n)]));
+  }
+
+  // ---------- talking to the app ----------
+  async function api(path, body) {
+    const opts = {headers: {'X-Token': CFG.token}};
+    if (body !== undefined) {
+      opts.method = 'POST'; opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body);
+    }
+    let r;
+    try { r = await fetch(path, opts); }
+    catch (e) { throw new Error('The library app is not running. Start it again with "Open library".'); }
+    let j = {};
+    try { j = await r.json(); } catch (e) {}
+    if (!r.ok) { const err = new Error(j.error || 'Request failed (' + r.status + ')'); err.data = j; throw err; }
+    return j;
+  }
+  async function act(path, body, okMsg) {
+    try { const j = await api(path, body); if (okMsg) toast(okMsg); return j; }
+    catch (e) { alert(e.message); return null; }
+  }
+  async function reload() {
+    try { DATA = prepare(await api('/api/library')); } catch (e) { alert(e.message); return; }
+    rowCache.clear(); S.ft = null; renderAll();
+    if (reader) {  // keep the reader's Details tab up to date (e.g. a new summary)
+      const q = DATA.papers.find(x => x.id === reader.p.id);
+      if (q) { reader.p = q; if (reader.tab === 'Details') reader.showTab('Details'); }
+    }
+    if (S.field === 'fulltext' && S.q.trim()) runFulltext();
+  }
+  async function update(p, fields, msg) {
+    const j = await act('/api/update', {id: p.id, fields}, msg);
+    if (!j) return false;
+    if (j.job) { watchJob(j.job, 'Identifying the paper'); return true; }
+    Object.assign(p, fields);
+    if ('summary' in fields) p.summary_auto = !fields.summary;
+    prepareOne(p);
+    rowCache.delete(p.id); renderAll(); return true;
+  }
+
+  // Save a change without redrawing the open details (keeps the cursor where it is):
+  // only the paper's own row in the list is replaced.
+  async function updateQuiet(p, fields) {
+    const j = await act('/api/update', {id: p.id, fields});
+    if (!j) return false;
+    Object.assign(p, fields); prepareOne(p);
+    const pair = rowCache.get(p.id);
+    if (pair && pair[0].isConnected) { const tr = buildRow(p)[0]; pair[0].replaceWith(tr); pair[0] = tr; lazyMath.observe(tr); }
+    renderFilters();
+    return true;
+  }
+
+  // ---------- background tasks ----------
+  async function startJob(body, label) {
+    const j = await act('/api/job', body);
+    if (j && j.job) watchJob(j.job, label);
+    return j;
+  }
+  function watchJob(id, label, onDone) {
+    const box = $('job'); box.style.display = 'block';
+    const head = el('div', {class: 'jhead'}, el('span', {class: 'spin'}), el('span', {text: label + '…'}));
+    const log = el('pre'); put(box, head, log);
+    const tick = async () => {
+      let job;
+      try { job = await api('/api/job/' + id); } catch (e) { put(head, el('span', {text: e.message})); return; }
+      log.textContent = job.log.slice(-60).join('\n'); log.scrollTop = log.scrollHeight;
+      if (job.state === 'running') { setTimeout(tick, 700); return; }
+      const ok = job.state === 'done';
+      put(head, el('span', {text: ok ? '✓ ' + label + ': done' : '✗ ' + label + ' failed: ' + job.error}),
+        el('button', {class: 'close', title: 'Close', onclick: () => { box.style.display = 'none'; }}, '×'));
+      if (ok) setTimeout(() => { if (head.isConnected) box.style.display = 'none'; }, 4000);
+      if (onDone) onDone(job); else await reload();
+    };
+    setTimeout(tick, 400);
+  }
+
+  // ---------- header, tabs, filters ----------
+  function setupHeader() {
+    const bar = $('appbuttons');
+    if (APP) {
+      bar.append(
+        el('button', {class: 'primary', onclick: openAdd, title: 'Add a paper from an arXiv link or ID, a DOI or a journal link'}, '+ Add paper'),
+        ' ', el('button', {onclick: openImport, title: 'Paste a reading list (e.g. from Obsidian) and add all its papers'}, 'Import list'),
+        ' ', el('button', {onclick: () => startJob({type: 'rescan'}, 'Rescanning the papers folder'),
+          title: 'Look for PDFs you added, moved or deleted in the papers folder'}, 'Rescan folder'),
+        ' ', el('button', {onclick: quit, title: 'Stop the library app'}, 'Quit'));
+    } else {
+      const b = $('banner'); b.hidden = false;
+      b.textContent = 'Read-only copy (generated ' + CFG.generated + '). To star, tag, add notes or add papers, open the app: double-click "Open library".';
+      $('field').querySelector('[value=fulltext]').disabled = true;
+    }
+    const q = $('q'), field = $('field');
+    const fresh = () => { S.limit = PAGE; window.scrollTo(0, 0); renderAll(); };
+    q.addEventListener('input', () => { S.q = q.value; if (S.field === 'fulltext') runFulltext(); fresh(); });
+    field.addEventListener('change', () => { S.field = field.value; S.ft = null; if (S.field === 'fulltext') runFulltext(); fresh(); });
+    $('f-project').addEventListener('change', e => { S.project = e.target.value; fresh(); });
+    $('f-topic').addEventListener('change', e => { S.topic = e.target.value; fresh(); });
+    $('f-status').addEventListener('change', e => { S.status = e.target.value; fresh(); });
+    $('f-star').addEventListener('change', e => { S.starred = e.target.checked; fresh(); });
+    $('clear').addEventListener('click', () => {
+      Object.assign(S, {q: '', project: '', topic: '', status: '', starred: false, ft: null});
+      q.value = ''; $('f-star').checked = false; renderAll();
+    });
+    $('copyall').addEventListener('click', async () => {
+      const list = visiblePapers().filter(p => p.bibtex).map(p => p.bibtex);
+      if (!list.length) { toast('Nothing to copy'); return; }
+      const text = list.join('\n\n') + '\n';
+      if (await copyText(text)) toast('Copied ' + list.length + ' BibTeX entr' + (list.length > 1 ? 'ies' : 'y'));
+      else showBib(text, list.length + ' entries');
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        if (!$('modal').hidden) closeModal();
+        else if (reader && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) closeReader();
+        hidePop();
+      }
+      const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+      if (e.key === '/' && !typing) { e.preventDefault(); q.focus(); }
+    });
+  }
+  let ftTimer = null;
+  function runFulltext() {
+    clearTimeout(ftTimer);
+    const query = S.q.trim();
+    if (!query) { S.ft = null; renderAll(); return; }
+    ftTimer = setTimeout(async () => {
+      try { const hits = await api('/api/search?q=' + encodeURIComponent(query)); if (S.q.trim() === query) { S.ft = hits; S.ftQuery = query; renderAll(); } }
+      catch (e) { toast(e.message); }
+    }, 280);
+  }
+  function fillSelect(sel, first, options, value) {
+    put(sel, el('option', {value: ''}, first),
+      ...options.map(([v, label]) => el('option', {value: v}, label)));
+    sel.value = options.some(([v]) => v === value) ? value : '';
+    return sel.value;
+  }
+  function renderFilters() {
+    const live = DATA.papers.filter(p => p.state !== 'missing');
+    const projects = new Map(), topics = new Map();
+    for (const f of DATA.folders) { const top = f.split('/')[0]; if (!projects.has(top)) projects.set(top, 0); }
+    for (const p of live) {
+      for (const pr of projectsOf(p)) projects.set(pr, (projects.get(pr) || 0) + 1);
+      for (const t of p.tags) topics.set(t, (topics.get(t) || 0) + 1);
+    }
+    const sorted = m => [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], undefined, {sensitivity: 'base'}));
+    S.project = fillSelect($('f-project'), 'All projects',
+      [...sorted(projects).map(([k, n]) => [k, k + ' (' + n + ')']), ['(none)', 'No project']], S.project);
+    S.topic = fillSelect($('f-topic'), 'All topics', sorted(topics).map(([k, n]) => [k, k + ' (' + n + ')']), S.topic);
+    const counts = {}; for (const p of live) counts[p.reading_status || 'none'] = (counts[p.reading_status || 'none'] || 0) + 1;
+    S.status = fillSelect($('f-status'), 'Any reading status',
+      [...CFG.statuses.map(s => [s, STATUS_LABEL[s] + ' (' + (counts[s] || 0) + ')']), ['none', 'No status (' + (counts.none || 0) + ')']], S.status);
+    $('clear').hidden = !(S.q || S.project || S.topic || S.status || S.starred);
+  }
+  function renderTabs() {
+    const removed = DATA.papers.filter(p => p.state === 'missing').length + DATA.trash.length;
+    const dups = DATA.papers.filter(p => p.duplicate && p.state !== 'missing').length;
+    const live = DATA.papers.filter(p => p.state !== 'missing').length;
+    const tab = (id, label, n, alert, tip) => el('button', {class: 'tab' + (S.tab === id ? ' on' : ''), title: tip,
+      onclick: () => { S.tab = id; renderAll(); }}, label, el('span', {class: 'n' + (alert && n ? ' alert' : '')}, String(n)));
+    put($('tabs'), 
+      tab('library', 'Library', live, false, 'All your papers'),
+      tab('removed', 'Removed', removed, true, 'Papers whose PDF was deleted, and PDFs in the trash: confirm or undo here'),
+      tab('dups', 'Duplicates', dups, true, 'Papers with more than one PDF: keep both or remove one'));
+    $('filters').style.display = S.tab === 'library' ? '' : 'none';
+    $('copyall').style.visibility = S.tab === 'library' ? 'visible' : 'hidden';
+    $('count').textContent = live + ' papers';
+  }
+  function renderAll() {
+    hidePop();
+    setTimeout(() => { if (tpOpen && !tpOpen.box.isConnected) tpOpen.close(); }, 0);
+    renderFilters(); renderTabs();
+    if (S.tab === 'library') renderLibrary();
+    else if (S.tab === 'removed') renderRemoved();
+    else renderDups();
+  }
+
+  // ---------- library table ----------
+  // Maths in the table is typeset only for rows that scroll into view (fast with thousands of papers).
+  const lazyMath = new IntersectionObserver(entries => {
+    for (const e of entries) if (e.isIntersecting) { lazyMath.unobserve(e.target); typeset(e.target); }
+  }, {rootMargin: '600px'});
+  const rowCache = new Map();
+  function matches(p) {
+    if (S.starred && !p.starred) return false;
+    if (S.status && (S.status === 'none' ? p.reading_status : p.reading_status !== S.status)) return false;
+    if (S.project) { const pr = projectsOf(p); if (S.project === '(none)' ? pr.length : !pr.includes(S.project)) return false; }
+    if (S.topic && !p.tags.includes(S.topic)) return false;
+    const q = S.q.trim();
+    if (!q) return true;
+    if (S.field === 'fulltext') return !S.ft || (p.id in S.ft);
+    if (S.field === 'year') {
+      const r = /^(\d{4})\s*[-–]\s*(\d{4})$/.exec(q);
+      if (r) return Number(p.year) >= Number(r[1]) && Number(p.year) <= Number(r[2]);
+    }
+    const hay = S.field === 'title' ? p._t : S.field === 'author' ? p._a :
+      S.field === 'journal' ? p._j : S.field === 'year' ? String(p.year) : S.field === 'text' ? p._x :
+      p._all;
+    return fold(q).split(/\s+/).every(t => hay.includes(t));
+  }
+  const sortKey = {
+    star: p => [p.starred ? 0 : 1, -(Number(p.year) || 0)],
+    year: p => [Number(p.year) || 0, p._f, p._t],
+    author: p => [p._f, Number(p.year) || 0],
+    title: p => [p._t],
+    journal: p => [p._j, Number(p.year) || 0],
+    added: p => [p.added, p._f]
+  };
+  function cmp(a, b) {
+    const ka = sortKey[S.sort](a), kb = sortKey[S.sort](b);
+    for (let i = 0; i < ka.length; i++) { if (ka[i] < kb[i]) return -S.dir; if (ka[i] > kb[i]) return S.dir; }
+    return 0;
+  }
+  const visiblePapers = () => DATA.papers.filter(p => p.state !== 'missing').filter(matches).sort(cmp);
+
+  function renderLibrary() {
+    const list = visiblePapers();
+    const main = $('main');
+    const live = DATA.papers.filter(p => p.state !== 'missing').length;
+    if (!live) {
+      put(main, el('div', {class: 'empty'}, 'No papers yet. ',
+        APP ? 'Put PDFs into the papers folder and press Rescan folder, or use + Add paper.' : 'Put PDFs into the papers folder and run the app.'));
+      return;
+    }
+    const th = (key, label, cls) => {
+      const c = el('th', {class: (cls || '') + (key && S.sort === key ? (S.dir === 1 ? ' asc' : ' desc') : ''),
+        'data-sort': key || null, title: key ? 'Sort by ' + label.toLowerCase() + ' (click again to reverse)' : null}, label);
+      if (key) c.addEventListener('click', () => {
+        if (S.sort === key) S.dir = -S.dir; else { S.sort = key; S.dir = (key === 'year' || key === 'added') ? -1 : 1; }
+        store.set('sort', S.sort); store.set('dir', String(S.dir)); S.limit = PAGE; renderAll();
+      });
+      return c;
+    };
+    const tbody = el('tbody');
+    const fresh = [];
+    for (const p of list.slice(0, S.limit)) {
+      let pair = rowCache.get(p.id);
+      if (!pair || S.ft) { pair = buildRow(p); if (!S.ft) rowCache.set(p.id, pair); fresh.push(pair[0]); }
+      tbody.append(pair[0]);
+      if (S.open.has(p.id)) { if (!pair[1]) { pair[1] = buildDetails(p); fresh.push(pair[1]); } tbody.append(pair[1]); }
+    }
+    if (list.length > S.limit) {
+      const more = el('tr', {}, el('td', {colspan: 7, class: 'muted small', style: 'text-align:center;padding:14px'},
+        'Showing ' + S.limit + ' of ' + list.length + '. Scroll down for more.'));
+      tbody.append(more);
+      const obs = new IntersectionObserver(es => {
+        if (es.some(e => e.isIntersecting)) { obs.disconnect(); S.limit += PAGE * 2; renderLibrary(); }
+      }, {rootMargin: '800px'});
+      obs.observe(more);
+    }
+    const table = el('table', {class: 'lib'},
+      el('thead', {}, el('tr', {}, th('star', '★', 'c-star'), th('year', 'Year', 'c-year'), th('author', 'Authors', 'c-auth'),
+        th('title', 'Title'), th('journal', 'Journal', 'c-jour'), th('added', 'Added', 'c-added'), th(null, '', 'c-cite'))),
+      tbody);
+    put(main, list.length ? table : el('div', {class: 'empty'}, 'No papers match these filters. ',
+      el('button', {class: 'link', onclick: () => $('clear').click()}, 'Clear filters')));
+    $('count').textContent = (list.length === live ? live : list.length + ' of ' + live) + ' papers';
+    for (const node of fresh) lazyMath.observe(node);
+  }
+
+  function chip(label, kind, onclick, onremove, tip) {
+    const c = el('span', {class: 'chip' + (kind === 'project' ? ' project' : ''), title: tip || null}, label);
+    if (onclick) c.addEventListener('click', e => { e.stopPropagation(); onclick(); });
+    if (onremove) c.append(el('button', {class: 'x', title: 'Remove', onclick: e => { e.stopPropagation(); onremove(); }}, '×'));
+    return c;
+  }
+  function statusPill(s) { return s ? el('span', {class: 'status ' + s, title: 'Reading status'}, STATUS_LABEL[s]) : null; }
+
+  function buildRow(p) {
+    const tr = el('tr', {class: 'paper' + (S.open.has(p.id) ? ' open' : '')});
+    const star = el('button', {class: 'star' + (p.starred ? ' on' : ''), disabled: !APP,
+      title: APP ? (p.starred ? 'Starred: click to unstar' : 'Star this paper') : (p.starred ? 'Starred' : 'Not starred')},
+      p.starred ? '★' : '☆');
+    if (APP) star.addEventListener('click', e => { e.stopPropagation(); update(p, {starred: !p.starred}); });
+    const title = el('a', {class: 'title', href: paperHref(p) || null, target: '_blank', rel: 'noopener',
+      title: APP ? 'Open in the reader (Ctrl+click: new tab)' : null,
+      onclick: e => {
+        e.stopPropagation();
+        if (APP && !e.ctrlKey && !e.metaKey && !e.shiftKey && (p.files.length || p.arxiv)) { e.preventDefault(); openReader(p); }
+      }}, p.title || '(untitled)');
+    title.addEventListener('mouseenter', e => schedulePop(p, e));
+    title.addEventListener('mouseleave', hidePop);
+    const meta = el('div', {class: 'meta'},
+      statusPill(p.reading_status),
+      projectsOf(p).map(pr => chip(pr, 'project', () => { S.project = pr; renderAll(); }, null,
+        p.folder_projects.includes(pr) ? 'Project (PDF is in papers/' + pr + '). Click to show this project.' : 'Project. Click to show this project.')),
+      p.tags.map(t => chip(t, 'topic', () => { S.topic = t; renderAll(); }, null, 'Topic. Click to show this topic.')),
+      p.state === 'unidentified' ? el('span', {class: 'badge warn', title: 'Add its DOI or arXiv ID in Details'}, 'unidentified') : null,
+      p.state === 'ok' && !p.published ? el('span', {class: 'badge', title: 'No published version found yet'}, 'preprint') : null,
+      p.state === 'ok' && p.volume_pending ? el('span', {class: 'badge', title: 'The journal has not given this paper a volume and page (article) number yet, so its citation has only the journal and DOI. The library checks again every week.'}, 'volume pending') : null,
+      p.link_only ? el('span', {class: 'badge', title: 'No PDF stored: the title opens the online version'}, 'no PDF') : null,
+      p.files.length > 1 ? el('span', {class: 'badge', title: 'This paper has ' + p.files.length + ' PDFs'}, p.files.length + ' PDFs') : null);
+    const main = el('td', {}, title, meta);
+    if (S.ft && p.id in S.ft) {
+      const words = fold(S.ftQuery).split(/\s+/).filter(Boolean).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+      const sn = el('p', {class: 'snippet nomath'});
+      sn.innerHTML = esc(S.ft[p.id]).replace(new RegExp('(' + words.join('|') + ')', 'gi'), '<mark>$1</mark>');
+      main.append(sn);
+    } else if (p.summary) {
+      main.append(el('p', {class: 'summary'}, p.summary_auto ? el('span', {class: 'auto', title: 'First sentences of the abstract; write your own or let Claude write one in Details'}, 'from abstract')
+        : p.summary_by_claude ? el('span', {class: 'auto', title: 'Written by Claude from the paper; you can edit it in Details'}, 'by Claude') : null, p.summary));
+    }
+    main.append(el('div', {class: 'more'}, el('button', {class: 'link', onclick: e => { e.stopPropagation(); toggleDetails(p); }},
+      S.open.has(p.id) ? 'Hide details' : (APP ? 'Details, notes & tags' : 'Details & notes')),
+      p.notes ? el('span', {class: 'muted small'}, '  ·  has notes') : null));
+    const jour = el('td', {class: 'c-jour'}, el('div', {}, p.venue || '—'),
+      el('div', {class: 'links'},
+        p.doi ? el('a', {href: 'https://doi.org/' + p.doi, target: '_blank', rel: 'noopener', title: 'Journal page'}, 'DOI') : null,
+        p.arxiv ? el('a', {href: 'https://arxiv.org/abs/' + p.arxiv, target: '_blank', rel: 'noopener', title: 'arXiv page'}, 'arXiv') : null,
+        !p.doi && !p.arxiv && p.url ? el('a', {href: p.url, target: '_blank', rel: 'noopener'}, 'Link') : null));
+    if (p.journal && p.published) jour.title = p.journal;
+    tr.append(el('td', {class: 'c-star'}, star), el('td', {class: 'c-year'}, String(p.year || '')),
+      el('td', {class: 'c-auth', title: p.authors_full}, p.authors || '—'), main, jour,
+      el('td', {class: 'c-added'}, p.added || ''),
+      el('td', {class: 'c-cite'}, p.bibtex ? el('button', {title: 'Show and copy the BibTeX entry (' + p.key + ')',
+        onclick: e => { e.stopPropagation(); showBib(p.bibtex, p.key); }}, 'BibTeX') : null));
+    tr.addEventListener('click', e => { if (!window.getSelection().toString()) toggleDetails(p); });
+    return [tr, null];
+  }
+  function toggleDetails(p) {
+    if (S.open.has(p.id)) S.open.delete(p.id); else S.open.add(p.id);
+    rowCache.delete(p.id); renderAll();
+  }
+
+  // ---------- tag picker ----------
+  // Existing project or topic names with the number of papers using each.
+  function tagPool(kind, extra) {
+    const n = new Map();
+    const add = v => { const k = v.toLowerCase(); const e = n.get(k); if (e) e.n++; else n.set(k, {name: v, n: 1}); };
+    for (const q of DATA.papers) for (const v of (kind === 'project' ? projectsOf(q) : q.tags)) add(v);
+    if (kind === 'project') for (const f of DATA.folders) { const v = f.split('/')[0]; if (!n.has(v.toLowerCase())) n.set(v.toLowerCase(), {name: v, n: 0}); }
+    for (const v of extra || []) if (!n.has(v.toLowerCase())) n.set(v.toLowerCase(), {name: v, n: 0});
+    return [...n.values()];
+  }
+  let tpOpen = null;  // the one suggestion menu that may be open
+  // A field of chips plus a text box; typing or focusing shows matching names to pick.
+  function tagPicker({kind, value, fixed, onChange, placeholder, extra, autofocus}) {
+    let tags = (value || []).slice();
+    const locked = fixed || [];
+    const noun = kind === 'project' ? 'project' : 'topic';
+    const chips = el('span', {class: 'tp-chips'});  // redrawn alone: the text box never moves
+    const box = el('div', {class: 'tp'});
+    const inp = el('input', {type: 'text', placeholder: placeholder || 'add ' + noun + '…', autocomplete: 'off', spellcheck: 'false',
+      'aria-label': 'Add a ' + noun, role: 'combobox', 'aria-expanded': 'false'});
+    let menu = null, items = [], active = -1;
+    const norm = v => v.trim().replace(/\s+/g, '-');
+    const taken = v => [...tags, ...locked].some(t => t.toLowerCase() === v.toLowerCase());
+    function draw() {
+      put(chips, locked.map(v => chip(v, kind, null, null, 'From the folder papers/' + v + ' (move the PDF to change it)')),
+        tags.map(v => chip(v, kind, null, () => { tags = tags.filter(t => t !== v); draw(); onChange(tags); inp.focus(); })));
+    }
+    function add(v) {
+      inp.value = '';
+      v = norm(v);
+      if (v && !taken(v)) {
+        const known = tagPool(kind, extra).find(x => x.name.toLowerCase() === v.toLowerCase());
+        tags = [...tags, known ? known.name : v]; draw(); onChange(tags);
+      }
+      inp.value = ''; inp.focus(); refresh();
+    }
+    function close() {
+      if (menu) { menu.remove(); menu = null; }
+      if (tpOpen && tpOpen.box === box) tpOpen = null;
+      inp.setAttribute('aria-expanded', 'false'); window.removeEventListener('scroll', place, true);
+    }
+    function place() {
+      if (!menu || !box.isConnected) { close(); return; }
+      const r = box.getBoundingClientRect();
+      menu.style.left = Math.min(r.left, window.innerWidth - 270) + 'px'; menu.style.width = Math.max(r.width, 260) + 'px';
+      const below = window.innerHeight - r.bottom;
+      if (below < 200 && r.top > below) { menu.style.top = ''; menu.style.bottom = (window.innerHeight - r.top + 4) + 'px'; }
+      else { menu.style.bottom = ''; menu.style.top = (r.bottom + 4) + 'px'; }
+    }
+    function refresh() {
+      if (document.activeElement !== inp) { close(); return; }
+      const raw = inp.value.trim(), q = norm(raw).toLowerCase();
+      let list = tagPool(kind, extra).filter(x => !taken(x.name) && (!q || x.name.toLowerCase().includes(q)));
+      list.sort((a, b) => (q ? (b.name.toLowerCase().startsWith(q) - a.name.toLowerCase().startsWith(q)) : 0) || b.n - a.n || a.name.localeCompare(b.name));
+      items = list.slice(0, 60).map(x => ({...x, type: 'pick'}));
+      if (q && !taken(q) && !tagPool(kind, extra).some(x => x.name.toLowerCase() === q)) items.push({type: 'create', name: norm(raw)});
+      active = q && items.length ? 0 : -1;
+      if (!menu) {
+        if (tpOpen) tpOpen.close();
+        menu = el('div', {class: 'tp-menu', role: 'listbox'}); document.body.append(menu);
+        tpOpen = {box, close}; window.addEventListener('scroll', place, true);
+      }
+      inp.setAttribute('aria-expanded', 'true');
+      const hl = name => {
+        const i = q ? name.toLowerCase().indexOf(q) : -1;
+        return i < 0 ? name : [name.slice(0, i), el('b', {}, name.slice(i, i + q.length)), name.slice(i + q.length)];
+      };
+      const rows = items.map((it, i) => {
+        const row = el('div', {class: 'tp-item ' + kind + (it.type === 'create' ? ' create' : '') + (i === active ? ' active' : ''), role: 'option'},
+          el('span', {class: 'dot'}),
+          el('span', {class: 'name'}, it.type === 'create' ? ['Create “', it.name, '”'] : hl(it.name)),
+          it.type === 'pick' ? el('span', {class: 'cnt'}, it.n ? it.n + (it.n === 1 ? ' paper' : ' papers') : 'folder') : null);
+        row.addEventListener('mousedown', e => { e.preventDefault(); add(it.name); });
+        row.addEventListener('mousemove', () => { if (active !== i) { active = i; mark(); } });
+        return row;
+      });
+      const head = !q ? el('div', {class: 'tp-head'}, (kind === 'project' ? 'Projects' : 'Topics') + ' in your library') : null;
+      put(menu, head, rows.length ? rows : el('div', {class: 'tp-empty'}, q ? 'Already added.' : 'No ' + noun + 's yet: type a name to create one.'));
+      place();
+    }
+    function mark() {
+      if (!menu) return;
+      menu.querySelectorAll('.tp-item').forEach((r, i) => r.classList.toggle('active', i === active));
+      const a = menu.querySelectorAll('.tp-item')[active]; if (a) a.scrollIntoView({block: 'nearest'});
+    }
+    inp.addEventListener('focus', refresh);
+    inp.addEventListener('click', () => { if (!menu) refresh(); });
+    inp.addEventListener('input', () => {
+      if (inp.value.includes(',')) { const parts = inp.value.split(','); inp.value = parts.pop(); parts.forEach(v => { if (v.trim()) add(v); }); }
+      refresh();
+    });
+    inp.addEventListener('blur', () => { if (inp.value.trim()) add(inp.value); close(); });
+    inp.addEventListener('keydown', e => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault(); if (!menu) refresh(); if (!items.length) return;
+        active = e.key === 'ArrowDown' ? (active + 1) % items.length : (active <= 0 ? items.length - 1 : active - 1); mark();
+      } else if (e.key === 'Enter') {
+        e.preventDefault(); e.stopPropagation();
+        if (active >= 0 && items[active]) add(items[active].name); else if (inp.value.trim()) add(inp.value);
+      } else if (e.key === 'Escape' && menu) {
+        e.stopPropagation(); close();
+      } else if (e.key === 'Backspace' && !inp.value && tags.length) {
+        tags = tags.slice(0, -1); draw(); onChange(tags); inp.focus(); refresh();
+      } else if (e.key === 'Tab' && inp.value.trim()) {
+        if (active >= 0 && items[active]) { e.preventDefault(); add(items[active].name); }
+      }
+    });
+    box.addEventListener('mousedown', e => { if (e.target === box) { e.preventDefault(); inp.focus(); } });
+    box.append(chips, inp);
+    draw();
+    if (autofocus) setTimeout(() => inp.focus(), 0);
+    return {node: box, get value() { return [...tags, ...(inp.value.trim() ? [norm(inp.value)] : [])]; }, focus: () => inp.focus()};
+  }
+
+  // ---------- details panel ----------
+  function editableChips(p, field, kind, inList) {
+    const fixed = field === 'projects' ? p.folder_projects : [];
+    if (!APP) {
+      const wrap = el('div', {class: 'row'});
+      for (const v of fixed) wrap.append(chip(v, 'project', null, null, 'From the folder papers/' + v));
+      for (const v of p[field]) if (!fixed.includes(v)) wrap.append(chip(v, kind));
+      if (!wrap.children.length) wrap.append(el('span', {class: 'muted small'}, 'none'));
+      return wrap;
+    }
+    const keep = p[field].filter(v => fixed.includes(v));  // stored but shown as folder chips
+    return tagPicker({kind, value: p[field].filter(v => !fixed.includes(v)), fixed,
+      onChange: list => updateQuiet(p, {[field]: [...keep, ...list]})}).node;
+  }
+  function editBox(p, field, label, hint, rows) {
+    const box = el('div', {class: 'field'});
+    const value = field === 'summary' && p.summary_auto ? '' : (p[field] || '');
+    const shown = field === 'summary' ? p.summary : value;
+    const rendered = el('div', {class: 'rendered'});
+    const show = text => {
+      rendered.innerHTML = text ? renderNotes(text) : '<span class="muted small">' + (field === 'notes' ? 'No notes yet.' : 'No summary yet.') + '</span>';
+      typeset(rendered);
+    };
+    show(shown);
+    const who = field !== 'summary' ? '' : p.summary_auto ? ' · from abstract' : p.summary_by_claude ? ' · by Claude' : '';
+    const head = el('div', {class: 'row', style: 'justify-content:space-between'}, el('span', {class: 'lbl'}, label, who ? el('span', {class: 'lbl-note'}, who) : null));
+    box.append(head, rendered);
+    if (!APP) return box;
+    const editBtn = el('button', {class: 'link small'}, field === 'notes' ? (value ? 'Edit notes' : 'Add notes') : (value ? 'Edit summary' : 'Write a summary'));
+    if (field === 'summary') {
+      const claudeBtn = el('button', {class: 'link small', title: CFG.claudeKey
+          ? 'Claude reads the paper and writes two or three sentences on what it does and finds (uses your Anthropic API key)'
+          : 'Copies a prompt with the paper for a claude.ai chat; paste Claude’s reply back here',
+        onclick: () => claudeSummary(p, false)}, CFG.claudeKey ? 'Summarize with Claude' : 'Summarize with claude.ai');
+      head.append(el('span', {class: 'row', style: 'gap:12px'}, claudeBtn, editBtn));
+      const waiting = DATA.papers.filter(q => q.state === 'ok' && q.summary_auto).length;
+      if (p.summary_auto && waiting > 1) box.append(el('div', {class: 'hint'},
+        el('button', {class: 'link small', onclick: () => claudeSummary(p, true)},
+          'Summarize all ' + waiting + ' papers with a summary “from abstract”' + (CFG.claudeKey ? '' : ' in one claude.ai chat'))));
+    } else head.append(editBtn);
+    editBtn.addEventListener('click', () => {
+      const ta = el('textarea', {rows: rows || 5, placeholder: hint}); ta.value = value;
+      const save = el('button', {class: 'primary'}, 'Save');
+      const cancel = el('button', {}, 'Cancel');
+      let timer = null;
+      ta.addEventListener('input', () => {
+        clearTimeout(timer); timer = setTimeout(() => show(ta.value || (field === 'summary' ? p.summary : '')), 250);
+      });
+      ta.addEventListener('keydown', e => {
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save.click(); }
+        if (e.key === 'Escape') { e.stopPropagation(); cancel.click(); }
+      });
+      save.addEventListener('click', () => update(p, {[field]: ta.value}, 'Saved'));
+      cancel.addEventListener('click', () => { editor.remove(); editBtn.hidden = false; show(shown); });
+      const editor = el('div', {}, ta, el('div', {class: 'row', style: 'margin:6px 0'}, save, cancel,
+        el('span', {class: 'hint'}, 'Ctrl+Enter saves, Esc cancels. Preview below.')));
+      editBtn.hidden = true;
+      box.insertBefore(editor, rendered);
+      ta.focus();
+    });
+    return box;
+  }
+  function buildDetails(p) {
+    const td = el('td', {colspan: 7}, detailsGrid(p, true));
+    td.addEventListener('click', e => e.stopPropagation());
+    return el('tr', {class: 'details'}, td);
+  }
+  function detailsGrid(p, withNotes) {
+    const left = el('div', {});
+    if (withNotes) left.append(notesBox(p, true).node);
+    left.append(editBox(p, 'summary', 'Summary' + (p.summary_auto ? ' (currently the start of the abstract)' : ''),
+      'Two or three sentences: what the paper does and its key finding. Leave empty to use the start of the abstract.', 3));
+    if (p.abstract) {
+      const ab = el('details', {class: 'field'}, el('summary', {class: 'small', style: 'cursor:pointer;color:var(--accent)'}, 'Abstract'),
+        el('p', {class: 'small', style: 'margin:6px 0 0'}, p.abstract));
+      left.append(ab);
+    }
+    const right = el('div', {});
+    const seg = el('div', {class: 'seg'});
+    for (const s of ['', ...CFG.statuses]) {
+      const b = el('button', {class: p.reading_status === s ? 'on' : '', disabled: !APP && p.reading_status !== s}, s ? STATUS_LABEL[s] : '—');
+      if (APP) b.addEventListener('click', () => update(p, {reading_status: s}));
+      seg.append(b);
+    }
+    right.append(el('div', {class: 'field'}, el('div', {class: 'lbl'}, 'Reading status'), seg));
+    right.append(el('div', {class: 'field'}, el('div', {class: 'lbl'}, 'Projects'), editableChips(p, 'projects', 'project', withNotes),
+      APP ? el('div', {class: 'hint'}, 'PDFs in papers/<project>/ belong to that project automatically.') : null));
+    right.append(el('div', {class: 'field'}, el('div', {class: 'lbl'}, 'Topics'), editableChips(p, 'tags', 'topic', withNotes)));
+    const files = el('div', {class: 'field'}, el('div', {class: 'lbl'}, p.files.length > 1 ? 'PDFs' : 'PDF'));
+    if (!p.files.length) files.append(el('div', {class: 'small muted'}, 'No PDF stored. ', onlineHref(p) ? el('a', {href: onlineHref(p), target: '_blank', rel: 'noopener'}, 'Open online') : null));
+    for (const f of p.files) {
+      files.append(el('div', {class: 'file'},
+        el('a', {href: pdfHref(f), target: '_blank', rel: 'noopener'}, 'Open'),
+        el('code', {class: 'nomath'}, 'papers/' + (f.folder ? f.folder + '/' : '') + f.name),
+        f.version === 'arxiv' ? el('span', {class: 'badge'}, 'arXiv version') : null,
+        f.edited ? el('span', {class: 'badge', title: 'You saved highlights, notes or drawings in this PDF'}, 'annotated') : null,
+        APP && f.edited ? el('button', {class: 'link small', title: 'Restore the PDF exactly as it was before you annotated it',
+          onclick: () => undoEdits(p, f)}, 'Remove my annotations') : null,
+        APP ? el('button', {class: 'link danger small', title: 'Move this PDF to the trash (you can undo it in the Removed tab)',
+          onclick: () => trashFile(p, f)}, 'Move to trash') : null));
+    }
+    if (APP && p.arxiv && !p.files.some(f => f.version === 'arxiv') && !p.files.length) {
+      const sel = folderSelect(projectsOf(p)[0] || '');
+      files.append(el('div', {class: 'row', style: 'margin-top:6px'},
+        el('button', {onclick: () => startJob({type: 'get_pdf', id: p.id, folder: sel.value}, 'Downloading the PDF')}, 'Download PDF from arXiv'),
+        el('span', {class: 'small muted'}, 'into'), sel));
+    }
+    right.append(files);
+    if (APP) {
+      const doi = el('input', {type: 'text', placeholder: 'DOI, e.g. 10.1103/PhysRevX.5.011022', value: p.doi || ''});
+      const ax = el('input', {type: 'text', placeholder: 'arXiv ID, e.g. 2004.09812', value: p.arxiv || ''});
+      const form = el('div', {}, el('div', {class: 'form-grid', style: 'grid-template-columns:52px 1fr;margin-top:6px'},
+          el('span', {class: 'small'}, 'DOI'), doi, el('span', {class: 'small'}, 'arXiv'), ax),
+        el('div', {class: 'row', style: 'margin-top:6px'}, el('button', {class: 'primary',
+          onclick: () => update(p, {doi: doi.value.trim(), arxiv: ax.value.trim()})}, 'Look it up')));
+      if (p.state === 'unidentified') right.append(el('div', {class: 'field'}, el('div', {class: 'lbl'}, 'Identify this paper'), form));
+      else right.append(el('details', {class: 'field small'}, el('summary', {style: 'cursor:pointer;color:var(--accent)'}, 'Wrong paper? Correct its DOI or arXiv ID'), form));
+    }
+    if (p.key) right.append(el('div', {class: 'field small muted'}, 'BibTeX key: ', el('code', {class: 'nomath'}, p.key)));
+    return el('div', {class: 'dgrid'}, left, right);
+  }
+
+  // ---------- notes (stored as notes/<key>.md) ----------
+  const NOTES_HINT = 'Markdown with LaTeX: $E = mc^2$ inline, $$\\int f\\,dx$$ displayed, # heading, - list, **bold**. Saved automatically.';
+  function notesBox(p, compact) {
+    let body = p.notes || '', version = p.notes_version || '', dirty = false, timer = null, ta = null;
+    const box = el('div', {class: 'field notes'});
+    const rendered = el('div', {class: 'rendered'});
+    const status = el('span', {class: 'hint'});
+    const editBtn = el('button', {class: 'link small'});
+    const codeBtn = APP ? el('button', {class: 'link small', title: 'Open this note as a Markdown file in VS Code (notes/' + (p.key || 'untitled') + '.md)'}, 'Open in VS Code') : null;
+    const conflict = el('div', {class: 'conflict', hidden: true});
+    const show = text => {
+      rendered.innerHTML = text ? renderNotes(text) : '<span class="muted small">No notes yet.' + (APP ? ' Click <b>' + (compact ? 'Add notes' : 'Edit') + '</b> or open the file in VS Code.' : '') + '</span>';
+      typeset(rendered);
+    };
+    const label = () => { editBtn.textContent = ta ? 'Done' : (body ? 'Edit notes' : 'Add notes'); };
+    async function save(force) {
+      if (!ta || (!dirty && !force)) return true;
+      clearTimeout(timer); status.textContent = 'Saving…';
+      const text = ta.value;
+      try {
+        const j = await api('/api/update', {id: p.id, fields: {notes: text, notes_version: version}});
+        version = j.notes_version || ''; body = text; p.notes = text; p.notes_version = version; prepareOne(p);
+        if (ta && ta.value === text) dirty = false;
+        status.textContent = 'Saved ✓'; return true;
+      } catch (e) {
+        if (e.data && e.data.conflict) {
+          status.textContent = '';
+          conflict.hidden = false;
+          put(conflict, 'This note was changed in another program (e.g. VS Code). ',
+            el('button', {class: 'link', onclick: () => reloadNote(true)}, 'Load that version'), ' · ',
+            el('button', {class: 'link', onclick: async () => { const j = await api('/api/note?id=' + p.id); version = j.version; conflict.hidden = true; save(true); }}, 'Keep mine'));
+        } else { status.textContent = ''; toast(e.message); }
+        return false;
+      }
+    }
+    async function reloadNote(discard) {
+      if (dirty && !discard) return;
+      let j; try { j = await api('/api/note?id=' + encodeURIComponent(p.id)); } catch (e) { return; }
+      conflict.hidden = true;
+      if (j.version === version && !discard) return;
+      body = j.body; version = j.version; p.notes = body; p.notes_version = version; dirty = false; prepareOne(p);
+      if (ta) ta.value = body;
+      show(body); label();
+    }
+    function openEditor() {
+      ta = el('textarea', {placeholder: NOTES_HINT, rows: compact ? 8 : 18}); ta.value = body;
+      ta.addEventListener('input', () => {
+        dirty = true; status.textContent = 'Editing…';
+        clearTimeout(timer); timer = setTimeout(() => { show(ta.value); save(); }, 900);
+      });
+      ta.addEventListener('keydown', e => {
+        if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); e.stopPropagation(); closeEditor(); }
+      });
+      box.insertBefore(el('div', {class: 'editor'}, ta, el('div', {class: 'hint', style: 'margin:3px 0 6px'}, NOTES_HINT + ' Esc or Done closes the editor. Preview:')), rendered);
+      label(); ta.focus();
+    }
+    async function closeEditor() {
+      if (!(await save())) return;
+      const ed = box.querySelector('.editor'); if (ed) ed.remove();
+      ta = null; label(); show(body);
+      if (compact) { rowCache.delete(p.id); }
+    }
+    editBtn.addEventListener('click', () => ta ? closeEditor() : openEditor());
+    if (codeBtn) codeBtn.addEventListener('click', async () => {
+      await save();
+      try { const j = await api('/api/note_file', {id: p.id}); window.location.href = j.vscode; toast('Opening in VS Code… (save there; the app picks it up)'); }
+      catch (e) { alert(e.message); }
+    });
+    box.append(el('div', {class: 'row', style: 'justify-content:space-between'}, el('span', {class: 'lbl'}, 'Notes'),
+      el('span', {class: 'row'}, status, APP ? editBtn : null, codeBtn)), conflict, rendered);
+    label(); show(body);
+    // While the page is closing, a normal request may be cancelled: send unsaved text with keepalive.
+    const lastChance = () => {
+      if (!ta || !dirty) return;
+      try { fetch('/api/update', {method: 'POST', keepalive: true, headers: {'X-Token': CFG.token, 'Content-Type': 'application/json'},
+        body: JSON.stringify({id: p.id, fields: {notes: ta.value, notes_version: version}})}); } catch (e) {}
+    };
+    const api_ = {node: box, refresh: () => reloadNote(false), flush: () => save(), isDirty: () => dirty, lastChance};
+    noteBoxes.add(api_);
+    return api_;
+  }
+  const noteBoxes = new Set();
+  window.addEventListener('focus', () => { for (const nb of noteBoxes) if (nb.node.isConnected) nb.refresh(); else noteBoxes.delete(nb); });
+
+  // ---------- reader (PDF + notes side by side) ----------
+  let reader = null;
+  window.libraryPdfSaved = () => { reloadQuiet(); };
+  async function reloadQuiet() {
+    try { DATA = prepare(await api('/api/library')); } catch (e) { return; }
+    rowCache.clear(); if (!reader) renderAll();
+  }
+  function openReader(p, fileIndex) {
+    hidePop();
+    const root = $('reader'); root.classList.add('on'); document.body.style.overflow = 'hidden';
+    const f = p.files[fileIndex || 0];
+    const split = Number(store.get('split')) || 60;
+    const pdfPane = el('div', {class: 'rpdf', style: 'flex:0 0 ' + split + '%'});
+    let frame = null;
+    if (f) {
+      const q = new URLSearchParams({file: '/' + pdfHref(f), id: p.id, sha1: f.sha1, folder: f.folder});
+      frame = el('iframe', {src: '/reader?' + q, title: 'PDF'});
+      pdfPane.append(frame);
+    } else {
+      const sel = folderSelect(projectsOf(p)[0] || '');
+      pdfPane.append(el('div', {class: 'nopdf'}, el('p', {}, 'No PDF stored for this paper.'),
+        onlineHref(p) ? el('p', {}, el('a', {href: onlineHref(p), target: '_blank', rel: 'noopener'}, 'Open it online')) : null,
+        p.arxiv ? el('p', {}, el('button', {onclick: () => { closeReader(); startJob({type: 'get_pdf', id: p.id, folder: sel.value}, 'Downloading the PDF'); }}, 'Download the PDF from arXiv'), ' into ', sel) : null));
+    }
+    const divider = el('div', {class: 'rdiv', title: 'Drag to resize'});
+    divider.addEventListener('mousedown', e => {
+      e.preventDefault(); if (frame) frame.style.pointerEvents = 'none';
+      const move = ev => { const pct = Math.min(80, Math.max(25, 100 * ev.clientX / window.innerWidth)); pdfPane.style.flex = '0 0 ' + pct + '%'; store.set('split', String(Math.round(pct))); };
+      const up = () => { document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); if (frame) frame.style.pointerEvents = ''; };
+      document.addEventListener('mousemove', move); document.addEventListener('mouseup', up);
+    });
+    const notes = notesBox(p, false);
+    const pane = el('div', {class: 'rpane'});
+    const tabs = el('div', {class: 'rtabs'});
+    const showTab = which => {
+      if (reader) reader.tab = which;
+      put(tabs, ['Notes', 'Details'].map(t => el('button', {class: 'tab' + (t === which ? ' on' : ''), onclick: () => showTab(t)}, t)));
+      put(pane, which === 'Notes' ? notes.node : detailsGrid(reader ? reader.p : p, false));
+      if (which !== 'Notes') typeset(pane);
+    };
+    showTab('Notes');
+    const fileSel = p.files.length > 1 ? el('select', {title: 'Which PDF to show'}, p.files.map((x, i) =>
+      el('option', {value: i}, (x.folder ? x.folder + '/' : '') + x.name))) : null;
+    if (fileSel) { fileSel.value = String(fileIndex || 0); fileSel.addEventListener('change', async () => { if (await closeReader()) openReader(p, Number(fileSel.value)); }); }
+    put(root,
+      el('div', {class: 'rhead'},
+        el('button', {onclick: closeReader, title: 'Back to the list (your notes are saved)'}, '← Library'),
+        el('span', {class: 'rtitle', title: p.title}, p.title),
+        fileSel,
+        f ? el('a', {href: pdfHref(f), target: '_blank', rel: 'noopener', class: 'small', title: 'Open the PDF in a new browser tab'}, 'Open in new tab') : null),
+      el('div', {class: 'rbody'}, pdfPane, divider, el('div', {class: 'rside'}, tabs, pane)));
+    typeset(root.querySelector('.rtitle'));
+    reader = {p, frame, notes, fileIndex: fileIndex || 0, tab: 'Notes', showTab};
+  }
+  async function closeReader() {
+    if (!reader) return true;
+    const dirtyPdf = reader.frame && reader.frame.contentWindow && reader.frame.contentWindow.readerIsDirty && reader.frame.contentWindow.readerIsDirty();
+    if (dirtyPdf && !confirm('Your highlights or drawings in this PDF are not saved yet. Close without saving them?')) return false;
+    await reader.notes.flush();
+    reader = null;
+    $('reader').classList.remove('on'); put($('reader')); document.body.style.overflow = '';
+    await reload();
+    return true;
+  }
+  window.addEventListener('beforeunload', e => {
+    if (reader && reader.frame && reader.frame.contentWindow && reader.frame.contentWindow.readerIsDirty && reader.frame.contentWindow.readerIsDirty()) { e.preventDefault(); e.returnValue = ''; }
+  });
+
+  function folderSelect(value) {
+    const sel = el('select', {});
+    sel.append(el('option', {value: ''}, 'papers/ (no project)'));
+    for (const f of DATA.folders) sel.append(el('option', {value: f}, 'papers/' + f));
+    sel.append(el('option', {value: '__new__'}, 'New project folder…'));
+    sel.value = DATA.folders.includes(value) ? value : '';
+    sel.addEventListener('change', () => {
+      if (sel.value !== '__new__') return;
+      const name = (prompt('Name of the new project folder (inside papers/):') || '').trim().replace(/[\\/:*?"<>|]+/g, '-');
+      if (!name) { sel.value = ''; return; }
+      if (![...sel.options].some(o => o.value === name)) sel.insertBefore(el('option', {value: name}, 'papers/' + name), sel.lastChild);
+      sel.value = name;
+    });
+    return sel;
+  }
+  async function undoEdits(p, f) {
+    if (!confirm('Remove every highlight, text box and drawing you saved in "' + f.name + '"?\n\nThe PDF goes back exactly to how it was before you annotated it. This cannot be undone.')) return;
+    const open = reader && reader.p.id === p.id ? reader.fileIndex : -1;
+    if (open >= 0 && !(await closeReader())) return;
+    if (!(await act('/api/undo_edits', {id: p.id, sha1: f.sha1, folder: f.folder}, 'Annotations removed'))) return;
+    await reload();
+    const q = DATA.papers.find(x => x.id === p.id);
+    if (open >= 0 && q) openReader(q, open);
+  }
+  // ---------- summaries by Claude ----------
+  // With an Anthropic API key the app asks Claude itself; without one, it prepares a prompt
+  // for a claude.ai chat and saves the reply pasted back.
+  function claudeSummary(p, all) {
+    if (!all && p.summary && !p.summary_auto && !confirm('Replace this summary with one written by Claude?')) return;
+    if (!CFG.claudeKey) { chatSummary(p, all); return; }
+    if (all) {
+      const n = DATA.papers.filter(q => q.state === 'ok' && q.summary_auto).length;
+      if (!confirm('Have Claude write the summaries of all ' + n + ' papers whose summary is the start of their abstract?\n\nThis uses your Anthropic API credits (well under 1 US cent per paper) and takes a few seconds per paper.')) return;
+    }
+    startJob({type: 'summarize', ids: all ? 'placeholders' : [p.id]}, 'Claude is writing ' + (all ? 'the summaries' : 'the summary'));
+  }
+  // Split a reply for several papers ("=== key" before each summary) into summaries.
+  function splitReply(text, papers) {
+    const byKey = new Map(papers.map(x => [x.key.toLowerCase(), x.id]));
+    const found = new Map(); let id = null, lines = [];
+    const flush = () => { const t = lines.join('\n').trim(); if (id && t) found.set(id, t); };
+    for (const line of text.replace(/\r/g, '').split('\n')) {
+      const m = line.match(/^\s*[#*_\s]*={3,}\s*[*_]*\s*([^\s=*_][^*_]*?)\s*[*_]*\s*$/);
+      if (m) { flush(); id = byKey.get(m[1].toLowerCase()) || null; lines = []; }
+      else if (!/^\s*```/.test(line)) lines.push(line);
+    }
+    flush();
+    return [...found].map(([pid, summary]) => ({id: pid, summary}));
+  }
+  async function chatSummary(p, all) {
+    const j = await act('/api/summary_prompt', {ids: all ? 'placeholders' : [p.id]});
+    if (!j) return;
+    const many = j.papers.length > 1;
+    const size = Math.round(j.prompt.length / 1000) + 'k characters';
+    const status = el('span', {class: 'small muted'});
+    const copy = async () => { status.textContent = (await copyText(j.prompt)) ? 'Copied ✓' : 'Could not copy: try again'; };
+    const ta = el('textarea', {rows: many ? 12 : 6, placeholder: many
+      ? 'Paste Claude’s whole reply here (a line “=== key” comes before each summary)' : 'Paste Claude’s reply here'});
+    const preview = el('div', {class: many ? 'small' : 'rendered', style: 'margin-top:8px'});
+    const save = el('button', {class: 'primary', disabled: true}, many ? 'Save summaries' : 'Save summary');
+    const parse = () => many ? splitReply(ta.value, j.papers) : (ta.value.trim() ? [{id: j.papers[0].id, summary: ta.value.trim()}] : []);
+    let timer = null;
+    ta.addEventListener('input', () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const found = parse(); save.disabled = !found.length;
+        if (many) {
+          const got = new Set(found.map(x => x.id)), missing = j.papers.filter(x => !got.has(x.id)).map(x => x.key);
+          save.textContent = 'Save ' + found.length + ' summar' + (found.length === 1 ? 'y' : 'ies');
+          put(preview, ta.value.trim() ? found.length + ' of ' + j.papers.length + ' summaries found' +
+            (missing.length ? '; missing: ' + missing.slice(0, 8).join(', ') + (missing.length > 8 ? ', …' : '') + ' (ask Claude for these, then save again)' : '.') : '');
+        } else { preview.innerHTML = ta.value.trim() ? renderNotes(ta.value) : ''; typeset(preview); }
+      }, 200);
+    });
+    save.addEventListener('click', async () => {
+      const found = parse(); if (!found.length) return;
+      const r = await act('/api/set_summaries', {items: found}, 'Saved ' + found.length + ' summar' + (found.length === 1 ? 'y' : 'ies'));
+      if (r) { closeModal(); await reload(); }
+    });
+    openModal(many ? 'Summaries from claude.ai' : 'Summary from claude.ai', el('div', {},
+      el('ol', {class: 'steps'},
+        el('li', {}, 'The prompt ', many ? '(' + j.papers.length + ' papers, ' + size + ')' : '(' + size + ')',
+          ' is on your clipboard. ', el('button', {class: 'link', onclick: copy}, 'Copy again'), ' ', status),
+        el('li', {}, 'Paste it into a new chat on ', el('a', {href: 'https://claude.ai/new', target: '_blank', rel: 'noopener'}, 'claude.ai'), ' and send it.'),
+        el('li', {}, 'Copy Claude’s reply (the copy button under it) and paste it below.')),
+      ta, preview,
+      el('p', {class: 'hint'}, 'With an Anthropic API key the app can do this in one click: see “Summaries” in library_tools/README.md.')),
+      [el('button', {onclick: closeModal}, 'Cancel'), save], many);
+    await copy();
+    ta.focus();
+  }
+
+  async function trashFile(p, f) {
+    if (!confirm('Move "' + f.name + '" to the trash?\n\nNothing is deleted yet: you can restore it or delete it for good in the Removed tab.')) return;
+    if (await act('/api/trash', {id: p.id, sha1: f.sha1, folder: f.folder}, 'Moved to the trash')) reload();
+  }
+
+  // ---------- hover preview ----------
+  let popTimer = null;
+  function schedulePop(p, e) {
+    clearTimeout(popTimer);
+    const x = e.clientX, y = e.clientY;
+    popTimer = setTimeout(() => showPop(p, x, y), 380);
+  }
+  function showPop(p, x, y) {
+    const pop = $('pop');
+    const text = p.summary || p.abstract;
+    put(pop, 
+      el('div', {class: 'ptitle'}, p.title),
+      p.thumb ? el('img', {src: thumbHref(p.thumb), alt: 'First page'}) : null,
+      text ? el('div', {class: 'ptext'}, text) : null,
+      !p.thumb && !text ? el('div', {class: 'small muted'}, 'No preview available.') : null);
+    pop.style.display = 'block';
+    const place = () => {
+      const w = pop.offsetWidth, h = Math.min(pop.offsetHeight, window.innerHeight - 20);
+      let left = x + 18, top = y + 14;
+      if (left + w > window.innerWidth - 10) left = Math.max(10, x - w - 18);
+      if (top + h > window.innerHeight - 10) top = Math.max(10, window.innerHeight - h - 10);
+      pop.style.left = left + 'px'; pop.style.top = top + 'px';
+    };
+    place();
+    const img = pop.querySelector('img'); if (img && !img.complete) img.addEventListener('load', place, {once: true});
+    typeset(pop);
+  }
+  function hidePop() { clearTimeout(popTimer); $('pop').style.display = 'none'; }
+
+  // ---------- removed & duplicates ----------
+  function renderRemoved() {
+    const gone = DATA.papers.filter(p => p.state === 'missing');
+    const main = $('main');
+    const parts = [el('p', {class: 'intro'}, 'When a PDF disappears from the papers folder, its entry waits here with its notes, tags and summary. Nothing is lost until you choose.')];
+    parts.push(el('div', {class: 'section-title'}, 'Papers whose PDF is gone (' + gone.length + ')'));
+    if (!gone.length) parts.push(el('p', {class: 'muted small'}, 'None.'));
+    for (const p of gone) {
+      const inTrash = DATA.trash.filter(t => t.record === p.id);
+      parts.push(el('div', {class: 'card'},
+        el('h3', {}, p.title),
+        el('div', {class: 'small muted'}, [p.authors, p.year, p.venue].filter(Boolean).join(' · '),
+          p.removed_on ? '  ·  PDF gone since ' + p.removed_on : '', inTrash.length ? '  ·  PDF is in the trash' : ''),
+        p.notes ? el('div', {class: 'small', style: 'margin-top:4px'}, 'Has notes.') : null,
+        APP ? el('div', {class: 'row', style: 'margin-top:9px'},
+          inTrash.length ? el('button', {onclick: () => restore(inTrash[0].file), title: 'Put the PDF back where it was'}, 'Restore PDF') : null,
+          el('button', {onclick: async () => { if (await act('/api/keep_link', {id: p.id}, 'Kept without a PDF')) reload(); },
+            title: 'Keep the entry, notes and BibTeX; the title will open the online version'}, 'Keep entry without PDF'),
+          el('button', {class: 'danger', onclick: () => forget(p), title: 'Delete the entry (and its PDF in the trash) for good'}, 'Delete entry')) :
+          el('div', {class: 'hint'}, 'Open the app to restore, keep or delete it.')));
+    }
+    const loose = DATA.trash.filter(t => !gone.some(p => p.id === t.record));
+    parts.push(el('div', {class: 'section-title'}, 'PDFs in the trash (' + loose.length + ')'));
+    parts.push(el('p', {class: 'muted small', style: 'margin-top:-4px'}, 'Extra copies you removed, and earlier versions of PDFs you edited in the reader.'));
+    if (!loose.length) parts.push(el('p', {class: 'muted small'}, 'None.'));
+    for (const t of loose) {
+      parts.push(el('div', {class: 'card'},
+        el('div', {}, el('code', {class: 'nomath'}, 'papers/' + (t.folder ? t.folder + '/' : '') + t.name)),
+        el('div', {class: 'small muted'}, t.note ? t.note + ' of ' : 'from ', t.key || t.title, ' · ', t.note ? 'saved on ' : 'moved to the trash on ', t.date),
+        APP ? el('div', {class: 'row', style: 'margin-top:9px'},
+          el('button', {onclick: () => restore(t.file)}, 'Restore'),
+          el('button', {class: 'danger', onclick: () => purge(t)}, 'Delete for good')) : null));
+    }
+    put(main, ...parts);
+  }
+  async function restore(file) { if (await act('/api/restore', {file}, 'Restored')) reload(); }
+  async function purge(t) {
+    if (!confirm('Delete "' + t.name + '" for good? This cannot be undone.')) return;
+    if (await act('/api/purge', {file: t.file}, 'Deleted')) reload();
+  }
+  async function forget(p) {
+    if (!confirm('Delete the entry "' + p.title + '" for good?\n\nIts notes, tags and summary are deleted too' +
+      (DATA.trash.some(t => t.record === p.id) ? ', and its PDF in the trash' : '') + '. This cannot be undone.')) return;
+    if (await act('/api/forget', {id: p.id}, 'Deleted')) reload();
+  }
+  function renderDups() {
+    const dups = DATA.papers.filter(p => p.duplicate && p.state !== 'missing');
+    const parts = [el('p', {class: 'intro'}, 'These papers have more than one PDF in the papers folder (identical copies, or e.g. the arXiv and journal versions). Keep them, or move the copy you do not need to the trash. To file one paper under two projects, a project tag is usually better than a second copy.')];
+    if (!dups.length) parts.push(el('div', {class: 'empty'}, 'No duplicates.'));
+    for (const p of dups) {
+      const shas = p.files.map(f => f.sha1);
+      parts.push(el('div', {class: 'card'},
+        el('h3', {}, p.title), el('div', {class: 'small muted'}, [p.authors, p.year, p.venue].filter(Boolean).join(' · ')),
+        el('div', {style: 'margin-top:8px'}, p.files.map(f => el('div', {class: 'file', style: 'margin:3px 0'},
+          el('a', {href: pdfHref(f), target: '_blank', rel: 'noopener'}, 'Open'),
+          el('code', {class: 'nomath'}, 'papers/' + (f.folder ? f.folder + '/' : '') + f.name),
+          shas.filter(s => s === f.sha1).length > 1 ? el('span', {class: 'badge'}, 'identical copy') :
+            f.version === 'arxiv' ? el('span', {class: 'badge'}, 'arXiv version') : f.version === 'published' ? el('span', {class: 'badge'}, 'journal version') : null,
+          APP ? el('button', {class: 'link danger small', onclick: () => trashFile(p, f)}, 'Move to trash') : null))),
+        APP ? el('div', {class: 'row', style: 'margin-top:9px'}, el('button', {onclick: async () => {
+          if (await act('/api/keep_both', {id: p.id}, 'Kept all copies')) reload(); }}, 'Keep all copies')) : null));
+    }
+    put($('main'), ...parts);
+  }
+
+  // ---------- dialogs ----------
+  function openModal(title, body, foot, wide) {
+    const box = $('mbox'); box.className = 'box' + (wide ? ' wide' : '');
+    put(box, el('div', {class: 'mhead'}, el('span', {}, title), el('button', {class: 'close', title: 'Close (Esc)', onclick: closeModal}, '×')),
+      el('div', {class: 'mbody'}, body), foot ? el('div', {class: 'mfoot'}, foot) : null);
+    $('modal').hidden = false;
+  }
+  function closeModal() { $('modal').hidden = true; put($('mbox')); }
+  $('modal').addEventListener('mousedown', e => { if (e.target === $('modal')) closeModal(); });
+  async function showBib(text, label) {
+    const status = el('span', {class: 'small muted'});
+    const pre = el('pre', {class: 'bib'}, text);
+    openModal('BibTeX · ' + label, pre, [status, el('button', {class: 'primary', onclick: async () => {
+      status.textContent = (await copyText(text)) ? 'Copied ✓' : 'Select the text and press Ctrl+C'; }}, 'Copy')]);
+    $('mbox').querySelector('.mbody').style.padding = '0';
+    status.textContent = (await copyText(text)) ? 'Copied to the clipboard ✓' : 'Select the text and press Ctrl+C';
+  }
+  function statusSelect(value) {
+    const s = el('select', {}, el('option', {value: ''}, '—'), CFG.statuses.map(v => el('option', {value: v}, STATUS_LABEL[v])));
+    s.value = value || ''; return s;
+  }
+  function openAdd() {
+    const text = el('input', {type: 'text', placeholder: 'e.g. https://arxiv.org/abs/2004.09812, 2004.09812, 10.1103/PhysRevB.102.014303'});
+    const pdf = el('input', {type: 'checkbox', checked: true});
+    const folder = folderSelect(S.project && S.project !== '(none)' ? S.project : '');
+    const topics = tagPicker({kind: 'topic', value: [], onChange: () => {}, placeholder: 'type or pick topics…'});
+    const status = statusSelect('');
+    const note = el('div', {class: 'hint'});
+    const sync = () => { note.textContent = pdf.checked ? 'The PDF is saved in the chosen folder, which also sets the project. Only arXiv papers can be downloaded; for journal-only papers, save the PDF yourself into the folder and press Rescan folder.'
+      : 'No PDF: the entry links to the online version, and the folder is used as a project tag. Drop the PDF into papers/ later and it attaches automatically.'; };
+    pdf.addEventListener('change', sync); sync();
+    const go = el('button', {class: 'primary'}, 'Add');
+    const submit = async () => {
+      if (!text.value.trim()) { text.focus(); return; }
+      const f = folder.value === '__new__' ? '' : folder.value;
+      const body = {type: 'add', text: text.value.trim(), pdf: pdf.checked, folder: pdf.checked ? f : '',
+        projects: !pdf.checked && f ? [f.split('/')[0]] : [], tags: topics.value, status: status.value};
+      closeModal(); await startJob(body, 'Adding the paper');
+    };
+    go.addEventListener('click', submit);
+    text.addEventListener('keydown', e => { if (e.key === 'Enter') submit(); });
+    openModal('Add a paper', el('div', {},
+      el('div', {class: 'form-grid'},
+        el('label', {}, 'Link, arXiv ID or DOI'), text,
+        el('label', {}, 'Download PDF'), el('label', {class: 'toggle'}, pdf, 'yes, from arXiv'),
+        el('label', {}, 'Project folder'), folder,
+        el('label', {}, 'Topics'), topics.node,
+        el('label', {}, 'Reading status'), status),
+      note), [go]);
+    text.focus();
+  }
+
+  // ---------- import ----------
+  function openImport() {
+    const ta = el('textarea', {rows: 14, placeholder: 'Paste your reading list here, e.g. an Obsidian note:\n\nNow\n* Topic\n   * [Paper title](https://arxiv.org/abs/2004.09812)\nSomeday\n* …'});
+    const go = el('button', {class: 'primary'}, 'Look up the links');
+    go.addEventListener('click', async () => {
+      if (!ta.value.trim()) { ta.focus(); return; }
+      const j = await act('/api/job', {type: 'import_preview', text: ta.value});
+      if (!j) return;
+      closeModal();
+      watchJob(j.job, 'Looking up the links', job => { if (job.state === 'done') { $('job').style.display = 'none'; showImportPreview(job.result); } });
+    });
+    openModal('Import a reading list', el('div', {},
+      el('p', {class: 'intro', style: 'margin-bottom:10px'}, 'Paste a list of links (arXiv, DOI, journal pages). Headings become tags; lines called "Now" or "Someday" set the reading status. You will see a preview before anything is added; no PDFs are downloaded.'),
+      ta), [go], true);
+    ta.focus();
+  }
+  function showImportPreview(res) {
+    const map = res.headings.map(h => ({...h}));
+    const secs = res.sections.map(s => ({...s}));
+    const items = res.items.map(it => ({...it, include: true, edited: false, tags: [], projects: [], status: ''}));
+    const derive = it => {
+      if (it.edited) return;
+      const t = [], pr = [];
+      for (const h of it.headings) { const m = map.find(x => x.name === h); if (m && m.tag) (m.kind === 'project' ? pr : t).push(m.tag); }
+      it.tags = [...new Set(t)]; it.projects = [...new Set(pr)];
+      const s = secs.find(x => x.name === it.section); it.status = s ? s.status : '';
+    };
+    const body = el('div', {});
+    const commit = el('button', {class: 'primary'});
+    const draw = () => {
+      items.forEach(derive);
+      const n = items.filter(i => i.include).length;
+      commit.textContent = 'Import ' + n + ' paper' + (n === 1 ? '' : 's'); commit.disabled = !n;
+      const known = items.filter(i => i.existing).length;
+      const parts = [el('p', {class: 'intro'}, items.length + ' papers found' + (known ? ', ' + known + ' already in your library (they only get the tags and status)' : '') + '. ' +
+        (res.skipped.length ? 'Skipped, no link: ' + res.skipped.join('; ') + '. ' : '') + 'Untick anything you do not want.')];
+      if (secs.length) parts.push(el('div', {class: 'section-title'}, 'Reading status from sections'),
+        el('table', {class: 'plain'}, el('tbody', {}, secs.map(s => {
+          const sel = statusSelect(s.status); sel.addEventListener('change', () => { s.status = sel.value; draw(); });
+          return el('tr', {}, el('td', {style: 'width:40%'}, s.name), el('td', {}, sel));
+        }))));
+      if (map.length) parts.push(el('div', {class: 'section-title'}, 'Headings become tags'),
+        el('table', {class: 'plain'}, el('thead', {}, el('tr', {}, el('th', {}, 'Heading in your list'), el('th', {}, 'Becomes'), el('th', {}, 'Tag name'))),
+          el('tbody', {}, map.map(h => {
+            const kind = el('select', {}, el('option', {value: 'topic'}, 'Topic tag'), el('option', {value: 'project'}, 'Project tag'), el('option', {value: 'none'}, 'Nothing'));
+            kind.value = h.tag ? h.kind : 'none';
+            const name = el('input', {type: 'text', value: h.tag, disabled: kind.value === 'none'});
+            kind.addEventListener('change', () => { if (kind.value === 'none') h.tag = ''; else { h.kind = kind.value; h.tag = h.tag || name.value; } draw(); });
+            name.addEventListener('change', () => { h.tag = name.value.trim(); draw(); });
+            return el('tr', {}, el('td', {style: 'width:40%'}, h.name), el('td', {style: 'width:150px'}, kind), el('td', {}, name));
+          }))));
+      parts.push(el('div', {class: 'section-title'}, 'Papers'),
+        el('table', {class: 'plain'}, el('thead', {}, el('tr', {}, el('th', {}, ''), el('th', {}, 'Paper'), el('th', {style: 'width:24%'}, 'Topics'), el('th', {style: 'width:14%'}, 'Projects'), el('th', {style: 'width:110px'}, 'Status'))),
+          el('tbody', {}, items.map(it => {
+            const m = it.meta;
+            const cb = el('input', {type: 'checkbox', checked: it.include}); cb.addEventListener('change', () => { it.include = cb.checked; draw(); });
+            const importNames = kind => [...new Set(items.flatMap(i => kind === 'project' ? i.projects : i.tags))];
+            const tg = tagPicker({kind: 'topic', value: it.tags, extra: importNames('topic'), placeholder: 'add…',
+              onChange: v => { it.edited = true; it.tags = v; }}).node;
+            const pj = tagPicker({kind: 'project', value: it.projects, extra: importNames('project'), placeholder: 'add…',
+              onChange: v => { it.edited = true; it.projects = v; }}).node;
+            const st = statusSelect(it.status); st.addEventListener('change', () => { it.edited = true; it.status = st.value; });
+            const who = m ? [(m.authors[0] || {}).family, m.year, m.journal_abbr || m.journal || (m.arxiv ? 'arXiv:' + m.arxiv : '')].filter(Boolean).join(' · ') : '';
+            return el('tr', {class: it.include ? '' : 'excluded'}, el('td', {}, cb),
+              el('td', {}, el('div', {style: 'font-weight:600'}, m ? m.title : (it.text || it.url)),
+                el('div', {class: 'small muted'}, m ? who : 'Not identified: will be added from its title and link',
+                  it.existing ? el('span', {class: 'badge', style: 'margin-left:6px'}, 'in library: ' + it.existing.key) : null,
+                  it.urls.length > 1 ? el('span', {class: 'badge', style: 'margin-left:6px'}, 'listed ' + it.urls.length + '×') : null)),
+              el('td', {}, tg), el('td', {}, pj), el('td', {}, st));
+          }))));
+      put(body, ...parts);
+    };
+    commit.addEventListener('click', async () => {
+      const payload = items.filter(i => i.include).map(i => ({include: true, meta: i.meta, url: i.url, text: i.text,
+        existing: i.existing, tags: i.tags, projects: i.projects, status: i.status}));
+      closeModal(); await startJob({type: 'import_commit', items: payload}, 'Importing');
+    });
+    draw();
+    openModal('Import preview', body, [el('button', {onclick: closeModal}, 'Cancel'), commit], true);
+  }
+
+  async function quit() {
+    if (!confirm('Stop the library app? (Your changes are already saved.)')) return;
+    try { await api('/api/quit', {}); } catch (e) {}
+    document.body.append(el('div', {class: 'stopped'}, el('div', {}, 'The library app has stopped. You can close this tab.',
+      el('div', {class: 'small muted', style: 'margin-top:8px'}, 'To open it again, double-click "Open library".'))));
+  }
+
+  // ---------- app lifetime: the app stops by itself when its last page is closed ----------
+  if (APP) {
+    const pageId = Math.random().toString(36).slice(2) + Date.now().toString(36);
+    let stopped = false;
+    const alive = async () => {
+      try { await api('/api/alive?page=' + pageId); }
+      catch (e) {
+        if (stopped || !/not running/.test(e.message)) return;
+        stopped = true;
+        const b = $('banner'); b.hidden = false;
+        put(b, 'The library app has stopped, so changes cannot be saved. Double-click "Open library" to start it again.');
+      }
+    };
+    alive(); setInterval(alive, 10000);
+    window.addEventListener('pageshow', e => { if (e.persisted) alive(); });
+    window.addEventListener('pagehide', () => {
+      for (const nb of noteBoxes) if (nb.node.isConnected) nb.lastChance();
+      try { fetch('/api/bye', {method: 'POST', keepalive: true, headers: {'X-Token': CFG.token, 'Content-Type': 'application/json'},
+        body: JSON.stringify({page: pageId})}); } catch (e) {}
+    });
+  }
+
+  prepare(DATA);
+  setupHeader();
+  renderAll();
+})();
+</script>
+</body>
+</html>

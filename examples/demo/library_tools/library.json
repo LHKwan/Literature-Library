@@ -1,0 +1,287 @@
+{
+  "papers": [
+    {
+      "id": "615e7b92",
+      "key": "Dummy2025",
+      "state": "ok",
+      "title": "Tensor networks for pedagogical lattices",
+      "authors": [
+        {
+          "given": "Eli",
+          "family": "Dummy"
+        },
+        {
+          "given": "Fay",
+          "family": "Specimen"
+        }
+      ],
+      "year": 2025,
+      "journal": "Journal of Illustrative Physics",
+      "journal_abbr": "J. Illus. Phys.",
+      "volume": "13",
+      "pages": "050302",
+      "doi": "10.5555/jip.2025.050302",
+      "arxiv": "",
+      "type": "journal-article",
+      "published": true,
+      "projects": [],
+      "tags": [
+        "tensor-networks",
+        "reviews"
+      ],
+      "reading_status": "next",
+      "starred": true,
+      "summary": "Introduces tensor-network states on small 2D lattices with worked examples of contraction order, bond dimension $\\chi$ and truncation error.",
+      "summary_source": "manual",
+      "abstract": "We present a gentle introduction to tensor-network states on small two-dimensional lattices, with worked examples of contraction order, bond dimension and truncation error. All examples run on a laptop in seconds.",
+      "link_only": false,
+      "locked": true,
+      "added": "2026-12-01",
+      "files": [
+        {
+          "folder": "to-learn",
+          "name": "Dummy2025_Tensor_Networks_Pedagogical_Lattices.pdf",
+          "sha1": "213ec5feb0789860e49c2f54b1a0a429d19f4175",
+          "size": 7499,
+          "mtime": 1797613808,
+          "version": "published",
+          "original_name": "tensor_networks.pdf"
+        }
+      ]
+    },
+    {
+      "id": "6840b9de",
+      "key": "Example2024",
+      "state": "ok",
+      "title": "Diffusive relaxation in a toy spin chain",
+      "authors": [
+        {
+          "given": "Ada",
+          "family": "Example"
+        },
+        {
+          "given": "Ben",
+          "family": "Sample"
+        }
+      ],
+      "year": 2024,
+      "journal": "Journal of Illustrative Physics",
+      "journal_abbr": "J. Illus. Phys.",
+      "volume": "12",
+      "pages": "034501",
+      "doi": "10.5555/jip.2024.034501",
+      "arxiv": "",
+      "type": "journal-article",
+      "published": true,
+      "projects": [],
+      "tags": [
+        "spin-dynamics",
+        "phase-space-methods"
+      ],
+      "reading_status": "read",
+      "starred": true,
+      "summary": "Shows with a semiclassical phase-space method that magnetization in an anisotropic spin-$\\tfrac12$ chain relaxes diffusively, $D(\\Delta)$ smooth, except near $\\Delta = 1$ where transport is superdiffusive.",
+      "summary_source": "manual",
+      "abstract": "We study the late-time dynamics of a one-dimensional spin-1/2 chain with anisotropy <font name=\"Symbol\">Δ</font> and show that local magnetization relaxes diffusively, with a diffusion constant D that depends smoothly on <font name=\"Symbol\">Δ</font>. Using a semiclassical phase-space method we reach chains of 400 sites and times a hundred times longer than exact numerics allow. The method fails only near the isotropic point <font name=\"Symbol\">Δ</font> = 1, where we find superdiffusive transport.",
+      "link_only": false,
+      "locked": true,
+      "added": "2026-12-01",
+      "files": [
+        {
+          "folder": "spin-dynamics",
+          "name": "Example2024_Diffusive_Relaxation_Toy_Spin_Chain.pdf",
+          "sha1": "415f3cc912daf60a488d38573320e4bf8f3fcc32",
+          "size": 7627,
+          "mtime": 1797613808,
+          "version": "published",
+          "original_name": "draft_v3_final.pdf"
+        }
+      ]
+    },
+    {
+      "id": "c0c2a3fc",
+      "key": "Example2024b",
+      "state": "ok",
+      "title": "A second look at classical trajectories for spin models",
+      "authors": [
+        {
+          "given": "Ada",
+          "family": "Example"
+        }
+      ],
+      "year": 2024,
+      "journal": "Example Letters",
+      "journal_abbr": "Ex. Lett.",
+      "volume": "7",
+      "pages": "L118",
+      "doi": "10.5555/exlett.2024.L118",
+      "arxiv": "",
+      "type": "journal-article",
+      "published": true,
+      "projects": [],
+      "tags": [
+        "phase-space-methods"
+      ],
+      "reading_status": "next",
+      "starred": false,
+      "summary": "We revisit the sampling of classical trajectories for spin models and show that the choice of phase space matters more than previously thought. For the transverse Ising chain, a discrete phase space with four points per spin gives errors three times smaller than the continuous one.",
+      "summary_source": "auto",
+      "abstract": "We revisit the sampling of classical trajectories for spin models and show that the choice of phase space matters more than previously thought. For the transverse Ising chain, a discrete phase space with four points per spin gives errors three times smaller than the continuous one.",
+      "link_only": false,
+      "locked": true,
+      "added": "2026-12-01",
+      "files": [
+        {
+          "folder": "spin-dynamics",
+          "name": "Example2024_Second_Look_Classical_Trajectories_Spin.pdf",
+          "sha1": "245f4ed35702326e250c4774ddfc03413049cf77",
+          "size": 7419,
+          "mtime": 1797613808,
+          "version": "published",
+          "original_name": "second_look.pdf"
+        }
+      ]
+    },
+    {
+      "id": "acb66f5a",
+      "key": "Instance2021",
+      "state": "ok",
+      "title": "Open quantum systems: a gentle model",
+      "authors": [
+        {
+          "given": "Gus",
+          "family": "Instance"
+        }
+      ],
+      "year": 2021,
+      "journal": "Journal of Illustrative Physics",
+      "journal_abbr": "J. Illus. Phys.",
+      "volume": "9",
+      "pages": "012004",
+      "doi": "10.5555/jip.2021.012004",
+      "arxiv": "",
+      "type": "journal-article",
+      "published": true,
+      "projects": [
+        "to-learn"
+      ],
+      "tags": [
+        "open-systems"
+      ],
+      "reading_status": "",
+      "starred": false,
+      "summary": "A single spin coupled to a bath of oscillators is solved exactly in the weak-coupling limit. We compare the Lindblad description with the exact dynamics and show where the Markov approximation fails.",
+      "summary_source": "auto",
+      "abstract": "A single spin coupled to a bath of oscillators is solved exactly in the weak-coupling limit. We compare the Lindblad description with the exact dynamics and show where the Markov approximation fails.",
+      "link_only": false,
+      "locked": true,
+      "added": "2026-12-01",
+      "files": [
+        {
+          "folder": "",
+          "name": "Instance2021_Open_Quantum_Systems_Gentle_Model.pdf",
+          "sha1": "cb851e0d117846b383a7a6af1c2b8a1afc631095",
+          "size": 7361,
+          "mtime": 1797613808,
+          "version": "published",
+          "original_name": "open_systems.pdf"
+        }
+      ]
+    },
+    {
+      "id": "621d8957",
+      "key": "Mock2022",
+      "state": "ok",
+      "title": "Notes on discrete phase spaces",
+      "authors": [
+        {
+          "given": "Dora",
+          "family": "Mock"
+        }
+      ],
+      "year": 2022,
+      "journal": "Example Letters",
+      "journal_abbr": "Ex. Lett.",
+      "volume": "5",
+      "pages": "L101",
+      "doi": "10.5555/exlett.2022.L101",
+      "arxiv": "",
+      "type": "journal-article",
+      "published": true,
+      "projects": [],
+      "tags": [
+        "phase-space-methods",
+        "reviews"
+      ],
+      "reading_status": "someday",
+      "starred": false,
+      "summary": "These notes introduce Wigner functions on discrete phase spaces for systems of dimension N, with an emphasis on the case of qubits. We collect the constructions in a common notation and work through three examples in detail.",
+      "summary_source": "auto",
+      "abstract": "These notes introduce Wigner functions on discrete phase spaces for systems of dimension N, with an emphasis on the case of qubits. We collect the constructions in a common notation and work through three examples in detail.",
+      "link_only": false,
+      "locked": true,
+      "added": "2026-12-01",
+      "files": [
+        {
+          "folder": "to-learn",
+          "name": "Mock2022_Notes_Discrete_Phase_Spaces.pdf",
+          "sha1": "2d646cd0073f3b6f20094df0f7eb6ce2715d09f7",
+          "size": 7369,
+          "mtime": 1797613808,
+          "version": "published",
+          "original_name": "discrete.pdf"
+        }
+      ]
+    },
+    {
+      "id": "85c3c060",
+      "key": "Placeholder2023",
+      "state": "ok",
+      "title": "Sampling quantum fluctuations with classical trajectories",
+      "authors": [
+        {
+          "given": "Cleo",
+          "family": "Placeholder"
+        },
+        {
+          "given": "Ada",
+          "family": "Example"
+        }
+      ],
+      "year": 2023,
+      "journal": "Journal of Illustrative Physics",
+      "journal_abbr": "J. Illus. Phys.",
+      "volume": "11",
+      "pages": "021203",
+      "doi": "10.5555/jip.2023.021203",
+      "arxiv": "",
+      "type": "journal-article",
+      "published": true,
+      "projects": [],
+      "tags": [
+        "phase-space-methods"
+      ],
+      "reading_status": "reading",
+      "starred": false,
+      "summary": "Derives when classically sampled trajectories reproduce quantum spin dynamics, finds the breakdown time and a correction that extends it about tenfold.",
+      "summary_source": "manual",
+      "abstract": "Classical trajectories with randomly sampled initial conditions can reproduce quantum expectation values at short times. We give a simple derivation of this fact for spin systems, identify the time at which it breaks down, and propose a correction that extends its validity by an order of magnitude for the models we consider.",
+      "link_only": false,
+      "locked": true,
+      "added": "2026-12-01",
+      "files": [
+        {
+          "folder": "spin-dynamics",
+          "name": "Placeholder2023_Sampling_Quantum_Fluctuations_Classical.pdf",
+          "sha1": "45f580d6fbe1ad9e7e68562e997de0d00d6b6386",
+          "size": 7493,
+          "mtime": 1797613808,
+          "version": "published",
+          "original_name": "sampling.pdf"
+        }
+      ]
+    }
+  ],
+  "trash": [],
+  "retired_keys": {}
+}

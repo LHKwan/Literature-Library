@@ -1,0 +1,28 @@
+# A library's own papers, notes and data stay out of the repository
+/papers/*
+!/papers/.gitkeep
+/notes/
+/library.html
+/library.bib
+/library_tools/library.json
+/library_tools/cache/
+/library_tools/backups/
+/library_tools/trash/
+.app_port
+
+# Generated files of the demo library (rebuilt when it is opened)
+/examples/demo/library.html
+/examples/demo/library.bib
+/examples/demo/library_tools/cache/
+/examples/demo/library_tools/backups/
+/examples/demo/library_tools/trash/
+
+# Temporary and system files
+__pycache__/
+*.pyc
+*.part
+*.tmp
+.renaming_*
+.DS_Store
+Thumbs.db
+desktop.ini

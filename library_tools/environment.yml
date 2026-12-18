@@ -1,0 +1,14 @@
+# Conda environment for the literature library.
+# Create it (now, or again after switching to Miniconda) with:
+#     conda env create -f environment.yml
+# and update it after this file changes with:
+#     conda env update -f environment.yml --prune
+name: literature
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - pypdf          # reads PDF metadata and text
+  - pip
+  - pip:
+      - pypdfium2  # optional: first-page previews and faster text extraction

@@ -1,0 +1,261 @@
+# Literature library
+
+A folder of paper PDFs with an app to browse, read, annotate, tag and cite them. Papers
+are identified automatically (arXiv and Crossref), renamed consistently, and cited in their
+published version whenever one exists.
+
+## Starting the app
+
+Double-click **`Open library.bat`** (on macOS or Linux, run `./open-library.sh` in a
+terminal). The library opens in your browser. The black window (terminal) that appears
+*is* the app. When you are done, just close the library's browser tab: the app
+stops by itself about 20 seconds later and the black window closes (reloading the page, or
+having a second library tab open, keeps it running). *Quit* stops it at once. Everything
+you change is saved immediately, including a note you were still typing when you closed
+the tab.
+
+`library.html` is a read-only copy of the same page that opens without the app, e.g. to
+look something up quickly.
+
+## Reading a paper
+
+Click a paper's title. The PDF opens on the left and its notes on the right (the *Details*
+tab there has its tags, status and files); drag the bar between them to resize, and press
+*← Library* to go back. Ctrl-click the title, or use *Open in new tab*, to read in the
+browser's own viewer instead.
+
+The reader is Firefox's PDF viewer (pdf.js), with its search, page thumbnails and outline
+(left button). Its toolbar can **highlight** text, add **text** boxes, **draw** and add
+images. To **comment**, highlight some text (or select a drawing or text box) and press
+the speech-bubble button that appears next to it; the speech-bubble button in the toolbar
+lists all comments of the paper. *Save to library* (or Ctrl+S) writes everything into the
+PDF file itself, as standard PDF annotations, so Acrobat, Foxit and other readers show the
+highlights and comments too. If you leave with unsaved annotations, the app asks first.
+
+Saving only *adds* your annotations to the end of the file (a few KB); the original stays
+inside it untouched. So no extra copy is kept: *Details → Remove my annotations* gives back
+the original file exactly. (In the rare case a PDF cannot be saved that way, the previous
+version goes to the *Removed* tab instead.)
+
+If a paper has PDFs in several folders, only the one open in the reader changes; the menu
+at the top of the reader shows which one it is and switches to another. Edited copies stay
+one entry with shared notes, also when edited in another program.
+
+## Folder layout
+
+```
+Literature/                  (any name)
+├── Open library.bat         <- double-click to start (Windows)
+├── open-library.sh          <- the same for macOS and Linux
+├── library.html             <- read-only copy of the page
+├── library.bib              <- every BibTeX entry
+├── papers/                  <- the PDFs
+│   ├── my-project/          <- one folder per project
+│   ├── to-learn/            <- reading that belongs to no project yet
+│   └── ...
+├── notes/                   <- one Markdown file of notes per paper (Key.md)
+└── library_tools/
+    ├── build_library.py     <- the program
+    ├── library_ui.html      <- the page template
+    ├── library_reader.html  <- the library's additions to the PDF viewer
+    ├── pdfjs/               <- the PDF viewer (Mozilla pdf.js 6.5)
+    ├── library.json         <- the database: entries, tags, summaries
+    ├── environment.yml      <- the Python environment
+    ├── cache/               <- page previews and search text (rebuilt if deleted)
+    ├── backups/             <- earlier copies of library.json
+    ├── trash/               <- PDFs you removed in the app, until you confirm
+    └── README.md / README.pdf
+```
+
+## Setting up (once per computer)
+
+The app needs Python with the packages listed in `library_tools/environment.yml`. With
+Anaconda, Miniconda or Miniforge, open a terminal in `library_tools` and run
+
+```
+conda env create -f environment.yml
+```
+
+This creates an environment called `literature`, which `Open library.bat` finds by
+itself. After switching to Miniconda (or onto a new computer) run the same command again.
+To update the environment after `environment.yml` changes:
+`conda env update -f environment.yml --prune`.
+
+The packages: **pypdf** reads PDFs; **pypdfium2** draws the hover previews (the top of
+page 1, margins trimmed, about 80 KB each) and extracts text for full-text search. Nothing
+else is needed. Without pypdfium2 everything except
+previews and full-text search still works.
+
+## Ideas behind the app
+
+**Projects and topics.** Every paper can have two kinds of tag. A *project* says which
+piece of your work it belongs to: a PDF in `papers/my-project/` belongs to project `my-project`
+automatically, and you can add a project by hand (for a paper stored elsewhere, or with no
+PDF at all). A *topic* says what it is about (`thermalization`, `tensor-networks`, ...).
+To file a paper under two projects, add a project tag rather than a second copy. To add a
+tag, click the field in *Details* (or in *Add paper*): it lists the existing ones with how
+many papers use each; type to narrow the list, Enter or a click to pick, or type a new name
+to create one. Backspace in the empty field removes the last tag.
+A convenient habit: put papers you want to read that belong to no project yet in a
+project called `to-learn` (their PDFs in `papers/to-learn/`).
+
+**Reading status.** `someday` → `next` → `reading` → `read`, or none for papers that are
+not on your reading list. Stars mark papers you find useful.
+
+**Papers without a PDF.** An entry can exist without a PDF (it is labelled *no PDF* and
+its title opens the online version). Drop its PDF into a `papers/` folder later and it
+attaches to the entry automatically.
+
+**Nothing is deleted behind your back.** If a PDF disappears from `papers/`, its entry
+(with notes, tags and summary) waits in the *Removed* tab until you choose: restore it,
+keep the entry without a PDF, or delete it. PDFs you remove in the app go to
+`library_tools/trash/` first. Papers with more than one PDF (identical copies, or arXiv
+and journal versions) are listed in the *Duplicates* tab.
+
+**Files are recognised by content**, not by name. You can rename or move PDFs freely;
+the app renames them back to `FirstAuthorYear_Short_Title.pdf` and keeps their entries.
+
+## Notes and summaries
+
+Each paper's notes are a Markdown file, `notes/<Key>.md` (e.g. `notes/Wurtz2020.md`),
+created when you first write a note. Write them in the app (they save as you type), or
+press *Open in VS Code* and edit the file there: the app shows the new text when you
+return to it. The first time, the browser asks whether to open VS Code; allow it. The few
+lines between `---` at the top say which paper the file belongs to; the app rewrites them,
+so write below them.
+
+A paper has one notes file however many PDFs it has: an arXiv and a journal copy, or the
+same PDF in two project folders, share their notes. If the file changes in VS Code while
+you are typing in the app, the app shows both and lets you choose (*Load that version* or
+*Keep mine*); nothing is overwritten silently. Notes are searchable (*Summary, notes &
+abstract*).
+
+Notes and summaries accept LaTeX: `$...$` inline and `$$...$$` displayed. A blank line
+starts a new paragraph, lines starting with `- ` make a list, and `**bold**`, `*italic*`
+and `` `code` `` work too. Maths is drawn with MathJax, loaded from the internet;
+offline it shows as raw LaTeX.
+
+New papers get the first sentences of their abstract as a placeholder summary (labelled
+*from abstract*). To replace it, write your own in *Details*, or let Claude write it
+(labelled *by Claude*):
+
+- **With claude.ai** (no extra cost: it uses your plan). Press *Summarize with claude.ai*
+  in *Details*. The app copies a prompt with the paper's details and text to the
+  clipboard; paste it into a new chat on claude.ai, then copy Claude's reply and paste it
+  back into the app. *Summarize all ... in one claude.ai chat* (under a placeholder) puts
+  every paper that still has a placeholder into a single prompt; Claude's reply has a line
+  `=== Key` before each summary, and the app files each one under its paper.
+- **With an Anthropic API key** (one click, paid per use). The button then reads
+  *Summarize with Claude* and the app asks Claude itself (model Claude Haiku 5.5); a
+  summary costs well under one US cent. The key is separate from a claude.ai
+  subscription: create it in the [Claude Console](https://platform.claude.com/keys/api-keys)
+  (the API needs credits, from $5, or the monthly API credits included with a Max, Ultra
+  or Team plan), run `setx ANTHROPIC_API_KEY "your-key"` in a Command Prompt (on macOS or
+  Linux, add `export ANTHROPIC_API_KEY="your-key"` to `~/.zshrc` or `~/.bashrc`), and
+  restart the app. Note that Claude Code then offers to use the key instead of your subscription.
+
+Claude Code (started in this folder) can also write all summaries at once:
+
+> In library_tools/library.json, replace every summary whose summary_source is "auto"
+> with two or three sentences on what the paper does and its key finding, written from
+> its PDF in papers/ (or its abstract if it has no PDF); set summary_source to "claude";
+> then run python library_tools/build_library.py.
+
+## Citations
+
+*BibTeX* copies a paper's entry and shows it; *Copy BibTeX of shown* copies every paper
+currently listed, so you can filter first (e.g. a project) and copy them all.
+`library.bib` holds every entry.
+
+- Keys are `FamilyYear`; a second paper by the same first author in the same year gets
+  `FamilyYearb`, then `c`, ... (its notes file is `notes/FamilyYearb.md`).
+- A key always means the same paper, so citations in your old `.tex` files stay right:
+  keys never change, and a deleted paper's key is never given to another paper (adding
+  that paper again gives it back). The one exception: if you correct a wrong match
+  (*Wrong paper?*), the paper gets a key for its real first author and year.
+- Published papers give `@article` (author, title, journal, volume, pages, year, DOI),
+  books `@book`, preprints arXiv's `@misc` with `eprint`.
+- Preprints get published over time. Each preprint is checked for a published version
+  about once a month, when the app starts or you press *Rescan folder*; it then switches to
+  the journal citation, keeping its key, tags and notes.
+- Journals often register a paper (its DOI) as soon as it is online, before it is in an
+  issue; until then it has no volume or page (article) number, and its citation has only
+  the journal and DOI. Such papers are labelled *volume pending* and checked again every
+  week until the numbers appear.
+
+## OneDrive, Dropbox and other cloud folders
+
+The library can live in a synced folder, which keeps it on several computers.
+
+- PDFs can be "online-only": the app never reads a PDF it has seen before, so it does not
+  make the cloud service download them. Opening a paper downloads it, as usual.
+- Do not run the app on two computers at the same time. If the service finds conflicting
+  versions it keeps both (e.g. `library-LAPTOP.json`); the app then warns you at start-up.
+  Keep the right one, renamed to `library.json`, and delete the other.
+
+## Safety of downloads
+
+Every PDF the app downloads (from arXiv) is checked before it is saved: it must come from
+arXiv itself (not a redirect elsewhere), be under 200 MB, be a complete PDF that opens
+and has pages, and contain no JavaScript, launch actions, attached files, rich media or
+form submission (a paper needs none of these, and some PDF readers would run them). A
+download that fails a check is not saved, and the app says why. PDFs saved from the
+reader are checked to be complete PDFs. The reader itself runs no scripts in PDFs.
+
+## Backups
+
+`library.json` (tags, summaries, dates) and `notes/` hold everything that cannot be
+recreated. A cloud folder keeps the version history of both; the app also keeps up to 30
+hourly copies of `library.json` in `library_tools/backups/`; and a private Git repository
+can hold the database and the notes (not the PDFs, which can be downloaded again). Deleting a paper's entry moves its notes file to
+`library_tools/trash/`.
+
+## Command line (optional)
+
+From the library folder, `python library_tools/build_library.py` with:
+
+| Option | Effect |
+|---|---|
+| *(none)* | Rescan `papers/`, rename, and rewrite `library.html`, `library.bib`. |
+| `--serve` | Start the app (what `Open library.bat` does). |
+| `FOLDER` | Work on the library in `FOLDER` instead of the one around the script, e.g. `build_library.py ~/Papers --serve`. |
+| `--refresh` | Fetch metadata again for every paper not marked `locked` (finds new publications). |
+| `--add ID --to FOLDER --pdf` | Add a paper by link, arXiv ID or DOI; download its arXiv PDF into `papers/FOLDER`. |
+| `--dry-run` | Show what would happen; change nothing. |
+| `--offline` | Use no network. |
+| `--summarize` | Write summaries with the Anthropic API (needs `ANTHROPIC_API_KEY`; costs credits). |
+
+## Troubleshooting
+
+- **"unidentified"**: the PDF has no arXiv ID or DOI the app can read (a scan, a thesis).
+  Open *Details*, enter its DOI or arXiv ID, and press *Look it up*.
+- **"could not rename ... (open elsewhere?)"**: Windows does not rename a file that is open.
+  Close the PDF and press *Rescan folder*.
+- **"network unavailable"**: new papers stay unidentified and are looked up again on the
+  next rescan with internet access.
+- **A wrong match**: correct its DOI in *Details* (*Look it up* re-identifies it). To stop
+  `--refresh` from changing an entry, set `"locked": true` for it in `library.json`.
+- **"library.json is damaged"**: usually a hand edit gone wrong. The app refuses to start
+  rather than overwrite it; fix the file or copy the newest file from `backups/` over it.
+- **"The library app has stopped"** at the top of the page: the page was left open after
+  the app stopped (e.g. the tab had been closed and restored). Start the app again.
+- **The black window stays open after closing the tab**: harmless; close it yourself (the
+  browser did not say goodbye, e.g. because it was closed abruptly).
+- **"Open in VS Code" does nothing**: VS Code is not installed, or the browser blocked
+  the link. The notes file is `notes/<Key>.md` in the library folder; open it by hand.
+- **The PDF does not show in the reader**: the file may be damaged or online-only with no
+  connection. *Open in new tab* tries the browser's own viewer.
+- **`Open library.bat` cannot find Python**: create the environment (see *Setting up*).
+  The launcher finds it through conda's own list of environments, wherever conda is
+  installed. If it still fails, `conda env list` (in Anaconda Prompt) shows where the
+  `literature` environment is; add that folder's parent to the list in the `.bat` file.
+
+## Starting another library
+
+Either run the program on another folder (`python library_tools/build_library.py
+~/Other-library --serve`: it creates `papers/`, and keeps that library's data in its own
+`library_tools/`), or copy `Open library.bat`, `open-library.sh` and, from
+`library_tools`, the files `build_library.py`, `library_ui.html`, `library_reader.html`,
+`environment.yml`, this README and the folder `pdfjs/` into a new folder with the same
+layout. Do not copy `notes/`, `library.json`, `cache/`, `backups/` or `trash/`: they belong
+to the old library.

@@ -1,0 +1,110 @@
+<!-- Inserted by build_library.py into pdf.js's viewer (pdfjs/web/viewer.html) for the reader.
+     It turns on comments, hides what does not apply here, and saves into the library. -->
+<style>
+  #secondaryOpenFile, #viewBookmark, #viewBookmarkSeparator, #viewsManagerAddFileButton,
+  #downloadButton, #secondaryDownload { display: none !important; }
+  #libraryTools { display: flex; align-items: center; gap: 6px; margin: 0 6px; }
+  #librarySave { height: 26px; padding: 0 11px; border-radius: 6px; border: 1px solid #2b5f8e;
+                 background: #2b5f8e; color: #fff; font: 600 12.5px/1 system-ui, "Segoe UI", sans-serif;
+                 cursor: pointer; white-space: nowrap; }
+  #librarySave:hover:not(:disabled) { filter: brightness(1.1); }
+  #librarySave:disabled { background: transparent; color: inherit; border-color: currentColor; opacity: .45; cursor: default; }
+  #libraryStatus { font: 12px system-ui, "Segoe UI", sans-serif; opacity: .75; white-space: nowrap; }
+  @media (prefers-color-scheme: dark) { #librarySave { background: #86b3df; border-color: #86b3df; color: #10161c; } }
+</style>
+<script>
+(() => {
+  // Which file of which library entry is open (set by the library page).
+  const params = new URLSearchParams(location.search);
+  const state = {id: params.get('id'), sha1: params.get('sha1'), folder: params.get('folder') || ''};
+  let app = null, saving = false, statusTimer = null, savedHash = '', touched = false;
+  const $ = id => document.getElementById(id);
+  // What saving would write, as a hash ('' = nothing). Merely opening the comments or an
+  // editing tool makes pdf.js flag the document as modified, without anything to write.
+  const pending = () => { try { return app.pdfDocument.annotationStorage.serializable.hash || ''; } catch (e) { return ''; } };
+  // A drawing, or text being typed into a box, becomes part of the document only when it is
+  // finished: note such activity, and finish it (as pdf.js's own Save does) before deciding.
+  const commit = () => { try { app.pdfViewer._layerProperties.annotationEditorUIManager?.endCurrentEditing(); } catch (e) {} };
+  const dirty = () => !!(app && app.pdfDocument &&
+    ((app._annotationStorageModified && pending() !== savedHash) || touched));
+  const reallyDirty = () => { if (!app || !app.pdfDocument) return false; commit(); touched = false; return dirty(); };
+  window.readerIsDirty = reallyDirty;   // asked by the library page before closing the reader
+  document.addEventListener('pointerup', e => {
+    if (app && app.pdfViewer && app.pdfViewer.annotationEditorMode === 15 && e.target.closest && e.target.closest('.page')) touched = true;
+  }, true);
+  document.addEventListener('input', e => { if (e.target.closest && e.target.closest('.freeTextEditor')) touched = true; }, true);
+
+  function status(text, keep) {
+    const s = $('libraryStatus'); if (!s) return;
+    s.textContent = text; clearTimeout(statusTimer);
+    if (text && !keep) statusTimer = setTimeout(() => { s.textContent = dirty() ? 'Unsaved changes' : ''; }, 2500);
+  }
+  function refresh() {
+    const b = $('librarySave'); if (!b) return;
+    const d = dirty();
+    b.disabled = !d || saving;
+    if (!saving && !statusTimer) status(d ? 'Unsaved changes' : '', true);
+    try { parent.libraryReaderDirty?.(d); } catch (e) {}
+  }
+
+  // Write highlights, comments, text and drawings into the PDF in the library.
+  async function save() {
+    if (!app || !app.pdfDocument || saving) return;
+    if (!reallyDirty()) { status('Nothing to save'); return; }
+    saving = true; refresh(); status('Saving…', true);
+    try {
+      const hash = pending();
+      const data = await app.pdfDocument.saveDocument();
+      const q = new URLSearchParams({id: state.id, sha1: state.sha1, folder: state.folder});
+      const r = await fetch('/api/save_pdf?' + q, {method: 'POST', body: data,
+        headers: {'X-Token': parent.LIBRARY_TOKEN || '', 'Content-Type': 'application/pdf'}});
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || 'Saving failed (' + r.status + ')');
+      state.sha1 = j.sha1; savedHash = hash;
+      app.pdfDocument.annotationStorage.resetModified();
+      statusTimer = null; status('Saved ✓');
+      try { parent.libraryPdfSaved?.(state.id, j.sha1); } catch (e) {}
+    } catch (e) {
+      statusTimer = null; status('', true); alert(e.message);
+    } finally {
+      saving = false; refresh();
+    }
+  }
+
+  // pdf.js announces itself on the page around this frame (if it can), else on this one.
+  let host = document;
+  try { host = parent.document; } catch (e) {}
+  const onLoaded = e => {
+    if (e.detail && e.detail.source !== window) return;   // another reader's viewer
+    host.removeEventListener('webviewerloaded', onLoaded); document.removeEventListener('webviewerloaded', onLoaded);
+    const O = window.PDFViewerApplicationOptions;
+    const options = {
+      disablePreferences: true,          // these settings, not ones remembered by the browser
+      disableHistory: true,              // do not touch the library page's history
+      enableComment: true,               // comments on highlights, text and drawings
+      enableHighlightFloatingButton: true,
+      enableScripting: false, enablePermissions: false,
+      sidebarViewOnLoad: 0, defaultZoomValue: 'page-width',
+      localeProperties: {lang: 'en-US'}, defaultUrl: ''
+    };
+    for (const [k, v] of Object.entries(options)) O.set(k, v);
+    app = window.PDFViewerApplication;
+    app.downloadOrSave = save;           // Ctrl+S and the viewer's own Save go to the library
+    app._hasChanges = reallyDirty;       // its "leave the page?" warning: only for real changes
+  };
+  host.addEventListener('webviewerloaded', onLoaded);
+  if (host !== document) document.addEventListener('webviewerloaded', onLoaded);
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const box = document.createElement('div');
+    box.id = 'libraryTools';
+    box.innerHTML = '<span id="libraryStatus"></span>' +
+      '<button id="librarySave" type="button" disabled title="Write your highlights, comments, text and drawings into the PDF (Ctrl+S). ' +
+      'You can remove them all again later: Details, Remove my annotations.">Save to library</button>';
+    const sep = $('editorModeSeparator');
+    if (sep) sep.after(box); else ($('toolbarViewerRight') || document.body).prepend(box);
+    $('librarySave').addEventListener('click', save);
+    setInterval(refresh, 400);
+  });
+})();
+</script>
