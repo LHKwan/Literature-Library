@@ -41,17 +41,20 @@ function openReader(p, fileIndex, opts) {
   const notes = notesBox(p, false);
   const pane = el('div', {class: 'rpane'});
   const tabs = el('div', {class: 'rtabs'});
+  let askBox = null;  // the Ask tab, made when first opened (its conversation lasts while the reader is open)
   // The side panel folds away to a thin strip (remembered; a reader in its own tab starts folded).
   const body = el('div', {class: 'rbody'});
   const fold = on => { body.classList.toggle('folded', on); if (!(opts && opts.wide)) store.set('folded', on ? '1' : ''); };
   const strip = el('button', {class: 'rstrip', title: 'Show notes and details', onclick: () => fold(false)}, '‹', el('span', {}, 'Notes'));
   const showTab = which => {
     if (reader) reader.tab = which;
-    put(tabs, ['Notes', 'Details'].map(t => el('button', {class: 'tab' + (t === which ? ' on' : ''), onclick: () => showTab(t)}, t)),
+    put(tabs, ['Notes', 'Details', 'Ask'].map(t => el('button', {class: 'tab' + (t === which ? ' on' : ''), onclick: () => showTab(t)}, t)),
       el('span', {class: 'spacer'}),
       el('button', {class: 'rfold', title: 'Hide this panel (the PDF takes the full width)', onclick: () => fold(true)}, '›'));
-    put(pane, which === 'Notes' ? notes.node : detailsGrid(reader ? reader.p : p, false));
-    if (which !== 'Notes') typeset(pane);
+    if (which === 'Ask' && !askBox) askBox = askPane(p, f, notes);
+    put(pane, which === 'Notes' ? notes.node : which === 'Ask' ? askBox.node : detailsGrid(reader ? reader.p : p, false));
+    if (which === 'Details') typeset(pane);
+    if (which === 'Ask') askBox.focus();
   };
   showTab('Notes');
   const fileSel = p.files.length > 1 ? el('select', {title: 'Which PDF to show'}, p.files.map((x, i) =>

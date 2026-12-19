@@ -75,7 +75,18 @@ function notesBox(p, compact) {
     try { fetch('/api/update', {method: 'POST', keepalive: true, headers: {'X-Token': CFG.token, 'Content-Type': 'application/json'},
       body: JSON.stringify({id: p.id, fields: {notes: ta.value, notes_version: version}})}); } catch (e) {}
   };
-  const api_ = {node: box, refresh: () => reloadNote(false), flush: () => save(), isDirty: () => dirty, lastChance};
+  // Add a paragraph at the end of the notes (from the Ask tab), saved at once.
+  async function add(text) {
+    if (ta) { ta.value = (ta.value.trim() ? ta.value.replace(/\s*$/, '\n\n') : '') + text; dirty = true; show(ta.value); return save(true); }
+    const old = body;
+    body = (body.trim() ? body.replace(/\s*$/, '\n\n') : '') + text;
+    try {
+      const j = await api('/api/update', {id: p.id, fields: {notes: body, notes_version: version}});
+      version = j.notes_version || ''; p.notes = body; p.notes_version = version; prepareOne(p);
+      show(body); label(); return true;
+    } catch (e) { body = old; toast(e.data && e.data.conflict ? 'The note was changed elsewhere: open Notes and try again' : e.message); return false; }
+  }
+  const api_ = {node: box, refresh: () => reloadNote(false), flush: () => save(), isDirty: () => dirty, lastChance, add};
   noteBoxes.add(api_);
   return api_;
 }

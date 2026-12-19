@@ -16,6 +16,7 @@ import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from .ask import AskError, ask, copy_prompt
 from .settings import (
     PAGE_TIMEOUT,
     PDFJS_DIR,
@@ -314,6 +315,8 @@ class AppHandler(BaseHTTPRequestHandler):
         if path == "/api/bye":
             self.server.page_closed(str(data.get("page", ""))[:64])
             return self._json({"ok": True})
+        if path in ("/api/ask", "/api/ask_prompt"):
+            return self._ask(path, data, lib)
         if path not in ("/api/job", "/api/quit"):
             if not lib.lock.acquire(timeout=5):
                 return self._json({"error": "Please wait: the app is busy with "
@@ -324,6 +327,30 @@ class AppHandler(BaseHTTPRequestHandler):
             finally:
                 lib.lock.release()
         return self._dispatch(path, data, lib, jobs)
+
+    def _ask(self, path, data, lib):
+        """A question about a paper to Gemini, or the text to copy for another AI.
+
+        The library is locked only while the paper's text is read, not while Gemini thinks.
+        """
+        if not lib.lock.acquire(timeout=5):
+            return self._json({"error": "Please wait: the app is busy; try again in a moment."}, 409)
+        try:
+            rec, text = lib.file_text(str(data.get("id", "")), str(data.get("sha1", "")))
+        except (KeyError, ValueError) as err:
+            return self._json({"error": str(err)}, 404)
+        finally:
+            lib.lock.release()
+        question = str(data.get("question", ""))[:4000]
+        if path == "/api/ask_prompt":
+            return self._json({"ok": True, "text": copy_prompt(question, rec, text)})
+        history = data.get("history") if isinstance(data.get("history"), list) else []
+        key = str(data.get("key", "")) or os.environ.get("GEMINI_API_KEY", "")
+        try:
+            out = ask(question, rec, text, key, history, str(data.get("model", "auto")) or "auto")
+        except AskError as err:
+            return self._json({"error": str(err), "kind": err.kind}, 502)
+        return self._json({"ok": True, **out})
 
     def _dispatch(self, path, data, lib, jobs):
         try:

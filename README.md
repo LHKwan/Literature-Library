@@ -42,6 +42,9 @@ library and maintains this repository.
 - **A reader with annotations.** Papers open in Mozilla's pdf.js viewer beside your notes
   (fold the notes away for full width, or open the reader in its own tab; *Back* after links).
   In PDFs without clickable equation and reference numbers, the reader finds them in the text.
+- **Ask about the paper.** The reader's *Ask* tab answers questions about the open PDF with
+  Google's Gemini (free key from AI Studio); when Gemini can't, it copies the question and the
+  paper's text for ChatGPT, Gemini or Claude on their websites.
   Highlight, comment, add text and draw; annotations are saved into the PDF as standard
   annotations that other readers show, and can be removed again exactly.
 - **Notes as Markdown files.** One `notes/Key.md` per paper, with LaTeX maths, editable in
@@ -134,7 +137,8 @@ Literature/                     (any name)
 ├── notes/                      one Markdown file per paper: Key.md
 └── library_tools/
     ├── build_library.py        starts the program
-    ├── litlib/                 the program's code, one module per job (see litlib/__init__.py)
+    ├── litlib/                 the program's code, one module per job (see litlib/__init__.py;
+    │                           ask.py: the reader's Ask tab and Gemini)
     ├── ui/                     the page: page.html, style.css, js/ (one file per area);
     │                           reader/links.js guesses links in PDFs that have none
     ├── library_reader.html     additions to the PDF viewer (comments, saving)
