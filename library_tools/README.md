@@ -26,9 +26,17 @@ the tab.
 `library.html` is a read-only copy of the same page that opens without the app, e.g. to
 look something up quickly.
 
-The page is headed with the library folder's name. To call it something else, type a new
-name under **Settings → Library name** (empty goes back to the folder's name). It is kept
-in `library.json`, so every computer and browser shows it.
+**Settings** (the button next to *Quit*) holds, in this order:
+
+- **Library name**: the heading of the page and the name on the browser tab (the folder's
+  name when empty). Kept in `library.json`, so every computer and browser shows it.
+- **Open each PDF where I last left it** and **Guess links in PDFs that have none** (both
+  on; kept in this browser; see *Reading a paper*).
+- **Colours of reading statuses, projects and topics** (see *Shapes and colours*).
+- **AI for the reader's Ask tab and for summaries**: *None*, Gemini or Claude, with its key
+  (see *Ask about the paper*). Kept by the app on this computer, not in the browser.
+
+Every change takes effect at once.
 
 ## Reading a paper
 
@@ -137,7 +145,7 @@ Literature/                  (any name)
     ├── cache/               <- page previews and search text (rebuilt if deleted)
     ├── backups/             <- earlier copies of library.json
     ├── trash/               <- PDFs you removed in the app, until you confirm
-    └── README.md / README.pdf
+    └── README.md            <- this guide
 ```
 
 ## Setting up (once per computer)
@@ -284,7 +292,7 @@ Claude Code (started in this folder) can also write all summaries at once:
 
 *BibTeX* copies a paper's entry and shows it. To copy several, tick the boxes at the left
 of the rows and press *Copy BibTeX* in the bar that appears (see *Several papers at once*
-below). The box in the header ticks every paper listed, so you can filter first (e.g. a
+above). The box in the header ticks every paper listed, so you can filter first (e.g. a
 project) and copy them all.
 `library.bib` holds every entry.
 

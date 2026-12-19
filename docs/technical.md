@@ -42,7 +42,8 @@ Literature/                     (any name)
     ├── pdfjs/                  Mozilla pdf.js 6.5 (the PDF viewer)
     ├── environment.yml         the conda environment
     ├── README.md               the user manual
-    ├── library.json            the database: entries, tags, summaries, dates
+    ├── library.json            the database: entries, tags, summaries, dates, the
+    │                           library's name (title) and label colours (colors)
     ├── cache/                  previews and search text (rebuilt if deleted)
     ├── backups/                hourly copies of library.json (up to 30)
     └── trash/                  removed PDFs, until you delete them for good
@@ -85,18 +86,19 @@ python library_tools/build_library.py [FOLDER] [options]
 | `--dry-run` | Show what would happen; change nothing. |
 | `--no-rename` | Keep file names as they are. |
 | `--offline` | Use no network. |
-| `--summarize` | Summarise every placeholder with the Anthropic API (needs `ANTHROPIC_API_KEY`). |
+| `--summarize` | Summarise every placeholder with the AI chosen in Settings (or the one whose key is set; `GEMINI_API_KEY` and `ANTHROPIC_API_KEY` work too). |
 
 ## Settings and configuration
 
-**In the app**, the *Settings* button holds the choices that are kept in each browser:
+**In the app**, the *Settings* button holds, each kept where it belongs:
 
-- *Open each PDF where I last left it* (on by default);
-- *Guess links in PDFs that have none* (on);
-- the **library name** (kept in `library.json`);
-- the **AI** for the Ask tab and summaries: None, Gemini (free key) or Claude (Anthropic
-  API key), its key and optionally a model. Kept by `litlib/aiconfig.py` outside the
-  library and the browser (see below).
+| Setting | Kept in |
+|---|---|
+| Library name (heading and browser tab) | `library.json` (`title`) |
+| *Open each PDF where I last left it* (on by default) | this browser |
+| *Guess links in PDFs that have none* (on) | this browser |
+| Colours of reading statuses, projects and topics | `library.json` (`colors`, e.g. `"topic:quantum": "#2e7d32"`) |
+| AI for the Ask tab and summaries: None, Gemini (free key) or Claude (Anthropic API key), its key and optionally a model | `ai.json` per user, by `litlib/aiconfig.py`, outside the library and the browser (see below) |
 
 **In the program**, settings are constants in `library_tools/litlib/settings.py`, for example
 `LIBRARY_TITLE` (page heading when none is set under Settings → Library name; default: the folder name), `PORT`, `STATUSES` (reading
@@ -180,6 +182,9 @@ self-contained page when served or written as `library.html`).
   free models and uses the newest "flash-lite", moving on to the next when one's free limit
   is used up, it is no longer free, or Google is overloaded. When Gemini can't answer,
   *Generate prompt* copies the same question and text for any AI chat.
+- **Colours** (`ui/js/23-colours.js`). A label's text is white or near-black, whichever has
+  the higher WCAG contrast with its colour. The kind of label is shown by its shape (status:
+  solid pill; project: square corners; topic: outlined pill), so colours stay free to choose.
 - **Lifetime.** Open pages report every 10 seconds; the server stops 20 seconds after the
   last page has closed (a reload keeps it running).
 
@@ -193,7 +198,7 @@ Changes are made on a branch and merged through a pull request once the tests pa
 ```
 python -m pip install pypdf pypdfium2 pytest playwright
 python -m playwright install chromium
-python -m pytest            # fast and browser tests (about 5 minutes)
+python -m pytest            # fast and browser tests (a few minutes)
 python -m pytest -m slow    # a few slower end-to-end tests
 ```
 
@@ -233,6 +238,7 @@ Built in December 2026, one pull request per feature:
 | [#19](https://github.com/LHKwan/Literature-Library/pull/19) | Settings: choose the AI (None, Gemini or Claude); keys kept per user outside the library and the browser (encrypted on Windows); Claude for questions |
 | [#20](https://github.com/LHKwan/Literature-Library/pull/20) | Is the PDF the newest version: arXiv version shown per file, newer arXiv versions found (*Get v3*), published papers kept as arXiv PDFs labelled |
 | [#21](https://github.com/LHKwan/Literature-Library/pull/21) | Colours of your choice for reading statuses, projects and topics; the three kinds differ in shape |
+| [#22](https://github.com/LHKwan/Literature-Library/pull/22) | Documentation brought up to date with #18 to #21 |
 
 ## Limitations
 
@@ -241,8 +247,11 @@ Built in December 2026, one pull request per feature:
   must be identified by hand.
 - Only arXiv PDFs can be downloaded automatically; journals' PDFs must be saved by hand.
 - Previews are grayscale, of the top of the first page.
-- Ask and Gemini summaries need an internet connection and are bound by Google's free limits
-  (a few hundred requests a day); answers can be wrong, so check them against the paper.
+- Ask and AI summaries need an internet connection. Gemini is bound by Google's free limits
+  (a few hundred requests a day); Claude uses your Anthropic API credit. Answers can be
+  wrong, so check them against the paper.
+- The version check knows arXiv versions only; a newer journal version (an erratum, say) is
+  not detected.
 
 ## Third-party software
 

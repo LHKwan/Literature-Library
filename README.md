@@ -22,6 +22,10 @@ Everything is plain files in one folder, so it syncs with OneDrive or Dropbox.
 - **Cite.** Copy BibTeX for one paper or for every paper you tick. Keys are stable (`Family2024`).
 - **Organise.** Folders are projects, topics are tags; filter by reading status and stars;
   search titles, notes and the full text of every PDF. New papers wait in a *New* tab.
+  Statuses, projects and topics each have their own shape, and any of them can have a colour
+  of your choice.
+- **Up to date.** The version printed on an arXiv PDF is read and checked against arXiv, so
+  you see when a newer version (or a published one) exists.
 - **Safe with your files.** Nothing is deleted silently, the database is backed up hourly, and
   the app runs only on your own computer.
 
@@ -30,7 +34,7 @@ Everything is plain files in one folder, so it syncs with OneDrive or Dropbox.
 | ![Reader with notes and a comment](docs/screenshots/reader.png) | ![Ask tab](docs/screenshots/ask.png) |
 | **Reader:** highlights and comments, beside your notes. | **Ask:** questions about the open paper. |
 | ![Details of a paper](docs/screenshots/details.png) | ![Settings](docs/screenshots/settings.png) |
-| **Details:** notes, status, topics, files, summary. | **Settings:** library name, a few switches, which AI to use. |
+| **Details:** notes, status, topics, files, summary. | **Settings:** library name, colours, a few switches, which AI to use. |
 
 The papers shown are fictional (from [`examples/demo`](examples/demo)).
 
@@ -61,8 +65,10 @@ The repository folder is itself an empty library: put PDFs into `papers/` and pr
 |---|---|
 | Add a paper | Put the PDF in `papers/` (a sub-folder is a project) and press *Rescan folder*, or use *+ Add paper* with an arXiv link or DOI. |
 | Read and annotate | Click a title. Highlight, comment or draw, then *Save to library* (Ctrl+S). |
-| Ask a question | In the reader, open the *Ask* tab (first time: paste a free Gemini key, or choose another AI in *Settings*; see the FAQ). |
-| Write a summary | *Details → Summarize with Gemini* (or *with claude.ai*). |
+| Ask a question | In the reader, open the *Ask* tab (first time: paste a free Gemini key there, or choose Claude or *None* in *Settings*; see the FAQ). |
+| Write a summary | *Details → Summarize with Gemini* (or *with Claude*, whichever AI *Settings* uses; with none, *with claude.ai*). |
+| Get the newest version | A paper labelled *newer arXiv v3* has a newer version on arXiv: *Details → Get v3* downloads it next to yours. |
+| Rename the library, colour labels | *Settings → Library name*, and *Settings → Colours of reading statuses, projects and topics*. |
 | Cite | Press *BibTeX* on a row, or tick several papers and copy all their entries. |
 | Find a paper | Type in the search box; choose *Inside the PDFs* to search their full text. |
 
@@ -102,6 +108,18 @@ the reply back.
 **How do I turn the AI features off?**
 Choose *None* in *Settings*. Nothing is then sent to any AI; the Ask tab's *Generate prompt*
 still copies your question with the paper for a chat of your choice.
+
+**How does it know whether I have the newest version?**
+arXiv prints the version in the margin of a PDF's first page ("arXiv:1801.00862v3 [quant-ph]
+31 Jul 2018"). The app reads it and, about once a month, asks arXiv for the newest version
+(many papers in one request). A paper is labelled *newer arXiv v3* when arXiv has a newer
+version, and *arXiv PDF* when it has been published but your only PDF is the arXiv one;
+*Details* then links to the journal version (journals' PDFs must be downloaded by hand).
+
+**Can I choose the colours of the labels?**
+Yes, in *Settings → Colours of reading statuses, projects and topics*: click a colour for any
+status, project or topic (*Default* goes back). The text on a label turns white or black,
+whichever reads better on that colour. Without a choice, the original colours stay.
 
 **Can I keep my papers in OneDrive and the program somewhere else?**
 Yes. Drag your library folder onto `Open library.bat` once (macOS, Linux:
