@@ -78,6 +78,7 @@
     if (/Mac|iPhone|iPad/.test(navigator.platform) && typing) return;
     e.preventDefault(); e.stopPropagation(); back();
   }, true);
+  document.addEventListener('mousedown', e => { if (e.button === 3) e.preventDefault(); }, true);
   document.addEventListener('mouseup', e => { if (e.button === 3) { e.preventDefault(); back(); } }, true);
 
   function status(text, keep) {

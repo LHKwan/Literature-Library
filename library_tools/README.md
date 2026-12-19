@@ -29,7 +29,8 @@ own, full width; highlights, notes and *Save to library* work there as well. (*O
 library.)
 
 After clicking a link in a PDF (to an equation, figure or reference), **↩ Back** in the
-toolbar, Alt+← or the mouse's back button returns to where you were.
+toolbar, Alt+← or (in Edge and Chrome) the mouse's back button returns to where you were.
+A paper is open in one reader at a time: opening it in another tab closes it here.
 
 The reader is Firefox's PDF viewer (pdf.js), with its search, page thumbnails and outline
 (left button). Its toolbar can **highlight** text, add **text** boxes, **draw** and add

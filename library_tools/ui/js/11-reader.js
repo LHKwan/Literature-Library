@@ -72,18 +72,37 @@ function openReader(p, fileIndex, opts) {
   if (wide) history.replaceState(null, '', readerHref(p, fileIndex));
   typeset(root.querySelector('.rtitle'));
   reader = {p, frame, notes, fileIndex: fileIndex || 0, tab: 'Notes', showTab, wide};
+  if (readerChannel) readerChannel.postMessage({type: 'open', id: p.id, from: TAB_ID});
 }
 // Two readers of one PDF would save over each other: this one closes as the new tab opens,
 // after its notes are saved (so the new tab shows them).
 async function moveToNewTab(e) {
   e.preventDefault();
-  if (!reader) return;
+  if (!reader || reader.moving) return;  // a second click while this one runs
   const href = e.currentTarget.href;
   if (pdfDirty() && !confirm('Your highlights or drawings in this PDF are not saved yet. Open it in a new tab anyway (they are lost)?')) return;
-  await reader.notes.flush();
-  window.open(href, '_blank', 'noopener');
+  const saving = reader.notes.flush();  // sent now, before the new tab asks for the notes
+  const tab = window.open(href, '_blank');  // at once, while the click still allows a new tab
+  if (!tab) { toast('The browser blocked the new tab'); return; }
+  try { tab.opener = null; } catch (err) {}
+  reader.moving = true;
+  await saving;
   await closeReader(true);
 }
+// One reader per paper across the browser's tabs: a reader opening a paper closes the same
+// paper's reader in other tabs (unless it has unsaved highlights; then the new one is told).
+const readerChannel = 'BroadcastChannel' in window ? new BroadcastChannel('library-reader') : null;
+if (readerChannel) readerChannel.onmessage = async ({data}) => {
+  if (!reader || !data || reader.p.id !== data.id || data.from === TAB_ID) return;
+  if (data.type === 'open') {
+    if (pdfDirty()) { readerChannel.postMessage({type: 'busy', id: data.id, from: TAB_ID}); return; }
+    await closeReader(true);
+    toast('This paper was opened in another tab');
+  } else if (data.type === 'busy') {
+    toast('This paper is also open in another tab, with unsaved highlights: save them there first');
+  }
+};
+const TAB_ID = Math.random().toString(36).slice(2);
 function pdfDirty() {
   try { return !!(reader && reader.frame && reader.frame.contentWindow.readerIsDirty && reader.frame.contentWindow.readerIsDirty()); }
   catch (e) { return false; }
@@ -112,6 +131,7 @@ document.addEventListener('keydown', e => {
   if (IS_MAC && inTextBox(e.target)) return;
   e.preventDefault(); readerBack();
 });
+document.addEventListener('mousedown', e => { if (reader && e.button === 3) e.preventDefault(); });
 document.addEventListener('mouseup', e => { if (reader && e.button === 3) { e.preventDefault(); readerBack(); } });
 window.addEventListener('beforeunload', e => {
   if (reader && reader.frame && reader.frame.contentWindow && reader.frame.contentWindow.readerIsDirty && reader.frame.contentWindow.readerIsDirty()) { e.preventDefault(); e.returnValue = ''; }

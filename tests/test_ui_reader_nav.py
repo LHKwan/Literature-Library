@@ -176,3 +176,15 @@ def test_back_lands_right_after_the_panel_folds(linked):
     assert iframe.evaluate(page_of) == 1
     top = iframe.evaluate("PDFViewerApplication.pdfViewer._location.top")
     assert top > 700, "back at the top of page 1, where the link was"
+
+
+def test_one_reader_per_paper_across_tabs(ui):
+    page = ui.page
+    open_reader(page)
+    other = page.context.new_page()  # a tab of the same browser window
+    other.goto(ui.app.base + "/#read=" + paper_id(ui))
+    other.wait_for_selector("#reader.on", timeout=30000)
+    page.wait_for_timeout(1500)
+    assert page.locator("#reader.on").count() == 0, "the first tab's reader of this paper closed"
+    assert other.locator("#reader.on").count() == 1
+    other.close()
