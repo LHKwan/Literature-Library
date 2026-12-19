@@ -4,7 +4,8 @@ A local, single-user library for research papers: keep the PDFs in ordinary fold
 a browser app to find, read, annotate, tag, summarise and cite them. Papers are identified
 from their arXiv ID or DOI, renamed consistently, and cited in their *published* version
 whenever one exists. Everything lives in one folder, as plain files you can read without the
-app, sync with OneDrive or Dropbox, and keep under version control.
+app, sync with OneDrive or Dropbox, and keep under version control. A free Gemini key adds
+questions about the open paper and one-click summaries.
 
 This program was created by Claude, Anthropic's AI model, in conversation with
 [LHKwan](https://github.com/LHKwan), who set out what it should do, tested it on a real
@@ -22,9 +23,11 @@ library and maintains this repository.
 - [Working with the library](#working-with-the-library)
 - [Citations and keys](#citations-and-keys)
 - [Command line](#command-line)
-- [Configuration](#configuration)
+- [Settings and configuration](#settings-and-configuration)
 - [Data, network access and privacy](#data-network-access-and-privacy)
 - [How it works](#how-it-works)
+- [Development and tests](#development-and-tests)
+- [History](#history)
 - [Limitations](#limitations)
 - [Third-party software](#third-party-software)
 - [Credits and license](#credits-and-license)
@@ -40,7 +43,8 @@ library and maintains this repository.
 - **Projects and topics.** A sub-folder of `papers/` is a *project*; *topics* are tags.
   Filter, sort and search by year, author, journal, title, notes or the full text of every PDF.
 - **A reader with annotations.** Papers open in Mozilla's pdf.js viewer beside your notes
-  (fold the notes away for full width, or open the reader in its own tab; *Back* after links).
+  (fold the notes away for full width, or open the reader in its own tab). Each PDF reopens
+  where you left it; *Back* (Alt+←, Backspace or the mouse's back button) returns after a link.
   In PDFs without clickable equation, reference, section or theorem numbers, the reader finds them in the text.
   Highlight, comment, add text and draw; annotations are saved into the PDF as standard
   annotations that other readers show, and can be removed again exactly.
@@ -67,8 +71,13 @@ library and maintains this repository.
 - **Reading lists.** Paste a list of links (e.g. from Obsidian); headings become tags.
 - **Built for cloud folders.** It never reads a PDF it has seen before, so online-only files
   stay online; previews and search text are cached.
-- **Small and local.** One Python file using only the standard library plus `pypdf` and
-  `pypdfium2`; the app runs on `127.0.0.1` and stops by itself when you close its page.
+- **One Settings page.** Choices about how the app behaves (reopen PDFs where you left them,
+  guess links, show the Ask tab, the Gemini key) are kept in the browser and take effect at once.
+- **Small and local.** Python's standard library plus `pypdf` and `pypdfium2`, and a page in
+  plain JavaScript with no build step; the app runs on `127.0.0.1` and stops by itself when
+  you close its page.
+- **Tested.** About 300 automatic tests, including browser tests in Chrome and Edge, run on
+  Windows, macOS and Linux for every change.
 
 ## Screenshots
 
@@ -85,7 +94,7 @@ All papers in the screenshots are fictional (see [`examples/demo`](examples/demo
 
 ## Installation
 
-Requirements: Python 3.8 or newer (tested with 3.10, 3.12 and 3.13), the packages `pypdf`
+Requirements: Python 3.10 or newer (tested with 3.10 and 3.12), the packages `pypdf`
 and `pypdfium2`, and a current browser (Chrome, Edge or Firefox). It runs on Windows, macOS
 and Linux.
 
@@ -235,28 +244,41 @@ python library_tools/build_library.py [FOLDER] [options]
 | `--offline` | Use no network. |
 | `--summarize` | Summarise every placeholder with the Anthropic API (needs `ANTHROPIC_API_KEY`). |
 
-## Configuration
+## Settings and configuration
 
-Settings are constants near the top of `library_tools/build_library.py`, for example
+**In the app**, the *Settings* button holds the choices that are kept in each browser:
+
+- *Open each PDF where I last left it* (on by default);
+- *Guess links in PDFs that have none* (on);
+- *Show the Ask tab* in the reader (on);
+- the **Gemini key** for the Ask tab and summaries (free from
+  [aistudio.google.com/apikey](https://aistudio.google.com/apikey)), and optionally a
+  particular Gemini model instead of "auto".
+
+**In the program**, settings are constants in `library_tools/litlib/settings.py`, for example
 `LIBRARY_TITLE` (page heading; default: the folder name), `PORT`, `STATUSES` (reading
 statuses), `RECHECK_DAYS` (how often preprints are checked), `KEEP_BACKUPS`,
 `CONTACT_EMAIL` (empty by default; an address sent with metadata requests, which
 Crossref asks for and rewards with faster service), `THUMB_WIDTH`
-(preview resolution) and `ANTHROPIC_MODEL`. Environment variables: `ANTHROPIC_API_KEY`
-(optional; enables one-click summaries).
+(preview resolution) and `ANTHROPIC_MODEL`.
+
+**Environment variable** (optional): `ANTHROPIC_API_KEY` enables one-click summaries by Claude.
 
 ## Data, network access and privacy
 
 - **Local only.** The app is a small web server bound to `127.0.0.1`, reachable only from
   your computer. Requests naming another host are refused, and every request that reads or
   changes the library needs a random token issued when the app starts.
-- **Plain files.** `library.json` is readable JSON; notes are Markdown; nothing is stored in
-  the browser except display settings.
+- **Plain files.** `library.json` is readable JSON; notes are Markdown. The browser keeps
+  only the Settings choices and, if you enter one, your Gemini key (never written to a file).
 - **Network access** happens only when the program contacts:
   - `export.arxiv.org` and `api.crossref.org`, to identify papers (with `--offline`, never);
   - `arxiv.org`, to download a PDF you asked for;
   - `cdn.jsdelivr.net`, for MathJax, which draws maths in notes (offline, maths shows as LaTeX);
-  - `api.anthropic.com`, only if `ANTHROPIC_API_KEY` is set and you ask for a summary.
+  - `api.anthropic.com`, only if `ANTHROPIC_API_KEY` is set and you ask for a summary;
+  - `generativelanguage.googleapis.com` (Gemini), only when you ask a question in the Ask tab
+    or ask Gemini for a summary. The question and the paper's text are sent; with a free key,
+    Google may keep them to improve its products, so don't use it for confidential drafts.
 
   Links you click (DOI, arXiv, claude.ai) open in your browser as usual.
 - **Downloaded PDFs are checked** before they are saved: they must come from arXiv itself, be
@@ -297,11 +319,54 @@ self-contained page when served or written as `library.html`).
   (where hyperref puts its mark before a page break), or a section rather than its subsection.
 - **Notes** are versioned by modification time and size, so edits made in two places are
   detected instead of overwritten.
+- **Ask and Gemini summaries** (`litlib/ask.py`) send the paper's text (from the search cache)
+  with the question and earlier questions to the Gemini API. With "auto", the app lists the
+  free models and uses the newest "flash-lite", moving on to the next when one's free limit
+  is used up, it is no longer free, or Google is overloaded. When Gemini can't answer,
+  *Generate prompt* copies the same question and text for any AI chat.
 - **Lifetime.** Open pages report every 10 seconds; the server stops 20 seconds after the
   last page has closed (a reload keeps it running).
 
 The demo library is built by [`examples/make_demo.py`](examples/make_demo.py) (needs
 `reportlab`).
+
+## Development and tests
+
+Changes are made on a branch and merged through a pull request once the tests pass.
+
+```
+python -m pip install pypdf pypdfium2 pytest playwright
+python -m playwright install chromium
+python -m pytest            # fast and browser tests (about 5 minutes)
+python -m pytest -m slow    # a few slower end-to-end tests
+```
+
+The tests ([`tests/`](tests), described in [`tests/README.md`](tests/README.md)) build
+libraries in temporary folders and never touch a real one; network services (arXiv,
+Crossref, Anthropic, Gemini) are replaced by local stand-ins. Browser tests drive the page
+with Playwright. GitHub Actions ([`.github/workflows/tests.yml`](.github/workflows/tests.yml))
+runs them on Windows, macOS and Linux, with Python 3.10 and 3.12, and once more in Edge.
+
+## History
+
+Built in December 2026, one pull request per feature:
+
+| PR | What it added |
+|---|---|
+| [#1](https://github.com/LHKwan/Literature-Library/pull/1) | Automatic tests and CI on three systems |
+| [#2](https://github.com/LHKwan/Literature-Library/pull/2) | Launchers remember a library kept elsewhere (drag its folder on once) |
+| [#3](https://github.com/LHKwan/Literature-Library/pull/3) | Tick several papers: copy all their BibTeX, set topics and status at once |
+| [#4](https://github.com/LHKwan/Literature-Library/pull/4) | *New* tab: an inbox for papers just added |
+| [#5](https://github.com/LHKwan/Literature-Library/pull/5) | Code split into modules and one script per page area |
+| [#6](https://github.com/LHKwan/Literature-Library/pull/6) | Reader: fold the notes away, *Back* after links, reader in its own tab |
+| [#7](https://github.com/LHKwan/Literature-Library/pull/7) | Supplementary material recognised and kept with its paper |
+| [#8](https://github.com/LHKwan/Literature-Library/pull/8) | Backspace as *Back*, the Settings page (reopen where you left off), tests in Edge |
+| [#9](https://github.com/LHKwan/Literature-Library/pull/9) | Attach SI, corrections, notes or other files by hand |
+| [#10](https://github.com/LHKwan/Literature-Library/pull/10) | Guessed equation, reference and figure links in PDFs without links |
+| [#11](https://github.com/LHKwan/Literature-Library/pull/11) | More guessed links: "expression", tables, sections, appendices, theorems |
+| [#12](https://github.com/LHKwan/Literature-Library/pull/12) | The reader's *Ask* tab (Gemini, free key) and *Generate prompt* |
+| [#13](https://github.com/LHKwan/Literature-Library/pull/13) | Fix: Ask tab on papers with authors |
+| [#14](https://github.com/LHKwan/Literature-Library/pull/14) | Summaries by Gemini; moving on when Gemini is overloaded |
 
 ## Limitations
 
@@ -310,6 +375,8 @@ The demo library is built by [`examples/make_demo.py`](examples/make_demo.py) (n
   must be identified by hand.
 - Only arXiv PDFs can be downloaded automatically; journals' PDFs must be saved by hand.
 - Previews are grayscale, of the top of the first page.
+- Ask and Gemini summaries need an internet connection and are bound by Google's free limits
+  (a few hundred requests a day); answers can be wrong, so check them against the paper.
 
 ## Third-party software
 
