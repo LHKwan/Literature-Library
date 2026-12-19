@@ -7,7 +7,7 @@ import json
 import os
 
 from ..records import authors_text, bibtex, venue_text, volume_pending
-from ..settings import CACHE_DIR, LIBRARY_TITLE, PAPERS_DIR, PROGRAM_DIR, STATUSES, UI_DIR, pdfium
+from ..settings import CACHE_DIR, PAPERS_DIR, PROGRAM_DIR, STATUSES, UI_DIR, pdfium
 from ..text import first_family
 from .attachments import file_kind, is_attachment
 
@@ -116,7 +116,7 @@ class PageMixin:
             Complete HTML document.
         """
         template = ui_template()
-        title = LIBRARY_TITLE or (self.root.name.strip("_ .") or "Literature")
+        title = self.title()
         tools_rel = os.path.relpath(self.tools, self.root).replace(os.sep, "/")
         config = {
             "mode": mode, "token": token, "title": title,

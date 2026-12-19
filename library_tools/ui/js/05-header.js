@@ -26,13 +26,6 @@ function setupHeader() {
     Object.assign(S, {q: '', project: '', topic: '', status: '', starred: false, ft: null});
     q.value = ''; $('f-star').checked = false; renderAll();
   });
-  $('copyall').addEventListener('click', async () => {
-    const list = visiblePapers().filter(p => p.bibtex).map(p => p.bibtex);
-    if (!list.length) { toast('Nothing to copy'); return; }
-    const text = list.join('\n\n') + '\n';
-    if (await copyText(text)) toast('Copied ' + list.length + ' BibTeX entr' + (list.length > 1 ? 'ies' : 'y'));
-    else showBib(text, list.length + ' entries');
-  });
   // in a text box or menu (a ticked checkbox keeps the focus but takes no typing)
   const isTyping = () => {
     const a = document.activeElement;
@@ -110,8 +103,12 @@ function renderTabs() {
 function renderAll() {
   hidePop();
   setTimeout(() => { if (tpOpen && !tpOpen.box.isConnected) tpOpen.close(); }, 0);
+  // Redrawing empties parts of the page for a moment, and the browser then scrolls up: keep the
+  // place (opening details, starring, saving), unless the caller scrolled on purpose first.
+  const y = window.scrollY;
   renderFilters(); renderTabs();
   if (listTab()) renderLibrary();
   else if (S.tab === 'removed') renderRemoved();
   else renderDups();
+  if (window.scrollY !== y) window.scrollTo(0, y);
 }

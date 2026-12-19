@@ -117,7 +117,9 @@ def test_removed_tab_after_pdf_disappears_and_returns(ui, tmp_path):
 def test_copy_bibtex_of_shown(ui):
     page = ui.page
     page.select_option("#f-project", "spin-dynamics")
-    page.click("#copyall")
+    assert page.locator("#copyall").count() == 0, "the tick boxes do this now"
+    page.click("#selall")
+    page.click("#selbar button:has-text('Copy BibTeX')")
     page.wait_for_timeout(300)
     bib = ui.clipboard()
     assert bib.count("@") == 3 and "{Example2024," in bib and "{Dummy2025," not in bib
@@ -165,3 +167,38 @@ def test_long_summary_shows_three_lines_until_more(ui):
     # short summaries have no button
     assert page.locator("tr.paper button.summore").count() == 1
     assert not ui.errors
+
+
+def test_details_keep_the_place_on_the_page(ui):
+    page = ui.page
+    page.set_viewport_size({"width": 1200, "height": 500})
+    target = row(page, "Diffusive relaxation")
+    target.scroll_into_view_if_needed()
+    page.evaluate("window.scrollBy(0, 120)")
+    y = page.evaluate("window.scrollY")
+    assert y > 50, "the page must be scrolled for this test to mean anything"
+    target.locator("text=Details, notes & tags").click()
+    page.wait_for_selector("tr.details")
+    assert abs(page.evaluate("window.scrollY") - y) < 5, "opening details keeps the place"
+    page.locator("tr.paper", has_text="Diffusive relaxation").locator("text=Hide details").click()
+    page.wait_for_function("() => !document.querySelector('tr.details')")
+    assert abs(page.evaluate("window.scrollY") - y) < 5, "hiding details keeps the place"
+    assert not ui.errors
+
+
+def test_library_name_from_settings(ui):
+    page = ui.page
+    page.click("header button:has-text('Settings')")
+    name = page.locator("#mbox input[type=text]").first
+    name.fill("Spin papers")
+    name.press("Enter")
+    page.wait_for_function("() => document.title === 'Spin papers'")
+    assert page.inner_text("header h1") == "Spin papers"
+    page.reload()
+    assert page.title() == "Spin papers"
+    assert not ui.errors
+
+
+def test_tab_has_an_icon(ui):
+    href = ui.page.get_attribute("link[rel=icon]", "href")
+    assert href.startswith("data:image/svg+xml,")

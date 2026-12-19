@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>__TITLE__</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232b5f8e'/%3E%3Cpath d='M5 8.5c4.2-1.6 7.6-1.1 10.4 1.6V25.5c-2.8-2.4-6.2-2.9-10.4-1.6z' fill='%23fff'/%3E%3Cpath d='M27 8.5c-4.2-1.6-7.6-1.1-10.4 1.6V25.5c2.8-2.4 6.2-2.9 10.4-1.6z' fill='%23d4e3f2'/%3E%3C/svg%3E">
 <script>
 window.MathJax = {
   tex: {inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']]},
@@ -44,7 +45,7 @@ window.MathJax = {
   </div>
   <div class="tabrow"><nav class="tabs" id="tabs"></nav><span class="spacer"></span>
     <span class="selbar" id="selbar" hidden></span>
-    <button id="copyall" title="Copy the BibTeX of every paper currently shown">Copy BibTeX of shown</button>
+    <span class="selhint" id="selhint">Tick papers to copy their BibTeX<span class="apponly"> or give them a topic</span></span>
     <button id="doneall" title="Take every paper shown out of the New tab" hidden>Done with all shown</button></div>
 </header>
 <main id="main"></main>

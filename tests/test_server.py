@@ -192,3 +192,16 @@ def test_closing_one_of_two_pages_keeps_it_running(app):
     assert app.up()
     app.call("/api/bye", {"page": "a"})
     assert app.wait_exit(45) is not None
+
+
+def test_library_name(app):
+    status, out = app.call("/api/set_title", {"title": "  My   reading list  "})
+    assert status == 200 and out["title"] == "My reading list"
+    assert json.loads((app.root / "library_tools" / "library.json").read_text(encoding="utf-8"))["title"] \
+        == "My reading list"
+    assert "<title>My reading list</title>" in (app.root / "library.html").read_text(encoding="utf-8")
+    status, out = app.call("/api/set_title", {"title": "x" * 200})
+    assert len(out["title"]) == 80
+    # empty: back to the folder's name
+    status, out = app.call("/api/set_title", {"title": ""})
+    assert out["title"] == (app.root.name.strip("_ .") or "Literature")
