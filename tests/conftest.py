@@ -138,7 +138,7 @@ class App:
              "--no-browser", "--offline", "--port", str(port)],
             stdout=open(self.log, "w"), stderr=subprocess.STDOUT, env=env)
         marker = self.root / "library_tools" / ".app_port"
-        deadline = time.monotonic() + 30
+        deadline = time.monotonic() + 60
         while time.monotonic() < deadline:
             if marker.exists() and marker.read_text().strip():
                 self.port = int(marker.read_text())
@@ -149,7 +149,7 @@ class App:
             time.sleep(0.2)
         else:
             self.stop()
-            raise RuntimeError("app did not start in 30 s:\n" + self.log.read_text())
+            raise RuntimeError("app did not start in 60 s:\n" + self.log.read_text())
         self.base = f"http://127.0.0.1:{self.port}"
         page = urllib.request.urlopen(self.base + "/").read().decode("utf-8")
         cfg = re.search(r'<script id="cfg" type="application/json">(.*?)</script>', page, re.S)

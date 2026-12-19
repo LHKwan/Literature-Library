@@ -72,7 +72,11 @@ def test_truncated_pdf_refused(clean):
 
 
 def test_javascript_refused(clean):
-    assert "JavaScript" in problem(variant(clean, lambda w: w.add_js("app.alert('hi');")))
+    def javascript(w):  # written by hand: pypdf 7 removed add_js
+        w._root_object[NameObject("/OpenAction")] = DictionaryObject({
+            NameObject("/S"): NameObject("/JavaScript"),
+            NameObject("/JS"): TextStringObject("app.alert('hi');")})
+    assert "JavaScript" in problem(variant(clean, javascript))
 
 
 def test_attached_file_refused(clean):
