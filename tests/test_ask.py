@@ -71,7 +71,7 @@ def gemini(monkeypatch):
     fake.server.shutdown()
 
 
-REC = {"title": "Truncated Wigner approximation for spins", "authors": ["J. Hartmann", "T. Schlegel"], "year": 2026}
+REC = {"title": "Truncated Wigner approximation for spins", "authors": [{"given": "J.", "family": "Hartmann"}, {"given": "T.", "family": "Schlegel"}], "year": 2026}
 
 
 def test_auto_picks_the_newest_free_light_model(gemini):
@@ -128,6 +128,13 @@ def test_no_connection(monkeypatch):
     with pytest.raises(AskError) as err:
         ask("Q?", REC, "text", "good-key", model="gemini-9.0-flash")
     assert err.value.kind == "network"
+
+
+def test_instructions_name_the_authors_as_the_library_keeps_them():
+    text = ask_mod.instructions(REC)
+    assert "by J. Hartmann, T. Schlegel (2026)" in text
+    assert "by A. Plain" in ask_mod.instructions({"title": "T", "authors": ["A. Plain"]})
+    assert " by " not in ask_mod.instructions({"title": "T", "authors": []})
 
 
 def test_copy_prompt_has_the_question_and_fits_the_websites():
