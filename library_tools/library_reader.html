@@ -49,25 +49,34 @@
   function rememberPlace() {
     const c = app && app.pdfViewer && app.pdfViewer.container;
     if (!c) return;
-    backStack.push({top: c.scrollTop, left: c.scrollLeft, scale: app.pdfViewer.currentScaleValue});
+    // pdf.js's own place (page, and position in PDF units): right even after the width changed
+    const loc = app.pdfViewer._location;
+    backStack.push(loc ? {page: loc.pageNumber, left: loc.left, top: loc.top, scale: app.pdfViewer.currentScaleValue}
+                       : {scrollTop: c.scrollTop, scrollLeft: c.scrollLeft, scale: app.pdfViewer.currentScaleValue});
     if (backStack.length > 50) backStack.shift();
     showBack();
   }
   function back() {
     const place = backStack.pop(); showBack();
     if (!place || !app || !app.pdfViewer) return false;
-    if (String(app.pdfViewer.currentScaleValue) !== String(place.scale)) app.pdfViewer.currentScaleValue = place.scale;
-    requestAnimationFrame(() => app.pdfViewer.container.scrollTo(place.left, place.top));
+    const v = app.pdfViewer;
+    if (String(v.currentScaleValue) !== String(place.scale)) v.currentScaleValue = place.scale;
+    if (place.page) {
+      v.scrollPageIntoView({pageNumber: place.page, destArray: [null, {name: 'XYZ'}, place.left, place.top, null],
+                            allowNegativeOffset: true, ignoreDestinationZoom: true});
+    } else requestAnimationFrame(() => v.container.scrollTo(place.scrollLeft, place.scrollTop));
     return true;
   }
   window.readerBack = back;             // the library page forwards Alt+Left here
   document.addEventListener('keydown', e => {
     // Alt+Left would otherwise take the browser away from the library page
-    // not in a text box (the find bar, a text box on the page): there Option+Left moves by a word
-    const t = e.target, typing = t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable);
-    if (e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey && e.key === 'ArrowLeft' && !typing) {
-      e.preventDefault(); e.stopPropagation(); back();
-    }
+    // On a Mac, Option+Left in a text box (the find bar, a text box on the page) moves by a
+    // word: leave it. Elsewhere Alt+Left is the browser's Back, which would leave the library.
+    if (!e.altKey || e.shiftKey || e.ctrlKey || e.metaKey || e.key !== 'ArrowLeft') return;
+    const t = e.target, typing = t && (t.tagName === 'TEXTAREA' || t.isContentEditable ||
+      (t.tagName === 'INPUT' && !/^(checkbox|radio|button)$/.test(t.type)));
+    if (/Mac|iPhone|iPad/.test(navigator.platform) && typing) return;
+    e.preventDefault(); e.stopPropagation(); back();
   }, true);
   document.addEventListener('mouseup', e => { if (e.button === 3) { e.preventDefault(); back(); } }, true);
 

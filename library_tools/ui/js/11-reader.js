@@ -65,17 +65,24 @@ function openReader(p, fileIndex, opts) {
       fileSel,
       f ? el('a', {href: readerHref(p, fileIndex), target: '_blank', rel: 'noopener', class: 'small',
         title: 'Open this reader in a new browser tab, full width (saving and notes still work)',
-        onclick: e => {
-          // Two readers of one PDF would save over each other: this one closes as the new tab opens.
-          if (pdfDirty() && !confirm('Your highlights or drawings in this PDF are not saved yet. Open it in a new tab anyway (they are lost)?')) { e.preventDefault(); return; }
-          setTimeout(() => closeReader(true), 0);
-        }}, 'Open in new tab') : null),
+        onclick: e => moveToNewTab(e), onauxclick: e => { if (e.button === 1) moveToNewTab(e); }}, 'Open in new tab') : null),
     body);
   put(body, pdfPane, divider, el('div', {class: 'rside'}, tabs, pane), strip);
   fold(opts && opts.wide ? true : store.get('folded') === '1');
   if (wide) history.replaceState(null, '', readerHref(p, fileIndex));
   typeset(root.querySelector('.rtitle'));
   reader = {p, frame, notes, fileIndex: fileIndex || 0, tab: 'Notes', showTab, wide};
+}
+// Two readers of one PDF would save over each other: this one closes as the new tab opens,
+// after its notes are saved (so the new tab shows them).
+async function moveToNewTab(e) {
+  e.preventDefault();
+  if (!reader) return;
+  const href = e.currentTarget.href;
+  if (pdfDirty() && !confirm('Your highlights or drawings in this PDF are not saved yet. Open it in a new tab anyway (they are lost)?')) return;
+  await reader.notes.flush();
+  window.open(href, '_blank', 'noopener');
+  await closeReader(true);
 }
 function pdfDirty() {
   try { return !!(reader && reader.frame && reader.frame.contentWindow.readerIsDirty && reader.frame.contentWindow.readerIsDirty()); }
@@ -95,12 +102,15 @@ async function closeReader(force) {
 // Alt+Left and the mouse's back button: back to where a link in the PDF was followed from,
 // never away from the library page while the reader is open.
 const readerBack = () => { try { reader.frame.contentWindow.readerBack(); } catch (e) {} };
-// Not in a text box: there (macOS) Option+Left moves the cursor by a word.
-const inTextBox = t => t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable);
+// On a Mac, Option+Left in a text box moves the cursor by a word: leave it to the text box.
+// Elsewhere Alt+Left is the browser's Back everywhere, which would leave the library page.
+const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform);
+const inTextBox = t => t && (t.tagName === 'TEXTAREA' || t.isContentEditable ||
+  (t.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|reset)$/.test(t.type)));
 document.addEventListener('keydown', e => {
-  if (reader && e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey && e.key === 'ArrowLeft' && !inTextBox(e.target)) {
-    e.preventDefault(); readerBack();
-  }
+  if (!reader || !e.altKey || e.shiftKey || e.ctrlKey || e.metaKey || e.key !== 'ArrowLeft') return;
+  if (IS_MAC && inTextBox(e.target)) return;
+  e.preventDefault(); readerBack();
 });
 document.addEventListener('mouseup', e => { if (reader && e.button === 3) { e.preventDefault(); readerBack(); } });
 window.addEventListener('beforeunload', e => {

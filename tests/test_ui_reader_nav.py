@@ -122,7 +122,7 @@ def test_open_in_new_tab_closes_this_reader(ui):
     page = ui.page
     open_reader(page)
     with page.context.expect_page() as popup:
-        page.click("#reader a:has-text('Open in new tab')")
+        page.click("#reader a:has-text('Open in new tab')", button="middle")  # middle click too
     new = popup.value
     new.wait_for_selector("#reader.on", timeout=30000)
     page.wait_for_timeout(800)
@@ -146,4 +146,33 @@ def test_alt_left_in_notes_is_left_to_the_text(linked):
     page.locator("#reader textarea").first.focus()
     page.keyboard.press("Alt+ArrowLeft")
     page.wait_for_timeout(400)
-    assert frame.locator("#libraryBack").is_visible(), "Back was not used up by the text box"
+    assert page.locator("#reader.on").count() == 1 and page.url.startswith(linked.app.base), \
+        "the browser did not go Back, away from the library"
+    if page.evaluate("/Mac|iPhone|iPad/.test(navigator.platform)"):
+        assert frame.locator("#libraryBack").is_visible(), "Mac: the text box keeps Option+Left"
+    else:
+        assert frame.locator("#libraryBack").is_hidden(), "elsewhere Alt+Left is Back"
+
+
+def test_back_lands_right_after_the_panel_folds(linked):
+    """Back keeps the place in the paper even when the PDF's width (and zoom) changed."""
+    page = linked.page
+    page.locator("tr.paper a.title").first.click()
+    frame = page.frame_locator("#reader iframe")
+    frame.locator(".page[data-page-number='1'] .textLayer span").first.wait_for(timeout=30000)
+    page.wait_for_timeout(1500)
+    if page.is_visible("#reader .rstrip"):
+        page.click("#reader .rstrip")
+        page.wait_for_timeout(800)
+    iframe = page.locator("#reader iframe").element_handle().content_frame()
+    page_of = "PDFViewerApplication.pdfViewer._location.pageNumber"
+    frame.locator(".page[data-page-number='1'] .annotationLayer a").first.click()
+    page.wait_for_timeout(800)
+    assert iframe.evaluate(page_of) == 3
+    page.click("#reader .rfold")  # wider PDF: page-width zoom grows
+    page.wait_for_timeout(1000)
+    frame.locator("#libraryBack").click()
+    page.wait_for_timeout(800)
+    assert iframe.evaluate(page_of) == 1
+    top = iframe.evaluate("PDFViewerApplication.pdfViewer._location.top")
+    assert top > 700, "back at the top of page 1, where the link was"
