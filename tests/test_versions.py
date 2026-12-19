@@ -20,6 +20,10 @@ def test_version_printed_on_the_pdf():
     assert arxiv_version("see arXiv:1999.12345v4 for details. " + STAMP, "2101.00001") == 1, "a cited paper does not count"
     assert arxiv_version("arXiv:2101.00001 [quant-ph]") == 0
     assert arxiv_version("") == 0
+    # stamps as text extraction returns them from real arXiv PDFs (checked Dec 2026)
+    for stamp, v in (("arXiv:2010.11929v2 [cs.CV] 3 Jun 2021", 2), ("arXiv:1512.03385v1 [cs.CV] 10 Dec 2015", 1),
+                     ("arXiv:1801.00862v3 [quant-ph] 31 Jul 2018", 3)):
+        assert arxiv_version("Abstract text ... " + stamp + " more text") == v
 
 
 def test_find_ids_keeps_the_version():
