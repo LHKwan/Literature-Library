@@ -1,12 +1,12 @@
-"""Summaries written by Claude (API or claude.ai copy and paste) or by Gemini (free key)."""
+"""Summaries written by Gemini (free key), Claude (API key) or a claude.ai chat (copy and paste)."""
 from __future__ import annotations
 
-import os
 import time
 
+from .. import aiconfig
 from .. import ask as gemini
 
-from ..metadata import SummaryError, claude_summary, make_summaries_prompt, make_summary_prompt
+from ..metadata import SummaryError, make_summaries_prompt, make_summary_prompt
 from ..pdfs import full_text
 from ..settings import NO_KEY_MESSAGE, PASTE_CHARS, say
 from ..text import join_hyphens
@@ -114,11 +114,11 @@ class SummaryMixin:
                 self.save()
             return done
 
-    def summarize(self, ids, gemini_key="", model="auto"):
-        """Have Claude or Gemini write the summaries of some papers.
+    def summarize(self, ids, gemini_key="", model="auto", provider=None):
+        """Have Gemini or Claude write the summaries of some papers.
 
-        Gemini is used when a Gemini key is given (free, from aistudio.google.com/apikey);
-        otherwise Claude, which needs ANTHROPIC_API_KEY.
+        The AI chosen in Settings is used (see :mod:`litlib.aiconfig`), with its saved key or
+        the GEMINI_API_KEY / ANTHROPIC_API_KEY environment variable.
 
         Parameters
         ----------
@@ -126,9 +126,11 @@ class SummaryMixin:
             Record ids, or "placeholders" for every paper whose summary is still the
             start of its abstract.
         gemini_key : str
-            Gemini API key ("" to use Claude).
+            Use Gemini with this key instead of the AI chosen in Settings.
         model : str
-            Gemini model name, or "auto".
+            Model name, or "auto" for the one chosen in Settings (or the default).
+        provider : str or None
+            "gemini" or "claude" instead of the AI chosen in Settings.
 
         Returns
         -------
@@ -138,13 +140,19 @@ class SummaryMixin:
         Raises
         ------
         SummaryError
-            If there is no API key, or a request fails (summaries written before it stay).
+            If there is no AI or key, or a request fails (summaries written before it stay).
         """
-        gemini_key = (gemini_key or "").strip()
-        api_key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
-        if not gemini_key and not api_key:
+        if (gemini_key or "").strip():
+            provider, key = "gemini", gemini_key.strip()
+        else:
+            cfg = aiconfig.load()
+            provider = provider or aiconfig.provider(cfg)
+            key = aiconfig.key(provider, cfg) if provider else ""
+            if provider and model in ("", "auto"):
+                model = aiconfig.model(provider, cfg)
+        if not key:
             raise SummaryError(NO_KEY_MESSAGE)
-        who = "Gemini" if gemini_key else "Claude"
+        who = "Gemini" if provider == "gemini" else "Claude"
         with self.lock:
             todo = []
             for rec in self._summary_targets(ids):
@@ -155,24 +163,21 @@ class SummaryMixin:
         done = 0
         for rid, info, text, label in todo:
             say(f"  asking {who} to summarise {label} ...")
-            if gemini_key:  # slow: the library stays usable
-                summary = self._gemini_summary(info, text, gemini_key, model, done)
-            else:
-                summary = claude_summary(info, text, api_key)
+            summary = self._ai_summary(info, text, key, model, done, provider)  # slow: the library stays usable
             with self.lock:
                 rec = self.find(rid)
-                rec["summary"], rec["summary_source"] = summary, "gemini" if gemini_key else "claude-api"
+                rec["summary"], rec["summary_source"] = summary, "gemini" if provider == "gemini" else "claude-api"
                 self.save()
             done += 1
         say(f"  {done} summar{'y' if done == 1 else 'ies'} written by {who}")
         return {"done": done}
 
     @staticmethod
-    def _gemini_summary(info, text, key, model, done):
-        """One summary by Gemini; when the free limit per minute is used up, wait once and retry."""
+    def _ai_summary(info, text, key, model, done, provider="gemini"):
+        """One summary by Gemini or Claude; when the limit per minute is used up, wait once and retry."""
         for attempt in (1, 2):
             try:
-                return gemini.summary(info, text, key, model)
+                return gemini.summary(info, text, key, model, provider)
             except gemini.AskError as err:
                 if err.kind in ("limit", "busy") and attempt == 1:
                     say(f"  {err} Waiting {GEMINI_WAIT} s ...")

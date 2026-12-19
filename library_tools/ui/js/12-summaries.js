@@ -1,8 +1,7 @@
 // ---------- summaries by Gemini or Claude ----------
-// With a Gemini key (Settings or the reader's Ask tab; free) the app asks Gemini; else with an
-// Anthropic API key it asks Claude; without either, it prepares a prompt for a claude.ai chat
-// and saves the reply pasted back.
-const summaryAI = () => store.get('geminiKey') ? 'Gemini' : CFG.claudeKey ? 'Claude' : '';
+// The AI chosen in Settings writes them (Gemini with a free key, Claude with an API key); with
+// none, the app prepares a prompt for a claude.ai chat and saves the reply pasted back.
+const summaryAI = () => aiReady() ? aiLabel(aiReady()) : '';
 function claudeSummary(p, all) {
   const who = summaryAI();
   if (!all && p.summary && !p.summary_auto && !confirm('Replace this summary with one written by ' + (who || 'Claude') + '?')) return;
@@ -14,7 +13,6 @@ function claudeSummary(p, all) {
                         : 'This uses your Anthropic API credits (well under 1 US cent per paper) and takes a few seconds per paper.'))) return;
   }
   const job = {type: 'summarize', ids: all ? 'placeholders' : [p.id]};
-  if (who === 'Gemini') Object.assign(job, {gemini_key: store.get('geminiKey'), model: store.get('geminiModel') || 'auto'});
   startJob(job, who + ' is writing ' + (all ? 'the summaries' : 'the summary'));
 }
 // Split a reply for several papers ("=== key" before each summary) into summaries.

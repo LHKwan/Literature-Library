@@ -205,3 +205,12 @@ def test_library_name(app):
     # empty: back to the folder's name
     status, out = app.call("/api/set_title", {"title": ""})
     assert out["title"] == (app.root.name.strip("_ .") or "Literature")
+
+
+def test_ai_settings_need_the_token_and_never_return_a_key(app):
+    status, _ = app.call("/api/ai", {"gemini_key": "AIza-stolen-1234"}, token="wrong")
+    assert status in (401, 403)
+    status, out = app.call("/api/ai", {"gemini_key": "AIza-mine-123456", "provider": "gemini"})
+    assert status == 200 and "AIza-mine" not in json.dumps(out) and out["ai"]["gemini"]["end"] == "3456"
+    assert "AIza-mine" not in json.dumps(app.call("/api/library")[1])
+    assert app.call("/api/ai", {"provider": "chatgpt"})[0] == 400

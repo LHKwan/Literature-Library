@@ -148,7 +148,7 @@ def main(argv=None):
     parser.add_argument("--refresh", action="store_true",
                         help="re-fetch metadata of all unlocked papers")
     parser.add_argument("--summarize", action="store_true",
-                        help="summarise placeholder entries with Claude (needs ANTHROPIC_API_KEY)")
+                        help="summarise placeholder entries with the AI chosen in Settings (or GEMINI_API_KEY / ANTHROPIC_API_KEY)")
     args = parser.parse_args(argv)
 
     script_dir = PROGRAM_DIR

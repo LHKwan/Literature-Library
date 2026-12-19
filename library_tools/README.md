@@ -59,28 +59,40 @@ PDF file itself, as standard PDF annotations, so Acrobat, Foxit and other reader
 highlights and comments too. If you leave with unsaved annotations, the app asks first.
 
 **Ask about the paper.** The reader's *Ask* tab (next to Notes and Details) answers
-questions about the open PDF with Google's Gemini, for free:
+questions about the open PDF. Choose who answers under **Settings → AI for the reader's Ask
+tab and for summaries**:
 
-1. Open [aistudio.google.com/apikey](https://aistudio.google.com/apikey) and sign in with a
-   Google account.
-2. Press **Create API key** and copy it (no payment needed).
-3. Paste it into the Ask tab (or **Settings**). It is kept in this browser only.
+- **Gemini (Google): free.** Open [aistudio.google.com/apikey](https://aistudio.google.com/apikey),
+  sign in with a Google account, press **Create API key** and copy it (no payment needed).
+  Paste it into Settings, or into the Ask tab the first time you open it.
+- **Claude (Anthropic): paid per use.** Create a key in the
+  [Claude Console](https://platform.claude.com/keys/api-keys) (an API account with credit,
+  separate from a claude.ai subscription) and paste it into Settings. With the default
+  model (Claude Haiku 5.5) a question about a paper costs well under one US cent.
+- **None.** No AI is asked; the tab still makes a prompt (below) for any AI chat.
+
+**Your key is kept safe.** The app stores it on this computer in your own user settings
+(`%APPDATA%\LiteratureLibrary` on Windows, where it is also encrypted for your Windows
+account; `~/Library/Application Support/LiteratureLibrary` on macOS;
+`~/.config/literature-library` on Linux), never in the library folder (so it is not synced
+or shared with the library) and never in the browser. Settings only shows its last four
+characters; *Replace* and *Remove* are next to it.
 
 Type a question and press *Ask* (or Ctrl+Enter). The paper's text goes along with it, and so
 do your earlier questions about the same paper, so follow-up questions work. Answers show
 Markdown and LaTeX; *Add to notes* copies a question and its answer to the end of your notes.
 The conversation lasts while the reader is open.
 
-The free key has a daily limit (a few hundred questions with the light "flash-lite" model,
-which the app uses first, then "flash"). With a free key Google may keep your questions and
-the paper's text to improve its products, so don't use it for confidential drafts.
+The free Gemini key has a daily limit (a few hundred questions with the light "flash-lite"
+model, which the app uses first, then "flash"). With a free key Google may keep your
+questions and the paper's text to improve its products, so don't use it for confidential
+drafts. Anthropic does not train on what is sent through its API.
 
-If Gemini cannot answer (no key, a key Google no longer accepts, the free limit used up, or
-no free model left), the tab says why. Press **Generate prompt** (always under the question
+If the AI cannot answer (a key no longer accepted, the free limit or the credit used up, no
+free model left), the tab says why. Press **Generate prompt** (always under the question
 box): it copies your question with the paper's text, ready to paste (Ctrl+V) into ChatGPT,
 Gemini, Claude or any other AI chat, whose free plans need no key. **Settings** can also
-name a particular Gemini model instead of "auto", and **Settings → Show the Ask tab** turns
-the tab off altogether.
+name a particular model (for Gemini instead of "auto").
 
 Some PDFs have no clickable equation, reference or figure numbers (the authors did not
 use LaTeX's `hyperref` package; arXiv prints what they upload). For those, the reader
@@ -238,26 +250,21 @@ New papers get the first sentences of their abstract as a placeholder summary (l
 *from abstract*). To replace it, write your own in *Details*, or let Gemini or Claude write
 it (labelled *by Gemini* or *by Claude*):
 
-- **With a free Gemini key** (one click, free). Once the key from the Ask tab is set
-  (see *Ask about the paper*, or **Settings**), the button reads *Summarize with Gemini*
-  and the app asks Gemini itself. *Summarize all ...* does every placeholder in turn; when
-  the free limit per minute is reached it waits a minute and goes on. The free limit per
-  day is a few hundred papers. As with questions, Google may keep what is sent on a free key.
-- **With claude.ai** (no extra cost: it uses your plan). Press *Summarize with claude.ai*
-  in *Details*. The app copies a prompt with the paper's details and text to the
-  clipboard; paste it into a new chat on claude.ai, then copy Claude's reply and paste it
-  back into the app. *Summarize all ... in one claude.ai chat* (under a placeholder) puts
-  every paper that still has a placeholder into a single prompt; Claude's reply has a line
-  `=== Key` before each summary, and the app files each one under its paper.
-- **With an Anthropic API key** (one click, paid per use; used when no Gemini key is set).
-  The button then reads
-  *Summarize with Claude* and the app asks Claude itself (model Claude Haiku 5.5); a
-  summary costs well under one US cent. The key is separate from a claude.ai
-  subscription: create it in the [Claude Console](https://platform.claude.com/keys/api-keys)
-  (the API needs credits, from $5, or the monthly API credits included with a Max, Ultra
-  or Team plan), run `setx ANTHROPIC_API_KEY "your-key"` in a Command Prompt (on macOS or
-  Linux, add `export ANTHROPIC_API_KEY="your-key"` to `~/.zshrc` or `~/.bashrc`), and
-  restart the app. Note that Claude Code then offers to use the key instead of your subscription.
+- **With the AI chosen in Settings** (one click). With Gemini (free) or Claude (paid, well
+  under one US cent per summary) chosen and its key saved (see *Ask about the paper*), the
+  button reads *Summarize with Gemini* or *Summarize with Claude* and the app asks it
+  itself. *Summarize all ...* does every placeholder in turn; when the limit per minute is
+  reached it waits a minute and goes on. Gemini's free limit per day is a few hundred papers.
+- **With claude.ai** (no extra cost: it uses your plan), when Settings says *None* or no
+  key is saved. Press *Summarize with claude.ai* in *Details*. The app copies a prompt with
+  the paper's details and text to the clipboard; paste it into a new chat on claude.ai, then
+  copy Claude's reply and paste it back into the app. *Summarize all ... in one claude.ai
+  chat* (under a placeholder) puts every paper that still has a placeholder into a single
+  prompt; Claude's reply has a line `=== Key` before each summary, and the app files each
+  one under its paper.
+
+The environment variables `GEMINI_API_KEY` and `ANTHROPIC_API_KEY` still work as keys when
+none is saved in Settings.
 
 Claude Code (started in this folder) can also write all summaries at once:
 
@@ -342,7 +349,7 @@ From the library folder, `python library_tools/build_library.py` with:
 | `--add ID --to FOLDER --pdf` | Add a paper by link, arXiv ID or DOI; download its arXiv PDF into `papers/FOLDER`. |
 | `--dry-run` | Show what would happen; change nothing. |
 | `--offline` | Use no network. |
-| `--summarize` | Write summaries with the Anthropic API (needs `ANTHROPIC_API_KEY`; costs credits). |
+| `--summarize` | Write summaries with the AI chosen in Settings (or the one whose key is set). |
 
 ## Troubleshooting
 

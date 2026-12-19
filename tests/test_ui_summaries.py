@@ -118,8 +118,12 @@ def test_gemini_summary_with_a_free_key(demo_library, start_app, open_page, gemi
     env["GEMINI_BASE_URL"] = gemini.url
     ui = open_page(start_app(demo_library, env=env))
     page = ui.page
+    # a key kept in the browser by an earlier version moves to the app and leaves the browser
     page.evaluate("localStorage.setItem('library:geminiKey', 'good-key')")
     page.reload()
+    page.wait_for_function("() => localStorage.getItem('library:geminiKey') === null")
+    assert "good-key" not in page.content()
+    assert ui.app.call("/api/ai", {})[1]["ai"]["active"] == "gemini"
     row(page, "Notes on discrete phase spaces").click()
     page.locator("tr.details button", has_text="Summarize with Gemini").click()
     page.wait_for_function("() => [...document.querySelectorAll('tr.paper')].some("

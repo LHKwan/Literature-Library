@@ -86,7 +86,7 @@ def test_paper_without_pdf_uses_abstract(summary_library, fake_api, monkeypatch)
     assert "No PDF is available" in seen[-1][2]["messages"][0]["content"]
 
 
-@pytest.mark.parametrize("code, words", [(401, "not accepted"), (400, "credit balance")])
+@pytest.mark.parametrize("code, words", [(401, "did not accept"), (400, "credit is used up")])
 def test_api_errors_explained(summary_library, fake_api, monkeypatch, code, words):
     _, mode = fake_api
     mode["code"] = code
