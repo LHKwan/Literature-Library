@@ -161,7 +161,7 @@ class ScanMixin:
                     say(f"  - {where}{e['name']} is no longer in {PAPERS_DIR}/")
                     e = {**e, "removed_on": today()}
                 removed.append(e)
-            rec["files"] = files
+            rec["files"] = order_files(files)
             if removed:
                 rec["removed_files"] = removed
             else:
@@ -205,8 +205,9 @@ class ScanMixin:
                 # Its paper's title as its heading first: a DOI found further down is
                 # more likely one of its references than its paper's.
                 twin = self._paper_for_supplement(info["text"])
-                if meta and not self._own_doi(ids, info):
-                    meta = None
+                if not self._own_doi(ids, info):
+                    # nor a record of the paper it cites, now or when retried later
+                    meta, ids = None, {**ids, "doi": ""}
             if twin is None and meta:
                 twin = next((r for r in self.records if r.get("state") in ("ok", "missing")
                              and same_paper(r, meta)), None)

@@ -144,6 +144,9 @@ class AttachmentMixin:
             f = self._find_file(rec, sha1, folder)
             if len(rec["files"]) < 2:
                 raise ValueError("This is the paper's only PDF.")
+            if any(g["sha1"] == sha1 and g is not f for g in rec["files"]):
+                raise ValueError("An identical copy of this PDF is also stored in another folder "
+                                 "for this paper: move one copy to the trash instead.")
             if not is_supplement(f) and not any(not is_supplement(g) for g in rec["files"]
                                                 if g is not f):
                 raise ValueError("This is the paper's own PDF: separate its supplementary "

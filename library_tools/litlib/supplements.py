@@ -68,7 +68,7 @@ _CAPTION = re.compile(
 # last part after "_" ("SM.pdf", "science.abc1234_sm.pdf", the program's own "..._SI.pdf"),
 # and not written "Si"/"Sm" (silicon, samarium); "Physics beyond the SM.pdf" is a paper.
 _NAME = re.compile(
-    r"MOESM\d+_ESM|_ESM\.pdf$|(?<![a-z])mmc\d+(?![a-z])|_si_\d+|-sup-\d+|sapp\.pdf$|\.DC1"
+    r"MOESM\d+_ESM|_ESM\.pdf$|(?<![a-z])mmc\d+(?![a-z])|(?-i:_si_\d{3}|-sup-\d{4})|sapp\.pdf$|\.DC1"
     r"|supp\d+\.pdf$|(?<![a-z])supp(?:l|lement(?:al|ary)?|orting|data|info)?(?![a-z])", re.I)
 _NAME_TOKEN = re.compile(r"(?:^|_)(?:SM|SI|ESI|sm|si|esi)\d*\.pdf$")
 
@@ -77,7 +77,7 @@ def _lines(text):
     return [line.strip() for line in (text or "").splitlines() if line.strip()]
 
 
-def _heading(line, next_line=""):
+def _heading(line, next_line="", top=True):
     """Whether one line reads as a heading naming supplementary material."""
     if len(line) > 160:
         return False
@@ -94,6 +94,10 @@ def _heading(line, next_line=""):
         # ACS papers: "ACCESS | Metrics & More | Article Recommendations | Supporting
         # Information" is a banner on the paper itself, not a heading.
         if before:
+            return False
+        # Alone on its line: only at the top of the page (or followed by "for <title>"),
+        # not further down where a paper's banner or box may put it on a line of its own.
+        if not (top or re.match(r"(?:for|to)\b|[\"\u201c\u2018']", next_line, re.I)):
             return False
         # Springer: "Electronic supplementary material" / "The online version ..."
         return not _AFTER.match(next_line)
@@ -155,13 +159,16 @@ def looks_like_supplement(text, name="", title=""):
         return _flat_heading(lines[0]) or bool(_PUBLISHER.search(lines[0])) \
             or supplement_name(name)
     head = ([title] if title else []) + lines[:15]
+    first = 1 if title else 0
     for i, line in enumerate(head):
-        if _heading(line, head[i + 1] if i + 1 < len(head) else ""):
+        if _heading(line, head[i + 1] if i + 1 < len(head) else "", top=i < first + 4):
             return True
     page = "\n".join(lines[:400])
     if _PUBLISHER.search(page):
         return True
-    captions = {m.group(1) or m.group(2) for m in map(_CAPTION.match, lines[:400]) if m}
+    # a caption starts after a finished line, not inside a wrapped sentence ("shown in\nFig. S1.")
+    captions = {m.group(1) or m.group(2) for i, m in enumerate(map(_CAPTION.match, lines[:400]))
+                if m and not (i and re.search(r"[a-z,;(\-]$", lines[i - 1]))}
     if len(captions) >= 2:
         return True
     return supplement_name(name)

@@ -9,6 +9,7 @@ from ..reading_lists import parse_reading_list
 from ..records import apply_meta, file_stem, new_record, same_paper
 from ..settings import NO_TAG_HEADINGS, PAPERS_DIR, STATUS_WORDS, STATUSES, NetworkError, State, say
 from ..text import clean_tags, first_family, slug
+from .attachments import order_files
 
 
 class AddMixin:
@@ -95,6 +96,7 @@ class AddMixin:
             rec["files"].append({"name": dest.name, "folder": folder, "sha1": file_sha1(dest),
                                  "size": st.st_size, "mtime": int(st.st_mtime),
                                  "version": "arxiv", "original_name": dest.name})
+            rec["files"] = order_files(rec["files"])  # before supplementary material
             rec["link_only"] = False
             if rec.get("state") == "missing":
                 rec["state"] = "ok"

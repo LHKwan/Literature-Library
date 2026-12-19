@@ -50,7 +50,7 @@ FILLER = "x\n" * 30
     "Chemical Physics. This journal is \u00a9 the Owner Societies 2015",
     "Supporting Information for Adv. Mater., DOI: 10.1002/adma.201601234",
     # no heading at all, but captions numbered with S
-    "S1. Model\nWe use\nFIG. S1. The phase diagram\nmore\nFIG. S2: Spectra of",
+    "S1. Model\nWe use it.\nFIG. S1. The phase diagram\n0.5 1.0\nFIG. S2: Spectra of",
     "Supplementary Figure 1 | Sample\nSupplementary Figure 2 | Data",
 ])
 def test_supplement_texts(text):
@@ -76,6 +76,10 @@ def test_supplement_texts(text):
     "Title\nSupporting information and the ORCID identification number(s) for the author(s)",
     "Title\nSupporting information for this article is given via a link at the end of the "
     "document https://doi.org/10.1002/anie.2020 DOI",
+    # the ACS banner split into lines by the text extractor
+    "Title\nA. Smith\nB. Jones\nUniversity\nArticle Recommendations\nSupporting Information\nABSTRACT: We",
+    # figures of the supplement cited at the start of wrapped lines
+    "Title\nthe gap closes, as shown in\nFig. S1. The transition is sharp and as we see in\nFig. S3. We find",
     "",
 ])
 def test_paper_texts(text):
@@ -96,6 +100,7 @@ def test_supplement_names(name):
     "doped_Si.pdf", "Si_nanowires.pdf", "Physics beyond the SM.pdf", "SM_Higgs_search.pdf",
     "PhysRevB.102.014303.pdf", "s41567-022-01844-0.pdf", "support_vector.pdf",
     "Superconductivity.pdf", "2003.02806v2.pdf", "Smith2020_Quantum.pdf",
+    "Epitaxial_graphene_on_Si_111.pdf", "MoS2-SUP-1.pdf",
 ])
 def test_paper_names(name):
     assert not supplement_name(name)
@@ -185,6 +190,32 @@ def test_supplement_citing_another_paper_in_the_library(library, meta, scan):
     assert len(lib.records) == 2
     assert [role for _, role in files(lib)] == ["", "si"]
     assert [role for _, role in files(lib, "Jones2019")] == [""]
+
+
+def test_supplement_never_takes_a_cited_papers_doi(library, meta, scan):
+    """Its paper is not in the library yet: the supplement waits unidentified, without the
+    DOI of a paper in its references (which would identify it as that paper later)."""
+    text_pdf(library / "papers" / "other.pdf", [["Classical limits", "B. Jones"]], subject="10.1/z")
+    scan()
+    text_pdf(library / "papers" / "SM.pdf",
+             [["Supplemental Material for", "Some other paper entirely here", "S1. Derivation"],
+              ["References", "[1] B. Jones, Classical limits, doi:10.1/z"]])
+    lib = scan()
+    lib = scan()
+    assert len(lib.records) == 2
+    si = next(r for r in lib.records if r.get("key") != "Jones2019")
+    assert si["state"] == "unidentified" and not si.get("doi")
+    assert [role for _, role in files(lib, "Jones2019")] == [""]
+
+
+def test_search_reads_the_papers_own_text(library, meta, scan):
+    si_pdf(library / "papers" / "SM.pdf", doi="10.1/a")
+    scan()
+    text_pdf(library / "papers" / "paper.pdf", [[TITLE, "A. Smith", "zebrafinchword"]], subject="10.1/a")
+    lib = scan()
+    lib.records[0]["files"].reverse()  # however the list came to be in this order
+    lib._fulltext = None
+    assert list(lib.search_fulltext("zebrafinchword")) == [lib.records[0]["id"]]
 
 
 def test_short_title_inside_a_longer_one_is_not_a_match(library, meta, scan):
@@ -327,6 +358,18 @@ def test_separate_refuses_the_papers_own_pdf(library, meta, scan):
     si = next(f for f in rec["files"] if f.get("role") == "si")
     lib.separate_file(rec["id"], si["sha1"], si["folder"])  # the supplement can go
     assert len(lib.records) == 2
+
+
+def test_separate_refuses_one_of_two_identical_copies(library, meta, scan):
+    """The copy would join its paper again at the next scan (files are known by content)."""
+    main_pdf(library / "papers" / "paper.pdf")
+    (library / "papers" / "b").mkdir()
+    main_pdf(library / "papers" / "b" / "copy.pdf")
+    lib = scan()
+    rec = lib.records[0]
+    f = next(f for f in rec["files"] if f["folder"] == "b")
+    with pytest.raises(ValueError, match="identical copy"):
+        lib.separate_file(rec["id"], f["sha1"], f["folder"])
 
 
 def test_separate_file(library, meta, scan):
