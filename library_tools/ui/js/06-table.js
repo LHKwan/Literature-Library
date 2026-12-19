@@ -124,7 +124,8 @@ function buildRow(p) {
     p.state === 'ok' && p.volume_pending ? el('span', {class: 'badge', title: 'The journal has not given this paper a volume and page (article) number yet, so its citation has only the journal and DOI. The library checks again every week.'}, 'volume pending') : null,
     p.link_only ? el('span', {class: 'badge', title: 'No PDF stored: the title opens the online version'}, 'no PDF') : null,
     APP && p.new && S.tab !== 'new' ? el('span', {class: 'badge', title: 'In the New tab until you give it a topic or press Done there'}, 'new') : null,
-    p.files.length > 1 ? el('span', {class: 'badge', title: 'This paper has ' + p.files.length + ' PDFs'}, p.files.length + ' PDFs') : null);
+    mainCount(p) > 1 ? el('span', {class: 'badge', title: 'This paper has ' + mainCount(p) + ' PDFs'}, mainCount(p) + ' PDFs') : null,
+    p.files.some(isSI) ? el('span', {class: 'badge', title: 'Supplementary material is kept with this paper (see Details)'}, '+ SI') : null);
   const main = el('td', {}, title, meta);
   if (S.ft && p.id in S.ft) {
     const words = fold(S.ftQuery).split(/\s+/).filter(Boolean).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));

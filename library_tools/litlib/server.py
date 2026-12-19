@@ -345,6 +345,11 @@ class AppHandler(BaseHTTPRequestHandler):
                 lib.keep_both(data["id"])
             elif path == "/api/trash":
                 lib.trash_file(data["id"], data["sha1"], data.get("folder", ""))
+            elif path == "/api/file_role":
+                lib.set_file_role(data["id"], data["sha1"], data.get("folder", ""), data["role"])
+            elif path == "/api/separate_file":
+                return self._json({"ok": True, **lib.separate_file(
+                    data["id"], data["sha1"], data.get("folder", ""))})
             elif path == "/api/summary_prompt":
                 return self._json({"ok": True, **lib.chat_prompt(data.get("ids"))})
             elif path == "/api/set_summaries":

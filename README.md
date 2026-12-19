@@ -56,6 +56,8 @@ library and maintains this repository.
   in one step.
 - **Nothing lost silently.** A PDF that disappears waits in a *Removed* tab with its notes
   and tags; duplicates are listed; the database is backed up hourly.
+- **Supplementary material.** SI files are recognised, kept with their paper, named
+  `..._SI.pdf` and listed under the paper's *Files*, not as duplicates.
 - **Reading lists.** Paste a list of links (e.g. from Obsidian); headings become tags.
 - **Built for cloud folders.** It never reads a PDF it has seen before, so online-only files
   stay online; previews and search text are cached.

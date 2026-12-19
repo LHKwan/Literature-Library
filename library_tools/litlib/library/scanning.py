@@ -8,6 +8,7 @@ from pathlib import Path
 
 from ..metadata import fetch_metadata
 from ..pdfs import file_sha1, find_ids, full_text, make_thumbnail, read_pdf
+from ..supplements import looks_like_supplement
 from ..records import (
     apply_meta,
     file_stem,
@@ -32,6 +33,7 @@ from ..settings import (
     today,
 )
 from ..text import auto_summary, first_family, name_token
+from .attachments import is_supplement
 
 
 class ScanMixin:
@@ -183,6 +185,7 @@ class ScanMixin:
         groups : list of list of dict
             Output of :meth:`_match`.
         """
+        later = []  # supplements whose paper may be among the PDFs still to come
         for locs in groups:
             loc = locs[0]
             path = self.papers / loc["folder"] / loc["name"]
@@ -191,30 +194,46 @@ class ScanMixin:
             info = read_pdf(path)
             ids = find_ids(loc["name"], info)
             meta = self._try_fetch(ids, info, loc["name"])
-            entries = [{**l, "version": ids["version"], "original_name": l["name"]} for l in locs]
+            # Supplementary material (see litlib.supplements for how it is recognised)
+            # goes with its paper: found by the DOI it carries, or by the paper's title.
+            si = looks_like_supplement(info["text"], loc["name"], info["title"])
+            entries = [{**l, "version": ids["version"], "original_name": l["name"],
+                        **({"role": "si"} if si else {})} for l in locs]
             twin = next((r for r in self.records if r.get("state") in ("ok", "missing")
                          and meta and same_paper(r, meta)), None)
-            if twin is not None:
-                twin["files"] += entries
-                twin["link_only"] = False
-                if twin.get("state") == "missing":
-                    twin["state"] = "ok"
-                    twin.pop("removed_on", None)
-                say(f"    belongs to {twin.get('key') or twin['title'][:60]}")
-                continue
-            # The first scan that finds PDFs finds a whole library, not "new papers"
-            # to look at (also when that scan failed half-way and runs again).
-            rec = new_record(title=info["title"] or Path(loc["name"]).stem,
-                             arxiv=ids["arxiv"], doi=ids["doi"], files=entries,
-                             inbox=bool(self.db.get("scanned")))
-            if meta:
-                apply_meta(rec, meta)
-                say(f"    {first_family(rec)} {rec['year']}: {rec['title'][:70]}"
-                    + ("" if rec["published"] else "  [preprint]"))
-            else:
-                say("    ! not identified: add its DOI or arXiv ID in the app (or in "
-                    f"{DB_NAME}) and run again")
-            self.records.append(rec)
+            if twin is None and si:
+                twin = self._paper_for_supplement(info["text"])
+                if twin is None and not meta:
+                    later.append((loc, info, ids, meta, entries))
+                    continue
+            self._file_new(twin, loc, info, ids, meta, entries)
+        for loc, info, ids, meta, entries in later:
+            self._file_new(self._paper_for_supplement(info["text"]), loc, info, ids, meta, entries)
+
+    def _file_new(self, twin, loc, info, ids, meta, entries):
+        """File a new PDF's entries under ``twin``, or under a new record if it is None."""
+        if twin is not None:
+            twin["files"] += entries
+            twin["link_only"] = False
+            if twin.get("state") == "missing":
+                twin["state"] = "ok"
+                twin.pop("removed_on", None)
+            what = "supplementary material of" if entries[0].get("role") == "si" else "belongs to"
+            say(f"    {loc['name']}: {what} {twin.get('key') or twin['title'][:60]}")
+            return
+        # The first scan that finds PDFs finds a whole library, not "new papers"
+        # to look at (also when that scan failed half-way and runs again).
+        rec = new_record(title=info["title"] or Path(loc["name"]).stem,
+                         arxiv=ids["arxiv"], doi=ids["doi"], files=entries,
+                         inbox=bool(self.db.get("scanned")))
+        if meta:
+            apply_meta(rec, meta)
+            say(f"    {first_family(rec)} {rec['year']}: {rec['title'][:70]}"
+                + ("" if rec["published"] else "  [preprint]"))
+        else:
+            say("    ! not identified: add its DOI or arXiv ID in the app (or in "
+                f"{DB_NAME}) and run again")
+        self.records.append(rec)
 
     def _try_fetch(self, ids, info, label):
         """:func:`fetch_metadata` that switches to offline mode if the network is down."""
@@ -387,13 +406,19 @@ class ScanMixin:
                 continue
             stem = file_stem(rec)
             files = sorted(rec["files"], key=lambda f: (
-                rank.get(f.get("version"), 1) if rec.get("published") else 0, f["name"]))
+                is_supplement(f), rank.get(f.get("version"), 1) if rec.get("published") else 0,
+                f["name"]))
             count = {}
             for f in files:
-                i = count.get(f["folder"], 0)
-                count[f["folder"]] = i + 1
-                suffix = "" if i == 0 else ("_arXiv" if f.get("version") == "arxiv"
-                                            and rec.get("published") else f"_{i + 1}")
+                if is_supplement(f):  # Key_Short_Title_SI.pdf, then _SI2, ...
+                    i = count.get((f["folder"], "si"), 0)
+                    count[(f["folder"], "si")] = i + 1
+                    suffix = "_SI" if i == 0 else f"_SI{i + 1}"
+                else:
+                    i = count.get(f["folder"], 0)
+                    count[f["folder"]] = i + 1
+                    suffix = "" if i == 0 else ("_arXiv" if f.get("version") == "arxiv"
+                                                and rec.get("published") else f"_{i + 1}")
                 name, n = f"{stem}{suffix}.pdf", 2
                 while name.lower() in used.get(f["folder"], set()):
                     name, n = f"{stem}{suffix}_{n}.pdf", n + 1
@@ -449,6 +474,7 @@ class ScanMixin:
             self._finalise()
             if summarize and not dry_run:
                 self.summarize("placeholders")
+            self._find_supplements()
             if rename:
                 self._rename(dry_run)
             if not dry_run:

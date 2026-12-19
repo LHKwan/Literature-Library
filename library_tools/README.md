@@ -135,6 +135,19 @@ keep the entry without a PDF, or delete it. PDFs you remove in the app go to
 `library_tools/trash/` first. Papers with more than one PDF (identical copies, or arXiv
 and journal versions) are listed in the *Duplicates* tab.
 
+**Supplementary material stays with its paper.** A PDF is taken as supplementary
+material (SI) when its first pages say so (a heading such as "Supplemental Material for
+...", "Supplementary Information" or "Supporting Information", a publisher line such as
+RSC's "Electronic Supplementary Material (ESI) for ...", or figures numbered *FIG. S1*,
+*Supplementary Figure 1*), or when its downloaded name is a publisher's SI name
+(Nature `..._MOESM1_ESM.pdf`, Science `..._sm.pdf`, Elsevier `mmc1.pdf`, ACS
+`..._si_001.pdf`, Wiley `...-sup-0001-...pdf`, `SM.pdf`, `supplement.pdf`, ...). It is kept
+with its paper (found by the DOI it carries, or by the paper's title on its first page,
+also when the SI was downloaded first) and renamed `Key_Short_Title_SI.pdf` (`_SI2`, ...
+for more). It is not counted as a duplicate; the paper's row shows *+ SI*. Open *Details*
+to see the paper's *Files*: each file can be marked *supplementary* or *main PDF* by hand
+(your choice is kept), and *Separate* turns a file that does not belong into its own entry.
+
 **Files are recognised by content**, not by name. You can rename or move PDFs freely;
 the app renames them back to `FirstAuthorYear_Short_Title.pdf` and keeps their entries.
 
