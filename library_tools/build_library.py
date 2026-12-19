@@ -1654,7 +1654,7 @@ FIELD_ORDER = ("id", "key", "state", "title", "authors", "year", "journal", "jou
                "publisher", "volume", "issue", "pages", "doi", "arxiv", "arxiv_category",
                "journal_ref", "url", "type", "published", "projects", "tags",
                "reading_status", "starred", "summary", "summary_source", "notes", "abstract",
-               "link_only", "locked", "added", "checked", "removed_on", "keep_both", "files",
+               "link_only", "locked", "added", "inbox", "checked", "removed_on", "keep_both", "files",
                "removed_files")
 
 
@@ -1692,8 +1692,11 @@ def new_record(**fields):
     rec = {"id": secrets.token_hex(4), "state": "unidentified", "title": "", "authors": [],
            "year": 0, "arxiv": "", "doi": "", "projects": [], "tags": [],
            "reading_status": "", "starred": False, "summary": "", "summary_source": "auto",
-           "notes": "", "link_only": False, "locked": False, "added": today(), "files": []}
+           "notes": "", "link_only": False, "locked": False, "added": today(), "inbox": True,
+           "files": []}
     rec.update(fields)
+    if not rec["inbox"]:
+        del rec["inbox"]  # only papers in the New tab carry the field
     return rec
 
 
@@ -2078,6 +2081,10 @@ class Library:
         db.setdefault("trash", [])
         for rec in db["papers"]:
             normalise_record(rec)
+        if "scanned" not in db:
+            # Has a scan ever found PDFs nobody knew? Written from the first save on, so
+            # a library.json without it predates the New tab: it has been scanned.
+            db["scanned"] = bool(db["papers"])
         conflicts = [p.name for p in self.tools.glob("library*.json")
                      if p.name != DB_NAME and p.is_file()]
         if conflicts:
@@ -2107,6 +2114,9 @@ class Library:
             Also rewrite library.html and library.bib.
         """
         with self.lock:
+            for rec in self.records:  # a paper given a topic has been looked at
+                if rec.get("inbox") and rec.get("tags"):
+                    del rec["inbox"]
             # Reorder in place: code elsewhere may hold references to these records.
             self.records.sort(key=lambda r: (r.get("added", ""), r.get("key") or r.get("title", "")))
             text = json.dumps({**self.db, "papers": [ordered(r) for r in self.records]},
@@ -2432,8 +2442,11 @@ class Library:
                     twin.pop("removed_on", None)
                 say(f"    belongs to {twin.get('key') or twin['title'][:60]}")
                 continue
+            # The first scan that finds PDFs finds a whole library, not "new papers"
+            # to look at (also when that scan failed half-way and runs again).
             rec = new_record(title=info["title"] or Path(loc["name"]).stem,
-                             arxiv=ids["arxiv"], doi=ids["doi"], files=entries)
+                             arxiv=ids["arxiv"], doi=ids["doi"], files=entries,
+                             inbox=bool(self.db.get("scanned")))
             if meta:
                 apply_meta(rec, meta)
                 say(f"    {first_family(rec)} {rec['year']}: {rec['title'][:70]}"
@@ -2670,6 +2683,8 @@ class Library:
             self._gather_strays(dry_run)
             new = self._match(self._walk())
             self._identify(new)
+            if new and not dry_run:
+                self.db["scanned"] = True  # from now on, PDFs found are new papers
             self._retry(refresh)
             self._finalise()
             if summarize and not dry_run:
@@ -2843,6 +2858,7 @@ class Library:
                 "starred": bool(rec.get("starred")), "link_only": bool(rec.get("link_only")),
                 "locked": bool(rec.get("locked")),
                 "added": rec.get("added", ""), "removed_on": rec.get("removed_on", ""),
+                "new": bool(rec.get("inbox")) and rec.get("state") != "missing",
                 "files": files, "thumb": thumb,
                 "duplicate": len(files) > 1 and file_ids != sorted(rec.get("keep_both") or []),
                 "volume_pending": volume_pending(rec),
@@ -2959,7 +2975,9 @@ class Library:
             Record ids.
         changes : dict
             Any of ``add_tags`` and ``remove_tags`` (lists of topics; removing compares
-            without case), ``reading_status`` ("" for none) and ``starred`` (bool).
+            without case), ``reading_status`` ("" for none), ``starred`` (bool) and
+            ``inbox`` (bool: false takes papers out of the *New* tab, true puts back
+            those without a topic).
 
         Returns
         -------
@@ -2976,14 +2994,15 @@ class Library:
             raise ValueError("no papers given")
         if not isinstance(changes, dict) or not changes:
             raise ValueError("no change given")
-        unknown = set(changes) - {"add_tags", "remove_tags", "reading_status", "starred"}
+        unknown = set(changes) - {"add_tags", "remove_tags", "reading_status", "starred", "inbox"}
         if unknown:
             raise ValueError(f"cannot change {', '.join(sorted(unknown))} for several papers")
         status = changes.get("reading_status")
         if "reading_status" in changes and status not in STATUSES and status not in ("", None):
             raise ValueError(f"unknown reading status {status!r}")
-        if "starred" in changes and not isinstance(changes["starred"], bool):
-            raise ValueError("starred must be true or false")
+        for field in ("starred", "inbox"):
+            if field in changes and not isinstance(changes[field], bool):
+                raise ValueError(f"{field} must be true or false")
         for field in ("add_tags", "remove_tags"):
             value = changes.get(field)
             if value is not None and not (isinstance(value, list)
@@ -2998,14 +3017,19 @@ class Library:
             changed = 0
             for rec in recs:
                 before = (list(rec.get("tags", [])), rec.get("reading_status", ""),
-                          bool(rec.get("starred")))
+                          bool(rec.get("starred")), bool(rec.get("inbox")))
                 tags = [t for t in rec.get("tags", []) if t.lower() not in remove]
                 rec["tags"] = clean_tags(tags + add)
                 if "reading_status" in changes:
                     rec["reading_status"] = status or ""
                 if "starred" in changes:
                     rec["starred"] = bool(changes["starred"])
-                after = (rec["tags"], rec.get("reading_status", ""), bool(rec.get("starred")))
+                if changes.get("inbox") is True and not rec["tags"]:
+                    rec["inbox"] = True
+                elif changes.get("inbox") is False or rec["tags"]:
+                    rec.pop("inbox", None)  # a paper given a topic has been looked at
+                after = (rec["tags"], rec.get("reading_status", ""), bool(rec.get("starred")),
+                         bool(rec.get("inbox")))
                 changed += before != after
             if changed:
                 self.save()

@@ -102,10 +102,16 @@ project called `to-learn` (their PDFs in `papers/to-learn/`).
 **Reading status.** `someday` → `next` → `reading` → `read`, or none for papers that are
 not on your reading list. Stars mark papers you find useful.
 
+**New papers.** A paper that *Rescan folder*, *+ Add paper* or *Import list* finds waits
+in a *New* tab (and carries a small *new* badge in the Library list) until you give it a
+topic or press its *Done* button; *Done with all shown* clears the tab, or the part of it
+your filters show. Setting a status or a star keeps it there. The tab appears only while
+it has papers. Papers found by the very first scan of a library do not count as new.
+
 **Several papers at once.** Tick the box at the left of a row to select it; Shift+click a
 second box to tick (or untick) every row between them, and the box in the header ticks all
 papers shown. A bar then offers *Copy BibTeX*, *Topics…* (add topics to all of them, or
-remove one from all), *Set status…* and *Star*. Ticks stay while you change the filters, so
+remove one from all), *Set status…* and *Star* (and *Done* in the *New* tab). Ticks stay while you change the filters, so
 you can collect papers from several searches; the bar says how many are hidden by the
 current filters. *Clear* or Esc unticks all. The read-only `library.html` can tick and copy
 BibTeX too.

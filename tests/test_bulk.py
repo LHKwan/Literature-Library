@@ -163,3 +163,150 @@ def test_api_update_many_refused(app, body):
     status, out = app.call("/api/update_many", body)
     assert status == 400 and out.get("error")
     assert papers(app) == before
+
+
+# ---------- the New tab (inbox) ----------
+
+def row(lib, rid):
+    return next(r for r in lib.rows()["papers"] if r["id"] == rid)
+
+
+def test_first_scan_fills_no_inbox(lib):
+    """A whole library found at once is not a pile of new papers."""
+    assert not any(r.get("inbox") for r in lib.records)
+
+
+@pytest.fixture
+def new_paper(lib, library, fake_meta, scan):
+    """``lib`` after a later scan found one more paper; returns (lib, its id)."""
+    fake_meta.papers["10.1/d"] = ("Green", 2021, "Later download")
+    blank_pdf(library / "papers" / "later.pdf", "10.1/d")
+    lib = scan()
+    rec = next(r for r in lib.records if r.get("doi") == "10.1/d")
+    return lib, rec["id"]
+
+
+def test_later_scan_puts_paper_in_inbox(new_paper):
+    lib, rid = new_paper
+    assert row(lib, rid)["new"] is True
+    assert [r["id"] for r in lib.rows()["papers"] if r["new"]] == [rid]
+    assert saved(lib)[rid]["inbox"] is True
+
+
+def test_topic_takes_paper_out_of_inbox(new_paper):
+    lib, rid = new_paper
+    lib.update(rid, {"tags": ["later"]})
+    assert row(lib, rid)["new"] is False and "inbox" not in saved(lib)[rid]
+    lib.update(rid, {"tags": []})
+    assert row(lib, rid)["new"] is False, "removing the topic again does not bring it back"
+
+
+def test_status_or_star_keeps_paper_in_inbox(new_paper):
+    lib, rid = new_paper
+    lib.update(rid, {"reading_status": "next", "starred": True})
+    assert row(lib, rid)["new"] is True
+
+
+def test_done_and_back(new_paper):
+    lib, rid = new_paper
+    assert lib.update_many([rid], {"inbox": False}) == {"changed": 1}
+    assert row(lib, rid)["new"] is False and "inbox" not in saved(lib)[rid]
+    assert lib.update_many([rid], {"inbox": False}) == {"changed": 0}
+    assert lib.update_many([rid], {"inbox": True}) == {"changed": 1}
+    assert row(lib, rid)["new"] is True
+    tagged = ids(lib)[0]  # has topic "Spin": cannot be put back
+    assert lib.update_many([tagged], {"inbox": True}) == {"changed": 0}
+
+
+def test_bulk_topic_takes_papers_out_of_inbox(new_paper):
+    lib, rid = new_paper
+    assert lib.update_many([rid], {"add_tags": ["x"]}) == {"changed": 1}
+    assert row(lib, rid)["new"] is False
+
+
+def test_removed_paper_is_not_new(new_paper, library, scan):
+    lib, rid = new_paper
+    pdf = library / "papers" / lib.find(rid)["files"][0]["name"]
+    pdf.unlink()
+    lib = scan()
+    assert lib.find(rid)["state"] == "missing" and row(lib, rid)["new"] is False
+
+
+def test_old_records_are_not_new(lib):
+    """Records from before the New tab have no ``inbox`` field."""
+    assert not any(r["new"] for r in lib.rows()["papers"])
+
+
+def test_first_pdf_scan_after_link_only_entries_fills_no_inbox(library, fake_meta, scan):
+    """Papers added by link before the first scan do not make that scan's PDFs "new"."""
+    lib = scan()  # empty papers folder
+    lib.records.append(b.new_record(link_only=True, url="https://example.org", title="Linked"))
+    lib.save()
+    fake_meta.papers.update(PAPERS)
+    for i, doi in enumerate(PAPERS):
+        blank_pdf(library / "papers" / f"{i}.pdf", doi)
+    lib = scan()
+    assert len(lib.records) == 4
+    assert [r["title"] for r in lib.records if r.get("inbox")] == ["Linked"], "only the link stays new"
+    assert saved_db(lib)["scanned"] is True
+
+
+def test_link_only_entries_stay_new_across_restarts(library, scan):
+    """Without any PDF, every start's scan is a "first scan": it must keep added links new."""
+    lib = scan()
+    lib.records.append(b.new_record(link_only=True, url="https://example.org", title="Linked"))
+    lib.save()
+    lib = scan()
+    lib = scan()
+    assert lib.records[0].get("inbox") is True and not lib.db.get("scanned")
+
+
+def test_failed_first_scan_leaves_no_inbox(library, fake_meta, scan, monkeypatch):
+    fake_meta.papers.update(PAPERS)
+    for i, doi in enumerate(PAPERS):
+        blank_pdf(library / "papers" / f"{i}.pdf", doi)
+    lib = b.Library(library, library / "library_tools")
+    real = lib._identify
+
+    def half_way(new):  # records are added, then something goes wrong
+        real(new)
+        raise RuntimeError("boom")
+    monkeypatch.setattr(lib, "_identify", half_way)
+    with pytest.raises(RuntimeError):
+        lib.scan()
+    assert lib.records and not lib.db.get("scanned")
+    monkeypatch.setattr(lib, "_identify", real)
+    lib.scan()
+    assert not any(r.get("inbox") for r in lib.records), "the retry is still the first scan"
+
+
+def test_old_library_counts_as_scanned(lib):
+    """A library.json from before the flag: later scans fill the inbox."""
+    db = saved_db(lib)
+    db.pop("scanned", None)
+    lib.db_path.write_text(json.dumps(db), encoding="utf-8")
+    again = b.Library(lib.root, lib.tools)
+    assert again.db["scanned"] is True
+
+
+def saved_db(lib):
+    return json.loads(lib.db_path.read_text(encoding="utf-8"))
+
+
+def test_added_pdf_before_first_scan_does_not_start_inbox(library, fake_meta, scan):
+    """A paper added with its PDF before any scan: the first folder scan still fills no inbox."""
+    lib = scan()  # empty folder
+    fake_meta.papers["10.1/a"] = PAPERS["10.1/a"]
+    blank_pdf(library / "papers" / "added.pdf", "10.1/a")
+    rec = b.new_record(title="Added", files=[])
+    lib.records.append(rec)
+    lib.save()
+    again = b.Library(library, library / "library_tools")
+    assert again.db["scanned"] is False, "a record alone is no proof of a scan"
+    lib = scan()  # finds the PDF nobody knew: this is the first real scan
+    assert lib.db["scanned"] is True
+    fake_meta.papers["10.1/b"] = PAPERS["10.1/b"]
+    blank_pdf(library / "papers" / "later.pdf", "10.1/b")
+    lib = scan()
+    new = [r.get("doi") for r in lib.records if r.get("inbox") and r["title"] != "Added"]
+    assert new == ["10.1/b"], "the first scan's PDF is not new; the later one is"
