@@ -4,6 +4,9 @@ from pypdf import PdfReader
 
 pytestmark = pytest.mark.browser
 TITLE = "Diffusive relaxation in a toy spin chain"
+# Highlighted text: a line of the abstract, below the highlight tool's colour menu, which
+# can cover the title (it did on Windows).
+LINE = "We study the late-time dynamics"
 
 
 @pytest.fixture
@@ -26,8 +29,7 @@ def open_reader(page):
 def highlight(page, frame, text):
     """Highlight ``text`` on page 1 with the highlight tool (which must be selected).
 
-    Drags the mouse over the text as a person would. Where the drag makes no
-    highlight (seen on Windows runners), selects the line with a triple click.
+    Drags the mouse over the text as a person would.
     """
     editors = frame.locator(".highlightEditor")
     before = editors.count()
@@ -38,12 +40,7 @@ def highlight(page, frame, text):
     page.mouse.down()
     page.mouse.move(box["x"] + box["width"] - 2, y, steps=15)
     page.mouse.up()
-    for _ in range(15):
-        page.wait_for_timeout(200)
-        if editors.count() > before:
-            return
-    span.click(click_count=3)  # select the whole line instead
-    for _ in range(15):
+    for _ in range(25):
         page.wait_for_timeout(200)
         if editors.count() > before:
             return
@@ -64,7 +61,7 @@ def test_comment_save_reopen_and_undo(ui):
     original = path.read_bytes()
     frame = open_reader(page)
     frame.locator("#editorHighlightButton").click()
-    highlight(page, frame, TITLE)
+    highlight(page, frame, LINE)
     assert frame.locator(".highlightEditor").count() >= 1
 
     button = frame.locator(".editToolbar button.comment, "
@@ -113,7 +110,7 @@ def test_unsaved_drawing_asks_before_closing(ui):
     page, path = ui.page, pdf_path(ui)
     frame = open_reader(page)
     frame.locator("#editorHighlightButton").click()
-    highlight(page, frame, TITLE)
+    highlight(page, frame, LINE)
     frame.locator("#editorInkButton").click()
     page.wait_for_timeout(300)
     box = frame.locator(".page[data-page-number='1']").bounding_box()

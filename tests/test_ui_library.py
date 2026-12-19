@@ -21,6 +21,19 @@ def wait_job(page):
         "() => /done|failed/.test(document.querySelector('#job').innerText)", timeout=60000)
 
 
+def wait_saved(ui, check, key="Example2024b", timeout=10):
+    """Wait until the record ``key`` in library.json passes ``check``."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        try:
+            if check(ui.db()[key]):
+                return
+        except (ValueError, KeyError):  # file being rewritten
+            pass
+        time.sleep(0.2)
+    raise AssertionError(f"{key} not saved as expected: {ui.db().get(key)}")
+
+
 def test_list_shows_demo_papers(ui):
     assert ui.page.inner_text("#count") == "6 papers"
     assert not ui.errors
@@ -29,12 +42,18 @@ def test_list_shows_demo_papers(ui):
 def test_star_status_topic_and_notes_persist(ui):
     page = ui.page
     title = "A second look at classical trajectories"
+    # Wait for each save: the page redraws after it, and a person is slower than this.
     row(page, title).locator("button.star").click()
+    wait_saved(ui, lambda rec: rec["starred"])
     row(page, title).click()
     page.locator("tr.details .seg button", has_text="Reading").click()
+    wait_saved(ui, lambda rec: rec["reading_status"] == "reading")
+    page.wait_for_timeout(300)
     topic = page.locator("tr.details input[placeholder='add topic…']")
     topic.fill("hydrodynamics")
     topic.press("Enter")
+    wait_saved(ui, lambda rec: "hydrodynamics" in rec["tags"] and rec["starred"]
+               and rec["reading_status"] == "reading")
     page.locator("tr.details button", has_text="Add notes").click()
     page.locator("tr.details textarea").fill("List note with $x^2$ and <script>alert(1)</script>")
     page.wait_for_timeout(1600)
