@@ -107,9 +107,10 @@ and Linux.
   The library opens in your browser. The window that the launcher opens is the app; it
   stops by itself about 20 seconds after you close the page.
 
-To keep the library elsewhere (e.g. in OneDrive), either copy this folder there, or keep the
-program here and point it at another folder: `python library_tools/build_library.py
-~/OneDrive/Papers --serve`.
+To keep the library elsewhere (e.g. in OneDrive) and the program here, drag the library
+folder onto `Open library.bat` once (macOS, Linux: `./open-library.sh ~/OneDrive/Papers --remember`).
+The folder is remembered, and later starts open it; updating the program (`git pull`) then
+never touches your papers.
 
 ## How a library is organised
 
@@ -204,7 +205,8 @@ python library_tools/build_library.py [FOLDER] [options]
 | Option | Effect |
 |---|---|
 | *(none)* | Rescan `papers/`, rename files, rewrite `library.html` and `library.bib`. |
-| `FOLDER` | Work on the library in `FOLDER` (default: the folder around `library_tools`). |
+| `FOLDER` | Work on the library in `FOLDER` (default: the one saved with `--remember`, else the folder around `library_tools`). |
+| `--remember` | With `FOLDER`: open it from now on when no folder is given. |
 | `--serve` | Start the app and open it in the browser. |
 | `--port N` | First port to try for `--serve` (default 8765). |
 | `--no-browser` | With `--serve`: do not open a browser. |

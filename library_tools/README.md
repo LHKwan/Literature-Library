@@ -197,6 +197,17 @@ in the bar that appears (see *Several papers at once* below).
 
 The library can live in a synced folder, which keeps it on several computers.
 
+**Program in one place, library in the cloud.** The program can stay in its own folder
+(e.g. a clone of the GitHub repository, which you update with *Pull*) while the papers,
+notes and `library.json` live in OneDrive. Drag the library folder onto `Open library.bat`
+once (or run `build_library.py "PATH\TO\LIBRARY" --remember`): it is remembered in
+`library_tools/library_location.txt` next to the program, and every later double-click
+opens it. Your data stay in the library folder (`library_tools/library.json`, the cache, the
+backups and the trash are kept there); only the program comes from the program folder. If
+the remembered folder is missing (OneDrive not running), the app says so instead of
+opening an empty library. The app also warns if an older copy of the program is still in
+the library folder; delete it, so that you do not start it by mistake.
+
 - PDFs can be "online-only": the app never reads a PDF it has seen before, so it does not
   make the cloud service download them. Opening a paper downloads it, as usual.
 - Do not run the app on two computers at the same time. If the service finds conflicting
@@ -229,6 +240,7 @@ From the library folder, `python library_tools/build_library.py` with:
 | *(none)* | Rescan `papers/`, rename, and rewrite `library.html`, `library.bib`. |
 | `--serve` | Start the app (what `Open library.bat` does). |
 | `FOLDER` | Work on the library in `FOLDER` instead of the one around the script, e.g. `build_library.py ~/Papers --serve`. |
+| `FOLDER --remember` | Also open `FOLDER` from now on when no folder is given (giving the program's own folder forgets it). |
 | `--refresh` | Fetch metadata again for every paper not marked `locked` (finds new publications). |
 | `--add ID --to FOLDER --pdf` | Add a paper by link, arXiv ID or DOI; download its arXiv PDF into `papers/FOLDER`. |
 | `--dry-run` | Show what would happen; change nothing. |
