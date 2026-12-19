@@ -25,7 +25,7 @@ function openSettings() {
   model.value = store.get('geminiModel') || '';
   model.addEventListener('change', () => { store.set('geminiModel', model.value.trim()); toast('Saved'); });
   const ask = el('div', {class: 'setting'},
-    el('div', {}, 'Gemini key for the reader’s ', el('b', {}, 'Ask'), ' tab (free from ',
+    el('div', {}, 'Gemini key for the reader’s ', el('b', {}, 'Ask'), ' tab and for summaries (free from ',
       el('a', {href: 'https://aistudio.google.com/apikey', target: '_blank', rel: 'noopener'}, 'aistudio.google.com/apikey'), ')'),
     el('div', {class: 'row'}, key, el('button', {onclick: () => { key.value = ''; key.dispatchEvent(new Event('change')); }}, 'Remove')),
     el('div', {class: 'row small muted'}, 'Model: ', model, ' (auto: the newest free “flash-lite”, then “flash”)'));

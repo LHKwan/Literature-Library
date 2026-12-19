@@ -418,7 +418,9 @@ class AppHandler(BaseHTTPRequestHandler):
                     ids = data.get("ids")
                     if ids != "placeholders" and not (isinstance(ids, list) and ids):
                         return self._json({"error": "no papers given"}, 400)
-                    jid = jobs.start("summarize", lib.summarize, ids)
+                    key = str(data.get("gemini_key", "")) or (os.environ.get("GEMINI_API_KEY", "") if data.get("gemini") else "")
+                    jid = jobs.start("summarize", lib.summarize, ids, gemini_key=key,
+                                     model=str(data.get("model", "auto")) or "auto")
                 else:
                     return self._json({"error": "unknown task"}, 400)
                 return self._json({"ok": True, "job": jid})

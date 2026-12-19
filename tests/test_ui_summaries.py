@@ -6,6 +6,8 @@ import re
 
 import pytest
 
+from test_ask import gemini  # noqa: F401  (the stand-in Gemini API)
+
 pytestmark = pytest.mark.browser
 PLACEHOLDERS = {"Example2024b", "Instance2021", "Mock2022"}  # summaries "from abstract"
 
@@ -108,4 +110,21 @@ def test_api_summaries(pending_demo, start_app, open_page, fake_anthropic):
                            "e => e.textContent.includes('from abstract'))", timeout=30000)
     left = [k for k, r in ui.db().items() if r.get("summary_source", "auto") == "auto"]
     assert not left and len(seen) == len(PLACEHOLDERS)
+    assert not ui.errors
+
+
+def test_gemini_summary_with_a_free_key(demo_library, start_app, open_page, gemini):  # noqa: F811
+    env = {k: v for k, v in os.environ.items() if k not in ("ANTHROPIC_API_KEY", "GEMINI_API_KEY")}
+    env["GEMINI_BASE_URL"] = gemini.url
+    ui = open_page(start_app(demo_library, env=env))
+    page = ui.page
+    page.evaluate("localStorage.setItem('library:geminiKey', 'good-key')")
+    page.reload()
+    row(page, "Notes on discrete phase spaces").click()
+    page.locator("tr.details button", has_text="Summarize with Gemini").click()
+    page.wait_for_function("() => [...document.querySelectorAll('tr.paper')].some("
+                           "r => r.innerText.includes('Summarise this paper'))", timeout=15000)
+    assert "by gemini" in row(page, "Notes on discrete phase spaces").inner_text().lower()
+    assert ui.db()["Mock2022"]["summary_source"] == "gemini"
+    assert gemini.posts()[-1][2] == "good-key"
     assert not ui.errors

@@ -34,7 +34,7 @@ tests on Windows, macOS and Linux for every push and pull request
 | `test_keys.py` | citation keys: clashes, accents and case, retired keys, notes files as taken, corrections, merges |
 | `test_edits.py` | saving annotations, *Remove my annotations*, identical copies, PDFs changed by other programs, hand-entered DOIs |
 | `test_pdf_safety.py` | `check_pdf` (web pages, truncated files, JavaScript, attachments, launch actions), redirects, download size, arXiv ID checks |
-| `test_summaries.py` | Anthropic API summaries (fake server), errors, claude.ai prompts and pasted replies, *volume pending* checks |
+| `test_summaries.py` | Anthropic API and Gemini summaries (fake servers; waiting out the free limit per minute), errors, claude.ai prompts and pasted replies, *volume pending* checks |
 | `test_bulk.py` | changing several papers at once (topics, status, star): validation, nothing changed on a bad request, one save, the API; which papers go into and out of the *New* tab |
 | `test_supplements.py` | supplementary material: first-page headings (and look-alikes), matched by DOI or title, SI before its paper, `_SI`/`_SI2` names, real duplicates still listed, roles set by hand, *Separate* |
 | `test_server.py` | the app's web server: token and host checks, which files are served, the API, background tasks, quitting; app lifetime (slow) |
@@ -44,11 +44,11 @@ tests on Windows, macOS and Linux for every push and pull request
 | `test_ui_library.py` | the page: star, status, topics, notes (also edited outside), filters, search, *Removed* tab, *Copy BibTeX of shown*, read-only `library.html`, hover previews |
 | `test_ui_picker.py` | the topic/project picker (keyboard and mouse) and the *Add paper* dialog |
 | `test_ui_reader_nav.py` | the reader: folding the side panel, Back after a link in the PDF (button, left and right Alt+Left, Backspace; not with Shift, in the notes or with a drawing tool on), reopening at the last place or not (Settings), the reader in its own tab (and saving there) |
-| `test_ask.py` | the reader's Ask tab with a stand-in Gemini: picking the newest free model, earlier questions sent along, another model when one is used up or not free, a key no longer accepted, no connection; in the reader: key setup, answers, Add to notes, Generate prompt when Gemini fails, the Settings switch that hides the tab |
+| `test_ask.py` | the reader's Ask tab with a stand-in Gemini: picking the newest free model, moving on when one is overloaded, Gemini summaries, earlier questions sent along, another model when one is used up or not free, a key no longer accepted, no connection; in the reader: key setup, answers, Add to notes, Generate prompt when Gemini fails, the Settings switch that hides the tab |
 | `test_reader_links.py` | links guessed in PDFs without their own: equations (numbers on the right or left), references, figures, tables, sections, appendices, theorems and lemmas; running heads, contents and numbered lists that are not headings; look-alikes that must stay plain (list items, small numbers in figures, codes, intervals, another paper's equations, "Fig. 2." opening a sentence); in the reader: jump, Back, after zooming, PDFs with own links left alone, the Settings switch |
 | `test_ui_reader.py` | the reader: highlight, comment, Ctrl+S, comments sidebar, unsaved drawing warning, *Remove my annotations* |
 | `test_ui_select.py` | ticking papers: Shift+click ranges, tick all with filters, ticks kept across filters and tabs, Esc, bulk Copy BibTeX, topics, status, star, read-only page |
-| `test_ui_summaries.py` | summaries in the page: claude.ai copy/paste (one, all, from the reader), API summaries, *volume pending* badge |
+| `test_ui_summaries.py` | summaries in the page: claude.ai copy/paste (one, all, from the reader), API summaries, Gemini summaries with a free key, *volume pending* badge |
 | `test_ui_lifetime.py` | notes saved when the page closes, the "app has stopped" banner; closing stops the app and 3000-paper speed (slow) |
 
 `helpers.py` makes synthetic PDFs (with real text, without extra packages) and holds the
