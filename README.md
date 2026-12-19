@@ -42,11 +42,11 @@ library and maintains this repository.
 - **A reader with annotations.** Papers open in Mozilla's pdf.js viewer beside your notes
   (fold the notes away for full width, or open the reader in its own tab; *Back* after links).
   In PDFs without clickable equation, reference, section or theorem numbers, the reader finds them in the text.
+  Highlight, comment, add text and draw; annotations are saved into the PDF as standard
+  annotations that other readers show, and can be removed again exactly.
 - **Ask about the paper.** The reader's *Ask* tab answers questions about the open PDF with
   Google's Gemini (free key from AI Studio); when Gemini can't, it copies the question and the
   paper's text for ChatGPT, Gemini or Claude on their websites.
-  Highlight, comment, add text and draw; annotations are saved into the PDF as standard
-  annotations that other readers show, and can be removed again exactly.
 - **Notes as Markdown files.** One `notes/Key.md` per paper, with LaTeX maths, editable in
   the app or in any editor (an *Open in VS Code* button is built in).
 - **Summaries by Claude.** Copy a prepared prompt into a claude.ai chat and paste the reply
