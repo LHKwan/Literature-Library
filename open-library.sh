@@ -1,7 +1,8 @@
 #!/bin/sh
 # Opens the literature library app in your browser (macOS and Linux).
 # Keep this terminal open while you use the app; it stops by itself when you close the page.
-# Usage: ./open-library.sh [library folder]   (default: the folder this script is in)
+# Usage: ./open-library.sh [library folder]   (default: the remembered library, else this folder)
+# To make a library elsewhere the default:  ./open-library.sh ~/OneDrive/Papers --remember
 cd "$(dirname "$0")" || exit 1
 PY=""
 # 1. conda's own list of environments (the newest "literature" environment wins)

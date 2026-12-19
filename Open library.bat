@@ -1,6 +1,8 @@
 @echo off
 rem Opens the literature library app in your browser.
 rem Keep the black window open while you use the app; close it to stop the app.
+rem To use a library kept elsewhere (e.g. in OneDrive), drag its folder onto this file once:
+rem it is remembered, and later double-clicks open it.
 setlocal
 cd /d "%~dp0"
 set "SCRIPT=%~dp0library_tools\build_library.py"
@@ -30,5 +32,15 @@ if not defined PY (
 )
 echo Using "%PY%"
 title Literature library
+rem A folder dragged onto this file: open it and remember it.
+if "%~1"=="" goto plain
+if not exist "%~1\" goto plain
+set "LIB=%~f1"
+rem A drive root such as D:\ would end in \" , which Python reads as a quote: add a dot.
+if "%LIB:~-1%"=="\" set "LIB=%LIB%."
+"%PY%" "%SCRIPT%" "%LIB%" --remember --serve
+if errorlevel 1 pause
+exit /b
+:plain
 "%PY%" "%SCRIPT%" --serve
 if errorlevel 1 pause

@@ -65,6 +65,7 @@ except ImportError:  # optional
 # ---------------------------------------------------------------------------------------
 PAPERS_DIR = "papers"             # PDFs, inside the library folder; sub-folders = projects
 TOOLS_DIR = "library_tools"       # used only when the library folder is given explicitly
+LOCATION_FILE = "library_location.txt"  # next to this script: the library to open by default
 DB_NAME = "library.json"
 HTML_NAME = "library.html"
 BIB_NAME = "library.bib"
@@ -3951,6 +3952,92 @@ def serve(lib, port=PORT, open_browser=True):
 # ---------------------------------------------------------------------------------------
 # Command line
 # ---------------------------------------------------------------------------------------
+def remembered_library(script_dir):
+    """The library folder saved with ``--remember``, if any.
+
+    Parameters
+    ----------
+    script_dir : Path
+        Folder of this script (where the location file is kept).
+
+    Returns
+    -------
+    Path or None
+        The remembered folder (not checked for existence), or None if none is saved.
+    """
+    try:
+        text = (script_dir / LOCATION_FILE).read_text(encoding="utf-8-sig")
+    except OSError:
+        return None
+    line = next((ln.strip().strip('"').strip("'") for ln in text.splitlines()
+                 if ln.strip() and not ln.lstrip().startswith("#")), "")
+    if not line:
+        return None
+    path = Path(os.path.expandvars(line)).expanduser()
+    if not path.is_absolute():
+        path = script_dir.parent / path
+    return path.resolve()
+
+
+def remember_library(script_dir, root):
+    """Save ``root`` as the library to open when no folder is given.
+
+    Parameters
+    ----------
+    script_dir : Path
+        Folder of this script.
+    root : Path
+        Library folder. The folder around the program means "no remembered
+        library": the location file is then removed.
+
+    Returns
+    -------
+    str
+        A message for the user.
+    """
+    target = script_dir / LOCATION_FILE
+    if root == script_dir.parent:
+        try:
+            target.unlink()
+        except FileNotFoundError:
+            pass
+        return f"From now on, the app opens the library around the program ({root})."
+    target.write_text("# Library opened when no folder is given (saved by --remember).\n"
+                      f"{root}\n", encoding="utf-8")
+    return f"From now on, the app opens {root} (saved in {target})."
+
+
+def old_program_copy(root, script_dir):
+    """Describe a second copy of the program inside the library folder, if there is one.
+
+    Parameters
+    ----------
+    root : Path
+        Library folder.
+    script_dir : Path
+        Folder of the program that is running.
+
+    Returns
+    -------
+    str
+        A warning, or "" if the library holds no other copy.
+    """
+    other = root / TOOLS_DIR / "build_library.py"
+    try:
+        if script_dir == other.parent.resolve() or not other.is_file():
+            return ""
+        # Sizes only: reading the file could make OneDrive download an online-only copy.
+        same = other.stat().st_size == (script_dir / "build_library.py").stat().st_size
+    except OSError:
+        same = False
+    return (f"  Note: {other.parent} holds {'a copy' if same else 'an older or different copy'} "
+            f"of the program, but the app runs from {script_dir}. Your data there "
+            f"({DB_NAME}, cache/, backups/, trash/) is used; the program files (build_library.py, "
+            f"library_ui.html, library_reader.html, pdfjs/, README files) and any "
+            f'"Open library.bat" in {root} are no longer needed. Delete them to avoid '
+            "starting the old copy by mistake.")
+
+
 def main(argv=None):
     """Command-line entry point.
 
@@ -3971,7 +4058,10 @@ def main(argv=None):
             pass
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("library", nargs="?", default=None,
-                        help="library folder (default: the folder above this script's folder)")
+                        help="library folder (default: the one saved with --remember, else the "
+                             "folder above this script's folder)")
+    parser.add_argument("--remember", action="store_true",
+                        help="open this library folder from now on when none is given")
     parser.add_argument("--serve", action="store_true", help="open the app in the browser")
     parser.add_argument("--port", type=int, default=PORT, help="port for --serve")
     parser.add_argument("--no-browser", action="store_true", help="with --serve: do not open a browser")
@@ -3989,16 +4079,47 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     script_dir = Path(__file__).resolve().parent
-    root = Path(args.library).expanduser().resolve() if args.library else script_dir.parent
+    remembered = None if args.library else remembered_library(script_dir)
+    if args.library:
+        root = Path(args.library.strip().strip('"')).expanduser().resolve()
+    else:
+        root = remembered or script_dir.parent
     if not root.is_dir():
-        say(f"Not a folder: {root}")
+        if remembered:
+            say(f"The library folder {root} was not found.\nIt is the folder saved in "
+                f"{script_dir / LOCATION_FILE}. If it is in OneDrive or on a drive that is not "
+                "connected, start OneDrive (or connect the drive) and try again. To open another "
+                "library, give its folder, with --remember to make it the new default.")
+        else:
+            say(f"Not a folder: {root}")
         return 1
+    if args.remember:
+        if not args.library:
+            say("--remember needs a library folder, e.g.  build_library.py \"D:\\Papers\" "
+                "--remember")
+            return 1
+        if root != script_dir.parent and not ((root / PAPERS_DIR).is_dir()
+                                              or (root / TOOLS_DIR / DB_NAME).is_file()):
+            say(f"{root} does not look like a library (it has no {PAPERS_DIR} folder), so it "
+                f"was not remembered. Give the folder that contains {PAPERS_DIR}; for a new "
+                f"library, create an empty {PAPERS_DIR} folder in it first.")
+            return 1
+        if args.dry_run:
+            say(f"Dry run: {root} would be remembered as the default library.")
+        else:
+            try:
+                say(remember_library(script_dir, root))
+            except OSError as err:
+                say(f"  ! Could not save the library location ({err}); carrying on without.")
     tools = script_dir if script_dir.parent == root else root / TOOLS_DIR
     State.offline_requested = args.offline
     if pypdf is None and pdfium is None:
         say("Note: neither pypdf nor pypdfium2 is installed (see README.md); only arXiv- "
             "and APS-style file names can be recognised.")
     say(f"Library folder: {root}")
+    warning = old_program_copy(root, script_dir)
+    if warning:
+        say(warning)
     lib = Library(root, tools)
 
     if args.forget:
