@@ -6,12 +6,17 @@ Usage::
 
 Runs the app on a temporary copy of examples/demo (the repository is not changed except
 for docs/screenshots). Needs ``python -m pip install playwright`` and a browser. MathJax
-is loaded from its CDN, so run it online for typeset maths.
+is loaded from its CDN, so run it online for typeset maths, or set ``MATHJAX_DIR`` to an
+unpacked ``mathjax@3`` npm package (``npm pack mathjax@3``) to serve it locally. The Ask tab
+is shown with a stand-in for the Gemini API, so no key is needed.
 """
 from __future__ import annotations
 
+import json
 import os
 import sys
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -21,16 +26,62 @@ from _browser import REPO, demo_app, launch  # noqa: E402
 
 OUT = REPO / "docs" / "screenshots"
 W, H = 1360, 820
+ANSWER = (r"The paper extracts $D(\Delta)$ from the spin structure factor: at small $k$ it fits "
+          r"$$S(k,\omega) \simeq \frac{2 D k^2}{\omega^2 + (D k^2)^2},$$"
+          "a Lorentzian whose width $D k^2$ grows as $k^2$, the mark of diffusion (Sec. 2, Fig. 1). "
+          r"Near the isotropic point $\Delta = 1$ the width no longer scales as $k^2$, which is "
+          "why the authors report superdiffusive transport there.")
+
+
+def fake_gemini():
+    """A stand-in for the Gemini API (one model, one prepared answer); returns its base URL."""
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def _send(self, body):
+            data = json.dumps(body).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def do_GET(self):
+            self._send({"models": [{"name": "models/gemini-flash-lite-latest",
+                                    "supportedGenerationMethods": ["generateContent"]}]})
+
+        def do_POST(self):
+            self.rfile.read(int(self.headers["Content-Length"]))
+            self._send({"candidates": [{"content": {"parts": [{"text": ANSWER}]}}]})
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return f"http://127.0.0.1:{server.server_address[1]}/v1beta"
+
+
+def local_mathjax(ctx):
+    """Serve MathJax from MATHJAX_DIR instead of its CDN, if set."""
+    folder = os.environ.get("MATHJAX_DIR")
+    if not folder:
+        return
+    def serve(route):
+        rel = route.request.url.split("/npm/mathjax@3/", 1)[1].split("?")[0]
+        path = Path(folder) / rel
+        route.fulfill(path=str(path)) if path.exists() else route.abort()
+    ctx.route("https://cdn.jsdelivr.net/npm/mathjax@3/**", serve)
 
 
 def main():
     """Take every screenshot used by README.md."""
     os.environ.pop("ANTHROPIC_API_KEY", None)  # show the claude.ai flow
+    os.environ["GEMINI_BASE_URL"] = fake_gemini()
     OUT.mkdir(parents=True, exist_ok=True)
     with demo_app() as (base, _root), sync_playwright() as p:
         browser = launch(p)
         ctx = browser.new_context(viewport={"width": W, "height": H}, device_scale_factor=1.5)
         ctx.grant_permissions(["clipboard-read", "clipboard-write"], origin=base)
+        local_mathjax(ctx)
         page = ctx.new_page()
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
@@ -95,6 +146,18 @@ def main():
         frame.locator("#editorCommentButton").click()
         page.wait_for_timeout(800)
         page.screenshot(path=str(OUT / "reader.png"))
+
+        frame.locator("#editorCommentButton").click()  # close the comment list
+        page.wait_for_timeout(400)
+        page.evaluate("localStorage.setItem('library:geminiKey', 'demo-key')")
+        page.locator("#reader .rtabs button", has_text="Ask").click()
+        page.locator(".askform textarea").fill("How do they get the diffusion constant, and why does it fail at Δ = 1?")
+        page.locator(".askform button", has_text="Ask").click()
+        page.locator(".askturn").first.wait_for()
+        page.wait_for_timeout(2000)
+        page.screenshot(path=str(OUT / "ask.png"))
+        page.evaluate("localStorage.removeItem('library:geminiKey')")
+        page.locator("#reader .rtabs button", has_text="Notes").click()
         page.locator("#reader >> text=← Library").click()
         page.wait_for_timeout(1500)
 
@@ -107,6 +170,15 @@ def main():
         page.wait_for_timeout(1500)
         mb = page.locator("#mbox").bounding_box()
         page.screenshot(path=str(OUT / "summary.png"), clip={
+            "x": mb["x"] - 10, "y": mb["y"] - 10, "width": mb["width"] + 20,
+            "height": mb["height"] + 20})
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(500)
+
+        page.locator("button", has_text="Settings").first.click()
+        page.wait_for_timeout(600)
+        mb = page.locator("#mbox").bounding_box()
+        page.screenshot(path=str(OUT / "settings.png"), clip={
             "x": mb["x"] - 10, "y": mb["y"] - 10, "width": mb["width"] + 20,
             "height": mb["height"] + 20})
         page.keyboard.press("Escape")
