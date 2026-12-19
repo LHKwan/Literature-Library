@@ -13,12 +13,13 @@ SCROLL = "PDFViewerApplication.pdfViewer.container.scrollTop"
 
 
 def items(lines, size=10, top=760, step=12):
-    """pdf.js-like text items: ``lines`` of pieces ``(x, text)`` (or one string at x = 50)."""
+    """pdf.js-like text items: ``lines`` of pieces ``(x, text)`` or ``(x, text, font)`` (or one
+    string at x = 50). The text is in font "body" unless a piece names another."""
     out = []
     for i, line in enumerate(lines):
         pieces = [(50, line)] if isinstance(line, str) else line
-        for k, (x, text) in enumerate(pieces):
-            out.append({"s": text, "t": [size, 0, 0, size, x, top - step * i],
+        for k, (x, text, *font) in enumerate(pieces):
+            out.append({"s": text, "t": [size, 0, 0, size, x, top - step * i], "f": font[0] if font else "body",
                         "w": 0.5 * size * len(text), "h": size, "eol": k == len(pieces) - 1})
     return out
 
@@ -87,6 +88,50 @@ def test_numbers_inside_formulas_and_figures(guess):
     found = guess([text, small, body, REFS])
     assert not [x for x in found if x[1] == "eq"]
     assert [x[2] for x in found if x[1] == "ref"] == ["1", "2", "3"], "only x in [1, 2] and Ref. [3]"
+
+
+BODY = ["Body text in the usual font that makes up most of the paper, line after line."] * 6
+
+
+def test_expressions_and_numbers_on_the_left(guess):
+    """Many mathematics papers put equation numbers at the left margin (amsart)."""
+    left = page(["Text before it that fills a whole line of the page here.", "", [(50, "(2.1)"), (200, "u = f(x)")],
+                 "", "and text after it.", "", [(50, "(2.2)"), (200, "v = g(x)")]])
+    text = page(["By expression (2.1), relation (2.2) and inequalities (2.1)-(2.2) we get it; also (2.2)."])
+    found = guess([left, text])
+    assert sorted(x[2] for x in found) == ["2.1", "2.1", "2.2", "2.2", "2.2"]
+    assert all(x[0] == 2 and x[3] == 1 for x in found)
+
+
+def test_theorems_where_they_are_stated(guess):
+    stated = page(BODY + ["", "", [(50, "Theorem 1.2.", "bold"), (120, "Let u be a solution. Then it is smooth.", "italic")],
+                          "", "", [(50, "Lemma 3.1", "bold"), (110, "(Gronwall).", "body"), (180, "If f is ...", "italic")]])
+    text = page(["By Theorem 1.2 and Lemma 3.1, and Lemmas 3.1 and 3.1 again, but not Theorem 1.2 of [1]",
+                 "nor [1, Theorem 1.2], nor Lemma 4.4 which is not stated, nor Lem. 3.1 being a stated one?"])
+    found = guess([stated, text, REFS])
+    assert [x[1:] for x in found if x[0] == 2 and x[1] != "ref"] == \
+        [("theorem", "1.2", 1), ("lemma", "3.1", 1), ("lemma", "3.1", 1), ("lemma", "3.1", 1), ("lemma", "3.1", 1)]
+    assert (2, "ref", "1", 3) in found, "[1, Theorem 1.2] links to reference 1"
+    # without another font, a mention at the start of a line is not where it is stated
+    plain = page(BODY + ["", "", "Theorem 1.2. Then the claim follows from the bound above."])
+    assert guess([plain, page(["By Theorem 1.2 it holds."])]) == []
+
+
+def test_sections_and_appendices(guess):
+    heads = page(["2  J. DOE AND A. ROE"] + [""] * 5 + BODY + ["", "", "II. METHODS", "", "The methods are these."] +
+                 BODY + ["", "", [(50, "A.", "bold"), (66, "The model", "bold")], "", "Text of it."] +
+                 ["", "", [(50, "Appendix A: Details", "bold")], "", "More text."], top=830)
+    toc = page(["Contents", "", "", [(50, "3", "bold"), (60, "Results . . . . . . 7", "bold")]])
+    text = page(["As in Sec. II, Sec. II A, Section 3, Appendix A and App. A; Sec. II of [1]; Sec. 2 and Ref. [1]."])
+    found = guess([toc, heads, text, REFS])
+    assert [x[1:] for x in found if x[0] == 3 and x[1] != "ref"] == [
+        ("section", "II", 2), ("section", "II A", 2), ("appendix", "A", 2), ("appendix", "A", 2)]
+
+
+def test_a_numbered_list_in_a_theorem_is_not_a_section(guess):
+    """Items "3. There is ..." of a list in a theorem (italic) are full lines, unlike headings."""
+    thm = page(BODY + ["", "", [(50, "3.", "italic"), (62, "There is a constant C such that every solution u satisfies the bound.", "italic")]])
+    assert guess([thm, page(["See Section 3 for this."])]) == []
 
 
 def test_reference_list_must_be_a_run_of_numbers(guess):
