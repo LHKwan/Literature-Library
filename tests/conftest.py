@@ -232,6 +232,9 @@ def start_app():
 def _launch(playwright):
     """Start a Chromium-type browser: Playwright's own, else installed Chrome or Edge."""
     errors = []
+    channel = os.environ.get("LIBRARY_TEST_BROWSER", "")  # e.g. msedge: test in Edge itself
+    if channel:
+        return playwright.chromium.launch(channel=channel)
     for kwargs in ({}, {"channel": "chrome"}, {"channel": "msedge"}):
         try:
             return playwright.chromium.launch(**kwargs)

@@ -12,10 +12,16 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
         python: ["3.12"]
+        browser: [""]
         include:
           - os: ubuntu-latest
             python: "3.10"
+          - os: windows-latest   # the browser tests in Edge too (keyboard shortcuts differ)
+            python: "3.12"
+            browser: msedge
     runs-on: ${{ matrix.os }}
+    env:
+      LIBRARY_TEST_BROWSER: ${{ matrix.browser }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

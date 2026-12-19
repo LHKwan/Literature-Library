@@ -29,7 +29,12 @@ own, full width; highlights, notes and *Save to library* work there as well. (*O
 library.)
 
 After clicking a link in a PDF (to an equation, figure or reference), **↩ Back** in the
-toolbar, Alt+← or (in Edge and Chrome) the mouse's back button returns to where you were.
+toolbar, Alt+←, Backspace or (in Edge and Chrome) the mouse's back button returns to where
+you were. (Backspace is there for keyboards where Alt+← is remapped; it does nothing while
+you type, or while a highlight or drawing tool is on.)
+
+A PDF opens where you last left it. To have every PDF open at its first page instead,
+switch this off in **Settings** (kept in this browser).
 A paper is open in one reader at a time: opening it in another tab closes it here.
 
 The reader is Firefox's PDF viewer (pdf.js), with its search, page thumbnails and outline

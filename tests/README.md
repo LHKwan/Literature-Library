@@ -19,6 +19,9 @@ python -m pytest tests/test_keys.py   # one file
 ```
 
 `pytest` prints a dot per passing test, `s` for a skipped one, and explains any failure.
+Set `LIBRARY_TEST_BROWSER=msedge` (or `chrome`) to run the browser tests in that installed
+browser; the Windows CI job does this for Edge.
+
 The browser tests (`test_ui_*.py`) drive the real page in a headless browser with
 Playwright; without Playwright they are skipped, and the other tests still run. GitHub runs the same
 tests on Windows, macOS and Linux for every push and pull request
@@ -39,7 +42,7 @@ tests on Windows, macOS and Linux for every push and pull request
 | `test_ui_inbox.py` | the *New* tab: Done per paper, for ticked papers and for all shown, a topic takes a paper out, filters, empty tab, read-only page |
 | `test_ui_library.py` | the page: star, status, topics, notes (also edited outside), filters, search, *Removed* tab, *Copy BibTeX of shown*, read-only `library.html`, hover previews |
 | `test_ui_picker.py` | the topic/project picker (keyboard and mouse) and the *Add paper* dialog |
-| `test_ui_reader_nav.py` | the reader: folding the side panel, Back (button, Alt+Left) after a link in the PDF, the reader in its own tab (and saving there) |
+| `test_ui_reader_nav.py` | the reader: folding the side panel, Back after a link in the PDF (button, left and right Alt+Left, Backspace; not with Shift, in the notes or with a drawing tool on), reopening at the last place or not (Settings), the reader in its own tab (and saving there) |
 | `test_ui_reader.py` | the reader: highlight, comment, Ctrl+S, comments sidebar, unsaved drawing warning, *Remove my annotations* |
 | `test_ui_select.py` | ticking papers: Shift+click ranges, tick all with filters, ticks kept across filters and tabs, Esc, bulk Copy BibTeX, topics, status, star, read-only page |
 | `test_ui_summaries.py` | summaries in the page: claude.ai copy/paste (one, all, from the reader), API summaries, *volume pending* badge |

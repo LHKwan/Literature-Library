@@ -131,6 +131,14 @@ document.addEventListener('keydown', e => {
   if (IS_MAC && inTextBox(e.target)) return;
   e.preventDefault(); readerBack();
 });
+// Backspace, for keyboards where Alt+Left is remapped (not in a text box such as the notes)
+document.addEventListener('keydown', e => {
+  if (!reader || e.key !== 'Backspace' || e.altKey || e.shiftKey || e.ctrlKey || e.metaKey) return;
+  if (inTextBox(e.target) || (e.target && e.target.tagName === 'SELECT')) return;
+  let can = false;
+  try { can = reader.frame.contentWindow.readerCanGoBack(); } catch (err) {}
+  if (can) { e.preventDefault(); readerBack(); }
+});
 document.addEventListener('mousedown', e => { if (reader && e.button === 3) e.preventDefault(); });
 document.addEventListener('mouseup', e => { if (reader && e.button === 3) { e.preventDefault(); readerBack(); } });
 window.addEventListener('beforeunload', e => {
