@@ -27,9 +27,10 @@ def ui_template():
     # Only the numbered scripts: never editor backups or macOS "._" files.
     parts = sorted(f for f in (ui / "js").glob("[0-9][0-9]-*.js") if f.is_file())
     if not parts:
-        raise SystemExit(f"\nThe page's scripts are missing from {ui / 'js'}: copy the folder "
-                         f"{UI_DIR}/ from the repository again (or wait until OneDrive has "
-                         "downloaded it).")
+        # an ordinary error: the app's request and task handlers answer it instead of dying
+        raise FileNotFoundError(f"The page's scripts are missing from {ui / 'js'}: copy the folder "
+                                f"{UI_DIR}/ from the repository again (or wait until OneDrive "
+                                "has downloaded it).")
     script = "\n".join(read(f) for f in parts)
     return (read(ui / "page.html").replace("/*__STYLE__*/", read(ui / "style.css"))
             .replace("/*__SCRIPT__*/", script))
