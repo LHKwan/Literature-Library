@@ -571,8 +571,9 @@ class SummaryError(ValueError):
     """A summary could not be written (the message says why, for the page)."""
 
 
-SUMMARY_TASK = ("two or three sentences for a theoretical physicist's literature list: what "
-                "the paper does (the system or model and the method) and its key finding. Be "
+SUMMARY_TASK = ("two or three sentences, at most 60 words in all, for a theoretical physicist's "
+                "literature list: what the paper does (the system or model and the method) and its "
+                "key finding. Be "
                 "specific: name the model and method and state the main result. Plain prose, no "
                 "preamble, no lists or headings; write any maths inline in LaTeX between $...$.")
 

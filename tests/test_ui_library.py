@@ -144,3 +144,24 @@ def test_hover_preview_is_sharp(demo_library, start_app, open_page):
     assert natural >= 1.5 * shown
     box = page.locator("#pop").bounding_box()
     assert box["y"] >= 0 and box["y"] + box["height"] <= 920, "preview fits in the window"
+
+
+def test_long_summary_shows_three_lines_until_more(ui):
+    page = ui.page
+    long = "A long summary sentence about spin chains and phase space. " * 12
+    db = ui.db()
+    key = "Example2024b"
+    rid = db[key]["id"]
+    ui.app.call("/api/update", {"id": rid, "fields": {"summary": long}})
+    page.reload()
+    target = row(page, db[key]["title"][:30])
+    summary = target.locator("p.summary")
+    line = float(page.evaluate("getComputedStyle(document.querySelector('p.summary')).lineHeight").replace("px", ""))
+    assert summary.bounding_box()["height"] <= 3.5 * line, "three lines at most"
+    target.locator("button.summore", has_text="more").click()
+    assert summary.bounding_box()["height"] > 4 * line, "the whole summary after 'more'"
+    target.locator("button.summore", has_text="less").click()
+    assert summary.bounding_box()["height"] <= 3.5 * line
+    # short summaries have no button
+    assert page.locator("tr.paper button.summore").count() == 1
+    assert not ui.errors

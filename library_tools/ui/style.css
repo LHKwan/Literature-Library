@@ -124,6 +124,8 @@ tr.paper.sel > td { background: var(--accent-bg); }
 .status.someday { background: var(--s-someday); } .status.next { background: var(--s-next); color: var(--accent-fg); }
 .status.reading { background: var(--s-reading); } .status.read { background: var(--s-read); }
 .summary { margin: 5px 0 0; font-size: 14px; }
+.summary.clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+button.summore { padding: 0; margin-top: 2px; }
 .auto { color: var(--muted); font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; margin-right: 6px; }
 .snippet { margin: 5px 0 0; font-size: 13.5px; color: var(--muted); border-left: 3px solid var(--accent-bg); padding-left: 8px; }
 .snippet mark { background: var(--warn-bg); color: var(--fg); }
