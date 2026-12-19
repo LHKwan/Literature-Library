@@ -133,8 +133,7 @@ function buildRow(p) {
     sn.innerHTML = esc(S.ft[p.id]).replace(new RegExp('(' + words.join('|') + ')', 'gi'), '<mark>$1</mark>');
     main.append(sn);
   } else if (p.summary) {
-    main.append(el('p', {class: 'summary'}, p.summary_auto ? el('span', {class: 'auto', title: 'First sentences of the abstract; write your own or let Gemini or Claude write one in Details'}, 'from abstract')
-      : p.summary_by ? el('span', {class: 'auto', title: 'Written by ' + p.summary_by + ' from the paper; you can edit it in Details'}, 'by ' + p.summary_by) : null, p.summary));
+    main.append(summaryLines(p));
   }
   main.append(el('div', {class: 'more'}, el('button', {class: 'link', onclick: e => { e.stopPropagation(); toggleDetails(p); }},
     S.open.has(p.id) ? 'Hide details' : (APP ? 'Details, notes & tags' : 'Details & notes')),
@@ -174,4 +173,20 @@ function attachedBadge(p) {
   const words = kinds.map(k => k === 'si' ? 'SI' : KIND_BADGE[k]);
   if (!mainCount(p)) return el('span', {class: 'badge', title: 'Only ' + words.join(' and ') + ' is stored: the paper itself joins it when its PDF is added'}, words.join(', ') + ' only');
   return el('span', {class: 'badge', title: 'Kept with this paper (see Details): ' + words.join(', ')}, '+ ' + words.join(', '));
+}
+
+// A row's summary: at most three lines, with "more" to show the rest (remembered while the page is open).
+const SUMMARY_LONG = 300;  // characters: shorter summaries are never cut
+function summaryLines(p) {
+  const text = el('p', {class: 'summary'}, p.summary_auto ? el('span', {class: 'auto', title: 'First sentences of the abstract; write your own or let Gemini or Claude write one in Details'}, 'from abstract')
+    : p.summary_by ? el('span', {class: 'auto', title: 'Written by ' + p.summary_by + ' from the paper; you can edit it in Details'}, 'by ' + p.summary_by) : null, p.summary);
+  if (p.summary.length < SUMMARY_LONG) return text;
+  const wide = () => S.wide.has(p.id);
+  const btn = el('button', {class: 'link small summore'});
+  const show = () => { text.classList.toggle('clamp', !wide()); btn.textContent = wide() ? 'less' : 'more'; };
+  btn.addEventListener('click', e => { e.stopPropagation(); wide() ? S.wide.delete(p.id) : S.wide.add(p.id); show(); });
+  show();
+  // a summary that fits in three lines anyway needs no button
+  requestAnimationFrame(() => { if (!wide() && text.isConnected && text.scrollHeight <= text.clientHeight + 2) { text.classList.remove('clamp'); btn.remove(); } });
+  return el('div', {}, text, btn);
 }

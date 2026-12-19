@@ -26,7 +26,7 @@ const store = {
 const S = {
   tab: 'library', q: '', field: 'all', project: '', topic: '', status: '', starred: false,
   sort: store.get('sort') || 'year', dir: Number(store.get('dir')) || -1,
-  open: new Set(), ft: null, ftQuery: '', limit: 150,
+  open: new Set(), wide: new Set(), ft: null, ftQuery: '', limit: 150,
   sel: new Set(), selAnchor: null  // ticked papers (kept across filters) and the last one clicked
 };
 const PAGE = 150;  // rows drawn at a time; more are added when you scroll to the end
