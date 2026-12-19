@@ -13,7 +13,6 @@ import xml.etree.ElementTree as ET
 from .pdfs import pretty_doi
 from .records import authors_text
 from .settings import (
-    ANTHROPIC_MODEL,
     APS_RE,
     ARTICLE_TYPES,
     ARXIV_API,
@@ -653,55 +652,3 @@ def make_summaries_prompt(items):
     for key, record, text in items:
         parts.append(f"=== {key}\n" + paper_details(record, text, limit))
     return "\n\n".join(parts)
-
-
-def claude_summary(record, text, api_key):
-    """Ask Claude (the Anthropic API) for a two- or three-sentence summary of a paper.
-
-    Parameters
-    ----------
-    record : dict
-        Library record (title, authors, year, journal and abstract are used).
-    text : str
-        The paper's text from its PDF ("" if there is none: the abstract is used).
-    api_key : str
-        Anthropic API key.
-
-    Returns
-    -------
-    str
-        The summary.
-
-    Raises
-    ------
-    SummaryError
-        With a readable reason (bad key, no credit, no connection...).
-    """
-    prompt = make_summary_prompt(record, text)
-    body = json.dumps({"model": ANTHROPIC_MODEL, "max_tokens": 500,
-                       "messages": [{"role": "user", "content": prompt}]}).encode()
-    request = urllib.request.Request(
-        os.environ.get("ANTHROPIC_BASE_URL", "https://api.anthropic.com").rstrip("/") + "/v1/messages",
-        data=body,
-        headers={"x-api-key": api_key, "anthropic-version": "2023-06-01",
-                 "content-type": "application/json"})
-    try:
-        with urllib.request.urlopen(request, timeout=120) as response:
-            reply = json.loads(response.read().decode("utf-8"))
-    except urllib.error.HTTPError as err:
-        try:
-            detail = json.loads(err.read().decode("utf-8")).get("error", {}).get("message", "")
-        except Exception:
-            detail = ""
-        reasons = {401: "The Anthropic API key was not accepted (check ANTHROPIC_API_KEY).",
-                   403: "This API key may not use the Anthropic API.",
-                   429: "Too many requests to the Anthropic API: wait a minute and try again.",
-                   529: "Claude is busy right now: try again in a minute."}
-        raise SummaryError(reasons.get(err.code) or detail or f"Anthropic API error {err.code}.")
-    except (urllib.error.URLError, OSError) as err:
-        raise SummaryError(f"Could not reach the Anthropic API (no internet connection?): {err}")
-    summary = clean_ws("".join(b.get("text", "") for b in reply.get("content", [])
-                               if b.get("type") == "text"))
-    if not summary:
-        raise SummaryError("Claude returned no summary.")
-    return summary

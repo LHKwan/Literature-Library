@@ -14,7 +14,9 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import sys
+import tempfile
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -23,6 +25,9 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _browser import REPO, demo_app, launch  # noqa: E402
+
+sys.path.insert(0, str(REPO / "library_tools"))
+from litlib import aiconfig  # noqa: E402
 
 OUT = REPO / "docs" / "screenshots"
 W, H = 1360, 820
@@ -75,7 +80,18 @@ def local_mathjax(ctx):
 def main():
     """Take every screenshot used by README.md."""
     os.environ.pop("ANTHROPIC_API_KEY", None)  # show the claude.ai flow
+    os.environ.pop("GEMINI_API_KEY", None)
     os.environ["GEMINI_BASE_URL"] = fake_gemini()
+    config = tempfile.mkdtemp(prefix="litlib-shots-")  # never your own AI settings
+    os.environ["LITLIB_CONFIG_DIR"] = config
+    try:
+        take()
+    finally:
+        shutil.rmtree(config, ignore_errors=True)
+
+
+def take():
+    """Run the demo library and take the screenshots."""
     OUT.mkdir(parents=True, exist_ok=True)
     with demo_app() as (base, _root), sync_playwright() as p:
         browser = launch(p)
@@ -149,17 +165,21 @@ def main():
 
         frame.locator("#editorCommentButton").click()  # close the comment list
         page.wait_for_timeout(400)
-        page.evaluate("localStorage.setItem('library:geminiKey', 'demo-key')")
         page.locator("#reader .rtabs button", has_text="Ask").click()
+        page.locator(".asksetup input").fill("AIza-demo-key-7Kq2")
+        page.locator(".asksetup button", has_text="Save").click()
+        page.wait_for_timeout(800)
         page.locator(".askform textarea").fill("How do they get the diffusion constant, and why does it fail at Δ = 1?")
         page.locator(".askform button", has_text="Ask").click()
         page.locator(".askturn").first.wait_for()
         page.wait_for_timeout(2000)
         page.screenshot(path=str(OUT / "ask.png"))
-        page.evaluate("localStorage.removeItem('library:geminiKey')")
         page.locator("#reader .rtabs button", has_text="Notes").click()
         page.locator("#reader >> text=← Library").click()
-        page.wait_for_timeout(1500)
+        page.wait_for_timeout(1000)
+        aiconfig.update({"provider": "none"})  # the claude.ai flow for summaries
+        page.reload()
+        page.wait_for_timeout(2000)
 
         page.locator("tr.paper", has_text="Notes on discrete phase spaces").click()
         page.locator("tr.details button", has_text="Summarize with claude.ai").click()
@@ -175,6 +195,9 @@ def main():
         page.keyboard.press("Escape")
         page.wait_for_timeout(500)
 
+        aiconfig.update({"provider": "gemini"})
+        page.reload()
+        page.wait_for_timeout(2000)
         page.locator("button", has_text="Settings").first.click()
         page.wait_for_timeout(600)
         mb = page.locator("#mbox").bounding_box()

@@ -15,7 +15,7 @@ Everything is plain files in one folder, so it syncs with OneDrive or Dropbox.
   into the PDF, your notes beside it, and clickable equation and reference numbers, even
   in PDFs that have none.
 - **Ask about the paper.** Ask questions about the open PDF and get answers with the maths
-  typeset, free with a Gemini key. Or copy a ready-made prompt for ChatGPT, Gemini or Claude.
+  typeset, by Gemini (free key) or Claude (API key). Or copy a ready-made prompt for any AI chat.
 - **Notes and summaries.** Markdown notes with LaTeX, one file per paper. Two- or three-sentence
   summaries written by Gemini (free) or Claude.
 - **Cite.** Copy BibTeX for one paper or for every paper you tick. Keys are stable (`Family2024`).
@@ -29,7 +29,7 @@ Everything is plain files in one folder, so it syncs with OneDrive or Dropbox.
 | ![Reader with notes and a comment](docs/screenshots/reader.png) | ![Ask tab](docs/screenshots/ask.png) |
 | **Reader:** highlights and comments, beside your notes. | **Ask:** questions about the open paper. |
 | ![Details of a paper](docs/screenshots/details.png) | ![Settings](docs/screenshots/settings.png) |
-| **Details:** notes, status, topics, files, summary. | **Settings:** a few switches and the Gemini key. |
+| **Details:** notes, status, topics, files, summary. | **Settings:** library name, a few switches, which AI to use. |
 
 The papers shown are fictional (from [`examples/demo`](examples/demo)).
 
@@ -60,7 +60,7 @@ The repository folder is itself an empty library: put PDFs into `papers/` and pr
 |---|---|
 | Add a paper | Put the PDF in `papers/` (a sub-folder is a project) and press *Rescan folder*, or use *+ Add paper* with an arXiv link or DOI. |
 | Read and annotate | Click a title. Highlight, comment or draw, then *Save to library* (Ctrl+S). |
-| Ask a question | In the reader, open the *Ask* tab (first time: paste a free Gemini key, see the FAQ). |
+| Ask a question | In the reader, open the *Ask* tab (first time: paste a free Gemini key, or choose another AI in *Settings*; see the FAQ). |
 | Write a summary | *Details → Summarize with Gemini* (or *with claude.ai*). |
 | Cite | Press *BibTeX* on a row, or tick several papers and copy all their entries. |
 | Find a paper | Type in the search box; choose *Inside the PDFs* to search their full text. |
@@ -72,7 +72,13 @@ The [user guide](library_tools/README.md) explains every feature step by step.
 **How do I get a free Gemini key for the Ask tab and summaries?**
 Open [aistudio.google.com/apikey](https://aistudio.google.com/apikey), sign in with a Google
 account, press *Create API key* and copy it. Paste it into the Ask tab or *Settings*. No payment
-is needed. The key is kept in your browser only.
+is needed.
+
+**Where is my key kept? Is it safe?**
+On your computer only, in your own user settings: encrypted for your Windows account on Windows,
+a file only you can read on macOS and Linux. It is never put in the library folder (so it is not
+synced to OneDrive or shared with the library), never kept in the browser, and never shown again:
+*Settings* only shows its last four characters.
 
 **Is it really free? How many questions can I ask?**
 Yes. Google's free tier allows a few hundred requests a day on the "flash-lite" models the app
@@ -85,16 +91,16 @@ Your question, the paper's text and your earlier questions about it. With a free
 keep these to improve its products, so don't ask about confidential drafts. *Generate prompt*
 copies the same text for a chat on ChatGPT, Gemini or Claude instead.
 
-**Can Claude write the summaries instead?**
-Yes. Without any key, *Summarize with claude.ai* copies a prompt to paste into a claude.ai chat;
-paste the reply back. For one click, set an Anthropic API key (paid per use, well under a cent per
-paper): create it in the [Claude Console](https://platform.claude.com/keys/api-keys), run
-`setx ANTHROPIC_API_KEY "your-key"` in a Command Prompt (macOS, Linux: add
-`export ANTHROPIC_API_KEY="your-key"` to `~/.zshrc`), and restart the app. If a Gemini key is
-also set, Gemini is used.
+**Can Claude answer questions and write summaries instead?**
+Yes. Choose *Claude* in *Settings* and paste an Anthropic API key from the
+[Claude Console](https://platform.claude.com/keys/api-keys) (paid per use, well under a cent per
+question or summary with the default model; a claude.ai subscription does not include API use).
+Without any key, *Summarize with claude.ai* copies a prompt to paste into a claude.ai chat; paste
+the reply back.
 
 **How do I turn the AI features off?**
-*Settings → Show the Ask tab* hides the tab. Without a key, nothing is ever sent to Gemini.
+Choose *None* in *Settings*. Nothing is then sent to any AI; the Ask tab's *Generate prompt*
+still copies your question with the paper for a chat of your choice.
 
 **Can I keep my papers in OneDrive and the program somewhere else?**
 Yes. Drag your library folder onto `Open library.bat` once (macOS, Linux:

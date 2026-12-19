@@ -34,7 +34,8 @@ Literature/                     (any name)
 └── library_tools/
     ├── build_library.py        starts the program
     ├── litlib/                 the program's code, one module per job (see litlib/__init__.py;
-    │                           ask.py: the reader's Ask tab and Gemini)
+    │                           ask.py: the reader's Ask tab, Gemini and Claude;
+    │                           aiconfig.py: which AI, keys kept safely)
     ├── ui/                     the page: page.html, style.css, js/ (one file per area);
     │                           reader/links.js guesses links in PDFs that have none
     ├── library_reader.html     additions to the PDF viewer (comments, saving)
@@ -92,10 +93,10 @@ python library_tools/build_library.py [FOLDER] [options]
 
 - *Open each PDF where I last left it* (on by default);
 - *Guess links in PDFs that have none* (on);
-- *Show the Ask tab* in the reader (on);
-- the **Gemini key** for the Ask tab and summaries (free from
-  [aistudio.google.com/apikey](https://aistudio.google.com/apikey)), and optionally a
-  particular Gemini model instead of "auto".
+- the **library name** (kept in `library.json`);
+- the **AI** for the Ask tab and summaries: None, Gemini (free key) or Claude (Anthropic
+  API key), its key and optionally a model. Kept by `litlib/aiconfig.py` outside the
+  library and the browser (see below).
 
 **In the program**, settings are constants in `library_tools/litlib/settings.py`, for example
 `LIBRARY_TITLE` (page heading when none is set under Settings → Library name; default: the folder name), `PORT`, `STATUSES` (reading
@@ -104,7 +105,7 @@ statuses), `RECHECK_DAYS` (how often preprints are checked), `KEEP_BACKUPS`,
 Crossref asks for and rewards with faster service), `THUMB_WIDTH`
 (preview resolution) and `ANTHROPIC_MODEL`.
 
-**Environment variable** (optional): `ANTHROPIC_API_KEY` enables one-click summaries by Claude.
+**Environment variables** (optional): `GEMINI_API_KEY` and `ANTHROPIC_API_KEY` are used as keys when none is saved in Settings; `LITLIB_CONFIG_DIR` moves the folder of the AI settings (the tests use it).
 
 ## Data, network access and privacy
 
@@ -112,14 +113,21 @@ Crossref asks for and rewards with faster service), `THUMB_WIDTH`
   your computer. Requests naming another host are refused, and every request that reads or
   changes the library needs a random token issued when the app starts.
 - **Plain files.** `library.json` is readable JSON; notes are Markdown. The browser keeps
-  only the Settings choices and, if you enter one, your Gemini key (never written to a file).
+  only the Settings switches.
+- **API keys** are kept per user in `ai.json` in `%APPDATA%\LiteratureLibrary` (Windows;
+  keys encrypted with Windows' data protection, DPAPI, for your account), `~/Library/Application
+  Support/LiteratureLibrary` (macOS) or `~/.config/literature-library` (Linux), created
+  readable only by you. Never in the library folder or the browser; the page only learns
+  whether a key is set and its last four characters, and the app adds the key itself when it
+  calls the AI. A key kept in the browser by an earlier version is moved there once and
+  removed from the browser.
 - **Network access** happens only when the program contacts:
   - `export.arxiv.org` and `api.crossref.org`, to identify papers (with `--offline`, never);
   - `arxiv.org`, to download a PDF you asked for;
   - `cdn.jsdelivr.net`, for MathJax, which draws maths in notes (offline, maths shows as LaTeX);
-  - `api.anthropic.com`, only if `ANTHROPIC_API_KEY` is set and you ask for a summary;
-  - `generativelanguage.googleapis.com` (Gemini), only when you ask a question in the Ask tab
-    or ask Gemini for a summary. The question and the paper's text are sent; with a free key,
+  - `api.anthropic.com`, only with Claude chosen, when you ask a question or for a summary;
+  - `generativelanguage.googleapis.com` (Gemini), only with Gemini chosen, when you ask a
+    question in the Ask tab or for a summary. The question and the paper's text are sent; with a free key,
     Google may keep them to improve its products, so don't use it for confidential drafts.
 
   Links you click (DOI, arXiv, claude.ai) open in your browser as usual.
@@ -161,8 +169,9 @@ self-contained page when served or written as `library.html`).
   (where hyperref puts its mark before a page break), or a section rather than its subsection.
 - **Notes** are versioned by modification time and size, so edits made in two places are
   detected instead of overwritten.
-- **Ask and Gemini summaries** (`litlib/ask.py`) send the paper's text (from the search cache)
-  with the question and earlier questions to the Gemini API. With "auto", the app lists the
+- **Ask and AI summaries** (`litlib/ask.py`) send the paper's text (from the search cache)
+  with the question and earlier questions to the Gemini API or the Anthropic Messages API
+  (`ANTHROPIC_MODEL`, Claude Haiku 5.5 by default). With "auto", the app lists the
   free models and uses the newest "flash-lite", moving on to the next when one's free limit
   is used up, it is no longer free, or Google is overloaded. When Gemini can't answer,
   *Generate prompt* copies the same question and text for any AI chat.
@@ -216,6 +225,7 @@ Built in December 2026, one pull request per feature:
 | [#16](https://github.com/LHKwan/Literature-Library/pull/16) | Shorter summaries; three lines per row with *more* |
 | [#17](https://github.com/LHKwan/Literature-Library/pull/17) | A short README; this technical reference; new screenshots |
 | [#18](https://github.com/LHKwan/Literature-Library/pull/18) | Details open without jumping to the top; library name in Settings; tab icon; smaller previews; *Copy BibTeX of shown* gives way to the tick boxes |
+| [#19](https://github.com/LHKwan/Literature-Library/pull/19) | Settings: choose the AI (None, Gemini or Claude); keys kept per user outside the library and the browser (encrypted on Windows); Claude for questions |
 
 ## Limitations
 

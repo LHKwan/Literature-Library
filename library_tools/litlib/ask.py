@@ -1,9 +1,11 @@
-"""Questions about a paper, answered by Google's Gemini (free API key from Google AI Studio).
+"""Questions about a paper, answered by Google's Gemini (free API key from Google AI Studio)
+or by Claude (Anthropic API key, paid per use).
 
 The reader's *Ask* tab sends a question with the paper's text; the answer comes back in the
-tab. When Gemini cannot answer (no key, a key that stopped working, the free daily limit, a
-model that is no longer free), the tab offers to copy the question and the paper's text for
-ChatGPT, Gemini or Claude on their websites instead (:func:`copy_prompt`).
+tab. When the AI cannot answer (no key, a key that stopped working, the free daily limit, a
+model that is no longer free), or none is chosen, the tab copies the question and the
+paper's text for ChatGPT, Gemini or Claude on their websites instead (:func:`copy_prompt`).
+Which AI is used, and its key, is kept by :mod:`litlib.aiconfig`.
 """
 from __future__ import annotations
 
@@ -13,8 +15,11 @@ import urllib.error
 import urllib.request
 
 from .metadata import make_summary_prompt
+from .settings import ANTHROPIC_MODEL
 from .text import clean_ws
 
+ANTHROPIC_URL = "https://api.anthropic.com"
+CLAUDE_MAX_TOKENS = 8000       # room for its thinking and a long answer (paid per token used)
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta"
 MAX_PAPER_CHARS = 400_000      # about 100k tokens: any paper; free models take 1M
 MAX_COPY_CHARS = 120_000       # what fits in the free ChatGPT / Gemini / Claude websites
@@ -27,7 +32,7 @@ _models_cache: dict[str, list[str]] = {}
 
 
 class AskError(Exception):
-    """Gemini could not answer.
+    """The AI could not answer.
 
     Parameters
     ----------
@@ -35,7 +40,8 @@ class AskError(Exception):
         What went wrong, in plain words.
     kind : str
         "key" (missing or not accepted), "limit" (free limit reached), "paid" (this model or
-        key needs billing now), "network" (no connection) or "other".
+        key needs billing now, or the Anthropic credit is used up), "model" (no such model),
+        "busy" (the servers are overloaded), "network" (no connection) or "other".
     """
 
     def __init__(self, message, kind="other"):
@@ -146,8 +152,8 @@ def instructions(record):
             "$$...$$.")
 
 
-def ask(question, record, text, key, history=(), model="auto"):
-    """Ask Gemini a question about a paper.
+def ask(question, record, text, key, history=(), model="auto", provider="gemini"):
+    """Ask Gemini or Claude a question about a paper.
 
     Parameters
     ----------
@@ -158,12 +164,14 @@ def ask(question, record, text, key, history=(), model="auto"):
     text : str
         The paper's text.
     key : str
-        Gemini API key.
+        API key of the provider.
     history : sequence of dict
         Earlier ``{"q": question, "a": answer}`` about the same paper, oldest first.
     model : str
-        A model name, or "auto" for the best free one (others are tried when one fails
-        because of its limit or price).
+        A model name; for Gemini "auto" takes the best free one (others are tried when one
+        fails because of its limit or price).
+    provider : str
+        "gemini" or "claude".
 
     Returns
     -------
@@ -177,15 +185,24 @@ def ask(question, record, text, key, history=(), model="auto"):
     """
     key = (key or "").strip()
     if not key:
-        raise AskError("No Gemini key yet.", "key")
+        raise AskError("No " + ("Anthropic API" if provider == "claude" else "Gemini") + " key yet.", "key")
     if not question.strip():
         raise AskError("Type a question first.")
+    paper = (text or "")[:MAX_PAPER_CHARS] or "(No text could be read from this PDF.)"
+    if provider == "claude":
+        messages = []
+        for turn in list(history)[-MAX_HISTORY:]:
+            if turn.get("q") and turn.get("a"):
+                messages += [{"role": "user", "content": str(turn["q"])},
+                             {"role": "assistant", "content": str(turn["a"])}]
+        messages.append({"role": "user", "content": question.strip() + "\n\n--- The paper ---\n" + paper})
+        name = model if model and model != "auto" else ANTHROPIC_MODEL
+        return {"answer": claude(messages, key, name, system=instructions(record)), "model": name}
     contents = []
     for turn in list(history)[-MAX_HISTORY:]:
         if turn.get("q") and turn.get("a"):
             contents += [{"role": "user", "parts": [{"text": str(turn["q"])}]},
                          {"role": "model", "parts": [{"text": str(turn["a"])}]}]
-    paper = (text or "")[:MAX_PAPER_CHARS] or "(No text could be read from this PDF.)"
     contents.append({"role": "user", "parts": [{"text": question.strip() + "\n\n--- The paper ---\n" + paper}]})
     body = {"systemInstruction": {"parts": [{"text": instructions(record)}]}, "contents": contents,
             "generationConfig": {"maxOutputTokens": 4096}}
@@ -236,8 +253,8 @@ def generate(body, key, model="auto"):
     raise last or AskError("No Gemini model could answer.")
 
 
-def summary(record, text, key, model="auto"):
-    """Have Gemini write the two- or three-sentence summary of a paper (as Claude would).
+def summary(record, text, key, model="auto", provider="gemini"):
+    """Have Gemini or Claude write the two- or three-sentence summary of a paper.
 
     Parameters
     ----------
@@ -246,9 +263,11 @@ def summary(record, text, key, model="auto"):
     text : str
         The paper's text ("" if it has no PDF: the abstract is used).
     key : str
-        Gemini API key.
+        API key of the provider.
     model : str
         A model name, or "auto".
+    provider : str
+        "gemini" or "claude".
 
     Returns
     -------
@@ -258,11 +277,86 @@ def summary(record, text, key, model="auto"):
     Raises
     ------
     AskError
-        If Gemini could not write it.
+        If the AI could not write it.
     """
+    if provider == "claude":
+        name = model if model and model != "auto" else ANTHROPIC_MODEL
+        return clean_ws(claude([{"role": "user", "content": make_summary_prompt(record, text)}], key, name))
     body = {"contents": [{"role": "user", "parts": [{"text": make_summary_prompt(record, text)}]}],
             "generationConfig": {"maxOutputTokens": 4096}}
     return clean_ws(generate(body, key, model)[0])
+
+
+def claude(messages, key, model=ANTHROPIC_MODEL, system=""):
+    """Ask Claude through the Anthropic Messages API.
+
+    Parameters
+    ----------
+    messages : list of dict
+        The conversation, ``{"role": "user" | "assistant", "content": str}``, ending with
+        the user's turn.
+    key : str
+        Anthropic API key.
+    model : str
+        Claude model name.
+    system : str
+        Instructions for the model ("" for none).
+
+    Returns
+    -------
+    str
+        The reply's text.
+
+    Raises
+    ------
+    AskError
+        With a readable reason and its kind.
+    """
+    body = {"model": model, "max_tokens": CLAUDE_MAX_TOKENS, "messages": messages}
+    if system:
+        body["system"] = system
+    request = urllib.request.Request(
+        os.environ.get("ANTHROPIC_BASE_URL", ANTHROPIC_URL).rstrip("/") + "/v1/messages",
+        data=json.dumps(body).encode(),
+        headers={"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"})
+    try:
+        with urllib.request.urlopen(request, timeout=300) as response:
+            reply = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as err:
+        try:
+            detail = json.loads(err.read().decode("utf-8")).get("error", {}).get("message", "")
+        except Exception:
+            detail = ""
+        raise _explain_claude(err.code, detail) from None
+    except (urllib.error.URLError, OSError) as err:
+        raise AskError(f"Could not reach Claude (no internet connection?): {err}", "network") from None
+    except ValueError:
+        raise AskError("Claude sent an answer that could not be read.") from None
+    if reply.get("stop_reason") == "refusal":
+        raise AskError("Claude declined to answer this question.")
+    answer = "".join(b.get("text", "") for b in reply.get("content", []) if b.get("type") == "text").strip()
+    if not answer:
+        raise AskError("Claude gave no answer" + (" (it ran out of room)." if reply.get("stop_reason") == "max_tokens" else "."))
+    return answer
+
+
+def _explain_claude(code, detail):
+    """An :class:`AskError` for an error reply of the Anthropic API."""
+    low = detail.lower()
+    if code == 401:
+        return AskError("Anthropic did not accept the API key. It may have been deleted: make a new "
+                        "one at platform.claude.com.", "key")
+    if "credit balance" in low or "billing" in low:
+        return AskError("Your Anthropic credit is used up: add credit at platform.claude.com.", "paid")
+    if code == 403:
+        return AskError("This API key may not use Claude" + (f": {detail}" if detail else "."), "key")
+    if code == 404:
+        return AskError("This Claude model does not exist (any more).", "model")
+    if code == 429:
+        return AskError("Too many requests to Claude: wait a minute and try again.", "limit")
+    if code >= 500:
+        return AskError("Claude is overloaded right now: try again in a minute.", "busy")
+    return AskError(detail or f"Anthropic API error {code}.", "other")
 
 
 def copy_prompt(question, record, text):

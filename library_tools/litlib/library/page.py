@@ -6,6 +6,7 @@ import html
 import json
 import os
 
+from .. import aiconfig
 from ..records import authors_text, bibtex, venue_text, volume_pending
 from ..settings import CACHE_DIR, PAPERS_DIR, PROGRAM_DIR, STATUSES, UI_DIR, pdfium
 from ..text import first_family
@@ -123,7 +124,7 @@ class PageMixin:
             "papersDir": PAPERS_DIR, "thumbDir": f"{tools_rel}/{CACHE_DIR}/previews-hd",
             "generated": _dt.datetime.now().strftime("%Y-%m-%d %H:%M"),
             "statuses": list(STATUSES), "previews": pdfium is not None,
-            "claudeKey": mode == "app" and bool(os.environ.get("ANTHROPIC_API_KEY", "").strip()),
+            "ai": aiconfig.status() if mode == "app" else None,
         }
         safe = lambda obj: json.dumps(obj, ensure_ascii=False).replace("</", "<\\/")  # noqa: E731
         return (template.replace("__TITLE__", html.escape(title))

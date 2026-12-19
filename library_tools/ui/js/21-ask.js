@@ -1,10 +1,8 @@
 // ---------- the reader's Ask tab: questions about the paper ----------
-// Answers come from Google's Gemini with a free key (Settings, or pasted here once). When
-// Gemini cannot answer (no key, key no longer accepted, free limit used up, no longer free),
-// "Generate prompt" copies the question and the paper's text for ChatGPT, Gemini or Claude instead.
-// Settings can hide the tab altogether.
-const KEY_PAGE = 'https://aistudio.google.com/apikey';
-const geminiKey = () => store.get('geminiKey') || '';
+// Answers come from the AI chosen in Settings (Gemini with a free key, or Claude with an API key;
+// a key can also be pasted here once). With no AI, or when it cannot answer (key no longer
+// accepted, free limit used up, no credit), "Generate prompt" copies the question and the
+// paper's text for ChatGPT, Gemini or Claude instead.
 const askHistory = new Map();   // paper id -> [{q, a, model}] while the page is open
 
 function askPane(p, f, notes) {
@@ -30,19 +28,25 @@ function askPane(p, f, notes) {
     catch (e) { toast(e.message); return; }
     toast(await copyText(text) ? 'Prompt copied: paste it into ChatGPT, Gemini or Claude (Ctrl+V)' : 'Copying was blocked by the browser');
   }
-  function showSetup() {
-    if (geminiKey()) { put(setup); return; }
-    const input = el('input', {type: 'password', placeholder: 'Paste your Gemini key here', autocomplete: 'off', style: 'flex:1'});
-    const save = el('button', {onclick: () => { if (input.value.trim()) { store.set('geminiKey', input.value.trim()); toast('Key saved in this browser'); showSetup(); box.focus(); } }}, 'Save');
-    input.addEventListener('keydown', e => { if (e.key === 'Enter') save.click(); });
+  // What the tab needs first: nothing when an AI is ready; a key when one is chosen (or none
+  // was ever chosen: Gemini is free); a short note when AI answers are turned off.
+  function showSetup(replacing) {
+    const a = aiInfo(), ready = aiReady();
+    sendBtn.hidden = a.provider === 'none';
+    if (ready && !replacing) { put(setup); return; }
+    if (a.provider === 'none') {
+      put(setup, el('p', {class: 'small muted'}, 'AI answers are off (Settings). Type a question and press \u201cGenerate prompt\u201d to paste it, with the paper, into ChatGPT, Gemini or Claude.'));
+      return;
+    }
+    const name = (a.provider !== 'none' && a.provider) || a.active || 'gemini';
+    const done = () => { problem.hidden = true; showSetup(); box.focus(); };
     put(setup, el('div', {class: 'small'},
-      el('p', {}, 'Answers here come from Google\u2019s Gemini, free with a key of your own:'),
-      el('ol', {},
-        el('li', {}, 'Open ', el('a', {href: KEY_PAGE, target: '_blank', rel: 'noopener'}, 'aistudio.google.com/apikey'), ' and sign in with a Google account.'),
-        el('li', {}, 'Press ', el('b', {}, 'Create API key'), ' and copy it (no payment needed).'),
-        el('li', {}, 'Paste it here:')),
-      el('div', {class: 'row'}, input, save),
-      el('p', {class: 'muted'}, 'With a free key, Google may keep your questions and the paper\u2019s text and use them to improve its products: don\u2019t ask about confidential drafts. Without a key, \u201cGenerate prompt\u201d below copies your question and the paper for ChatGPT, Gemini or Claude.')));
+      replacing ? null : el('p', {}, name === 'claude' ? 'Answers here come from Claude, with an Anthropic API key of your own:'
+                                                       : 'Answers here come from Google\u2019s Gemini, free with a key of your own:'),
+      replacing ? null : aiKeySteps(name),
+      aiKeyRow(name, done, replacing),
+      replacing ? null : el('p', {class: 'muted'}, (name === 'gemini' ? 'With a free key, Google may keep your questions and the paper\u2019s text and use them to improve its products: don\u2019t ask about confidential drafts. ' : '') +
+        'The key stays on this computer, outside the library and the browser. Settings can switch to ' + (name === 'claude' ? 'Gemini (free)' : 'Claude') + ' or turn AI answers off; without a key, \u201cGenerate prompt\u201d below copies your question and the paper for any AI chat.')));
   }
   function addTurn(t) {
     const answer = el('div', {class: 'rendered'});
@@ -60,11 +64,12 @@ function askPane(p, f, notes) {
   async function send() {
     const q = box.value.trim();
     if (!q || busy) return;
-    if (!geminiKey()) { showProblem('No Gemini key yet: add one above, or press \u201cGenerate prompt\u201d to ask elsewhere.'); return; }
+    if (aiInfo().provider === 'none') { generate(); return; }
+    if (!aiReady()) { showProblem('No key yet: add one above, or press \u201cGenerate prompt\u201d to ask elsewhere.'); return; }
     busy = true; sendBtn.disabled = true; sendBtn.textContent = 'Thinking…'; problem.hidden = true;
     try {
-      const j = await api('/api/ask', {id: p.id, sha1: f ? f.sha1 : '', question: q, key: geminiKey(),
-        model: store.get('geminiModel') || 'auto', history: turns.map(t => ({q: t.q, a: t.a}))});
+      // the app adds the AI and its key: the key never passes through the page
+      const j = await api('/api/ask', {id: p.id, sha1: f ? f.sha1 : '', question: q, history: turns.map(t => ({q: t.q, a: t.a}))});
       const t = {q, a: j.answer, model: j.model};
       turns.push(t); box.value = '';
       addTurn(t).scrollIntoView({block: 'start', behavior: 'smooth'});
@@ -75,12 +80,12 @@ function askPane(p, f, notes) {
   }
   function showProblem(msg, kind) {
     problem.hidden = false;
-    put(problem, el('div', {}, msg), kind === 'key' ? el('div', {class: 'small'}, el('button', {class: 'link small', onclick: () => { store.set('geminiKey', ''); showSetup(); problem.hidden = true; }}, 'Enter another key')) : null,
+    put(problem, el('div', {}, msg), kind === 'key' && aiReady() ? el('div', {class: 'small'}, el('button', {class: 'link small', onclick: () => { showSetup(true); problem.hidden = true; }}, 'Enter another key')) : null,
       el('div', {class: 'small'}, 'To ask elsewhere: ', copyRow()));
   }
   sendBtn.addEventListener('click', send);
   box.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } });
   showSetup();
   turns.forEach(addTurn);
-  return {node, focus: () => { showSetup(); if (geminiKey()) box.focus(); }};
+  return {node, focus: () => { showSetup(); if (aiReady() || aiInfo().provider === 'none') box.focus(); }};
 }

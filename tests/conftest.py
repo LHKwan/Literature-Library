@@ -36,8 +36,11 @@ from helpers import FakeMetadata  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
-def _isolated(monkeypatch):
-    """Keep tests independent: no API key, no shared module state, offline by default."""
+def _isolated(monkeypatch, tmp_path):
+    """Keep tests independent: no API key, no shared module state, offline by default, and
+    the user's AI settings (``litlib.aiconfig``) in a scratch folder, never the real ones."""
+    monkeypatch.setenv("LITLIB_CONFIG_DIR", str(tmp_path / "user-config"))
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.delenv("ANTHROPIC_BASE_URL", raising=False)
     monkeypatch.setattr(b.State, "offline", False, raising=False)
@@ -110,7 +113,7 @@ def fake_anthropic():
             else:
                 msg = {401: "invalid x-api-key",
                        400: "Your credit balance is too low to access the Anthropic API."}
-                out = {"type": "error", "error": {"type": "x", "message": msg[mode["code"]]}}
+                out = {"type": "error", "error": {"type": "x", "message": msg.get(mode["code"], "error")}}
             data = json.dumps(out).encode()
             self.send_response(mode["code"])
             self.send_header("Content-Type", "application/json")

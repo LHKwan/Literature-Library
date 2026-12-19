@@ -16,6 +16,7 @@ import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from . import aiconfig
 from .ask import AskError, ask, copy_prompt
 from .settings import (
     PAGE_TIMEOUT,
@@ -317,6 +318,15 @@ class AppHandler(BaseHTTPRequestHandler):
             return self._json({"ok": True})
         if path in ("/api/ask", "/api/ask_prompt"):
             return self._ask(path, data, lib)
+        if path == "/api/ai":  # which AI, whether its key is set (the key itself never goes back)
+            try:
+                fields = {k: data[k] for k in ("provider", "gemini_key", "claude_key", "gemini_model",
+                                               "claude_model") if k in data}
+                return self._json({"ok": True, "ai": aiconfig.update(fields) if fields else aiconfig.status()})
+            except ValueError as err:
+                return self._json({"error": str(err)}, 400)
+            except OSError as err:
+                return self._json({"error": f"Could not save the setting: {err}"}, 500)
         if path not in ("/api/job", "/api/quit"):
             if not lib.lock.acquire(timeout=5):
                 return self._json({"error": "Please wait: the app is busy with "
@@ -329,7 +339,7 @@ class AppHandler(BaseHTTPRequestHandler):
         return self._dispatch(path, data, lib, jobs)
 
     def _ask(self, path, data, lib):
-        """A question about a paper to Gemini, or the text to copy for another AI.
+        """A question about a paper to the AI chosen in Settings, or the text to copy for another AI.
 
         The library is locked only while the paper's text is read, not while Gemini thinks.
         """
@@ -345,9 +355,13 @@ class AppHandler(BaseHTTPRequestHandler):
         if path == "/api/ask_prompt":
             return self._json({"ok": True, "text": copy_prompt(question, rec, text)})
         history = data.get("history") if isinstance(data.get("history"), list) else []
-        key = str(data.get("key", "")) or os.environ.get("GEMINI_API_KEY", "")
+        cfg = aiconfig.load()
+        provider = aiconfig.provider(cfg)
+        if not provider:
+            return self._json({"error": "No AI is chosen in Settings.", "kind": "key"}, 400)
         try:
-            out = ask(question, rec, text, key, history, str(data.get("model", "auto")) or "auto")
+            out = ask(question, rec, text, aiconfig.key(provider, cfg), history,
+                      aiconfig.model(provider, cfg), provider)
         except AskError as err:
             return self._json({"error": str(err), "kind": err.kind}, 502)
         return self._json({"ok": True, **out})
@@ -420,9 +434,7 @@ class AppHandler(BaseHTTPRequestHandler):
                     ids = data.get("ids")
                     if ids != "placeholders" and not (isinstance(ids, list) and ids):
                         return self._json({"error": "no papers given"}, 400)
-                    key = str(data.get("gemini_key", "")) or (os.environ.get("GEMINI_API_KEY", "") if data.get("gemini") else "")
-                    jid = jobs.start("summarize", lib.summarize, ids, gemini_key=key,
-                                     model=str(data.get("model", "auto")) or "auto")
+                    jid = jobs.start("summarize", lib.summarize, ids)  # the AI chosen in Settings
                 else:
                     return self._json({"error": "unknown task"}, 400)
                 return self._json({"ok": True, "job": jid})

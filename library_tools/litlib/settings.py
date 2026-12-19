@@ -53,9 +53,8 @@ CONTACT_EMAIL = ""                # optional: lets Crossref put you in its faste
 ANTHROPIC_MODEL = "claude-haiku-5-5"   # writes summaries (well under 1 US cent per paper)
 SUMMARY_CHARS = 180_000           # at most this much of a paper's text is sent (< 100k tokens)
 PASTE_CHARS = 60_000              # ... or pasted into a claude.ai chat (saves the plan's usage)
-NO_KEY_MESSAGE = ("Summaries need an API key: a free Gemini key (Settings) or an Anthropic API "
-                  "key for Claude (set ANTHROPIC_API_KEY, then restart the app). See "
-                  "'Summaries' in library_tools/README.md.")
+NO_KEY_MESSAGE = ("Summaries need an AI with an API key: choose Gemini (free key) or Claude "
+                  "(Anthropic API key) in Settings. See 'Summaries' in library_tools/README.md.")
 MATCH_THRESHOLD = 0.9             # title similarity needed to accept a search hit
 USER_AGENT = "build_library.py/2.0"
 STATUSES = ("someday", "next", "reading", "read")

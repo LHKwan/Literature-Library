@@ -3,6 +3,7 @@ when Gemini cannot answer. A stand-in for the Gemini API runs locally (``GEMINI_
 import json
 import os
 import threading
+from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
@@ -180,6 +181,7 @@ def test_ask_tab_with_a_key(reader, gemini):
     assert page.locator(".asksetup", has_text="aistudio.google.com/apikey").is_visible()
     page.locator(".asksetup input").fill("good-key")
     page.locator(".asksetup button", has_text="Save").click()
+    page.locator("#toast", has_text="Key saved").wait_for()
     assert page.locator(".asksetup").inner_text() == ""
     page.locator(".askform textarea").fill("Does TWA work?")
     page.keyboard.press("Control+Enter")
@@ -208,9 +210,9 @@ def test_ask_tab_with_a_key(reader, gemini):
 @pytest.mark.browser
 def test_when_gemini_cannot_answer_generate_a_prompt(reader, gemini):
     page = reader.page
-    page.evaluate("localStorage.setItem('library:geminiKey', 'good-key')")
-    page.locator(".rtabs button", has_text="Notes").click()
-    page.locator(".rtabs button", has_text="Ask").click()
+    page.locator(".asksetup input").fill("good-key")
+    page.locator(".asksetup button", has_text="Save").click()
+    page.locator("#toast", has_text="Key saved").wait_for()
     gemini.fail["*"] = (429, "RESOURCE_EXHAUSTED", "Quota exceeded for free tier")
     page.locator(".askform textarea").fill("Why spins?")
     page.locator(".askform button", has_text="Ask").click()
@@ -230,6 +232,7 @@ def test_a_key_google_no_longer_accepts(reader):
     page = reader.page
     page.locator(".asksetup input").fill("old-key")
     page.locator(".asksetup button", has_text="Save").click()
+    page.locator("#toast", has_text="Key saved").wait_for()
     page.locator(".askform textarea").fill("Q?")
     page.locator(".askform button", has_text="Ask").click()
     problem = page.locator(".askproblem")
@@ -241,13 +244,80 @@ def test_a_key_google_no_longer_accepts(reader):
 
 
 @pytest.mark.browser
-def test_settings_can_hide_the_ask_tab(reader):
+def test_key_kept_by_the_app_not_the_page(reader):
     page = reader.page
-    page.locator(".rtabs button", has_text="Notes").click()
-    page.evaluate("localStorage.setItem('library:askTab', '0')")
-    page.locator(".rtabs button", has_text="Details").click()
-    assert page.locator(".rtabs button", has_text="Ask").count() == 0
-    page.evaluate("localStorage.setItem('library:askTab', '1')")
-    page.locator(".rtabs button", has_text="Notes").click()
-    assert page.locator(".rtabs button", has_text="Ask").count() == 1
+    page.locator(".asksetup input").fill("good-key-1234567890")
+    page.locator(".asksetup button", has_text="Save").click()
+    page.locator("#toast", has_text="Key saved").wait_for()
+    assert page.evaluate("JSON.stringify(localStorage)").find("good-key") < 0, "not in the browser"
+    status = reader.app.call("/api/ai", {})[1]["ai"]
+    assert status["provider"] == "gemini" and status["gemini"]["set"] and status["gemini"]["end"] == "7890"
+    assert "good-key" not in json.dumps(status), "the key never goes back to the page"
+    page.reload()
+    assert "good-key" not in page.content()
+    assert "good-key" not in (reader.app.root / "library_tools" / "library.json").read_text(encoding="utf-8")
+    config = Path(os.environ["LITLIB_CONFIG_DIR"]) / "ai.json"
+    assert config.exists()
+    if os.name != "nt":
+        assert config.stat().st_mode & 0o077 == 0, "readable only by the user"
     assert not reader.errors
+
+
+@pytest.mark.browser
+def test_settings_ai_none_keeps_generate_prompt(reader):
+    page = reader.page
+    page.locator("#reader button", has_text="\u2190 Library").click()
+    page.click("header button:has-text('Settings')")
+    page.locator("#mbox input[name=aiprovider][value=none]").check()
+    page.locator("#toast", has_text="Saved").wait_for()
+    assert reader.app.call("/api/ai", {})[1]["ai"]["provider"] == "none"
+    page.keyboard.press("Escape")
+    page.locator("tr.paper a.title").first.click()
+    page.locator(".rtabs button", has_text="Ask").click()
+    assert "AI answers are off" in page.locator(".asksetup").inner_text()
+    assert page.locator(".askform button", has_text="Ask").is_hidden()
+    page.locator(".askform textarea").fill("Why spins?")
+    page.keyboard.press("Control+Enter")
+    page.locator("#toast", has_text="Prompt copied").wait_for()
+    assert "Question: Why spins?" in reader.clipboard()
+    assert not reader.errors
+
+
+@pytest.mark.browser
+def test_settings_choose_claude_and_save_its_key(reader):
+    page = reader.page
+    page.locator("#reader button", has_text="\u2190 Library").click()
+    page.click("header button:has-text('Settings')")
+    page.locator("#mbox input[name=aiprovider][value=claude]").check()
+    page.locator("#mbox .aidetail", has_text="platform.claude.com").wait_for()
+    page.locator("#mbox .aidetail input[type=password]").fill("sk-ant-test-abcdefgh")
+    page.locator("#mbox .aidetail button", has_text="Save").click()
+    page.locator("#mbox .aidetail", has_text="ending \u2026efgh").wait_for()
+    ai = reader.app.call("/api/ai", {})[1]["ai"]
+    assert ai["active"] == "claude" and ai["claude"]["set"]
+    assert not reader.errors
+
+
+# ---------- Claude ----------
+
+def test_claude_answers_with_the_paper(fake_anthropic, monkeypatch):
+    base, seen, _ = fake_anthropic
+    monkeypatch.setenv("ANTHROPIC_BASE_URL", base)
+    out = ask("Does TWA work?", REC, "The paper says TWA works well.", "sk-test",
+              [{"q": "Earlier?", "a": "Yes."}], "auto", provider="claude")
+    assert out["answer"] and out["model"] == ask_mod.ANTHROPIC_MODEL
+    path, headers, body = seen[-1]
+    assert path == "/v1/messages" and headers.get("x-api-key") == "sk-test"
+    assert "Truncated Wigner" in body["system"]
+    assert [m["role"] for m in body["messages"]] == ["user", "assistant", "user"]
+    assert "TWA works well" in body["messages"][-1]["content"]
+
+
+@pytest.mark.parametrize("code, kind", [(401, "key"), (400, "paid"), (429, "limit"), (529, "busy"), (404, "model")])
+def test_claude_errors_explained(fake_anthropic, monkeypatch, code, kind):
+    base, _, mode = fake_anthropic
+    monkeypatch.setenv("ANTHROPIC_BASE_URL", base)
+    mode["code"] = code
+    with pytest.raises(AskError) as err:
+        ask("Q?", REC, "text", "sk-test", provider="claude")
+    assert err.value.kind == kind
