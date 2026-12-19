@@ -125,7 +125,8 @@ function buildRow(p) {
     p.link_only ? el('span', {class: 'badge', title: 'No PDF stored: the title opens the online version'}, 'no PDF') : null,
     APP && p.new && S.tab !== 'new' ? el('span', {class: 'badge', title: 'In the New tab until you give it a topic or press Done there'}, 'new') : null,
     mainCount(p) > 1 ? el('span', {class: 'badge', title: 'This paper has ' + mainCount(p) + ' PDFs'}, mainCount(p) + ' PDFs') : null,
-    p.files.some(isSI) ? el('span', {class: 'badge', title: 'Supplementary material is kept with this paper (see Details)'}, '+ SI') : null);
+    p.files.some(isSI) ? (mainCount(p) ? el('span', {class: 'badge', title: 'Supplementary material is kept with this paper (see Details)'}, '+ SI')
+      : el('span', {class: 'badge', title: 'Only the supplementary material is stored: the paper itself joins it when its PDF is added'}, 'SI only')) : null);
   const main = el('td', {}, title, meta);
   if (S.ft && p.id in S.ft) {
     const words = fold(S.ftQuery).split(/\s+/).filter(Boolean).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));

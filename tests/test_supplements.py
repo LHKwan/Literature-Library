@@ -70,6 +70,12 @@ def test_supplement_texts(text):
     "Title\nSupplementary information accompanies this paper",
     "Title\nSupplementary Figure 3 shows the full data set",
     "Title\nas shown in\nFig. S1. The gap closes",  # one cited figure is not a caption list
+    # ACS papers' banner; Wiley/Angewandte footnotes on the paper itself
+    "Title\nA. Smith\nACCESS | Metrics & More | Article Recommendations | *s\u0131 Supporting Information\n"
+    "ABSTRACT: We study",
+    "Title\nSupporting information and the ORCID identification number(s) for the author(s)",
+    "Title\nSupporting information for this article is given via a link at the end of the "
+    "document https://doi.org/10.1002/anie.2020 DOI",
     "",
 ])
 def test_paper_texts(text):
@@ -166,6 +172,42 @@ def test_supplement_before_its_paper_in_later_scans(library, meta, scan):
                           ("Smith2020_Quantum_Dynamics_Spin_Chains_SI.pdf", "si")]
 
 
+def test_supplement_citing_another_paper_in_the_library(library, meta, scan):
+    """APS supplements carry no DOI of their own, but their references have DOIs: the one
+    found must not file the supplement under the paper it cites."""
+    main_pdf(library / "papers" / "paper.pdf")
+    text_pdf(library / "papers" / "other.pdf", [["Classical limits", "B. Jones"]], subject="10.1/z")
+    scan()
+    text_pdf(library / "papers" / "SM.pdf",
+             [["Supplemental Material for", TITLE, "A. Smith", "S1. Derivation"],
+              ["References", "[1] B. Jones, Classical limits, doi:10.1/z"]])
+    lib = scan()
+    assert len(lib.records) == 2
+    assert [role for _, role in files(lib)] == ["", "si"]
+    assert [role for _, role in files(lib, "Jones2019")] == [""]
+
+
+def test_short_title_inside_a_longer_one_is_not_a_match(library, meta, scan):
+    meta.papers["10.1/s"] = ("Short", 2018, "Topological insulators and superconductors")
+    text_pdf(library / "papers" / "ti.pdf", [["Topological insulators and superconductors"]],
+             subject="10.1/s")
+    scan()
+    text_pdf(library / "papers" / "SM.pdf",
+             [["Supplemental Material for", "Topological insulators and superconductors in",
+               "twisted bilayers", "C. Lee"]])
+    lib = scan()
+    assert len(lib.records) == 2, "not filed under the paper with the shorter title"
+
+
+def test_paper_found_after_its_supplement_comes_first(library, meta, scan):
+    """Preview, summary text and the reader use a paper's first file: its own PDF."""
+    si_pdf(library / "papers" / "SM.pdf", doi="10.1/a")
+    scan()
+    main_pdf(library / "papers" / "paper.pdf")
+    lib = scan()
+    assert [f.get("role", "") for f in lib.records[0]["files"]] == ["", "si"]
+
+
 def test_springer_paper_is_not_a_supplement(library, meta, scan):
     text_pdf(library / "papers" / "paper.pdf",
              [[TITLE, "A. Smith", "Electronic supplementary material",
@@ -210,6 +252,40 @@ def test_old_duplicate_supplement_is_recognised(library, meta, scan):
     assert [role for _, role in files(lib)] == ["", "si"]
 
 
+def test_old_duplicate_found_from_search_text(library, meta, scan):
+    """Older libraries kept only the search text (no line breaks) of their PDFs."""
+    main_pdf(library / "papers" / "paper.pdf")
+    si_pdf(library / "papers" / "x2.pdf", doi="10.1/a")  # a name that says nothing
+    lib = scan()
+    db = json.loads(lib.db_path.read_text(encoding="utf-8"))
+    for f in db["papers"][0]["files"]:
+        f.pop("role", None)
+    lib.db_path.write_text(json.dumps(db), encoding="utf-8")
+    for p in (lib.tools / "cache" / "first-pages").iterdir():
+        p.unlink()
+    text = next((lib.tools / "cache" / "text").iterdir()).read_text(encoding="utf-8")
+    assert "\n" not in text
+    lib = scan()
+    assert [role for _, role in files(lib)] == ["", "si"]
+
+
+@pytest.mark.parametrize("text", [
+    "Supplemental Material for Quantum dynamics of spin chains A. Smith " + "word " * 80,
+    "Materials 2021 Supplementary Information www.mdpi.com In-silico " + "word " * 80,
+])
+def test_supplement_search_texts(text):
+    assert looks_like_supplement(text)
+
+
+@pytest.mark.parametrize("text", [
+    "Quantum dynamics of spin chains A. Smith Abstract. We study " + "word " * 80
+    + "Supplemental Material for details.",
+    "Quantum dynamics A. Smith Electronic supplementary material The online version " + "w " * 200,
+])
+def test_paper_search_texts(text):
+    assert not looks_like_supplement(text)
+
+
 def test_role_set_by_hand_sticks(library, meta, scan):
     main_pdf(library / "papers" / "paper.pdf")
     si_pdf(library / "papers" / "supp.pdf", doi="10.1/a")
@@ -238,6 +314,19 @@ def test_role_refusals(library, meta, scan):
         lib.set_file_role(rec["id"], f["sha1"], f["folder"], "notes")
     with pytest.raises(ValueError, match="changed since"):
         lib.set_file_role(rec["id"], "0" * 40, "", "main")
+
+
+def test_separate_refuses_the_papers_own_pdf(library, meta, scan):
+    main_pdf(library / "papers" / "paper.pdf")
+    si_pdf(library / "papers" / "supp.pdf", doi="10.1/a")
+    lib = scan()
+    rec = lib.records[0]
+    main = next(f for f in rec["files"] if f.get("role") != "si")
+    with pytest.raises(ValueError, match="own PDF"):
+        lib.separate_file(rec["id"], main["sha1"], main["folder"])
+    si = next(f for f in rec["files"] if f.get("role") == "si")
+    lib.separate_file(rec["id"], si["sha1"], si["folder"])  # the supplement can go
+    assert len(lib.records) == 2
 
 
 def test_separate_file(library, meta, scan):

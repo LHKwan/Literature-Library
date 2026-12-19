@@ -46,15 +46,18 @@ _BEFORE = {"see", "in", "the", "our", "and", "of", "as", "to", "online", "availa
            "a", "an", "for", "on", "into", "detailed", "shown", "described", "found", "by"}
 # A word right after it that does the same ("Supplementary Information is available").
 _AFTER = re.compile(
-    r"(?:is|are|was|were|can|may|will|has|have|available|accompan\w*|contain\w*|includ\w*"
-    r"|provid\w*|shows?|describ\w*|gives?|the|section|online|link\w*|at|which|that)\b", re.I)
+    r"(?:is|are|was|were|can|may|will|has|have|and|available|accompan\w*|contain\w*|includ\w*"
+    r"|provid\w*|shows?|describ\w*|gives?|the|section|online|link\w*|at|which|that"
+    r"|for\s+(?:this|the)\s+(?:article|paper|work|manuscript))\b", re.I)
 
 # Publisher lines that only an SI file carries, wherever they sit on the page.
 _PUBLISHER = re.compile(
-    r"(?:electronic\s+)?(?:supplementary|supporting)\s+(?:materials?|information)\s*"
-    r"\((?:ESI|SI)\)\s*for\b"
-    r"|supporting\s+information\s+for\s+[A-Z][\w.]*.{0,40}\bDOI\b"
-    r"|this\s+pdf\s+file\s+includes\s*:", re.I)
+    r"(?i:(?:electronic\s+)?(?:supplementary|supporting)\s+(?:materials?|information)\s*"
+    r"\((?:ESI|SI)\)\s*for)\b"
+    # Wiley: "Supporting Information for Adv. Mater., DOI: 10.1002/..." (a journal name, then
+    # DOI in capitals; not "Supporting information for this article is ... https://doi.org")
+    r"|(?i:supporting\s+information\s+for)\s+(?!this\b|the\b)[A-Z][\w.]*[^\n]{0,40}\bDOI\b"
+    r"|(?i:this\s+pdf\s+file\s+includes\s*:)")
 
 # Captions numbered with S: "FIG. S1. ...", "Table S2: ...", "Supplementary Figure 1 | ...".
 _CAPTION = re.compile(
@@ -87,12 +90,31 @@ def _heading(line, next_line=""):
     if len(before) > 6:
         return False
     after = line[m.end():].strip()
-    if not after:  # "Electronic supplementary material" / "The online version ..."
+    if not after:
+        # ACS papers: "ACCESS | Metrics & More | Article Recommendations | Supporting
+        # Information" is a banner on the paper itself, not a heading.
+        if before:
+            return False
+        # Springer: "Electronic supplementary material" / "The online version ..."
         return not _AFTER.match(next_line)
     if after[0] in "[,;" or re.fullmatch(r"[.)\]]+", after):
         return False
     # "Supplementary Figure 3 shows ..." in an abstract is a sentence too.
     return not _AFTER.match(re.sub(r"^S?\d+[a-z]?\s*", "", after))
+
+
+def _flat_heading(text):
+    """:func:`_heading` for text without line breaks: the phrase must open the text (after
+    at most a few words, such as a running header's journal name and year)."""
+    for m in _PHRASE.finditer(text[:120]):
+        before = re.findall(r"[A-Za-z]+", text[:m.start()])
+        if len(before) > 4 or (before and before[-1].lower() in _BEFORE):
+            continue
+        after = text[m.end():m.end() + 80].strip()
+        if after and (after[0] in "[,;" or _AFTER.match(re.sub(r"^S?\d+[a-z]?\s*", "", after))):
+            continue
+        return True
+    return False
 
 
 def supplement_name(name):
@@ -128,6 +150,10 @@ def looks_like_supplement(text, name="", title=""):
     bool
     """
     lines = _lines(text)
+    if len(lines) == 1 and len(lines[0]) > 300:
+        # Search text from an older library: no lines, so only an opening heading counts.
+        return _flat_heading(lines[0]) or bool(_PUBLISHER.search(lines[0])) \
+            or supplement_name(name)
     head = ([title] if title else []) + lines[:15]
     for i, line in enumerate(head):
         if _heading(line, head[i + 1] if i + 1 < len(head) else ""):
@@ -139,3 +165,49 @@ def looks_like_supplement(text, name="", title=""):
     if len(captions) >= 2:
         return True
     return supplement_name(name)
+
+
+_NAMING = re.compile(_PHRASE.pattern + r"(?:\s*(?:for|to)\b)?", re.I)
+
+
+def _squash(s):
+    from .text import fold_for_search
+    return re.sub(r"[^a-z0-9]", "", fold_for_search(s))
+
+
+def title_fit(title, text, lines=40):
+    """How well a paper's title fills a heading of a supplement's first page.
+
+    The supplement repeats its paper's title as a heading ("Supplemental Material for
+    <title>"), so the title must fill one to four consecutive opening lines (the words
+    naming the supplement, punctuation and footnote numbers left out). A short title found inside a longer one
+    ("Topological insulators" in "Topological insulators in twisted bilayers") does not
+    count.
+
+    Parameters
+    ----------
+    title : str
+        Title of a paper in the library.
+    text : str
+        Text of the supplement's first page.
+    lines : int
+        Number of opening lines to look at.
+
+    Returns
+    -------
+    bool
+    """
+    t = _squash(title)
+    if len(t) < 16:
+        return False
+    head = [_squash(_NAMING.sub(" ", line)) for line in _lines(text)[:lines]]
+    for i in range(len(head)):
+        window = ""
+        for h in head[i:i + 4]:
+            window += h
+            # the whole of the heading lines, footnote marks aside
+            if t in window and re.fullmatch(r"\d{0,3}", window.replace(t, "", 1)):
+                return True
+            if len(window) > len(t) + 3:
+                break
+    return False

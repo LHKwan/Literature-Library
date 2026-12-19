@@ -34,6 +34,7 @@ class Library(DatabaseMixin, NotesMixin, ScanMixin, SummaryMixin, PageMixin, Edi
         self.papers = self.root / PAPERS_DIR
         self.db_path = self.tools / DB_NAME
         self.text_dir = self.tools / CACHE_DIR / "text"
+        self.head_dir = self.tools / CACHE_DIR / "first-pages"  # opening text, line by line
         self.thumb_dir = self.tools / CACHE_DIR / "previews-hd"
         self.trash_dir = self.tools / TRASH_DIR
         self.backup_dir = self.tools / BACKUP_DIR

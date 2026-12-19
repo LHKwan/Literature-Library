@@ -59,3 +59,26 @@ def test_separate_a_file(ui):
     assert page.inner_text("#count") == "7 papers"
     assert row(page).locator(".badge", has_text="+ SI").count() == 0
     assert not ui.errors
+
+
+def test_the_papers_own_pdf_cannot_be_separated(ui):
+    page = ui.page
+    row(page).click()
+    main = page.locator("tr.details .file").filter(has_not_text="_SI.pdf")
+    assert main.locator("button", has_text="Separate").count() == 0
+    assert main.locator("button", has_text="Mark as supplementary").count() == 0
+
+
+def test_file_actions_from_the_open_reader(ui):
+    """The PDF shown is renamed: the reader closes first and opens again on the same file."""
+    page = ui.page
+    row(page).locator("a.title").click()
+    page.locator("#reader .rhead select").select_option(label="spin-dynamics/Example2024_Diffusive_Relaxation_Toy_Spin_Chain_SI.pdf  (supplementary)")
+    page.frame_locator("#reader iframe").locator(".textLayer span").first.wait_for(timeout=30000)
+    page.locator("#reader .rtabs button", has_text="Details").click()
+    page.locator("#reader .rpane .file", has_text="_SI.pdf").locator("button", has_text="Mark as main PDF").click()
+    page.wait_for_timeout(1500)
+    assert page.locator("#reader.on").count() == 1, "the reader is open again"
+    shown = page.locator("#reader iframe").get_attribute("src")
+    assert "_SI.pdf" not in shown and "Example2024_Diffusive_Relaxation_Toy_Spin_Chain" in shown
+    assert not ui.errors

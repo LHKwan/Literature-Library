@@ -1,15 +1,20 @@
 """Supplementary material: PDFs kept with their paper (recognised, renamed, set by hand)."""
 from __future__ import annotations
 
-from ..supplements import looks_like_supplement
-from ..records import merge_into, new_record
+from ..supplements import looks_like_supplement, title_fit
+from ..records import merge_into, new_record, save_text
 from ..settings import say
-from ..text import title_in_text
 
 
 def is_supplement(f):
     """Whether a file entry is supplementary material (not the paper itself)."""
     return f.get("role") == "si"
+
+
+def order_files(files):
+    """A paper's files with its own PDFs first (the first one gives its preview, summary
+    text and reader), then its supplementary material, each in their previous order."""
+    return sorted(files, key=is_supplement)
 
 
 class AttachmentMixin:
@@ -28,18 +33,29 @@ class AttachmentMixin:
         dict or None
             The record, or None if no paper (or more than one) matches.
         """
-        head = (text or "")[:3000]
         hits = [r for r in self.records if r.get("state") in ("ok", "missing")
-                and title_in_text(r.get("title", ""), head)]
+                and title_fit(r.get("title", ""), text)]
         return hits[0] if len(hits) == 1 else None
 
-    def _cached_text(self, f, chars=4000):
-        """Start of a file's cached search text ("" if not cached yet)."""
-        cached = self.text_dir / f"{f['sha1']}.txt"
+    def _keep_head(self, sha1, text):
+        """Keep a new PDF's opening text with its lines (the search text has none), so a
+        supplement can be matched to its paper in a later scan without reading the PDF."""
         try:
-            return cached.read_text(encoding="utf-8")[:chars] if cached.exists() else ""
+            self.head_dir.mkdir(parents=True, exist_ok=True)
+            save_text(self.head_dir / f"{sha1}.txt", (text or "")[:4000])
         except OSError:
-            return ""
+            pass
+
+    def _cached_text(self, f, chars=4000):
+        """Opening text of a file: with its lines if kept when it was found, else the
+        start of its search text (one line); "" if neither is there yet."""
+        for cached in (self.head_dir / f"{f['sha1']}.txt", self.text_dir / f"{f['sha1']}.txt"):
+            try:
+                if cached.exists():
+                    return cached.read_text(encoding="utf-8")[:chars]
+            except OSError:
+                pass
+        return ""
 
     def _find_supplements(self):
         """Put supplements with their papers.
@@ -63,6 +79,7 @@ class AttachmentMixin:
                 continue
             self._merge_notes(paper, rec)
             merge_into(paper, rec)
+            paper["files"] = order_files(paper["files"])
             self.records.remove(rec)
             say(f"  {rec['files'][0]['name']} is supplementary material of "
                 f"{paper.get('key') or paper.get('title', '')[:60]}")
@@ -81,6 +98,7 @@ class AttachmentMixin:
                     f["role"] = "si"
                     say(f"  {f['name']} is supplementary material of "
                         f"{rec.get('key') or rec.get('title', '')[:60]}")
+                rec["files"] = order_files(rec["files"])
 
     def set_file_role(self, rid, sha1, folder, role):
         """Mark one PDF of a paper as its supplementary material or as the paper itself.
@@ -102,6 +120,7 @@ class AttachmentMixin:
             if role == "si" and all(is_supplement(g) or g is f for g in rec["files"]):
                 raise ValueError("A paper needs one PDF that is the paper itself.")
             f["role"] = role  # set by hand: never changed automatically again
+            rec["files"] = order_files(rec["files"])
             self._rename(False)
             self.save()
 
@@ -125,6 +144,10 @@ class AttachmentMixin:
             f = self._find_file(rec, sha1, folder)
             if len(rec["files"]) < 2:
                 raise ValueError("This is the paper's only PDF.")
+            if not is_supplement(f) and not any(not is_supplement(g) for g in rec["files"]
+                                                if g is not f):
+                raise ValueError("This is the paper's own PDF: separate its supplementary "
+                                 "material instead, or mark another PDF as the main PDF first.")
             rec["files"].remove(f)
             entry = {k: v for k, v in f.items() if k != "role"}
             new = new_record(title=entry.get("original_name") or entry["name"], files=[entry])

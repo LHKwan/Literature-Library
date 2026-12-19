@@ -7,6 +7,7 @@ from ..metadata import SummaryError, claude_summary, make_summaries_prompt, make
 from ..pdfs import full_text
 from ..settings import NO_KEY_MESSAGE, PASTE_CHARS, say
 from ..text import join_hyphens
+from .attachments import order_files
 
 
 class SummaryMixin:
@@ -14,7 +15,7 @@ class SummaryMixin:
 
     def _paper_text(self, rec):
         """A paper's full text from the search cache (or its PDF), or "" if it has none."""
-        for f in rec["files"]:
+        for f in order_files(rec["files"]):  # the paper's own PDF, not its supplement
             cached = self.text_dir / f"{f['sha1']}.txt"
             if cached.exists():
                 return join_hyphens(cached.read_text(encoding="utf-8"))

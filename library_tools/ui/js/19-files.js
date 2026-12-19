@@ -12,15 +12,31 @@ function fileActions(p, f) {
     onclick: () => setFileRole(p, f, 'main')}, 'Mark as main PDF'));
   else if (mains > 1) out.push(el('button', {class: 'link small', title: 'This PDF is supplementary material of the paper (renamed …_SI.pdf)',
     onclick: () => setFileRole(p, f, 'si')}, 'Mark as supplementary'));
-  if (p.files.length > 1) out.push(el('button', {class: 'link small', title: 'This PDF is another paper: make it an entry of its own',
+  // the paper's only own PDF stays (its supplementary material can be separated instead)
+  if (p.files.length > 1 && (isSI(f) || mains > 1)) out.push(el('button', {class: 'link small', title: 'This PDF is another paper: make it an entry of its own',
     onclick: () => separateFile(p, f)}, 'Separate'));
   return out;
 }
-async function setFileRole(p, f, role) {
-  if (await act('/api/file_role', {id: p.id, sha1: f.sha1, folder: f.folder, role},
-    role === 'si' ? 'Marked as supplementary material' : 'Marked as the main PDF')) reload();
+// These rename or move the paper's PDFs: an open reader of this paper closes first (asking
+// about unsaved highlights) and opens again afterwards.
+async function withReaderClosed(p, run) {
+  const open = reader && reader.p.id === p.id ? reader.fileIndex : -1;
+  const wide = open >= 0 && reader.wide, sha1 = open >= 0 ? reader.p.files[open].sha1 : '';
+  if (open >= 0 && !(await closeReader())) return;
+  const done = await run();
+  await reload();
+  const q = DATA.papers.find(x => x.id === p.id);
+  if (open >= 0 && q) {
+    const i = q.files.findIndex(x => x.sha1 === sha1);
+    if (i >= 0) openReader(q, i, {wide}); else if (q.files.length) openReader(q, 0, {wide});
+  }
+  return done;
 }
-async function separateFile(p, f) {
+function setFileRole(p, f, role) {
+  return withReaderClosed(p, () => act('/api/file_role', {id: p.id, sha1: f.sha1, folder: f.folder, role},
+    role === 'si' ? 'Marked as supplementary material' : 'Marked as the main PDF'));
+}
+function separateFile(p, f) {
   if (!confirm('Make "' + f.name + '" an entry of its own?\n\nIt is then unidentified: give it its DOI or arXiv ID in its Details.')) return;
-  if (await act('/api/separate_file', {id: p.id, sha1: f.sha1, folder: f.folder}, 'Now an entry of its own')) reload();
+  return withReaderClosed(p, () => act('/api/separate_file', {id: p.id, sha1: f.sha1, folder: f.folder}, 'Now an entry of its own'));
 }

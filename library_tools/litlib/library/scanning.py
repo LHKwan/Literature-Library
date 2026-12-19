@@ -33,7 +33,7 @@ from ..settings import (
     today,
 )
 from ..text import auto_summary, first_family, name_token
-from .attachments import is_supplement
+from .attachments import is_supplement, order_files
 
 
 class ScanMixin:
@@ -197,23 +197,39 @@ class ScanMixin:
             # Supplementary material (see litlib.supplements for how it is recognised)
             # goes with its paper: found by the DOI it carries, or by the paper's title.
             si = looks_like_supplement(info["text"], loc["name"], info["title"])
+            self._keep_head(locs[0]["sha1"], info["text"])
             entries = [{**l, "version": ids["version"], "original_name": l["name"],
                         **({"role": "si"} if si else {})} for l in locs]
-            twin = next((r for r in self.records if r.get("state") in ("ok", "missing")
-                         and meta and same_paper(r, meta)), None)
-            if twin is None and si:
+            twin = None
+            if si:
+                # Its paper's title as its heading first: a DOI found further down is
+                # more likely one of its references than its paper's.
                 twin = self._paper_for_supplement(info["text"])
-                if twin is None and not meta:
-                    later.append((loc, info, ids, meta, entries))
-                    continue
+                if meta and not self._own_doi(ids, info):
+                    meta = None
+            if twin is None and meta:
+                twin = next((r for r in self.records if r.get("state") in ("ok", "missing")
+                             and same_paper(r, meta)), None)
+            if twin is None and si and not meta:
+                later.append((loc, info, ids, meta, entries))
+                continue
             self._file_new(twin, loc, info, ids, meta, entries)
         for loc, info, ids, meta, entries in later:
             self._file_new(self._paper_for_supplement(info["text"]), loc, info, ids, meta, entries)
 
+    @staticmethod
+    def _own_doi(ids, info):
+        """Whether a supplement's identifier is its paper's: from the PDF's metadata or
+        name, an arXiv stamp, or a DOI among its opening lines (Science prints its
+        paper's DOI there), not one from its reference list."""
+        doi = (ids.get("doi") or "").lower()
+        return bool(ids.get("doi_trusted") or ids.get("arxiv")
+                    or (doi and doi in (info.get("text") or "")[:1500].lower()))
+
     def _file_new(self, twin, loc, info, ids, meta, entries):
         """File a new PDF's entries under ``twin``, or under a new record if it is None."""
         if twin is not None:
-            twin["files"] += entries
+            twin["files"] = order_files(twin["files"] + entries)
             twin["link_only"] = False
             if twin.get("state") == "missing":
                 twin["state"] = "ok"
