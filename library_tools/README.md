@@ -153,6 +153,17 @@ for more). It is not counted as a duplicate; the paper's row shows *+ SI*. Open 
 to see the paper's *Files*: each file can be marked *supplementary* or *main PDF* by hand
 (your choice is kept), and *Separate* turns a file that does not belong into its own entry.
 
+**Other files of a paper.** Besides supplementary material, a paper can keep corrections,
+your own notes (say, a scan of handwritten pages) or any other PDF. In the paper's
+*Details*, press **Attach a PDF…** (or drop PDFs onto its *Files*) and choose what it is:
+*Supplementary*, *Correction*, *My notes* or *Other*. The app keeps a copy in the paper's
+folder named `Key_Short_Title_Correction.pdf`, `..._Notes.pdf`, `..._Attachment.pdf` (`2`,
+`3`, ... for more). A PDF you put into `papers/` that became an entry of its own can join
+its paper with **Attach to another paper…** in its *Details* (its notes and topics come
+along). The drop-down beside each file changes what it is. The app tells you when a paper
+already has the file, or one that reads the same (a supplement downloaded twice); such a
+file is marked *same as …* in *Details*.
+
 **Files are recognised by content**, not by name. You can rename or move PDFs freely;
 the app renames them back to `FirstAuthorYear_Short_Title.pdf` and keeps their entries.
 

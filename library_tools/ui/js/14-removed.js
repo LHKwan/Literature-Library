@@ -51,7 +51,7 @@ function renderDups() {
     const shas = p.files.map(f => f.sha1);
     parts.push(el('div', {class: 'card'},
       el('h3', {}, p.title), el('div', {class: 'small muted'}, [p.authors, p.year, p.venue].filter(Boolean).join(' · ')),
-      el('div', {style: 'margin-top:8px'}, p.files.filter(f => !isSI(f)).map(f => el('div', {class: 'file', style: 'margin:3px 0'},
+      el('div', {style: 'margin-top:8px'}, p.files.filter(f => !isAttachment(f)).map(f => el('div', {class: 'file', style: 'margin:3px 0'},
         el('a', {href: pdfHref(f), target: '_blank', rel: 'noopener'}, 'Open'),
         el('code', {class: 'nomath'}, 'papers/' + (f.folder ? f.folder + '/' : '') + f.name),
         shas.filter(s => s === f.sha1).length > 1 ? el('span', {class: 'badge'}, 'identical copy') :

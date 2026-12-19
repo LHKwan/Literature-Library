@@ -342,7 +342,7 @@ def test_role_refusals(library, meta, scan):
     with pytest.raises(ValueError, match="needs one PDF"):
         lib.set_file_role(rec["id"], f["sha1"], f["folder"], "si")
     with pytest.raises(ValueError, match="unknown role"):
-        lib.set_file_role(rec["id"], f["sha1"], f["folder"], "notes")
+        lib.set_file_role(rec["id"], f["sha1"], f["folder"], "poster")
     with pytest.raises(ValueError, match="changed since"):
         lib.set_file_role(rec["id"], "0" * 40, "", "main")
 

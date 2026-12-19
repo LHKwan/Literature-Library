@@ -1,4 +1,5 @@
-"""Supplementary material: PDFs kept with their paper (recognised, renamed, set by hand)."""
+"""Files kept with their paper besides the paper itself: supplementary material
+(recognised automatically), corrections, your own notes and anything else (set by hand)."""
 from __future__ import annotations
 
 from ..supplements import looks_like_supplement, title_fit
@@ -6,15 +7,33 @@ from ..records import merge_into, new_record, save_text
 from ..settings import say
 
 
+# Kinds of attachment: the "role" of a file entry, and the end of its standard name. A file
+# without a role (or "main") is the paper itself.
+KINDS = {"si": "_SI", "correction": "_Correction", "notes": "_Notes", "other": "_Attachment"}
+KIND_WORDS = {"main": "the paper itself", "si": "supplementary material",
+              "correction": "a correction", "notes": "your notes", "other": "an attachment"}
+
+
+def file_kind(f):
+    """``"main"`` for the paper's own PDF, else its kind of attachment (a key of KINDS)."""
+    role = f.get("role")
+    return role if role in KINDS else "main"
+
+
+def is_attachment(f):
+    """Whether a file entry is kept with the paper but is not the paper itself."""
+    return file_kind(f) != "main"
+
+
 def is_supplement(f):
-    """Whether a file entry is supplementary material (not the paper itself)."""
+    """Whether a file entry is supplementary material."""
     return f.get("role") == "si"
 
 
 def order_files(files):
     """A paper's files with its own PDFs first (the first one gives its preview, summary
-    text and reader), then its supplementary material, each in their previous order."""
-    return sorted(files, key=is_supplement)
+    text and reader), then its attachments, each in their previous order."""
+    return sorted(files, key=is_attachment)
 
 
 class AttachmentMixin:
@@ -84,7 +103,7 @@ class AttachmentMixin:
             say(f"  {rec['files'][0]['name']} is supplementary material of "
                 f"{paper.get('key') or paper.get('title', '')[:60]}")
         for rec in self.records:
-            main = [f for f in rec["files"] if not is_supplement(f)]
+            main = [f for f in rec["files"] if not is_attachment(f)]
             if len(main) < 2:
                 continue
             found = []
@@ -101,7 +120,7 @@ class AttachmentMixin:
                 rec["files"] = order_files(rec["files"])
 
     def set_file_role(self, rid, sha1, folder, role):
-        """Mark one PDF of a paper as its supplementary material or as the paper itself.
+        """Set what one PDF of a paper is: the paper itself or a kind of attachment.
 
         Parameters
         ----------
@@ -110,14 +129,14 @@ class AttachmentMixin:
         sha1, folder : str
             Which file.
         role : str
-            ``"si"`` or ``"main"``.
+            ``"main"`` or a key of :data:`KINDS`.
         """
-        if role not in ("si", "main"):
+        if role != "main" and role not in KINDS:
             raise ValueError(f"unknown role {role!r}")
         with self.lock:
             rec = self.find(rid)
             f = self._find_file(rec, sha1, folder)
-            if role == "si" and all(is_supplement(g) or g is f for g in rec["files"]):
+            if role != "main" and all(is_attachment(g) or g is f for g in rec["files"]):
                 raise ValueError("A paper needs one PDF that is the paper itself.")
             f["role"] = role  # set by hand: never changed automatically again
             rec["files"] = order_files(rec["files"])
@@ -147,10 +166,10 @@ class AttachmentMixin:
             if any(g["sha1"] == sha1 and g is not f for g in rec["files"]):
                 raise ValueError("An identical copy of this PDF is also stored in another folder "
                                  "for this paper: move one copy to the trash instead.")
-            if not is_supplement(f) and not any(not is_supplement(g) for g in rec["files"]
+            if not is_attachment(f) and not any(not is_attachment(g) for g in rec["files"]
                                                 if g is not f):
-                raise ValueError("This is the paper's own PDF: separate its supplementary "
-                                 "material instead, or mark another PDF as the main PDF first.")
+                raise ValueError("This is the paper's own PDF: separate its attachments "
+                                 "instead, or mark another PDF as the paper first.")
             rec["files"].remove(f)
             entry = {k: v for k, v in f.items() if k != "role"}
             new = new_record(title=entry.get("original_name") or entry["name"], files=[entry])

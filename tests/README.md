@@ -38,7 +38,8 @@ tests on Windows, macOS and Linux for every push and pull request
 | `test_bulk.py` | changing several papers at once (topics, status, star): validation, nothing changed on a bad request, one save, the API; which papers go into and out of the *New* tab |
 | `test_supplements.py` | supplementary material: first-page headings (and look-alikes), matched by DOI or title, SI before its paper, `_SI`/`_SI2` names, real duplicates still listed, roles set by hand, *Separate* |
 | `test_server.py` | the app's web server: token and host checks, which files are served, the API, background tasks, quitting; app lifetime (slow) |
-| `test_ui_files.py` | the *Files* section: *+ SI* badge, no false duplicate, *Mark as main PDF* / *Mark as supplementary*, *Separate* |
+| `test_attachments.py` | attachments set by hand: kinds and their names, attaching from the computer, moving a stray entry or a wrongly filed SI, refusals, the notice for the same attachment twice (also found by a scan) |
+| `test_ui_files.py` | the *Files* section: *+ SI* badge, no false duplicate, what each file is (drop-down), *Separate*, *Attach a PDF…* (with the *same as* notice), *Attach to another paper…* |
 | `test_ui_inbox.py` | the *New* tab: Done per paper, for ticked papers and for all shown, a topic takes a paper out, filters, empty tab, read-only page |
 | `test_ui_library.py` | the page: star, status, topics, notes (also edited outside), filters, search, *Removed* tab, *Copy BibTeX of shown*, read-only `library.html`, hover previews |
 | `test_ui_picker.py` | the topic/project picker (keyboard and mouse) and the *Add paper* dialog |
