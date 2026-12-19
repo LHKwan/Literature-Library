@@ -136,6 +136,8 @@
     if (e.detail && e.detail.source !== window) return;   // another reader's viewer
     host.removeEventListener('webviewerloaded', onLoaded); document.removeEventListener('webviewerloaded', onLoaded);
     const O = window.PDFViewerApplicationOptions;
+    let reopen = true;  // Settings: open where this PDF was last left (the browser may refuse storage)
+    try { reopen = localStorage.getItem('library:reopenLast') !== '0'; } catch (e) {}
     const options = {
       disablePreferences: true,          // these settings, not ones remembered by the browser
       disableHistory: true,              // do not touch the library page's history
@@ -143,8 +145,7 @@
       enableHighlightFloatingButton: true,
       enableScripting: false, enablePermissions: false,
       sidebarViewOnLoad: 0, defaultZoomValue: 'page-width',
-      // open where this PDF was last left (pdf.js remembers it), unless switched off in Settings
-      viewOnLoad: localStorage.getItem('library:reopenLast') === '0' ? 1 : 0,
+      viewOnLoad: reopen ? 0 : 1,          // 0: where pdf.js last left it, 1: the first page
       localeProperties: {lang: 'en-US'}, defaultUrl: ''
     };
     for (const [k, v] of Object.entries(options)) O.set(k, v);
