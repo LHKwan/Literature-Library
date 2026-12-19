@@ -37,6 +37,7 @@ tests on Windows, macOS and Linux for every push and pull request
 | `test_ui_inbox.py` | the *New* tab: Done per paper, for ticked papers and for all shown, a topic takes a paper out, filters, empty tab, read-only page |
 | `test_ui_library.py` | the page: star, status, topics, notes (also edited outside), filters, search, *Removed* tab, *Copy BibTeX of shown*, read-only `library.html`, hover previews |
 | `test_ui_picker.py` | the topic/project picker (keyboard and mouse) and the *Add paper* dialog |
+| `test_ui_reader_nav.py` | the reader: folding the side panel, Back (button, Alt+Left) after a link in the PDF, the reader in its own tab (and saving there) |
 | `test_ui_reader.py` | the reader: highlight, comment, Ctrl+S, comments sidebar, unsaved drawing warning, *Remove my annotations* |
 | `test_ui_select.py` | ticking papers: Shift+click ranges, tick all with filters, ticks kept across filters and tabs, Esc, bulk Copy BibTeX, topics, status, star, read-only page |
 | `test_ui_summaries.py` | summaries in the page: claude.ai copy/paste (one, all, from the reader), API summaries, *volume pending* badge |

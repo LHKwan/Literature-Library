@@ -21,8 +21,16 @@ look something up quickly.
 
 Click a paper's title. The PDF opens on the left and its notes on the right (the *Details*
 tab there has its tags, status and files); drag the bar between them to resize, and press
-*← Library* to go back. Ctrl-click the title, or use *Open in new tab*, to read in the
-browser's own viewer instead.
+*← Library* to go back. The **›** button folds the notes panel away to a thin strip so the
+PDF takes the full width (click the strip to bring it back; the choice is remembered).
+Ctrl-click the title, or use *Open in new tab*, to open the reader in a browser tab of its
+own, full width; highlights, notes and *Save to library* work there as well. (*Open* under
+*PDF* in *Details* shows the file in the browser's own viewer, which does not save into the
+library.)
+
+After clicking a link in a PDF (to an equation, figure or reference), **↩ Back** in the
+toolbar, Alt+← or (in Edge and Chrome) the mouse's back button returns to where you were.
+A paper is open in one reader at a time: opening it in another tab closes it here.
 
 The reader is Firefox's PDF viewer (pdf.js), with its search, page thumbnails and outline
 (left button). Its toolbar can **highlight** text, add **text** boxes, **draw** and add
@@ -273,7 +281,7 @@ From the library folder, `python library_tools/build_library.py` with:
 - **"Open in VS Code" does nothing**: VS Code is not installed, or the browser blocked
   the link. The notes file is `notes/<Key>.md` in the library folder; open it by hand.
 - **The PDF does not show in the reader**: the file may be damaged or online-only with no
-  connection. *Open in new tab* tries the browser's own viewer.
+  connection. *Open* under *PDF* in *Details* tries the browser's own viewer.
 - **`Open library.bat` cannot find Python**: create the environment (see *Setting up*).
   The launcher finds it through conda's own list of environments, wherever conda is
   installed. If it still fails, `conda env list` (in Anaconda Prompt) shows where the

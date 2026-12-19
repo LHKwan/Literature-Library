@@ -103,8 +103,11 @@ function buildRow(p) {
     title: APP ? (p.starred ? 'Starred: click to unstar' : 'Star this paper') : (p.starred ? 'Starred' : 'Not starred')},
     p.starred ? '★' : '☆');
   if (APP) star.addEventListener('click', e => { e.stopPropagation(); update(p, {starred: !p.starred}); });
-  const title = el('a', {class: 'title', href: paperHref(p) || null, target: '_blank', rel: 'noopener',
-    title: APP ? 'Open in the reader (Ctrl+click: new tab)' : null,
+  // In the app, a new tab (Ctrl+click, middle click) opens the app's own reader there, so
+  // annotations and notes are still saved; the read-only page links the PDF itself.
+  const inReader = APP && (p.files.length || p.arxiv);
+  const title = el('a', {class: 'title', href: (inReader ? readerHref(p, 0) : paperHref(p)) || null, target: '_blank', rel: 'noopener',
+    title: APP ? 'Open in the reader (Ctrl+click: in a new tab)' : null,
     onclick: e => {
       e.stopPropagation();
       if (APP && !e.ctrlKey && !e.metaKey && !e.shiftKey && (p.files.length || p.arxiv)) { e.preventDefault(); openReader(p); }

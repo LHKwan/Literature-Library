@@ -39,7 +39,8 @@ library and maintains this repository.
   recognised by content, so you can rename or move them freely.
 - **Projects and topics.** A sub-folder of `papers/` is a *project*; *topics* are tags.
   Filter, sort and search by year, author, journal, title, notes or the full text of every PDF.
-- **A reader with annotations.** Papers open in Mozilla's pdf.js viewer beside your notes.
+- **A reader with annotations.** Papers open in Mozilla's pdf.js viewer beside your notes
+  (fold the notes away for full width, or open the reader in its own tab; *Back* after links).
   Highlight, comment, add text and draw; annotations are saved into the PDF as standard
   annotations that other readers show, and can be removed again exactly.
 - **Notes as Markdown files.** One `notes/Key.md` per paper, with LaTeX maths, editable in

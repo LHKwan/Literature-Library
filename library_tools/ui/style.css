@@ -14,6 +14,8 @@
 }
 /* native controls (tick boxes, scroll bars, menus) follow the light or dark theme */
 :root { color-scheme: light dark; accent-color: var(--accent); }
+/* thin, quiet scroll bars */
+html, .rpane, .tp-menu, .mbody, pre, textarea { scrollbar-width: thin; scrollbar-color: rgba(128, 128, 128, .45) transparent; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--fg);
        font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
@@ -212,7 +214,18 @@ tr.excluded td { opacity: .45; }
 .rdiv { width: 7px; cursor: col-resize; background: var(--line); flex: none; }
 .rdiv:hover { background: var(--accent); }
 .rside { flex: 1; min-width: 260px; display: flex; flex-direction: column; min-height: 0; background: var(--panel); }
-.rtabs { display: flex; gap: 4px; padding: 4px 12px 0; border-bottom: 1px solid var(--line); }
+.rtabs { display: flex; align-items: center; gap: 4px; padding: 4px 12px 0; border-bottom: 1px solid var(--line); }
+.rfold { border: none; background: none; font-size: 20px; line-height: 1; padding: 2px 6px; color: var(--muted); }
+.rfold:hover:not(:disabled) { background: none; color: var(--fg); }
+/* the side panel folded away: the PDF takes the width, a thin strip brings the panel back */
+.rstrip { display: none; flex: none; width: 26px; border: none; border-left: 1px solid var(--line); border-radius: 0;
+          background: var(--panel); color: var(--muted); padding: 10px 0; flex-direction: column; align-items: center; gap: 8px;
+          font-size: 18px; }
+.rstrip span { writing-mode: vertical-rl; font-size: 12.5px; letter-spacing: .04em; }
+.rstrip:hover:not(:disabled) { color: var(--fg); background: var(--hover); }
+.rbody.folded .rside, .rbody.folded .rdiv { display: none; }
+.rbody.folded .rpdf { flex: 1 1 auto !important; }
+.rbody.folded .rstrip { display: flex; }
 .rpane { flex: 1; overflow: auto; padding: 4px 16px 16px; }
 .rpane .dgrid { grid-template-columns: 1fr; gap: 0; }
 .notes textarea { min-height: 160px; }
