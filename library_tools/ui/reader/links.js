@@ -3,12 +3,14 @@
 //   - equation numbers set to the right of displayed equations, "(3)", "(2.4)", "(A1)";
 //   - the numbered reference list, "[12] A. Author, ...";
 //   - figure and table captions, "FIG. 3.", "Figure 3:", "TABLE II.";
-// and makes "Eq. (3)", "Eqs. (3)-(5)", "[4, 7-9]", "Fig. 3(b)" and "Table II" in the text
-// clickable. Only places it is confident about are linked: a wrong link is worse than none.
+//   - headings of sections and appendices, "II. METHODS", "2.1 Setup", "Appendix A";
+//   - theorems, lemmas, definitions... where they are stated, "Lemma 3.1." (in bold or the like);
+// and makes "Eq. (3)", "expression (2.4)", "Eqs. (3)-(5)", "[4, 7-9]", "[12, Theorem 2]",
+// "Fig. 3(b)", "Table II", "Sec. III", "Appendix B" and "Lemma 3.1" in the text clickable. Only places it is confident about are linked: a wrong link is worse than none.
 //
 // Loaded by the reader (library_reader.html) as /reader-links.js; tests: tests/test_reader_links.py.
 // Works on pdf.js's text content: guess(pages) with pages = [{view, items}], where each
-// item is {s: text, t: transform, w: width, h: height, eol: hasEOL}. Returns
+// item is {s: text, t: transform, w: width, h: height, eol: hasEOL, f: font name}. Returns
 // [{page, rect: [x0, y0, x1, y1], to: {page, x, y}, kind, label}] in PDF units (pages from 1).
 (function (root) {
   'use strict';
@@ -16,6 +18,16 @@
   const LABEL = String.raw`(?:\d{1,3}[a-z]?|\d{1,2}\.\d{1,3}[a-z]?|[A-Z]\.?\d{1,3}[a-z]?|S\d{1,3}[a-z]?)`;
   const LABEL_RUN = new RegExp(String.raw`^\((${LABEL})\)$`);
   const REF_RUN = /^\[(\d{1,4})\]$/;
+  // statements numbered in mathematics papers: the words, their abbreviations and plurals
+  const THEOREMS = {theorem: /^(theorems?|thms?\.?)$/, lemma: /^(lemmas?|lemmata|lems?\.)$/,
+    proposition: /^(propositions?|props?\.)$/, corollary: /^(corollar(y|ies)|cors?\.)$/,
+    definition: /^(definitions?|defs?\.|defns?\.)$/, remark: /^(remarks?|rems?\.)$/,
+    example: /^examples?$/, conjecture: /^conjectures?$/, assumption: /^assumptions?$/,
+    hypothesis: /^hypothes[ie]s$/, claim: /^claims?$/, problem: /^problems?$/,
+    question: /^questions?$/, algorithm: /^algorithms?$/, condition: /^conditions?$/};
+  const THM_WORD = String.raw`(?:Theorems?|Thms?\.|Lemmas?|Lemmata|Lems?\.|Propositions?|Props?\.|Corollar(?:y|ies)|Cors?\.|Definitions?|Defs?\.|Defns?\.|Remarks?|Rems?\.|Examples?|Conjectures?|Assumptions?|Hypothes[ie]s|Claims?|Problems?|Questions?|Algorithms?|Conditions?)`;
+  const THM_NUMBER = String.raw`(?:\d{1,2}(?:\.\d{1,3}){0,2}|[A-Z]\.\d{1,3}(?:\.\d{1,3})?)`;
+  const thmKind = word => Object.keys(THEOREMS).find(k => THEOREMS[k].test(word.toLowerCase()));
 
   // Widths of the printable ASCII characters in Times (in 1/1000 em): where a few characters
   // sit inside a longer piece of text is estimated from them (other characters: 500).
@@ -31,7 +43,7 @@
       const t = it.t;
       if (!it.s || Math.abs(t[1]) > 1e-3 || Math.abs(t[2]) > 1e-3 || t[0] <= 0) return;
       const fs = fontSize(t);
-      out.push({i, s: it.s, x0: t[4], x1: t[4] + it.w, y: t[5], fs, eol: it.eol});
+      out.push({i, s: it.s, x0: t[4], x1: t[4] + it.w, y: t[5], fs, eol: it.eol, f: it.f});
     });
     return out;
   }
@@ -142,16 +154,24 @@
     const sizes = info.flatMap(pg => pg.bx.filter(b => b.s.trim().length > 3).map(b => Math.round(b.fs * 2) / 2)).sort((a, b) => a - b);
     const body = sizes.length ? sizes[Math.floor(sizes.length / 2)] : 10;
 
+    // the font of most of the text (headings and theorem names are in another one)
+    const fontChars = new Map();
+    for (const pg of info) for (const b of pg.bx) if (b.f) fontChars.set(b.f, (fontChars.get(b.f) || 0) + b.s.length);
+    const bodyFont = [...fontChars].sort((a, b) => b[1] - a[1]).map(x => x[0])[0] || null;
+
     // 1. Equation numbers: "(3)" alone, with wide free space on its left (the equation) and
-    //    nothing or a column gap on its right.
+    //    nothing or a column gap on its right; or (as in many mathematics papers) at the left
+    //    edge, with nothing before it and wide free space between it and the equation.
     const eqs = new Map(), labelItems = pages.map(() => new Set());
     info.forEach((pg, p) => {
       for (const r of pg.runs) {
         const m = r.s.trim().match(LABEL_RUN);
         if (!m) continue;
         const g = gaps(r, pg.bx);
-        if (!g || g.left < 1.0 * r.fs || g.right < 0.8 * r.fs || r.fs < 0.8 * body) continue;
-        if (r.x1 < pg.x0 + 0.3 * pg.width) continue;       // equation numbers sit on the right
+        if (!g || r.fs < 0.8 * body) continue;
+        const right = g.left >= 1.0 * r.fs && g.right >= 0.8 * r.fs && r.x1 > pg.x0 + 0.3 * pg.width;
+        const left = g.left >= 0.8 * r.fs && g.right >= 2 * r.fs && g.right < Infinity;
+        if (!right && !left) continue;
         r.parts.forEach(i => labelItems[p].add(i));
         if (!eqs.has(m[1])) eqs.set(m[1], {page: p + 1, x: r.x0, y: r.y + 4 * r.fs});   // tall equations
       }
@@ -212,7 +232,81 @@
       }
     });
 
-    // 4. Places in the text that point to them.
+    // 4. Headings of sections and appendices, and theorems where they are stated: at the start
+    //    of a line and in another font than the text ("Lemma 3.1." in bold), or in capitals.
+    //    Without fonts (a PDF that hides them) only headings in capitals count.
+    const secs = new Map(), thms = new Map();
+    let section = null;
+    // nothing printed just above (headings have extra space before them)
+    const spaceAbove = (p, at) => {
+      const k = info[p].pt.at[at];
+      if (!k) return false;
+      const it = pages[p].items[k[0]], fs = fontSize(it.t), x = it.t[4], y = it.t[5];
+      return !info[p].bx.some(b => b.s.trim() && b.y > y + 0.5 * fs && b.y < y + 1.9 * fs &&
+                                  b.x1 > x && b.x0 < x + 0.3 * info[p].width);
+    };
+    // running heads and page numbers ("2  J. DOE AND A. ROE") sit in the top and bottom margins
+    const inMargin = (p, at) => {
+      const k = info[p].pt.at[at], [, y0, , y1] = pages[p].view;
+      const y = k ? pages[p].items[k[0]].t[5] : 0;
+      return y > y1 - 0.1 * (y1 - y0) || y < y0 + 0.06 * (y1 - y0);
+    };
+    // a line as wide as the text column (a heading is usually shorter)
+    const lineWidth = (p, a, b) => { const r1 = spanRect(pages[p], info[p].pt, a, a + 1), k = info[p].pt.at[b - 1];
+      if (!r1 || !k) return 0; const it = pages[p].items[k[0]]; return it.t[4] + it.w - r1[0]; };
+    const fullLines = info.map((pg, p) => {
+      const ws = [];
+      let start = 0;
+      for (let i = 0; i <= pg.pt.text.length; i++) if (i === pg.pt.text.length || pg.pt.text[i] === '\n') {
+        if (i - start > 30) ws.push(lineWidth(p, start, i));
+        start = i + 1;
+      }
+      ws.sort((x, y) => x - y);
+      return ws.length ? ws[Math.floor(ws.length * 0.8)] : Infinity;
+    });
+    const fullLine = (p, a, b) => lineWidth(p, a, b) > 0.85 * fullLines[p];
+    const otherFont = (p, at) => { const k = info[p].pt.at[at]; const f = k && pages[p].items[k[0]].f; return !!(f && bodyFont && f !== bodyFont); };
+    info.forEach((pg, p) => {
+      const text = pg.pt.text;
+      const place = (a, b) => { const r = spanRect(pages[p], pg.pt, a, b); return r && {page: p + 1, x: r[0], y: r[3] + 1.5 * (r[3] - r[1]), order: a}; };
+      let m;
+      const secRe = /(^|\n)[ \t]*(?:(Appendix|APPENDIX)[ \t]+([A-Z])\b|([IVX]{1,5}|\d{1,2}(?:\.\d{1,2}){0,2}|[A-Z](?:\.\d{1,2}){1,2})\.?[ \t]+(?=[A-Z][A-Za-z]))/g;
+      while ((m = secRe.exec(text))) {
+        const a = m.index + m[1].length, key = m[3] || m[4], t0 = m.index + m[0].length;
+        const end = text.indexOf('\n', t0), rest = text.slice(t0, end < 0 ? undefined : end).trim();
+        // a heading: a short line in capitals or in a font of its own, with space above it
+        const caps = /^[A-Z][A-Z\s\-:,'’&]{3,}$/.test(rest) || !!m[2] && /^APPENDIX/.test(m[2]);
+        const font = otherFont(p, t0) || otherFont(p, a);
+        if (key === String(p + 1) && caps) continue;              // "2  J. DOE": a running head
+        if (/(\s|\.)\d{1,4}$/.test(rest) || /\.\s?\.\s?\./.test(rest)) continue;   // "2 Methods . . . 5": contents
+        if (!(caps || font) || rest.length > 90 || /[.;,-]$/.test(rest) || !spaceAbove(p, a) || inMargin(p, a)) continue;
+        if (!caps && !m[2] && fullLine(p, a, end < 0 ? text.length : end)) continue;   // "3. There is..." in a list
+        if (!secs.has((m[2] ? 'app:' : '') + key)) secs.set((m[2] ? 'app:' : '') + key, place(a, a + 1));
+        if (!m[2]) section = key;
+      }
+      // subsections lettered within a section ("A. The model" in section II is "II A")
+      const subRe = /(^|\n)[ \t]*([A-H])\.[ \t]+(?=[A-Z][a-z])/g;
+      while (section && (m = subRe.exec(text))) {
+        const a = m.index + m[1].length, t0 = m.index + m[0].length;
+        const end = text.indexOf('\n', t0), rest = text.slice(t0, end < 0 ? undefined : end).trim();
+        if (!otherFont(p, t0) || rest.length > 90 || /[.;,]$/.test(rest) || !spaceAbove(p, a) || inMargin(p, a)) continue;
+        const sectionAt = [...secs].filter(([k, v]) => !k.startsWith('app:') && !k.includes(' ') && v &&
+          (v.page < p + 1 || v.page === p + 1 && v.order < a)).pop();
+        const key = sectionAt && sectionAt[0] + ' ' + m[2];
+        if (key && !secs.has(key)) secs.set(key, place(a, a + 1));
+      }
+      const thmRe = new RegExp(String.raw`(^|\n)[ \t]*(${THM_WORD.replace(/s\?/g, '')}|[A-Z]{4,13})[ \t]+(${THM_NUMBER})(?=[ \t]*(?:[.:]|\(|\n))`, 'g');
+      while ((m = thmRe.exec(text))) {
+        const kind = thmKind(m[2]);
+        if (!kind || /\.$/.test(m[2])) continue;                   // "Lem." is not how one is stated
+        const a = m.index + m[1].length;
+        if (!otherFont(p, a) && !/^[A-Z]{4,}$/.test(m[2])) continue;
+        const key = kind + ' ' + m[3];
+        if (!thms.has(key)) thms.set(key, place(a, a + 1));
+      }
+    });
+
+    // 5. Places in the text that point to them.
     const links = [];
     const add = (p, pg, a, b, to, kind, label) => {
       if (!to) return;
@@ -226,9 +320,9 @@
       const skip = (a, b, set) => { for (const i of itemsOf(pg.pt, a, b)) if (set.has(i)) return true; return false; };
       let m;
       // equations: Eq. (3), Eqs. (3) and (4), Eqs. (3)-(5), Equation (2.1); a bare (2.1)
-      const eqRe = new RegExp(String.raw`(\b(?:Eqs?|eqs?|Eqns?|eqns?)\.?|\b[Ee]quations?)\s*((?:\(${LABEL}\)(?:\s*(?:,|and|or|&|to|[-–—])\s*)?)+)`, 'g');
+      const eqRe = new RegExp(String.raw`(\b(?:Eqs?|eqs?|Eqns?|eqns?)\.?|\b(?:[Ee]quations?|[Ee]xpressions?|[Rr]elations?|[Ff]ormula[es]?|[Ii]nequalit(?:y|ies)|[Ii]dentit(?:y|ies)))\s*((?:\(${LABEL}\)(?:\s*(?:,|and|or|&|to|[-–—])\s*)?)+)`, 'g');
       // "[24, Eq. (4)]" is an equation of reference 24
-      const elsewhere = at => /\[\s*\d{1,4}\s*,[^\]\n]{0,40}$/.test(text.slice(Math.max(0, at - 50), at));
+      const elsewhere = at => /\[\s*\d{1,4}\s*,[^\]\[]{0,40}$/.test(text.slice(Math.max(0, at - 50), at));
       while ((m = eqRe.exec(text))) {
         // ... or "Eqs. (13)-(15) of Ref. [22]", "Eq. (4) in [7]"
         if (elsewhere(m.index) || /^\s*(of|in|from)\s+(Refs?\.|[Rr]eferences?|\[)/.test(text.slice(m.index + m[0].length, m.index + m[0].length + 20))) continue;
@@ -242,8 +336,8 @@
       }
       const bare = /\((\d{1,2}\.\d{1,3}[a-z]?)\)/g;
       while ((m = bare.exec(text))) {
-        const before = text.slice(Math.max(0, m.index - 12), m.index);
-        if (/(Eqs?|eqs?|Eqns?|[Ee]quations?)\.?\s*$|[-–—,]\s*$|(and|or|to)\s*$/.test(before)) continue;   // done above
+        const before = text.slice(Math.max(0, m.index - 20), m.index);
+        if (/(Eqs?|eqs?|Eqns?|[Ee]quations?|[Ee]xpressions?|[Rr]elations?|[Ff]ormula[es]?|[Ii]nequalit(y|ies)|[Ii]dentit(y|ies))\.?\s*$|[-–—,]\s*$|(and|or|to)\s*$/.test(before)) continue;   // done above
         if (!skip(m.index, m.index + m[0].length, labelItems[p])) add(p, pg, m.index, m.index + m[0].length, eqs.get(m[1]), 'eq', m[1]);
       }
       // references: [4], [4, 7-9]
@@ -264,6 +358,53 @@
             const a = m.index + 1 + x.at;
             add(p, pg, a, a + x.len, refs.get(x.n), 'ref', String(x.n));
           }
+        }
+      }
+      // a place in a reference: [14, Lemma 3.1], [7, Sec. 2], [9, p. 12], [5, (4.1)]
+      if (refs.size) {
+        const noteRe = /\[(\d{1,4})\s*,\s*(?=[A-Za-z§(])[^\[\]\n]{1,60}\]/g;
+        while ((m = noteRe.exec(text))) {
+          if (!refs.has(+m[1]) || text[m.index - 1] === '[') continue;
+          add(p, pg, m.index + 1, m.index + 1 + m[1].length, refs.get(+m[1]), 'ref', m[1]);
+        }
+      }
+      // sections and appendices: Sec. III, Sections 2 and 3.1, § 4, Appendix B, Apps. A and C
+      const after = (k, n) => text.slice(k, k + n);
+      const fromRef = k => /^\s*(of|in|from)\s+(Refs?\.|[Rr]eferences?|\[)/.test(after(k, 20));
+      if (secs.size) {
+        const secRe = /\b(Secs?\.|Sects?\.|Sections?|SECS?\.|SECTIONS?|§§?)\s*((?:(?:[IVX]{1,5}|\d{1,2}(?:\.\d{1,2}){0,2})(?:\s*[A-Z](?![a-z]))?(?:\s*(?:,|and|&|[-–])\s*)?)+)/g;
+        while ((m = secRe.exec(text))) {
+          if (elsewhere(m.index) || fromRef(m.index + m[0].length)) continue;
+          const start = m.index + m[0].length - m[2].length;
+          const inner = /([IVX]{1,5}|\d{1,2}(?:\.\d{1,2}){0,2})(?:\s*([A-H])(?![a-z]))?(?![\w.]\d)/g;
+          let k;
+          while ((k = inner.exec(m[2]))) {
+            const sub = k[2] && secs.get(k[1] + ' ' + k[2]);
+            add(p, pg, start + k.index, start + k.index + (sub ? k[0].length : k[1].length), sub || secs.get(k[1]), 'section', sub ? k[1] + ' ' + k[2] : k[1]);
+          }
+        }
+        const appRe = /\b(Appendix|Appendices|App\.|Apps\.|APPENDIX)\s*((?:[A-Z](?:\.\d{1,2}){0,2}(?![A-Za-z])(?:\s*(?:,|and|&|[-–])\s*)?)+)/g;
+        while ((m = appRe.exec(text))) {
+          if (elsewhere(m.index) || fromRef(m.index + m[0].length)) continue;
+          const start = m.index + m[0].length - m[2].length;
+          const inner = /([A-Z])((?:\.\d{1,2}){0,2})/g;
+          let k;
+          while ((k = inner.exec(m[2]))) {
+            const to = k[2] ? secs.get(k[1] + k[2]) || secs.get('app:' + k[1]) : secs.get('app:' + k[1]);
+            add(p, pg, start + k.index, start + k.index + k[0].length, to, 'appendix', k[0]);
+          }
+        }
+      }
+      // theorems and the like: Theorem 1.1, Lemmas 3.1 and 3.2, Prop. 4(b)
+      if (thms.size) {
+        const tRe = new RegExp(String.raw`\b(${THM_WORD})\s*((?:${THM_NUMBER}(?:\([a-z0-9]{1,4}\))?(?:\s*(?:,|and|&|or|[-–])\s*)?)+)`, 'g');
+        while ((m = tRe.exec(text))) {
+          const kind = thmKind(m[1]);
+          if (!kind || elsewhere(m.index) || fromRef(m.index + m[0].length)) continue;
+          const start = m.index + m[0].length - m[2].length;
+          const inner = new RegExp(String.raw`(${THM_NUMBER})`, 'g');
+          let k;
+          while ((k = inner.exec(m[2]))) add(p, pg, start + k.index, start + k.index + k[1].length, thms.get(kind + ' ' + k[1]), kind, k[1]);
         }
       }
       // figures and tables: Fig. 3, Figs. 2 and 3(b), Figure 4, Table II

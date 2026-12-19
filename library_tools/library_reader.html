@@ -72,7 +72,7 @@
   // PDFs without links of their own (no hyperref): links guessed from the text, see
   // ui/reader/links.js. Drawn into pdf.js's layer of links, so they look and behave the same.
   let guessed = null;                  // page number -> guessed links on it
-  const KIND_NAME = {eq: 'equation', ref: 'reference', fig: 'figure', table: 'table'};
+  const KIND_NAME = {eq: 'equation', ref: 'reference', fig: 'figure'};   // others: the kind itself
   async function guessLinks() {
     guessed = null;
     const doc = app.pdfDocument, G = window.LibraryGuessedLinks;
@@ -87,7 +87,7 @@
       for (let i = 1; i <= doc.numPages; i++) {
         const page = await doc.getPage(i), text = await page.getTextContent();
         pages.push({view: page.view, items: text.items.filter(t => 'str' in t)
-          .map(t => ({s: t.str, t: t.transform, w: t.width, h: t.height, eol: t.hasEOL}))});
+          .map(t => ({s: t.str, t: t.transform, w: t.width, h: t.height, eol: t.hasEOL, f: t.fontName}))});
       }
       if (app.pdfDocument !== doc) return;
       guessed = new Map();
@@ -111,7 +111,7 @@
                                 width: (100 * (x1 - x0) / w) + '%', height: (100 * (y1 - y0) / h) + '%'});
       const a = document.createElement('a');
       a.href = '#';
-      a.title = 'Go to ' + KIND_NAME[link.kind] + ' ' + (link.kind === 'eq' ? '(' + link.label + ')' : link.label) +
+      a.title = 'Go to ' + (KIND_NAME[link.kind] || link.kind) + ' ' + (link.kind === 'eq' ? '(' + link.label + ')' : link.label) +
                 ' (link guessed from the text)';
       a.addEventListener('click', e => { e.preventDefault(); goGuessed(link); });
       box.append(a);

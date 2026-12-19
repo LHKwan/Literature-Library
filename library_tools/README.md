@@ -70,9 +70,10 @@ name a particular Gemini model instead of "auto".
 
 Some PDFs have no clickable equation, reference or figure numbers (the authors did not
 use LaTeX's `hyperref` package; arXiv prints what they upload). For those, the reader
-finds them in the text itself: "Eq. (3)", "[4, 7-9]", "Fig. 2(b)" and "Table II" become
-links to the equation, the entry in the reference list, the caption or the table, and
-*Back* returns. Hovering shows where a link goes. Only places it is sure of are linked,
+finds them in the text itself: "Eq. (3)", "expression (2.1)", "[4, 7-9]", "Fig. 2(b)",
+"Table II", "Sec. III", "Appendix B" and "Lemma 3.1" (also Theorem, Proposition, Corollary,
+Definition, Remark...) become links to the equation, the entry in the reference list, the
+caption, the heading or the statement, and *Back* returns. Hovering shows where a link goes. Only places it is sure of are linked,
 so a few numbers stay plain (citations as superscripts or as "Author (2020)" are not
 recognised). PDFs with links of their own are left as they are. To turn this off:
 **Settings → Guess links in PDFs that have none**.

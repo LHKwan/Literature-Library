@@ -41,7 +41,7 @@ library and maintains this repository.
   Filter, sort and search by year, author, journal, title, notes or the full text of every PDF.
 - **A reader with annotations.** Papers open in Mozilla's pdf.js viewer beside your notes
   (fold the notes away for full width, or open the reader in its own tab; *Back* after links).
-  In PDFs without clickable equation and reference numbers, the reader finds them in the text.
+  In PDFs without clickable equation, reference, section or theorem numbers, the reader finds them in the text.
 - **Ask about the paper.** The reader's *Ask* tab answers questions about the open PDF with
   Google's Gemini (free key from AI Studio); when Gemini can't, it copies the question and the
   paper's text for ChatGPT, Gemini or Claude on their websites.
@@ -176,8 +176,9 @@ the outline) and the paper's notes on the right. Highlight text, add text boxes,
 images; to comment, highlight text and press the speech-bubble button. *Save to library*
 (Ctrl+S) writes the annotations into the PDF. Saving appends them to the end of the file, so
 the original stays inside it untouched: *Details → Remove my annotations* restores it byte for
-byte, and no extra copy is kept. In a PDF without links of its own, equation, reference,
-figure and table numbers are found in the text and made clickable (Settings can turn it off).
+byte, and no extra copy is kept. In a PDF without links of its own, numbers of equations,
+references, figures, tables, sections, appendices and theorems, lemmas and the like are found
+in the text and made clickable (Settings can turn it off).
 
 **Notes and summaries.** Notes are `notes/Key.md` files with Markdown and LaTeX (`$...$`,
 `$$...$$`), saved as you type; a change made in another editor appears when you return to
@@ -284,10 +285,14 @@ self-contained page when served or written as `library.html`).
   enables comments and replaces *Download* by *Save to library*. pdf.js saves incrementally,
   which is what makes *Remove my annotations* exact. For PDFs without links to their own
   pages, `ui/reader/links.js` finds equation numbers (set apart at the right of a line), the
-  numbered reference list (a run of consecutive "[n]" opening lines) and captions, and links
-  "Eq. (3)", "[4, 7-9]" and "Fig. 2" to them, skipping look-alikes in formulas ("[3, 2, 2]
-  code", "x in [1, 2]") and "Eq. (4) of Ref. [22]". On 30 recent arXiv papers that do have
-  links, it reproduced about 4,000 of them and sent none to a wrong page.
+  numbered reference list (a run of consecutive "[n]" opening lines), captions, headings (short
+  lines in capitals or their own font, with space above, not in the margins or the contents)
+  and theorems where they are stated (in their own font), and links "Eq. (3)", "expression
+  (2.1)", "[4, 7-9]", "[12, Lemma 3]", "Fig. 2", "Sec. II A", "Appendix B" and "Lemma 3.1"
+  to them, skipping look-alikes in formulas ("[3, 2, 2] code", "x in [1, 2]") and "Eq. (4) of
+  Ref. [22]". On 44 recent arXiv papers in physics and mathematics that do have links, it
+  reproduced about 8,000 of them; those that differ go to the same page, a page next to it
+  (where hyperref puts its mark before a page break), or a section rather than its subsection.
 - **Notes** are versioned by modification time and size, so edits made in two places are
   detected instead of overwritten.
 - **Lifetime.** Open pages report every 10 seconds; the server stops 20 seconds after the
