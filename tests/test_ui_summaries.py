@@ -54,7 +54,8 @@ def test_claude_ai_flow_all_placeholders(demo_library, start_app, open_page):
     page = ui.page
     page.locator("tr.paper", has=page.locator(".auto", has_text="from abstract")).first.click()
     page.locator("tr.details button", has_text="in one claude.ai chat").click()
-    page.wait_for_timeout(800)
+    page.wait_for_selector("#modal", state="visible", timeout=15000)
+    page.wait_for_timeout(300)
     prompt = ui.clipboard()
     keys = re.findall(r"^=== (\S+)\s*$", prompt, re.M)[1:]  # the first one is the example
     assert set(keys) == PLACEHOLDERS
@@ -76,7 +77,8 @@ def test_claude_ai_flow_from_reader(demo_library, start_app, open_page):
     page.locator("tr.paper a.title", has_text="Open quantum systems").click()
     page.locator("#reader .rtabs button", has_text="Details").click()
     page.locator("#reader button", has_text="Summarize with claude.ai").click()
-    page.wait_for_timeout(800)
+    # the dialog waits for the prompt from the app: wait for it, not a fixed time (slow on CI)
+    page.wait_for_selector("#modal", state="visible", timeout=15000)
     assert page.locator("#modal").is_visible(), "the dialog opens above the reader"
     page.locator("#mbox textarea").fill("Reader-made summary.")
     page.wait_for_timeout(400)
