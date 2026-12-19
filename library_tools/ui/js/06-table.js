@@ -125,8 +125,7 @@ function buildRow(p) {
     p.link_only ? el('span', {class: 'badge', title: 'No PDF stored: the title opens the online version'}, 'no PDF') : null,
     APP && p.new && S.tab !== 'new' ? el('span', {class: 'badge', title: 'In the New tab until you give it a topic or press Done there'}, 'new') : null,
     mainCount(p) > 1 ? el('span', {class: 'badge', title: 'This paper has ' + mainCount(p) + ' PDFs'}, mainCount(p) + ' PDFs') : null,
-    p.files.some(isSI) ? (mainCount(p) ? el('span', {class: 'badge', title: 'Supplementary material is kept with this paper (see Details)'}, '+ SI')
-      : el('span', {class: 'badge', title: 'Only the supplementary material is stored: the paper itself joins it when its PDF is added'}, 'SI only')) : null);
+    attachedBadge(p));
   const main = el('td', {}, title, meta);
   if (S.ft && p.id in S.ft) {
     const words = fold(S.ftQuery).split(/\s+/).filter(Boolean).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
@@ -166,4 +165,13 @@ function buildRow(p) {
 function toggleDetails(p) {
   if (S.open.has(p.id)) S.open.delete(p.id); else S.open.add(p.id);
   rowCache.delete(p.id); renderAll();
+}
+
+// "+ SI", "+ SI, notes": what is kept with the paper besides the paper itself
+function attachedBadge(p) {
+  const kinds = [...new Set(p.files.filter(isAttachment).map(f => f.role))];
+  if (!kinds.length) return null;
+  const words = kinds.map(k => k === 'si' ? 'SI' : KIND_BADGE[k]);
+  if (!mainCount(p)) return el('span', {class: 'badge', title: 'Only ' + words.join(' and ') + ' is stored: the paper itself joins it when its PDF is added'}, words.join(', ') + ' only');
+  return el('span', {class: 'badge', title: 'Kept with this paper (see Details): ' + words.join(', ')}, '+ ' + words.join(', '));
 }

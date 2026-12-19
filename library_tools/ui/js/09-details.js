@@ -92,8 +92,9 @@ function detailsGrid(p, withNotes) {
     files.append(el('div', {class: 'file'},
       el('a', {href: pdfHref(f), target: '_blank', rel: 'noopener'}, 'Open'),
       el('code', {class: 'nomath'}, 'papers/' + (f.folder ? f.folder + '/' : '') + f.name),
-      isSI(f) ? el('span', {class: 'badge', title: 'Supplementary material of this paper'}, 'supplementary') : null,
-      f.version === 'arxiv' && !isSI(f) ? el('span', {class: 'badge'}, 'arXiv version') : null,
+      isAttachment(f) ? el('span', {class: 'badge', title: 'Kept with this paper; not the paper itself'}, KIND_BADGE[f.role]) : null,
+      f.version === 'arxiv' && !isAttachment(f) ? el('span', {class: 'badge'}, 'arXiv version') : null,
+      f.same_as ? el('span', {class: 'badge warn', title: 'This paper already has ' + f.same_as + ', which looks the same. Move one to the trash if you do not need both.'}, 'same as ' + f.same_as.split('/').pop()) : null,
       f.edited ? el('span', {class: 'badge', title: 'You saved highlights, notes or drawings in this PDF'}, 'annotated') : null,
       APP && f.edited ? el('button', {class: 'link small', title: 'Restore the PDF exactly as it was before you annotated it',
         onclick: () => undoEdits(p, f)}, 'Remove my annotations') : null,
@@ -106,6 +107,12 @@ function detailsGrid(p, withNotes) {
     files.append(el('div', {class: 'row', style: 'margin-top:6px'},
       el('button', {onclick: () => startJob({type: 'get_pdf', id: p.id, folder: sel.value}, 'Downloading the PDF')}, 'Download PDF from arXiv'),
       el('span', {class: 'small muted'}, 'into'), sel));
+  }
+  if (APP && (p.files.length || p.state === 'ok')) {
+    files.append(el('div', {class: 'row', style: 'margin-top:6px'},
+      el('button', {class: 'small', title: 'Add supplementary material, a correction, your notes or another PDF to this paper (or drop PDFs here)',
+        onclick: () => attachDialog(p)}, 'Attach a PDF…')));
+    attachDropZone(files, p);
   }
   right.append(files);
   if (APP) {

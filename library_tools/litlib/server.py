@@ -281,13 +281,16 @@ class AppHandler(BaseHTTPRequestHandler):
             return self._send(403, b"Forbidden", "text/plain")
         length = int(self.headers.get("Content-Length") or 0)
         url = urllib.parse.urlsplit(self.path)
-        if url.path == "/api/save_pdf":
+        if url.path in ("/api/save_pdf", "/api/attach_pdf"):
             if length > 500_000_000:
                 return self._json({"error": "file too large"}, 413)
             q = {k: v[0] for k, v in urllib.parse.parse_qs(url.query).items()}
             lib = self.server.lib
             try:
                 body = self.rfile.read(length)
+                if url.path == "/api/attach_pdf":
+                    return self._json({"ok": True, **lib.attach_pdf(
+                        q.get("id", ""), q.get("kind", ""), q.get("name", ""), body)})
                 new = lib.save_pdf(q.get("id", ""), q.get("sha1", ""), q.get("folder", ""), body)
                 return self._json({"ok": True, "sha1": new})
             except (ValueError, OSError) as err:
@@ -347,6 +350,9 @@ class AppHandler(BaseHTTPRequestHandler):
                 lib.trash_file(data["id"], data["sha1"], data.get("folder", ""))
             elif path == "/api/file_role":
                 lib.set_file_role(data["id"], data["sha1"], data.get("folder", ""), data["role"])
+            elif path == "/api/attach_to":
+                return self._json({"ok": True, **lib.attach_to(
+                    data["id"], data["sha1"], data.get("folder", ""), data["target"], data["kind"])})
             elif path == "/api/separate_file":
                 return self._json({"ok": True, **lib.separate_file(
                     data["id"], data["sha1"], data.get("folder", ""))})

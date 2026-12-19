@@ -248,3 +248,10 @@ tr.excluded td { opacity: .45; }
 /* settings */
 label.setting { display: flex; gap: 10px; align-items: flex-start; margin: 4px 0 12px; cursor: pointer; }
 label.setting input { margin-top: 3px; }
+
+/* attachments */
+.field.dropping { outline: 2px dashed var(--accent); outline-offset: 4px; border-radius: 6px; }
+.pick-list { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; max-height: 50vh; overflow: auto; }
+button.pick { text-align: left; background: transparent; border: 0; padding: 6px 8px; border-radius: 6px; cursor: pointer; color: inherit; }
+button.pick:hover, button.pick:focus { background: var(--hover, rgba(128,128,128,.15)); }
+select.small { font-size: 12px; padding: 1px 4px; }

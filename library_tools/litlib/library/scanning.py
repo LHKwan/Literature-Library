@@ -33,7 +33,7 @@ from ..settings import (
     today,
 )
 from ..text import auto_summary, first_family, name_token
-from .attachments import is_supplement, order_files
+from .attachments import KINDS, file_kind, is_attachment, order_files
 
 
 class ScanMixin:
@@ -230,6 +230,13 @@ class ScanMixin:
     def _file_new(self, twin, loc, info, ids, meta, entries):
         """File a new PDF's entries under ``twin``, or under a new record if it is None."""
         if twin is not None:
+            kind = file_kind(entries[0])
+            if kind != "main":  # the paper may have this supplement already (downloaded twice)
+                same = self._similar_file(twin, info["text"], kind, entries[0]["sha1"])
+                if same is not None:
+                    for e in entries:
+                        e["similar_to"] = same["sha1"]
+                    say(f"    ! {loc['name']} looks like {same['name']}, already with this paper")
             twin["files"] = order_files(twin["files"] + entries)
             twin["link_only"] = False
             if twin.get("state") == "missing":
@@ -422,15 +429,17 @@ class ScanMixin:
             if rec.get("state") != "ok" or not rec["files"]:
                 continue
             stem = file_stem(rec)
-            files = sorted(rec["files"], key=lambda f: (
-                is_supplement(f), rank.get(f.get("version"), 1) if rec.get("published") else 0,
-                f["name"]))
+            order = {id(f): i for i, f in enumerate(rec["files"])}
+            # attachments keep their numbers: a new one comes after those there already
+            files = sorted(rec["files"], key=lambda f: (1, 0, order[id(f)]) if is_attachment(f) else (
+                0, rank.get(f.get("version"), 1) if rec.get("published") else 0, f["name"]))
             count = {}
             for f in files:
-                if is_supplement(f):  # Key_Short_Title_SI.pdf, then _SI2, ...
-                    i = count.get((f["folder"], "si"), 0)
-                    count[(f["folder"], "si")] = i + 1
-                    suffix = "_SI" if i == 0 else f"_SI{i + 1}"
+                kind = file_kind(f)
+                if kind != "main":  # Key_Short_Title_SI.pdf, then _SI2; _Correction, _Notes, ...
+                    i = count.get((f["folder"], kind), 0)
+                    count[(f["folder"], kind)] = i + 1
+                    suffix = KINDS[kind] + ("" if i == 0 else str(i + 1))
                 else:
                     i = count.get(f["folder"], 0)
                     count[f["folder"]] = i + 1
