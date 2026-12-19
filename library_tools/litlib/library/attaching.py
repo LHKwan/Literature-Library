@@ -2,7 +2,6 @@
 as an entry of its own. Warns when the same attachment is there already."""
 from __future__ import annotations
 
-import difflib
 import hashlib
 import re
 import shutil
@@ -30,7 +29,11 @@ def same_text(a, b):
     a, b = _squashed(a), _squashed(b)
     if min(len(a), len(b)) < 200 or min(len(a), len(b)) < 0.9 * max(len(a), len(b)):
         return False
-    return a == b or difflib.SequenceMatcher(None, a, b, autojunk=False).ratio() >= 0.95
+    if a == b:
+        return True
+    # share of 8-letter pieces in common (fast, and a stamped date or page number barely counts)
+    sa, sb = ({s[i:i + 8] for i in range(0, len(s) - 7)} for s in (a, b))
+    return len(sa & sb) >= 0.9 * len(sa | sb)
 
 
 def _safe_name(name):
@@ -151,10 +154,14 @@ class AttachingMixin:
                 fname, n = f"{_safe_name(name)[:-4]}_{n}.pdf", n + 1
             path = target / fname
             self._write_pdf(path, data)
-            text = read_pdf(path)["text"]
+            try:
+                text = read_pdf(path)["text"]
+                st = path.stat()
+            except Exception:
+                path.unlink(missing_ok=True)  # no stray copy for the next scan to find
+                raise
             self._keep_head(sha1, text)
             twin = self._similar_file(rec, text, kind, sha1)
-            st = path.stat()
             entry = {"name": fname, "folder": folder, "sha1": file_sha1(path), "size": st.st_size,
                      "mtime": int(st.st_mtime), "version": "unknown", "original_name": fname,
                      "role": kind}
@@ -212,17 +219,20 @@ class AttachingMixin:
                 raise ValueError("This is the entry's own PDF and it has attachments: move "
                                  "those first, or mark another PDF as the paper.")
             twin = self._similar_file(target, self._cached_text(f), kind, sha1)
-            rec["files"].remove(f)
             entry = {k: v for k, v in f.items() if k not in ("role", "similar_to")}
             entry["role"] = kind
             dest = self._paper_folder(target)
-            if dest != f["folder"]:  # into the paper's own folder, beside it
+            if dest != f["folder"]:  # into the paper's own folder, beside it (first: may fail)
                 (self.papers / dest).mkdir(parents=True, exist_ok=True)
                 name, n = f["name"], 2
                 while (self.papers / dest / name).exists():
                     name, n = f"{Path(f['name']).stem}_{n}.pdf", n + 1
-                shutil.move(str(self.papers / f["folder"] / f["name"]), str(self.papers / dest / name))
+                try:
+                    shutil.move(str(self.papers / f["folder"] / f["name"]), str(self.papers / dest / name))
+                except OSError as err:
+                    raise ValueError(f"Could not move {f['name']} (open in another program?): {err}")
                 entry["folder"], entry["name"] = dest, name
+            rec["files"].remove(f)
             notice = ""
             if twin is not None:
                 if twin["sha1"] != sha1:

@@ -188,3 +188,43 @@ def test_kinds_by_hand(lib, tmp_path):
     assert ("proj", f"{STEM}_Attachment.pdf", "other") in names(lib)
     lib.set_file_role(rec["id"], si["sha1"], si["folder"], "main")
     assert row(lib)["duplicate"] is True, "two PDFs of the paper itself"
+
+
+def test_failed_move_changes_nothing(lib, library, scan, tmp_path, monkeypatch):
+    """The PDF is open in another program (Windows): the move fails, the entry keeps it."""
+    rec = rec_of(lib)
+    lib.attach_pdf(rec["id"], "si", "SM.pdf", pdf_bytes(tmp_path, LINES))
+    si = next(f for f in rec_of(lib)["files"] if f.get("role") == "si")
+    import litlib.library.attaching as attaching
+
+    def locked(*a, **k):
+        raise PermissionError("in use")
+    monkeypatch.setattr(attaching.shutil, "move", locked)
+    with pytest.raises(ValueError, match="Could not move"):
+        lib.attach_to(rec["id"], si["sha1"], si["folder"], rec_of(lib, "Jones2019")["id"], "si")
+    assert len(rec_of(lib)["files"]) == 2 and len(rec_of(lib, "Jones2019")["files"]) == 1
+
+
+def test_failed_attach_leaves_no_stray_file(lib, library, tmp_path, monkeypatch):
+    import litlib.library.attaching as attaching
+
+    def broken(path, *a, **k):
+        raise ValueError("cannot read it")
+    monkeypatch.setattr(attaching, "read_pdf", broken)
+    with pytest.raises(ValueError):
+        lib.attach_pdf(rec_of(lib)["id"], "si", "SM.pdf", pdf_bytes(tmp_path, LINES))
+    assert sorted(p.name for p in (library / "papers" / "proj").glob("*.pdf")) == [f"{STEM}.pdf"]
+
+
+def test_comparing_opening_texts_is_fast():
+    import random
+    import time as _t
+    from litlib.library.attaching import same_text
+    rnd = random.Random(1)
+    a = "".join(rnd.choice("abcdefghij ") for _ in range(4000))
+    b = "".join(rnd.choice("abcdefghij ") for _ in range(4000))
+    t = _t.perf_counter()
+    for _ in range(20):
+        assert not same_text(a, b)
+    assert _t.perf_counter() - t < 1, "the lock is held while comparing"
+    assert same_text(a, a[:3000] + "downloaded on 19 December 2026" + a[3000:])
