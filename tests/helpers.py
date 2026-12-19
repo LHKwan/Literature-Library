@@ -45,7 +45,7 @@ def _escape(text):
     return text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
 
 
-def text_pdf(path, pages, subject=""):
+def text_pdf(path, pages, subject="", links=()):
     """Write a PDF with real, extractable text (Helvetica), without extra packages.
 
     Parameters
@@ -56,6 +56,9 @@ def text_pdf(path, pages, subject=""):
         Lines of text for each page (ASCII).
     subject : str
         Value of the Subject field (the fake service reads a DOI from it).
+    links : sequence of (int, int, int)
+        Internal links ``(page, line, target page)`` (0-based): line ``line`` of page
+        ``page`` links to the top of ``target page``, like a link to an equation.
 
     Returns
     -------
@@ -73,6 +76,7 @@ def text_pdf(path, pages, subject=""):
     font = add(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
     pages_id = add(b"")  # placeholder, filled in below
     kids = []
+    annots = {}  # page index -> link annotation object numbers (added once pages exist)
     for lines in pages:
         ops = ["BT", "/F1 10 Tf", "12 TL", "50 790 Td"]
         ops += [f"({_escape(line)}) '" for line in lines]
@@ -83,6 +87,14 @@ def text_pdf(path, pages, subject=""):
         kids.append(add(b"<< /Type /Page /Parent %d 0 R /MediaBox [0 0 595 842] "
                         b"/Resources << /Font << /F1 %d 0 R >> >> /Contents %d 0 R >>"
                         % (pages_id, font, content)))
+    for page, line, target in links:
+        y = 790 - 12 * (line + 1)
+        annot = add(b"<< /Type /Annot /Subtype /Link /Rect [45 %d 400 %d] /Border [0 0 0] "
+                    b"/Dest [%d 0 R /XYZ 0 842 null] >>" % (y - 3, y + 10, kids[target]))
+        annots.setdefault(page, []).append(annot)
+    for page, numbers in annots.items():
+        refs = b" ".join(b"%d 0 R" % n for n in numbers)
+        objects[kids[page] - 1] = objects[kids[page] - 1][:-2] + b" /Annots [" + refs + b"] >>"
     objects[pages_id - 1] = (b"<< /Type /Pages /Count %d /Kids [%s] >>"
                              % (len(kids), b" ".join(b"%d 0 R" % k for k in kids)))
     catalog = add(b"<< /Type /Catalog /Pages %d 0 R >>" % pages_id)

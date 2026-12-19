@@ -5,7 +5,16 @@ async function reloadQuiet() {
   try { DATA = prepare(await api('/api/library')); } catch (e) { return; }
   rowCache.clear(); if (!reader) renderAll();
 }
-function openReader(p, fileIndex) {
+// The reader of a paper as its own page: a new browser tab opens the library at this address.
+const readerHref = (p, fileIndex) => '#read=' + encodeURIComponent(p.id) + (fileIndex ? '&file=' + fileIndex : '');
+function openFromAddress() {
+  const m = /^#read=([^&]+)(?:&file=(\d+))?$/.exec(location.hash);
+  const p = m && DATA.papers.find(x => x.id === decodeURIComponent(m[1]));
+  if (!APP || !p || !(p.files.length || p.arxiv)) return;
+  const i = Number(m[2]) || 0;
+  openReader(p, i < p.files.length ? i : 0, {wide: true});
+}
+function openReader(p, fileIndex, opts) {
   hidePop();
   const root = $('reader'); root.classList.add('on'); document.body.style.overflow = 'hidden';
   const f = p.files[fileIndex || 0];
@@ -32,9 +41,15 @@ function openReader(p, fileIndex) {
   const notes = notesBox(p, false);
   const pane = el('div', {class: 'rpane'});
   const tabs = el('div', {class: 'rtabs'});
+  // The side panel folds away to a thin strip (remembered; a reader in its own tab starts folded).
+  const body = el('div', {class: 'rbody'});
+  const fold = on => { body.classList.toggle('folded', on); if (!(opts && opts.wide)) store.set('folded', on ? '1' : ''); };
+  const strip = el('button', {class: 'rstrip', title: 'Show notes and details', onclick: () => fold(false)}, '‹', el('span', {}, 'Notes'));
   const showTab = which => {
     if (reader) reader.tab = which;
-    put(tabs, ['Notes', 'Details'].map(t => el('button', {class: 'tab' + (t === which ? ' on' : ''), onclick: () => showTab(t)}, t)));
+    put(tabs, ['Notes', 'Details'].map(t => el('button', {class: 'tab' + (t === which ? ' on' : ''), onclick: () => showTab(t)}, t)),
+      el('span', {class: 'spacer'}),
+      el('button', {class: 'rfold', title: 'Hide this panel (the PDF takes the full width)', onclick: () => fold(true)}, '›'));
     put(pane, which === 'Notes' ? notes.node : detailsGrid(reader ? reader.p : p, false));
     if (which !== 'Notes') typeset(pane);
   };
@@ -47,8 +62,11 @@ function openReader(p, fileIndex) {
       el('button', {onclick: closeReader, title: 'Back to the list (your notes are saved)'}, '← Library'),
       el('span', {class: 'rtitle', title: p.title}, p.title),
       fileSel,
-      f ? el('a', {href: pdfHref(f), target: '_blank', rel: 'noopener', class: 'small', title: 'Open the PDF in a new browser tab'}, 'Open in new tab') : null),
-    el('div', {class: 'rbody'}, pdfPane, divider, el('div', {class: 'rside'}, tabs, pane)));
+      f ? el('a', {href: readerHref(p, fileIndex), target: '_blank', rel: 'noopener', class: 'small',
+        title: 'Open this reader in a new browser tab, full width (saving and notes still work)'}, 'Open in new tab') : null),
+    body);
+  put(body, pdfPane, divider, el('div', {class: 'rside'}, tabs, pane), strip);
+  fold(opts && opts.wide ? true : store.get('folded') === '1');
   typeset(root.querySelector('.rtitle'));
   reader = {p, frame, notes, fileIndex: fileIndex || 0, tab: 'Notes', showTab};
 }
@@ -59,9 +77,17 @@ async function closeReader() {
   await reader.notes.flush();
   reader = null;
   $('reader').classList.remove('on'); put($('reader')); document.body.style.overflow = '';
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   await reload();
   return true;
 }
+// Alt+Left and the mouse's back button: back to where a link in the PDF was followed from,
+// never away from the library page while the reader is open.
+const readerBack = () => { try { reader.frame.contentWindow.readerBack(); } catch (e) {} };
+document.addEventListener('keydown', e => {
+  if (reader && e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); readerBack(); }
+});
+document.addEventListener('mouseup', e => { if (reader && e.button === 3) { e.preventDefault(); readerBack(); } });
 window.addEventListener('beforeunload', e => {
   if (reader && reader.frame && reader.frame.contentWindow && reader.frame.contentWindow.readerIsDirty && reader.frame.contentWindow.readerIsDirty()) { e.preventDefault(); e.returnValue = ''; }
 });
