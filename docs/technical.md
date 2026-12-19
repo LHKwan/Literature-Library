@@ -232,6 +232,7 @@ Built in December 2026, one pull request per feature:
 | [#18](https://github.com/LHKwan/Literature-Library/pull/18) | Details open without jumping to the top; library name in Settings; tab icon; smaller previews; *Copy BibTeX of shown* gives way to the tick boxes |
 | [#19](https://github.com/LHKwan/Literature-Library/pull/19) | Settings: choose the AI (None, Gemini or Claude); keys kept per user outside the library and the browser (encrypted on Windows); Claude for questions |
 | [#20](https://github.com/LHKwan/Literature-Library/pull/20) | Is the PDF the newest version: arXiv version shown per file, newer arXiv versions found (*Get v3*), published papers kept as arXiv PDFs labelled |
+| [#21](https://github.com/LHKwan/Literature-Library/pull/21) | Colours of your choice for reading statuses, projects and topics; the three kinds differ in shape |
 
 ## Limitations
 

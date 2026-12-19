@@ -175,6 +175,13 @@ project called `to-learn` (their PDFs in `papers/to-learn/`).
 **Reading status.** `someday` → `next` → `reading` → `read`, or none for papers that are
 not on your reading list. Stars mark papers you find useful.
 
+**Shapes and colours.** The three kinds of label differ in shape: a reading status is a
+solid pill, a project a square-cornered tag, a topic an outlined pill. To give any of them
+a colour of its own, open **Settings → Colours of reading statuses, projects and topics**
+and click a colour (or the last box for any colour; *Default* goes back). The word on a
+coloured label is made white or black, whichever reads better. Colours are kept in
+`library.json`, so every computer shows them, the read-only `library.html` too.
+
 **New papers.** A paper that *Rescan folder*, *+ Add paper* or *Import list* finds waits
 in a *New* tab (and carries a small *new* badge in the Library list) until you give it a
 topic or press its *Done* button; *Done with all shown* clears the tab, or the part of it

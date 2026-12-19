@@ -92,7 +92,8 @@ tr.paper.sel > td { background: var(--accent-bg); }
         border-radius: 10px; line-height: 20px; border: 1px solid var(--line); color: var(--chip-fg);
         background: none; cursor: pointer; white-space: nowrap; }
 .chip:hover { border-color: var(--accent); }
-.chip.project { background: var(--accent-bg); border-color: transparent; color: var(--accent); font-weight: 600; }
+.chip.project { background: var(--accent-bg); border-color: transparent; color: var(--accent); font-weight: 600;
+                border-radius: 4px; }  /* projects: square corners; topics: outlined pills; statuses: solid pills */
 .chip .x { border: none; background: none; padding: 0 0 0 2px; font-size: 13px; line-height: 1; color: inherit; cursor: pointer; }
 /* tag picker: chips and a text box in one field, with a suggestion menu */
 .tp { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; min-height: 36px; padding: 4px 6px;
@@ -275,3 +276,15 @@ button.askcopy { padding: 0; }
 .aidetail ol { margin: 0; padding-left: 20px; font-size: 13px; }
 div.setting { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 12px; padding-top: 10px; border-top: 1px solid var(--line); }
 div.setting.first { border-top: none; padding-top: 0; }
+/* Settings: colours of statuses, projects and topics */
+details.colourset > summary { cursor: pointer; }
+.colours { display: flex; flex-direction: column; gap: 4px; max-height: 320px; overflow-y: auto; padding-right: 4px; }
+.colourrow { display: flex; align-items: center; gap: 10px; }
+.colourrow .cname { flex: 0 0 170px; overflow: hidden; }
+.swatches { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+button.swatch { width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 1px solid rgba(0,0,0,.15); }
+button.swatch:hover { transform: scale(1.15); }
+.swatches input[type=color] { width: 26px; height: 22px; padding: 0 2px; border: 1px solid var(--line); border-radius: 5px; background: none; cursor: pointer; }
+details.colourset { margin: 4px 0 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+details.colourset[open] > summary { margin-bottom: 6px; }
+details.colourset .colours { margin-top: 6px; }

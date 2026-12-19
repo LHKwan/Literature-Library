@@ -67,7 +67,8 @@ function tagPicker({kind, value, fixed, onChange, placeholder, extra, autofocus}
     };
     const rows = items.map((it, i) => {
       const row = el('div', {class: 'tp-item ' + kind + (it.type === 'create' ? ' create' : '') + (i === active ? ' active' : ''), role: 'option'},
-        el('span', {class: 'dot'}),
+        el('span', {class: 'dot', style: it.type === 'pick' && tagColor(kind, it.name)
+          ? 'background:' + tagColor(kind, it.name) + ';border-color:' + tagColor(kind, it.name) + ';opacity:1' : null}),
         el('span', {class: 'name'}, it.type === 'create' ? ['Create “', it.name, '”'] : hl(it.name)),
         it.type === 'pick' ? el('span', {class: 'cnt'}, it.n ? it.n + (it.n === 1 ? ' paper' : ' papers') : 'folder') : null);
       row.addEventListener('mousedown', e => { e.preventDefault(); add(it.name); });

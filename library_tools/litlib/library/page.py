@@ -101,7 +101,8 @@ class PageMixin:
         for t in self.db["trash"]:
             if (self.trash_dir / t["file"]).exists():
                 trash.append(t)
-        return {"papers": rows, "trash": trash, "folders": self.folders()}
+        return {"papers": rows, "trash": trash, "folders": self.folders(),
+                "colors": dict(self.db.get("colors") or {})}
 
     def page(self, mode, token=""):
         """The library page.

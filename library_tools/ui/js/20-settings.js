@@ -28,6 +28,6 @@ function openSettings() {
     return el('label', {class: 'setting'}, box, el('span', {}, s.label, el('div', {class: 'small muted'}, s.note)));
   });
   // which AI answers questions and writes summaries: kept by the app, not in this browser
-  openModal('Settings', [naming, rows, APP ? aiSettings() : null, el('p', {class: 'small muted'},
+  openModal('Settings', [naming, rows, APP ? colourSettings() : null, APP ? aiSettings() : null, el('p', {class: 'small muted'},
     'In the reader, Alt+\u2190 or Backspace goes back to where you were before following a link.')]);
 }
