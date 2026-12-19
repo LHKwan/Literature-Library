@@ -23,7 +23,14 @@ def open_reader(page):
     return frame
 
 
-def drag_over(page, frame, text):
+def highlight(page, frame, text):
+    """Highlight ``text`` on page 1 with the highlight tool (which must be selected).
+
+    Drags the mouse over the text as a person would. Where the drag makes no
+    highlight (seen on Windows runners), selects the line with a triple click.
+    """
+    editors = frame.locator(".highlightEditor")
+    before = editors.count()
     span = frame.locator(".page[data-page-number='1'] .textLayer span", has_text=text).first
     box = span.bounding_box()
     y = box["y"] + box["height"] / 2
@@ -31,7 +38,16 @@ def drag_over(page, frame, text):
     page.mouse.down()
     page.mouse.move(box["x"] + box["width"] - 2, y, steps=15)
     page.mouse.up()
-    page.wait_for_timeout(800)
+    for _ in range(15):
+        page.wait_for_timeout(200)
+        if editors.count() > before:
+            return
+    span.click(click_count=3)  # select the whole line instead
+    for _ in range(15):
+        page.wait_for_timeout(200)
+        if editors.count() > before:
+            return
+    raise AssertionError("no highlight was made")
 
 
 def close_reader(page):
@@ -48,7 +64,7 @@ def test_comment_save_reopen_and_undo(ui):
     original = path.read_bytes()
     frame = open_reader(page)
     frame.locator("#editorHighlightButton").click()
-    drag_over(page, frame, TITLE)
+    highlight(page, frame, TITLE)
     assert frame.locator(".highlightEditor").count() >= 1
 
     button = frame.locator(".editToolbar button.comment, "
@@ -97,7 +113,7 @@ def test_unsaved_drawing_asks_before_closing(ui):
     page, path = ui.page, pdf_path(ui)
     frame = open_reader(page)
     frame.locator("#editorHighlightButton").click()
-    drag_over(page, frame, TITLE)
+    highlight(page, frame, TITLE)
     frame.locator("#editorInkButton").click()
     page.wait_for_timeout(300)
     box = frame.locator(".page[data-page-number='1']").bounding_box()

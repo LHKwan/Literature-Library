@@ -56,7 +56,7 @@ def test_claude_ai_flow_all_placeholders(demo_library, start_app, open_page):
     page.locator("tr.details button", has_text="in one claude.ai chat").click()
     page.wait_for_timeout(800)
     prompt = ui.clipboard()
-    keys = re.findall(r"^=== (\S+)$", prompt, re.M)[1:]  # the first one is the example
+    keys = re.findall(r"^=== (\S+)\s*$", prompt, re.M)[1:]  # the first one is the example
     assert set(keys) == PLACEHOLDERS
     reply = "\n\n".join(f"=== {k}\nSummary of {k} with $x^2$." for k in keys[:-1])
     page.locator("#mbox textarea").fill(reply)
