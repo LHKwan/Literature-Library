@@ -1,12 +1,8 @@
 // ---------- the reader's Ask tab: questions about the paper ----------
 // Answers come from Google's Gemini with a free key (Settings, or pasted here once). When
 // Gemini cannot answer (no key, key no longer accepted, free limit used up, no longer free),
-// the question and the paper's text can be copied for ChatGPT, Gemini or Claude instead.
-const AI_SITES = [
-  {name: 'ChatGPT', url: 'https://chatgpt.com/'},
-  {name: 'Gemini', url: 'https://gemini.google.com/app'},
-  {name: 'Claude', url: 'https://claude.ai/new'},
-];
+// "Generate prompt" copies the question and the paper's text for ChatGPT, Gemini or Claude instead.
+// Settings can hide the tab altogether.
 const KEY_PAGE = 'https://aistudio.google.com/apikey';
 const geminiKey = () => store.get('geminiKey') || '';
 const askHistory = new Map();   // paper id -> [{q, a, model}] while the page is open
@@ -23,20 +19,16 @@ function askPane(p, f, notes) {
     el('div', {class: 'askform'}, box, el('div', {class: 'row'}, sendBtn, el('span', {class: 'spacer'}), copyRow())));
   let busy = false;
 
-  function copyRow(lead) {
-    return el('span', {class: 'small muted askcopy'}, lead || 'Or ask on: ',
-      AI_SITES.map((s, i) => [i ? ' · ' : '', el('button', {class: 'link small', title: 'Copy your question and the paper\u2019s text, then open ' + s.name + ' to paste them (Ctrl+V)',
-        onclick: () => copyFor(s)}, s.name)]));
+  // Without Gemini: one button copies the question with the paper's text, to paste into any AI chat.
+  function copyRow() {
+    return el('button', {class: 'link small askcopy', title: 'Copy your question with the paper\u2019s text, to paste into ChatGPT, Gemini, Claude or another AI chat',
+      onclick: generate}, 'Generate prompt');
   }
-  async function copyFor(site) {
+  async function generate() {
     let text;
     try { text = (await api('/api/ask_prompt', {id: p.id, sha1: f ? f.sha1 : '', question: box.value})).text; }
     catch (e) { toast(e.message); return; }
-    const copied = await copyText(text);
-    const win = window.open(site.url, '_blank');
-    if (win) { try { win.opener = null; } catch (e) {} }
-    toast(!copied ? 'Copying was blocked by the browser' :
-          win ? 'Copied: paste it into ' + site.name + ' with Ctrl+V' : 'Copied: open ' + site.name + ' and paste it with Ctrl+V');
+    toast(await copyText(text) ? 'Prompt copied: paste it into ChatGPT, Gemini or Claude (Ctrl+V)' : 'Copying was blocked by the browser');
   }
   function showSetup() {
     if (geminiKey()) { put(setup); return; }
@@ -50,7 +42,7 @@ function askPane(p, f, notes) {
         el('li', {}, 'Press ', el('b', {}, 'Create API key'), ' and copy it (no payment needed).'),
         el('li', {}, 'Paste it here:')),
       el('div', {class: 'row'}, input, save),
-      el('p', {class: 'muted'}, 'With a free key, Google may keep your questions and the paper\u2019s text and use them to improve its products: don\u2019t ask about confidential drafts. Without a key, the links below copy your question for ChatGPT, Gemini or Claude.')));
+      el('p', {class: 'muted'}, 'With a free key, Google may keep your questions and the paper\u2019s text and use them to improve its products: don\u2019t ask about confidential drafts. Without a key, \u201cGenerate prompt\u201d below copies your question and the paper for ChatGPT, Gemini or Claude.')));
   }
   function addTurn(t) {
     const answer = el('div', {class: 'rendered'});
@@ -68,7 +60,7 @@ function askPane(p, f, notes) {
   async function send() {
     const q = box.value.trim();
     if (!q || busy) return;
-    if (!geminiKey()) { showProblem('No Gemini key yet: add one above, or ask on another site.'); return; }
+    if (!geminiKey()) { showProblem('No Gemini key yet: add one above, or press \u201cGenerate prompt\u201d to ask elsewhere.'); return; }
     busy = true; sendBtn.disabled = true; sendBtn.textContent = 'Thinking…'; problem.hidden = true;
     try {
       const j = await api('/api/ask', {id: p.id, sha1: f ? f.sha1 : '', question: q, key: geminiKey(),
@@ -84,7 +76,7 @@ function askPane(p, f, notes) {
   function showProblem(msg, kind) {
     problem.hidden = false;
     put(problem, el('div', {}, msg), kind === 'key' ? el('div', {class: 'small'}, el('button', {class: 'link small', onclick: () => { store.set('geminiKey', ''); showSetup(); problem.hidden = true; }}, 'Enter another key')) : null,
-      el('div', {}, copyRow('Ask the same question on: ')));
+      el('div', {class: 'small'}, 'To ask elsewhere: ', copyRow()));
   }
   sendBtn.addEventListener('click', send);
   box.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } });

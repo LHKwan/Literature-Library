@@ -6,8 +6,11 @@ const SETTINGS = [
   {key: 'guessLinks', label: 'Guess links in PDFs that have none',
    note: 'Some PDFs have no clickable equation, reference or figure numbers; the reader then ' +
          'finds them in the text. Takes effect when a PDF is opened.', dflt: true},
+  {key: 'askTab', label: 'Show the Ask tab (AI questions about the paper) in the reader',
+   note: 'Off: the reader has only Notes and Details. Takes effect when a PDF is opened.', dflt: true},
 ];
 const setting = s => { const v = store.get(s.key); return v === null ? s.dflt : v === '1'; };
+const settingOn = key => setting(SETTINGS.find(s => s.key === key));
 function openSettings() {
   const rows = SETTINGS.map(s => {
     const box = el('input', {type: 'checkbox'});

@@ -47,8 +47,9 @@ function openReader(p, fileIndex, opts) {
   const fold = on => { body.classList.toggle('folded', on); if (!(opts && opts.wide)) store.set('folded', on ? '1' : ''); };
   const strip = el('button', {class: 'rstrip', title: 'Show notes and details', onclick: () => fold(false)}, '‹', el('span', {}, 'Notes'));
   const showTab = which => {
+    if (which === 'Ask' && !settingOn('askTab')) which = 'Notes';
     if (reader) reader.tab = which;
-    put(tabs, ['Notes', 'Details', 'Ask'].map(t => el('button', {class: 'tab' + (t === which ? ' on' : ''), onclick: () => showTab(t)}, t)),
+    put(tabs, ['Notes', 'Details'].concat(settingOn('askTab') ? ['Ask'] : []).map(t => el('button', {class: 'tab' + (t === which ? ' on' : ''), onclick: () => showTab(t)}, t)),
       el('span', {class: 'spacer'}),
       el('button', {class: 'rfold', title: 'Hide this panel (the PDF takes the full width)', onclick: () => fold(true)}, '›'));
     if (which === 'Ask' && !askBox) askBox = askPane(p, f, notes);

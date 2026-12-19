@@ -141,7 +141,6 @@ def test_copy_prompt_has_the_question_and_fits_the_websites():
 def reader(library, start_app, open_page, gemini):
     text_pdf(library / "papers" / "spins.pdf", [["Truncated Wigner spins", "The paper says TWA works well."]])
     ui = open_page(start_app(library, env={"GEMINI_BASE_URL": gemini.url}), viewport=(1400, 900))
-    ui.context.route("https://chatgpt.com/**", lambda route: route.fulfill(body="ChatGPT stand-in"))
     ui.context.route("https://aistudio.google.com/**", lambda route: route.abort())
     ui.page.locator("tr.paper a.title").first.click()
     ui.page.locator(".rtabs button", has_text="Ask").click()
@@ -180,7 +179,7 @@ def test_ask_tab_with_a_key(reader, gemini):
 
 
 @pytest.mark.browser
-def test_when_gemini_cannot_answer_copy_for_another_ai(reader, gemini):
+def test_when_gemini_cannot_answer_generate_a_prompt(reader, gemini):
     page = reader.page
     page.evaluate("localStorage.setItem('library:geminiKey', 'good-key')")
     page.locator(".rtabs button", has_text="Notes").click()
@@ -191,9 +190,9 @@ def test_when_gemini_cannot_answer_copy_for_another_ai(reader, gemini):
     problem = page.locator(".askproblem")
     problem.wait_for()
     assert "free Gemini limit" in problem.inner_text()
-    with reader.context.expect_page() as new:
-        problem.locator("button", has_text="ChatGPT").click()
-    assert new.value.url.startswith("https://chatgpt.com/")
+    problem.locator("button", has_text="Generate prompt").click()
+    page.locator("#toast", has_text="Prompt copied").wait_for()
+    assert len(reader.context.pages) == 1, "no website opened"
     copied = reader.clipboard()
     assert "Question: Why spins?" in copied and "TWA works well" in copied
     assert not reader.errors
@@ -211,5 +210,17 @@ def test_a_key_google_no_longer_accepts(reader):
     assert "did not accept" in problem.inner_text()
     problem.locator("button", has_text="Enter another key").click()
     assert page.locator(".asksetup input").is_visible()
-    for site in ("ChatGPT", "Gemini", "Claude"):
-        assert page.locator(".askform .askcopy button", has_text=site).count() == 1
+    assert page.locator(".askform button.askcopy", has_text="Generate prompt").count() == 1
+
+
+@pytest.mark.browser
+def test_settings_can_hide_the_ask_tab(reader):
+    page = reader.page
+    page.locator(".rtabs button", has_text="Notes").click()
+    page.evaluate("localStorage.setItem('library:askTab', '0')")
+    page.locator(".rtabs button", has_text="Details").click()
+    assert page.locator(".rtabs button", has_text="Ask").count() == 0
+    page.evaluate("localStorage.setItem('library:askTab', '1')")
+    page.locator(".rtabs button", has_text="Notes").click()
+    assert page.locator(".rtabs button", has_text="Ask").count() == 1
+    assert not reader.errors

@@ -264,5 +264,5 @@ select.small { font-size: 12px; padding: 1px 4px; }
 .askq { font-weight: 600; margin-bottom: 4px; white-space: pre-wrap; }
 .askform textarea { width: 100%; box-sizing: border-box; resize: vertical; margin-bottom: 6px; }
 .askproblem { border: 1px solid var(--line); border-left: 3px solid #c77d1a; border-radius: 6px; padding: 8px 10px; }
-.askcopy button { padding: 0; }
+button.askcopy { padding: 0; }
 div.setting { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 12px; padding-top: 10px; border-top: 1px solid var(--line); }

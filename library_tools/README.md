@@ -63,10 +63,11 @@ which the app uses first, then "flash"). With a free key Google may keep your qu
 the paper's text to improve its products, so don't use it for confidential drafts.
 
 If Gemini cannot answer (no key, a key Google no longer accepts, the free limit used up, or
-no free model left), the tab says why and offers **Ask on ChatGPT · Gemini · Claude**: it
-copies your question with the paper's text and opens that website, where you paste it
-(Ctrl+V). Those websites have free plans of their own and need no key. **Settings** can also
-name a particular Gemini model instead of "auto".
+no free model left), the tab says why. Press **Generate prompt** (always under the question
+box): it copies your question with the paper's text, ready to paste (Ctrl+V) into ChatGPT,
+Gemini, Claude or any other AI chat, whose free plans need no key. **Settings** can also
+name a particular Gemini model instead of "auto", and **Settings → Show the Ask tab** turns
+the tab off altogether.
 
 Some PDFs have no clickable equation, reference or figure numbers (the authors did not
 use LaTeX's `hyperref` package; arXiv prints what they upload). For those, the reader
