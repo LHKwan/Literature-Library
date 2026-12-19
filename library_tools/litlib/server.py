@@ -359,6 +359,8 @@ class AppHandler(BaseHTTPRequestHandler):
                 if out.pop("needs_id"):
                     out["job"] = jobs.start("identify", lib.scan, rename=True)
                 return self._json({"ok": True, **out})
+            if path == "/api/set_title":
+                return self._json({"ok": True, "title": lib.set_title(data.get("title", ""))})
             if path == "/api/update_many":
                 return self._json({"ok": True, **lib.update_many(data.get("ids"),
                                                                   data.get("changes"))})

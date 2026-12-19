@@ -98,7 +98,7 @@ python library_tools/build_library.py [FOLDER] [options]
   particular Gemini model instead of "auto".
 
 **In the program**, settings are constants in `library_tools/litlib/settings.py`, for example
-`LIBRARY_TITLE` (page heading; default: the folder name), `PORT`, `STATUSES` (reading
+`LIBRARY_TITLE` (page heading when none is set under Settings → Library name; default: the folder name), `PORT`, `STATUSES` (reading
 statuses), `RECHECK_DAYS` (how often preprints are checked), `KEEP_BACKUPS`,
 `CONTACT_EMAIL` (empty by default; an address sent with metadata requests, which
 Crossref asks for and rewards with faster service), `THUMB_WIDTH`
@@ -215,6 +215,7 @@ Built in December 2026, one pull request per feature:
 | [#15](https://github.com/LHKwan/Literature-Library/pull/15) | README brought up to date |
 | [#16](https://github.com/LHKwan/Literature-Library/pull/16) | Shorter summaries; three lines per row with *more* |
 | [#17](https://github.com/LHKwan/Literature-Library/pull/17) | A short README; this technical reference; new screenshots |
+| [#18](https://github.com/LHKwan/Literature-Library/pull/18) | Details open without jumping to the top; library name in Settings; tab icon; smaller previews; *Copy BibTeX of shown* gives way to the tick boxes |
 
 ## Limitations
 

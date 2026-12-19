@@ -78,6 +78,8 @@ tr.paper.open > td { border-bottom-color: transparent; background: var(--hover);
 tr.paper.sel > td { background: var(--accent-bg); }
 .selbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13.5px; }
 .selbar[hidden] { display: none; }
+.selhint { color: var(--muted); font-size: 12.5px; }
+.selhint[hidden] { display: none; }
 .selbar select { padding: 4px 6px; }
 .star { border: none; background: none; padding: 0 2px; font-size: 18px; line-height: 1; color: var(--muted); }
 .star.on { color: var(--star); }
@@ -164,10 +166,10 @@ ol.steps code { background: var(--pre); padding: 1px 5px; border-radius: 4px; fo
 .section-title { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 22px 0 8px; }
 .section-title:first-child { margin-top: 0; }
 .intro { color: var(--muted); font-size: 14px; margin: 0 0 14px; max-width: 760px; }
-#pop { position: fixed; z-index: 40; width: 780px; max-width: calc(100vw - 20px); background: var(--panel);
+#pop { position: fixed; z-index: 40; width: 600px; max-width: calc(100vw - 20px); background: var(--panel);
        border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 14px 40px rgba(0,0,0,.22);
        padding: 12px; pointer-events: none; display: none; }
-#pop img { width: 100%; height: auto; aspect-ratio: 5 / 4; max-height: min(610px, calc(100vh - 170px)); object-fit: cover; object-position: top;
+#pop img { width: 100%; height: auto; aspect-ratio: 5 / 4; max-height: min(470px, calc(100vh - 170px)); object-fit: cover; object-position: top;
            border: 1px solid var(--line); border-radius: 4px; display: block; background: #fff; }
 #pop .ptitle { font-weight: 600; font-size: 14px; margin: 0 0 6px; }
 #pop .ptext { font-size: 13.5px; margin-top: 8px; max-height: 92px; overflow: hidden; }
@@ -268,3 +270,4 @@ select.small { font-size: 12px; padding: 1px 4px; }
 .askproblem { border: 1px solid var(--line); border-left: 3px solid #c77d1a; border-radius: 6px; padding: 8px 10px; }
 button.askcopy { padding: 0; }
 div.setting { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+div.setting.first { border-top: none; padding-top: 0; }

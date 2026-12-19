@@ -26,6 +26,10 @@ the tab.
 `library.html` is a read-only copy of the same page that opens without the app, e.g. to
 look something up quickly.
 
+The page is headed with the library folder's name. To call it something else, type a new
+name under **Settings → Library name** (empty goes back to the folder's name). It is kept
+in `library.json`, so every computer and browser shows it.
+
 ## Reading a paper
 
 Click a paper's title. The PDF opens on the left and its notes on the right (the *Details*
@@ -264,10 +268,10 @@ Claude Code (started in this folder) can also write all summaries at once:
 
 ## Citations
 
-*BibTeX* copies a paper's entry and shows it; *Copy BibTeX of shown* copies every paper
-currently listed, so you can filter first (e.g. a project) and copy them all.
-To copy a hand-picked set, tick the boxes at the left of the rows and press *Copy BibTeX*
-in the bar that appears (see *Several papers at once* below).
+*BibTeX* copies a paper's entry and shows it. To copy several, tick the boxes at the left
+of the rows and press *Copy BibTeX* in the bar that appears (see *Several papers at once*
+below). The box in the header ticks every paper listed, so you can filter first (e.g. a
+project) and copy them all.
 `library.bib` holds every entry.
 
 - Keys are `FamilyYear`; a second paper by the same first author in the same year gets

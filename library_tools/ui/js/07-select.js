@@ -29,11 +29,13 @@ function syncSel() {
   }
   const bar = $('selbar'), on = listTab() && S.sel.size > 0;
   bar.hidden = !on;
-  $('copyall').style.display = on ? 'none' : '';
-  $('copyall').style.visibility = listTab() ? 'visible' : 'hidden';
   // a full-text search still on its way shows every paper: never offer "all shown" then
   const ftPending = S.field === 'fulltext' && S.q.trim() && (!S.ft || S.ftQuery !== S.q.trim());
   $('doneall').hidden = on || S.tab !== 'new' || !shownIds.length || ftPending;
+  // a quiet hint in the corner where "Copy BibTeX of shown" used to be: the tick boxes do that now
+  const hint = $('selhint');
+  hint.hidden = on || !listTab() || !shownIds.length || !$('doneall').hidden;
+  hint.querySelectorAll('.apponly').forEach(e => { e.hidden = !APP; });
   if (on) renderSelBar(bar);
 }
 function renderSelBar(bar) {

@@ -10,7 +10,7 @@ from pathlib import Path
 
 from ..metadata import check_pdf
 from ..pdfs import file_sha1
-from ..settings import ARXIV_ID_RE, ARXIV_URL_RE, STATUSES, say, today
+from ..settings import ARXIV_ID_RE, ARXIV_URL_RE, LIBRARY_TITLE, STATUSES, say, today
 from ..text import clean_tags, clean_ws
 
 
@@ -81,6 +81,32 @@ class EditMixin:
             self.save()
             out["needs_id"] = rec.get("state") == "unidentified" and bool(rec.get("doi") or rec.get("arxiv"))
             return out
+
+    def set_title(self, title):
+        """Name the library (the page's heading and the browser tab's title).
+
+        Parameters
+        ----------
+        title : str
+            The new name; "" goes back to the name of the library's folder.
+
+        Returns
+        -------
+        str
+            The name now shown.
+        """
+        title = clean_ws(str(title or ""))[:80]
+        with self.lock:
+            if title:
+                self.db["title"] = title
+            else:
+                self.db.pop("title", None)
+            self.save()
+        return self.title()
+
+    def title(self):
+        """The library's name: the one given in the app, else from its folder's name."""
+        return self.db.get("title") or LIBRARY_TITLE or (self.root.name.strip("_ .") or "Literature")
 
     def update_many(self, ids, changes):
         """Apply the same change to several records at once (one save).

@@ -46,11 +46,12 @@ def wait_db(ui, check, timeout=10):
 
 def test_tick_and_copy_bibtex(ui):
     page = ui.page
-    assert page.is_hidden("#selbar") and page.is_visible("#copyall")
+    assert page.is_hidden("#selbar") and page.is_visible("#selhint")
+    assert "give them a topic" in page.inner_text("#selhint")
     tick(page, "Example2024")
     tick(page, "Mock2022")
     assert bar(page).startswith("2 selected")
-    assert page.is_hidden("#copyall"), "one Copy BibTeX button at a time"
+    assert page.is_hidden("#selhint"), "the hint makes way for the bar"
     assert page.locator("tr.details").count() == 0, "ticking does not open the details"
     assert page.locator("tr.paper.sel").count() == 2
     page.click("#selbar button:has-text('Copy BibTeX')")
