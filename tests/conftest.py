@@ -16,9 +16,11 @@ import shutil
 import socket
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
@@ -77,6 +79,45 @@ def demo_library(tmp_path):
     shutil.copytree(DEMO, root, ignore=shutil.ignore_patterns("cache", "backups", "trash",
                                                               ".app_port"))
     return root
+
+
+@pytest.fixture
+def fake_anthropic():
+    """A local stand-in for api.anthropic.com.
+
+    Yields
+    ------
+    tuple
+        (base URL, list of requests seen as (path, headers, body), mode dict whose
+        ``"code"`` chooses the answer: 200, 401 or 400).
+    """
+    seen, mode = [], {"code": 200}
+
+    class Fake(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_POST(self):  # noqa: N802
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            seen.append((self.path, {k.lower(): v for k, v in self.headers.items()}, body))
+            if mode["code"] == 200:
+                out = {"content": [{"type": "text", "text":
+                                    f"Summary number {len(seen)}: the paper studies $H$."}]}
+            else:
+                msg = {401: "invalid x-api-key",
+                       400: "Your credit balance is too low to access the Anthropic API."}
+                out = {"type": "error", "error": {"type": "x", "message": msg[mode["code"]]}}
+            data = json.dumps(out).encode()
+            self.send_response(mode["code"])
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), Fake)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{srv.server_port}", seen, mode
+    srv.shutdown()
 
 
 def _free_port():
@@ -181,3 +222,80 @@ def start_app():
     yield _start
     for app in apps:
         app.stop()
+
+
+# --- browser tests ----------------------------------------------------------------------
+def _launch(playwright):
+    """Start a Chromium-type browser: Playwright's own, else installed Chrome or Edge."""
+    errors = []
+    for kwargs in ({}, {"channel": "chrome"}, {"channel": "msedge"}):
+        try:
+            return playwright.chromium.launch(**kwargs)
+        except Exception as err:  # not installed: try the next one
+            errors.append(str(err).splitlines()[0])
+    pytest.skip("no browser for Playwright (run: python -m playwright install chromium); "
+                + " / ".join(errors))
+
+
+@pytest.fixture(scope="session")
+def chrome():
+    """A headless browser shared by all browser tests (skipped without Playwright)."""
+    sync_api = pytest.importorskip("playwright.sync_api",
+                                   reason="browser tests need: python -m pip install playwright")
+    with sync_api.sync_playwright() as p:
+        browser = _launch(p)
+        yield browser
+        browser.close()
+
+
+class Page:
+    """A browser page on a running app, with its JavaScript errors and dialogs recorded."""
+
+    def __init__(self, chrome, app, viewport=(1440, 920), scale=1):
+        self.app = app
+        self.context = chrome.new_context(viewport={"width": viewport[0], "height": viewport[1]},
+                                          device_scale_factor=scale)
+        self.context.grant_permissions(["clipboard-read", "clipboard-write"], origin=app.base)
+        # MathJax comes from a CDN; tests run offline, where notes show their LaTeX as typed.
+        self.context.route("https://cdn.jsdelivr.net/**", lambda route: route.abort())
+        self.page = self.context.new_page()
+        self.errors, self.dialogs = [], []
+        self.accept_dialogs = True
+        self.page.on("pageerror", lambda err: self.errors.append(str(err)))
+        self.page.on("dialog", self._dialog)
+
+    def _dialog(self, dialog):
+        self.dialogs.append(dialog.message)
+        if self.accept_dialogs:
+            dialog.accept()
+        else:
+            dialog.dismiss()
+
+    def open(self):
+        """Load the library page and wait for its rows."""
+        self.page.goto(self.app.base + "/")
+        self.page.wait_for_selector("tr.paper")
+        return self.page
+
+    def db(self):
+        """Records of library.json by key, as saved on disk."""
+        path = self.app.root / "library_tools" / "library.json"
+        return {r.get("key"): r for r in json.loads(path.read_text(encoding="utf-8"))["papers"]}
+
+    def clipboard(self):
+        return self.page.evaluate("navigator.clipboard.readText()")
+
+
+@pytest.fixture
+def open_page(chrome):
+    """Factory: ``open_page(app)`` opens the library page in a fresh browser context."""
+    pages = []
+
+    def _open(app, **kwargs):
+        pg = Page(chrome, app, **kwargs)
+        pages.append(pg)
+        pg.open()
+        return pg
+    yield _open
+    for pg in pages:
+        pg.context.close()

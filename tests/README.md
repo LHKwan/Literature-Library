@@ -10,14 +10,17 @@ so they run offline.
 From the repository folder, in the `literature` environment:
 
 ```
-python -m pip install pytest          # once
-python -m pytest                      # the fast tests (about half a minute)
-python -m pytest -m slow              # only the slow ones (app lifetime, ~2 minutes)
+python -m pip install pytest playwright      # once
+python -m playwright install chromium        # once (or use your installed Chrome or Edge)
+python -m pytest                      # everything except the slow tests (about a minute)
+python -m pytest -m slow              # only the slow ones (app lifetime, 3000 papers; ~3 minutes)
 python -m pytest -m "slow or not slow"   # everything
 python -m pytest tests/test_keys.py   # one file
 ```
 
-`pytest` prints a dot per passing test and explains any failure. GitHub runs the same
+`pytest` prints a dot per passing test, `s` for a skipped one, and explains any failure.
+The browser tests (`test_ui_*.py`) drive the real page in a headless browser with
+Playwright; without Playwright they are skipped, and the other tests still run. GitHub runs the same
 tests on Windows, macOS and Linux for every push and pull request
 (`.github/workflows/tests.yml`).
 
@@ -30,7 +33,21 @@ tests on Windows, macOS and Linux for every push and pull request
 | `test_pdf_safety.py` | `check_pdf` (web pages, truncated files, JavaScript, attachments, launch actions), redirects, download size, arXiv ID checks |
 | `test_summaries.py` | Anthropic API summaries (fake server), errors, claude.ai prompts and pasted replies, *volume pending* checks |
 | `test_server.py` | the app's web server: token and host checks, which files are served, the API, background tasks, quitting; app lifetime (slow) |
+| `test_ui_library.py` | the page: star, status, topics, notes (also edited outside), filters, search, *Removed* tab, *Copy BibTeX of shown*, read-only `library.html`, hover previews |
+| `test_ui_picker.py` | the topic/project picker (keyboard and mouse) and the *Add paper* dialog |
+| `test_ui_reader.py` | the reader: highlight, comment, Ctrl+S, comments sidebar, unsaved drawing warning, *Remove my annotations* |
+| `test_ui_summaries.py` | summaries in the page: claude.ai copy/paste (one, all, from the reader), API summaries, *volume pending* badge |
+| `test_ui_lifetime.py` | notes saved when the page closes, the "app has stopped" banner; closing stops the app and 3000-paper speed (slow) |
 
 `helpers.py` makes synthetic PDFs (with real text, without extra packages) and holds the
 fake metadata service; `conftest.py` holds the shared fixtures, including `start_app`,
 which runs the app on a test library.
+
+## Scripts
+
+`scripts/` holds two maintenance tools (they need `playwright`, and `md2pdf.py` also
+`markdown`):
+
+- `python scripts/md2pdf.py README.md README.pdf` renders a README to PDF;
+- `python scripts/shots.py` regenerates `docs/screenshots` from the demo library (run it
+  online, so that MathJax typesets the maths).

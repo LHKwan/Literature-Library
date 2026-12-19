@@ -1,8 +1,5 @@
 """Summaries: Anthropic API (against a fake server), claude.ai prompts, volume-pending checks."""
 import datetime
-import json
-import threading
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
@@ -33,36 +30,11 @@ def summary_library(library, fake_meta, scan):
 
 
 @pytest.fixture
-def fake_api(monkeypatch):
-    """A local stand-in for api.anthropic.com; ``mode['code']`` picks the answer."""
-    seen, mode = [], {"code": 200}
-
-    class Fake(BaseHTTPRequestHandler):
-        def log_message(self, *args):
-            pass
-
-        def do_POST(self):  # noqa: N802
-            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-            seen.append((self.path, {k.lower(): v for k, v in self.headers.items()}, body))
-            if mode["code"] == 200:
-                out = {"content": [{"type": "text", "text":
-                                    f"Summary number {len(seen)}: the paper studies $H$."}]}
-            else:
-                msg = {401: "invalid x-api-key",
-                       400: "Your credit balance is too low to access the Anthropic API."}
-                out = {"type": "error", "error": {"type": "x", "message": msg[mode["code"]]}}
-            data = json.dumps(out).encode()
-            self.send_response(mode["code"])
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(data)))
-            self.end_headers()
-            self.wfile.write(data)
-
-    srv = ThreadingHTTPServer(("127.0.0.1", 0), Fake)
-    threading.Thread(target=srv.serve_forever, daemon=True).start()
-    monkeypatch.setenv("ANTHROPIC_BASE_URL", f"http://127.0.0.1:{srv.server_port}")
-    yield seen, mode
-    srv.shutdown()
+def fake_api(fake_anthropic, monkeypatch):
+    """The fake Anthropic API, with the program pointed at it."""
+    base, seen, mode = fake_anthropic
+    monkeypatch.setenv("ANTHROPIC_BASE_URL", base)
+    return seen, mode
 
 
 def rec_by(lib, doi):

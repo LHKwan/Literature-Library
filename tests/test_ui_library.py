@@ -1,0 +1,127 @@
+"""Browser tests of the library page (Playwright): list, details, notes, filters, tabs."""
+import shutil
+import time
+
+import pytest
+
+pytestmark = pytest.mark.browser
+
+
+@pytest.fixture
+def ui(demo_library, start_app, open_page):
+    return open_page(start_app(demo_library))
+
+
+def row(page, text):
+    return page.locator("tr.paper", has_text=text)
+
+
+def wait_job(page):
+    page.wait_for_function(
+        "() => /done|failed/.test(document.querySelector('#job').innerText)", timeout=60000)
+
+
+def test_list_shows_demo_papers(ui):
+    assert ui.page.inner_text("#count") == "6 papers"
+    assert not ui.errors
+
+
+def test_star_status_topic_and_notes_persist(ui):
+    page = ui.page
+    title = "A second look at classical trajectories"
+    row(page, title).locator("button.star").click()
+    row(page, title).click()
+    page.locator("tr.details .seg button", has_text="Reading").click()
+    topic = page.locator("tr.details input[placeholder='add topic…']")
+    topic.fill("hydrodynamics")
+    topic.press("Enter")
+    page.locator("tr.details button", has_text="Add notes").click()
+    page.locator("tr.details textarea").fill("List note with $x^2$ and <script>alert(1)</script>")
+    page.wait_for_timeout(1600)
+    page.locator("tr.details button", has_text="Done").click()
+    page.wait_for_timeout(600)
+    note = ui.app.root / "notes" / "Example2024b.md"
+    assert note.exists() and "List note" in note.read_text(encoding="utf-8")
+    assert not ui.dialogs, "the <script> in a note is not run"
+    page.reload()
+    page.wait_for_selector("tr.paper")
+    text = row(page, title).inner_text()
+    assert "Reading" in text and "hydrodynamics" in text and "has notes" in text and "★" in text
+    rec = ui.db()["Example2024b"]
+    assert rec["starred"] and rec["reading_status"] == "reading" and "hydrodynamics" in rec["tags"]
+    assert not ui.errors
+
+
+def test_note_edited_outside_appears_on_focus(ui):
+    page = ui.page
+    note = ui.app.root / "notes" / "Example2024.md"
+    row(page, "Diffusive relaxation").click()
+    time.sleep(1.1)
+    note.write_text("---\npaper: Example2024\n---\n\nEdited outside.\n", encoding="utf-8")
+    page.evaluate("window.dispatchEvent(new Event('focus'))")
+    page.wait_for_timeout(800)
+    assert "Edited outside" in page.inner_text("tr.details .rendered")
+
+
+def test_filters_and_search(ui):
+    page = ui.page
+    page.select_option("#f-project", "to-learn")
+    assert page.inner_text("#count") == "3 of 6 papers"
+    page.click("#clear")
+    assert page.inner_text("#count") == "6 papers"
+    page.select_option("#field", "text")
+    page.fill("#q", "KPZ scaling")  # only in the notes of Example2024
+    page.wait_for_timeout(300)
+    assert page.inner_text("#count") == "1 of 6 papers"
+    page.fill("#q", "")
+    page.select_option("#field", "all")
+    page.fill("#q", "dummy")      # author
+    page.wait_for_timeout(300)
+    assert page.inner_text("#count") == "1 of 6 papers"
+
+
+def test_removed_tab_after_pdf_disappears_and_returns(ui, tmp_path):
+    page = ui.page
+    pdf = next((ui.app.root / "papers" / "to-learn").glob("Mock2022*.pdf"))
+    shutil.move(pdf, tmp_path / "away.pdf")
+    page.click("text=Rescan folder")
+    wait_job(page)
+    page.wait_for_timeout(800)
+    assert "Removed1" in page.inner_text("#tabs").replace("\n", "").replace(" ", "")
+    shutil.move(tmp_path / "away.pdf", pdf)
+    page.click("text=Rescan folder")
+    wait_job(page)
+    page.wait_for_timeout(800)
+    assert "Removed0" in page.inner_text("#tabs").replace("\n", "").replace(" ", "")
+
+
+def test_copy_bibtex_of_shown(ui):
+    page = ui.page
+    page.select_option("#f-project", "spin-dynamics")
+    page.click("#copyall")
+    page.wait_for_timeout(300)
+    bib = ui.clipboard()
+    assert bib.count("@") == 3 and "{Example2024," in bib and "{Dummy2025," not in bib
+
+
+def test_static_page_is_read_only(ui):
+    page = ui.page
+    page.goto((ui.app.root / "library.html").as_uri())
+    page.wait_for_selector("tr.paper")
+    assert page.locator("text=+ Add paper").count() == 0
+    assert "Read-only" in page.inner_text("#banner")
+    row(page, "Diffusive relaxation").click()
+    assert "Key result" in page.inner_text("tr.details")
+
+
+def test_hover_preview_is_sharp(demo_library, start_app, open_page):
+    ui = open_page(start_app(demo_library), scale=1.5)
+    page = ui.page
+    page.locator("tr.paper a.title", has_text="Diffusive relaxation").hover()
+    page.wait_for_function("() => { const i = document.querySelector('#pop img');"
+                           " return i && i.complete && i.naturalWidth > 0; }", timeout=10000)
+    natural, shown = page.evaluate("(() => { const i = document.querySelector('#pop img');"
+                                   " return [i.naturalWidth, i.clientWidth]; })()")
+    assert natural >= 1.5 * shown
+    box = page.locator("#pop").bounding_box()
+    assert box["y"] >= 0 and box["y"] + box["height"] <= 920, "preview fits in the window"
