@@ -45,6 +45,30 @@ lists all comments of the paper. *Save to library* (or Ctrl+S) writes everything
 PDF file itself, as standard PDF annotations, so Acrobat, Foxit and other readers show the
 highlights and comments too. If you leave with unsaved annotations, the app asks first.
 
+**Ask about the paper.** The reader's *Ask* tab (next to Notes and Details) answers
+questions about the open PDF with Google's Gemini, for free:
+
+1. Open [aistudio.google.com/apikey](https://aistudio.google.com/apikey) and sign in with a
+   Google account.
+2. Press **Create API key** and copy it (no payment needed).
+3. Paste it into the Ask tab (or **Settings**). It is kept in this browser only.
+
+Type a question and press *Ask* (or Ctrl+Enter). The paper's text goes along with it, and so
+do your earlier questions about the same paper, so follow-up questions work. Answers show
+Markdown and LaTeX; *Add to notes* copies a question and its answer to the end of your notes.
+The conversation lasts while the reader is open.
+
+The free key has a daily limit (a few hundred questions with the light "flash-lite" model,
+which the app uses first, then "flash"). With a free key Google may keep your questions and
+the paper's text to improve its products, so don't use it for confidential drafts.
+
+If Gemini cannot answer (no key, a key Google no longer accepts, the free limit used up, or
+no free model left), the tab says why. Press **Generate prompt** (always under the question
+box): it copies your question with the paper's text, ready to paste (Ctrl+V) into ChatGPT,
+Gemini, Claude or any other AI chat, whose free plans need no key. **Settings** can also
+name a particular Gemini model instead of "auto", and **Settings → Show the Ask tab** turns
+the tab off altogether.
+
 Some PDFs have no clickable equation, reference or figure numbers (the authors did not
 use LaTeX's `hyperref` package; arXiv prints what they upload). For those, the reader
 finds them in the text itself: "Eq. (3)", "expression (2.1)", "[4, 7-9]", "Fig. 2(b)",

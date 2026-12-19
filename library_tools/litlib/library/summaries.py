@@ -24,6 +24,31 @@ class SummaryMixin:
                 return full_text(path)
         return ""
 
+    def file_text(self, rid, sha1=""):
+        """The text of one of a paper's PDFs (by default its own one), for questions about it.
+
+        Parameters
+        ----------
+        rid : str
+            Record id.
+        sha1 : str
+            Which PDF ("" for the paper's own, not a supplement).
+
+        Returns
+        -------
+        tuple of (dict, str)
+            The record and the text ("" if no text can be read).
+        """
+        rec = self.find(rid)
+        for f in rec["files"]:
+            if sha1 and f["sha1"] == sha1:
+                cached = self.text_dir / f"{sha1}.txt"
+                if cached.exists():
+                    return rec, join_hyphens(cached.read_text(encoding="utf-8"))
+                path = self.papers / f["folder"] / f["name"]
+                return rec, full_text(path) if path.exists() else ""
+        return rec, self._paper_text(rec)
+
     def _summary_targets(self, ids):
         """Records named by ids, or every paper whose summary is still a placeholder."""
         if ids == "placeholders":

@@ -44,6 +44,9 @@ library and maintains this repository.
   In PDFs without clickable equation, reference, section or theorem numbers, the reader finds them in the text.
   Highlight, comment, add text and draw; annotations are saved into the PDF as standard
   annotations that other readers show, and can be removed again exactly.
+- **Ask about the paper.** The reader's *Ask* tab answers questions about the open PDF with
+  Google's Gemini (free key from AI Studio); *Generate prompt* copies the question and the
+  paper's text to paste into ChatGPT, Gemini or Claude. Settings can turn the tab off.
 - **Notes as Markdown files.** One `notes/Key.md` per paper, with LaTeX maths, editable in
   the app or in any editor (an *Open in VS Code* button is built in).
 - **Summaries by Claude.** Copy a prepared prompt into a claude.ai chat and paste the reply
@@ -134,7 +137,8 @@ Literature/                     (any name)
 ├── notes/                      one Markdown file per paper: Key.md
 └── library_tools/
     ├── build_library.py        starts the program
-    ├── litlib/                 the program's code, one module per job (see litlib/__init__.py)
+    ├── litlib/                 the program's code, one module per job (see litlib/__init__.py;
+    │                           ask.py: the reader's Ask tab and Gemini)
     ├── ui/                     the page: page.html, style.css, js/ (one file per area);
     │                           reader/links.js guesses links in PDFs that have none
     ├── library_reader.html     additions to the PDF viewer (comments, saving)
