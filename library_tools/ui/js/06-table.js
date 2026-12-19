@@ -1,0 +1,164 @@
+// ---------- library table ----------
+// Maths in the table is typeset only for rows that scroll into view (fast with thousands of papers).
+const lazyMath = new IntersectionObserver(entries => {
+  for (const e of entries) if (e.isIntersecting) { lazyMath.unobserve(e.target); typeset(e.target); }
+}, {rootMargin: '600px'});
+const rowCache = new Map();
+function matches(p) {
+  if (S.starred && !p.starred) return false;
+  if (S.status && (S.status === 'none' ? p.reading_status : p.reading_status !== S.status)) return false;
+  if (S.project) { const pr = projectsOf(p); if (S.project === '(none)' ? pr.length : !pr.includes(S.project)) return false; }
+  if (S.topic && !p.tags.includes(S.topic)) return false;
+  const q = S.q.trim();
+  if (!q) return true;
+  if (S.field === 'fulltext') return !S.ft || (p.id in S.ft);
+  if (S.field === 'year') {
+    const r = /^(\d{4})\s*[-–]\s*(\d{4})$/.exec(q);
+    if (r) return Number(p.year) >= Number(r[1]) && Number(p.year) <= Number(r[2]);
+  }
+  const hay = S.field === 'title' ? p._t : S.field === 'author' ? p._a :
+    S.field === 'journal' ? p._j : S.field === 'year' ? String(p.year) : S.field === 'text' ? p._x :
+    p._all;
+  return fold(q).split(/\s+/).every(t => hay.includes(t));
+}
+const sortKey = {
+  star: p => [p.starred ? 0 : 1, -(Number(p.year) || 0)],
+  year: p => [Number(p.year) || 0, p._f, p._t],
+  author: p => [p._f, Number(p.year) || 0],
+  title: p => [p._t],
+  journal: p => [p._j, Number(p.year) || 0],
+  added: p => [p.added, p._f]
+};
+function cmp(a, b) {
+  const ka = sortKey[S.sort](a), kb = sortKey[S.sort](b);
+  for (let i = 0; i < ka.length; i++) { if (ka[i] < kb[i]) return -S.dir; if (ka[i] > kb[i]) return S.dir; }
+  return 0;
+}
+const listTab = () => S.tab === 'library' || S.tab === 'new';
+const visiblePapers = () => DATA.papers.filter(p => p.state !== 'missing' && (S.tab !== 'new' || p.new)).filter(matches).sort(cmp);
+
+function renderLibrary() {
+  const list = visiblePapers();
+  shownIds = list.map(p => p.id);
+  const main = $('main');
+  const live = DATA.papers.filter(p => p.state !== 'missing').length;
+  if (!live) {
+    put(main, el('div', {class: 'empty'}, 'No papers yet. ',
+      APP ? 'Put PDFs into the papers folder and press Rescan folder, or use + Add paper.' : 'Put PDFs into the papers folder and run the app.'));
+    return;
+  }
+  const th = (key, label, cls) => {
+    const c = el('th', {class: (cls || '') + (key && S.sort === key ? (S.dir === 1 ? ' asc' : ' desc') : ''),
+      'data-sort': key || null, title: key ? 'Sort by ' + label.toLowerCase() + ' (click again to reverse)' : null}, label);
+    if (key) c.addEventListener('click', () => {
+      if (S.sort === key) S.dir = -S.dir; else { S.sort = key; S.dir = (key === 'year' || key === 'added') ? -1 : 1; }
+      store.set('sort', S.sort); store.set('dir', String(S.dir)); S.limit = PAGE; renderAll();
+    });
+    return c;
+  };
+  const tbody = el('tbody');
+  const fresh = [];
+  for (const p of list.slice(0, S.limit)) {
+    let pair = rowCache.get(p.id);
+    if (!pair || S.ft) { pair = buildRow(p); if (!S.ft) rowCache.set(p.id, pair); fresh.push(pair[0]); }
+    tbody.append(pair[0]);
+    if (S.open.has(p.id)) { if (!pair[1]) { pair[1] = buildDetails(p); fresh.push(pair[1]); } tbody.append(pair[1]); }
+  }
+  if (list.length > S.limit) {
+    const more = el('tr', {}, el('td', {colspan: 8, class: 'muted small', style: 'text-align:center;padding:14px'},
+      'Showing ' + S.limit + ' of ' + list.length + '. Scroll down for more.'));
+    tbody.append(more);
+    const obs = new IntersectionObserver(es => {
+      if (es.some(e => e.isIntersecting)) { obs.disconnect(); S.limit += PAGE * 2; renderLibrary(); }
+    }, {rootMargin: '800px'});
+    obs.observe(more);
+  }
+  const table = el('table', {class: 'lib'},
+    el('thead', {}, el('tr', {}, el('th', {class: 'c-sel'}, el('input', {type: 'checkbox', id: 'selall', onclick: e => {
+        e.stopPropagation(); setSel(shownIds, !shownIds.every(id => S.sel.has(id)));
+      }})), th('star', '★', 'c-star'), th('year', 'Year', 'c-year'), th('author', 'Authors', 'c-auth'),
+      th('title', 'Title'), th('journal', 'Journal', 'c-jour'), th('added', 'Added', 'c-added'), th(null, '', 'c-cite'))),
+    tbody);
+  const pool = S.tab === 'new' ? DATA.papers.filter(p => p.new).length : live;
+  put(main, list.length ? table : !pool ? el('div', {class: 'empty'},
+    'No new papers. Papers that Rescan folder or + Add paper finds wait here until you give them a topic or press Done.')
+    : el('div', {class: 'empty'}, 'No papers match these filters. ',
+    el('button', {class: 'link', onclick: () => $('clear').click()}, 'Clear filters')));
+  $('count').textContent = (list.length === live ? live : list.length + ' of ' + live) + ' papers';
+  for (const node of fresh) lazyMath.observe(node);
+  syncSel();
+}
+
+function chip(label, kind, onclick, onremove, tip) {
+  const c = el('span', {class: 'chip' + (kind === 'project' ? ' project' : ''), title: tip || null}, label);
+  if (onclick) c.addEventListener('click', e => { e.stopPropagation(); onclick(); });
+  if (onremove) c.append(el('button', {class: 'x', title: 'Remove', onclick: e => { e.stopPropagation(); onremove(); }}, '×'));
+  return c;
+}
+function statusPill(s) { return s ? el('span', {class: 'status ' + s, title: 'Reading status'}, STATUS_LABEL[s]) : null; }
+
+function buildRow(p) {
+  const tr = el('tr', {class: 'paper' + (S.open.has(p.id) ? ' open' : '')});
+  const star = el('button', {class: 'star' + (p.starred ? ' on' : ''), disabled: !APP,
+    title: APP ? (p.starred ? 'Starred: click to unstar' : 'Star this paper') : (p.starred ? 'Starred' : 'Not starred')},
+    p.starred ? '★' : '☆');
+  if (APP) star.addEventListener('click', e => { e.stopPropagation(); update(p, {starred: !p.starred}); });
+  const title = el('a', {class: 'title', href: paperHref(p) || null, target: '_blank', rel: 'noopener',
+    title: APP ? 'Open in the reader (Ctrl+click: new tab)' : null,
+    onclick: e => {
+      e.stopPropagation();
+      if (APP && !e.ctrlKey && !e.metaKey && !e.shiftKey && (p.files.length || p.arxiv)) { e.preventDefault(); openReader(p); }
+    }}, p.title || '(untitled)');
+  title.addEventListener('mouseenter', e => schedulePop(p, e));
+  title.addEventListener('mouseleave', hidePop);
+  const meta = el('div', {class: 'meta'},
+    statusPill(p.reading_status),
+    projectsOf(p).map(pr => chip(pr, 'project', () => { S.project = pr; renderAll(); }, null,
+      p.folder_projects.includes(pr) ? 'Project (PDF is in papers/' + pr + '). Click to show this project.' : 'Project. Click to show this project.')),
+    p.tags.map(t => chip(t, 'topic', () => { S.topic = t; renderAll(); }, null, 'Topic. Click to show this topic.')),
+    p.state === 'unidentified' ? el('span', {class: 'badge warn', title: 'Add its DOI or arXiv ID in Details'}, 'unidentified') : null,
+    p.state === 'ok' && !p.published ? el('span', {class: 'badge', title: 'No published version found yet'}, 'preprint') : null,
+    p.state === 'ok' && p.volume_pending ? el('span', {class: 'badge', title: 'The journal has not given this paper a volume and page (article) number yet, so its citation has only the journal and DOI. The library checks again every week.'}, 'volume pending') : null,
+    p.link_only ? el('span', {class: 'badge', title: 'No PDF stored: the title opens the online version'}, 'no PDF') : null,
+    APP && p.new && S.tab !== 'new' ? el('span', {class: 'badge', title: 'In the New tab until you give it a topic or press Done there'}, 'new') : null,
+    p.files.length > 1 ? el('span', {class: 'badge', title: 'This paper has ' + p.files.length + ' PDFs'}, p.files.length + ' PDFs') : null);
+  const main = el('td', {}, title, meta);
+  if (S.ft && p.id in S.ft) {
+    const words = fold(S.ftQuery).split(/\s+/).filter(Boolean).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    const sn = el('p', {class: 'snippet nomath'});
+    sn.innerHTML = esc(S.ft[p.id]).replace(new RegExp('(' + words.join('|') + ')', 'gi'), '<mark>$1</mark>');
+    main.append(sn);
+  } else if (p.summary) {
+    main.append(el('p', {class: 'summary'}, p.summary_auto ? el('span', {class: 'auto', title: 'First sentences of the abstract; write your own or let Claude write one in Details'}, 'from abstract')
+      : p.summary_by_claude ? el('span', {class: 'auto', title: 'Written by Claude from the paper; you can edit it in Details'}, 'by Claude') : null, p.summary));
+  }
+  main.append(el('div', {class: 'more'}, el('button', {class: 'link', onclick: e => { e.stopPropagation(); toggleDetails(p); }},
+    S.open.has(p.id) ? 'Hide details' : (APP ? 'Details, notes & tags' : 'Details & notes')),
+    p.notes ? el('span', {class: 'muted small'}, '  ·  has notes') : null));
+  const jour = el('td', {class: 'c-jour'}, el('div', {}, p.venue || '—'),
+    el('div', {class: 'links'},
+      p.doi ? el('a', {href: 'https://doi.org/' + p.doi, target: '_blank', rel: 'noopener', title: 'Journal page'}, 'DOI') : null,
+      p.arxiv ? el('a', {href: 'https://arxiv.org/abs/' + p.arxiv, target: '_blank', rel: 'noopener', title: 'arXiv page'}, 'arXiv') : null,
+      !p.doi && !p.arxiv && p.url ? el('a', {href: p.url, target: '_blank', rel: 'noopener'}, 'Link') : null));
+  if (p.journal && p.published) jour.title = p.journal;
+  const box = el('input', {type: 'checkbox', class: 'sel', 'data-id': p.id, checked: S.sel.has(p.id),
+    title: 'Tick to copy BibTeX of several papers' + (APP ? ', or give them a topic or status' : '') + ' (Shift+click: a range)'});
+  const selCell = el('td', {class: 'c-sel', onmousedown: e => { if (e.shiftKey) e.preventDefault(); }, onclick: e => {
+    e.stopPropagation();
+    tickPaper(p.id, e.target === box ? box.checked : !S.sel.has(p.id), e.shiftKey);
+  }}, box);
+  if (S.sel.has(p.id)) tr.classList.add('sel');
+  tr.append(selCell, el('td', {class: 'c-star'}, star), el('td', {class: 'c-year'}, String(p.year || '')),
+    el('td', {class: 'c-auth', title: p.authors_full}, p.authors || '—'), main, jour,
+    el('td', {class: 'c-added'}, p.added || ''),
+    el('td', {class: 'c-cite'}, p.bibtex ? el('button', {title: 'Show and copy the BibTeX entry (' + p.key + ')',
+      onclick: e => { e.stopPropagation(); showBib(p.bibtex, p.key); }}, 'BibTeX') : null,
+      S.tab === 'new' ? el('button', {class: 'done', title: 'Looked at: take it out of the New tab (giving it a topic does this too)',
+        onclick: e => { e.stopPropagation(); markDone([p.id]); }}, 'Done') : null));
+  tr.addEventListener('click', e => { if (!window.getSelection().toString()) toggleDetails(p); });
+  return [tr, null];
+}
+function toggleDetails(p) {
+  if (S.open.has(p.id)) S.open.delete(p.id); else S.open.add(p.id);
+  rowCache.delete(p.id); renderAll();
+}

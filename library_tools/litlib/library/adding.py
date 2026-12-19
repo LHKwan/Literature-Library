@@ -1,0 +1,208 @@
+"""Adding papers by link, arXiv ID or DOI, and importing reading lists."""
+from __future__ import annotations
+
+import re
+
+from ..metadata import download_arxiv_pdf, fetch_metadata
+from ..pdfs import file_sha1, ids_from_text, title_hints
+from ..reading_lists import parse_reading_list
+from ..records import apply_meta, file_stem, new_record, same_paper
+from ..settings import NO_TAG_HEADINGS, PAPERS_DIR, STATUS_WORDS, STATUSES, NetworkError, State, say
+from ..text import clean_tags, first_family, slug
+
+
+class AddMixin:
+    """Part of :class:`Library`: adding papers by link, arXiv ID or DOI, and importing reading lists."""
+
+    # --- adding ----------------------------------------------------------------------
+    def _new_entry(self, meta, url="", title=""):
+        """A record for a paper without a PDF (link-only)."""
+        rec = new_record(link_only=True, url=url, title=title or url)
+        if meta:
+            apply_meta(rec, meta)
+        return rec
+
+    def add(self, text, folder="", pdf=False, tags=(), projects=(), status=""):
+        """Add a paper from a link, arXiv ID or DOI.
+
+        Parameters
+        ----------
+        text : str
+            Link, arXiv ID, DOI or title.
+        folder : str
+            Project folder for the PDF (``""`` = ``papers/`` itself).
+        pdf : bool
+            Download the arXiv PDF.
+        tags, projects : sequence of str
+            Topic and project tags.
+        status : str
+            Reading status.
+
+        Returns
+        -------
+        str
+            Key of the new or existing entry.
+        """
+        ids = ids_from_text(text)
+        say(f"Looking up {text} ...")
+        State.offline = State.offline_requested
+        meta = fetch_metadata(ids, {})
+        if not meta:
+            raise ValueError("could not identify that paper; check the link or ID")
+        with self.lock:
+            rec = next((r for r in self.records if r.get("state") in ("ok", "missing")
+                        and same_paper(r, meta)), None)
+            if rec is None:
+                rec = self._new_entry(meta, url=text if text.startswith("http") else "")
+                self.records.append(rec)
+                say(f"  added {first_family(rec)} {rec['year']}: {rec['title'][:70]}")
+            else:
+                say(f"  already in the library as {rec.get('key')}")
+            rec["tags"] = clean_tags(rec["tags"] + list(tags))
+            rec["projects"] = clean_tags(rec["projects"] + list(projects))
+            if status in STATUSES:
+                rec["reading_status"] = status
+            self._finalise()
+            self.save()
+        if pdf:
+            self.get_pdf(rec["id"], folder)
+        return rec.get("key", "")
+
+    def get_pdf(self, rid, folder=""):
+        """Download a paper's arXiv PDF into a project folder and attach it.
+
+        Parameters
+        ----------
+        rid : str
+            Record id.
+        folder : str
+            Folder under ``papers/``.
+        """
+        rec = self.find(rid)
+        if not rec.get("arxiv"):
+            raise ValueError("this paper has no arXiv version to download")
+        folder = "/".join(p for p in re.split(r"[\\/]+", folder.strip()) if p not in ("", ".", ".."))
+        stem = file_stem(rec) if rec.get("key") else re.sub(r"[^A-Za-z0-9.\-]+", "_", rec["arxiv"])
+        dest, n = self.papers / folder / f"{stem}.pdf", 2
+        while dest.exists():
+            dest, n = self.papers / folder / f"{stem}_{n}.pdf", n + 1
+        say(f"Downloading arXiv:{rec['arxiv']} ...")
+        State.offline = State.offline_requested
+        download_arxiv_pdf(rec["arxiv"], dest)
+        with self.lock:
+            rec = self.find(rid)  # the record may have been edited during the download
+            st = dest.stat()
+            rec["files"].append({"name": dest.name, "folder": folder, "sha1": file_sha1(dest),
+                                 "size": st.st_size, "mtime": int(st.st_mtime),
+                                 "version": "arxiv", "original_name": dest.name})
+            rec["link_only"] = False
+            if rec.get("state") == "missing":
+                rec["state"] = "ok"
+                rec.pop("removed_on", None)
+            say(f"  saved {PAPERS_DIR}/{folder + '/' if folder else ''}{dest.name}")
+            self._rename(False)
+            self._caches()
+            self.save()
+
+    def import_preview(self, text):
+        """Look up every link of a pasted reading list (nothing is saved).
+
+        Parameters
+        ----------
+        text : str
+            The reading list.
+
+        Returns
+        -------
+        dict
+            ``items`` (one per paper, with metadata and the existing entry if any),
+            ``headings``, ``sections`` and ``skipped`` (topics without links).
+        """
+        raw, skipped = parse_reading_list(text)
+        say(f"Found {len(raw)} link(s); looking them up (arXiv asks for a few seconds "
+            "between requests) ...")
+        State.offline = State.offline_requested
+        items = []
+        for n, item in enumerate(raw, 1):
+            ids = ids_from_text(item["url"], item["text"])
+            label = item["text"] or item["url"]
+            say(f"  {n}/{len(raw)}: {label[:80]}")
+            try:
+                meta = fetch_metadata(ids, {})
+            except NetworkError as err:
+                say(f"    ! network problem: {err}")
+                meta = None
+            if not meta:
+                say("    not identified (it will be added from its title and link)")
+            items.append({**item, "meta": meta})
+        merged, index = [], {}
+        rank = {"next": 0, "reading": 1, "someday": 2, "read": 3}
+        for item in items:
+            meta = item["meta"]
+            ident = ((meta.get("doi") or "").lower() or meta.get("arxiv")) if meta else item["url"]
+            if ident in index:
+                other = index[ident]
+                other["headings"] = list(dict.fromkeys(other["headings"] + item["headings"]))
+                other["urls"].append(item["url"])
+                a = rank.get(STATUS_WORDS.get(other["section"].lower(), ""), 9)
+                b = rank.get(STATUS_WORDS.get(item["section"].lower(), ""), 9)
+                if b < a:
+                    other["section"] = item["section"]
+                continue
+            item["urls"] = [item["url"]]
+            existing = next((r for r in self.records if meta and r.get("state") in
+                             ("ok", "missing") and same_paper(r, meta)), None)
+            item["existing"] = ({"id": existing["id"], "key": existing.get("key", ""),
+                                 "tags": existing["tags"], "projects": existing["projects"]}
+                                if existing else None)
+            index[ident] = item
+            merged.append(item)
+        headings = list(dict.fromkeys(h for it in merged for h in it["headings"]))
+        sections = list(dict.fromkeys(it["section"] for it in merged if it["section"]))
+        return {
+            "items": merged, "skipped": skipped,
+            "headings": [{"name": h, "tag": "" if h.lower() in NO_TAG_HEADINGS else slug(h),
+                          "kind": "topic"} for h in headings],
+            "sections": [{"name": s, "status": STATUS_WORDS.get(s.lower(), "")} for s in sections],
+        }
+
+    def import_commit(self, items):
+        """Add the papers chosen in the import preview.
+
+        Parameters
+        ----------
+        items : list of dict
+            Preview items with ``include``, ``tags``, ``projects`` and ``status`` set.
+
+        Returns
+        -------
+        dict
+            Counts of ``added`` and ``updated`` entries.
+        """
+        added = updated = 0
+        with self.lock:
+            for item in items:
+                if not item.get("include", True):
+                    continue
+                meta = item.get("meta")
+                rec = None
+                if item.get("existing"):
+                    rec = next((r for r in self.records if r["id"] == item["existing"]["id"]), None)
+                if rec is None and meta:
+                    rec = next((r for r in self.records if r.get("state") in ("ok", "missing")
+                                and same_paper(r, meta)), None)
+                if rec is None:
+                    title = (title_hints(item.get("text", "")) or [item["url"]])[0]
+                    rec = self._new_entry(meta, url=item["url"], title=title)
+                    self.records.append(rec)
+                    added += 1
+                else:
+                    updated += 1
+                rec["tags"] = clean_tags(rec["tags"] + list(item.get("tags", [])))
+                rec["projects"] = clean_tags(rec["projects"] + list(item.get("projects", [])))
+                if item.get("status") in STATUSES:
+                    rec["reading_status"] = item["status"]
+            self._finalise()
+            self.save()
+        say(f"Imported: {added} new, {updated} already in the library.")
+        return {"added": added, "updated": updated}

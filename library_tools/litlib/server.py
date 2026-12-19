@@ -1,0 +1,502 @@
+"""The app: a local web server for the library page, the reader and the API."""
+from __future__ import annotations
+
+import json
+import os
+import re
+import secrets
+import socketserver
+import sys
+import threading
+import time
+import traceback
+import urllib.error
+import urllib.parse
+import urllib.request
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from .settings import (
+    PAGE_TIMEOUT,
+    PDFJS_DIR,
+    PORT,
+    PROGRAM_DIR,
+    QUIT_GRACE,
+    READER_TEMPLATE,
+    BusyError,
+    ConflictError,
+    _job_local,
+    say,
+)
+
+
+class Jobs:
+    """Long tasks run one at a time in the background, with a log the page can show."""
+
+    def __init__(self):
+        self.jobs = {}
+        self.lock = threading.Lock()
+        self.current = None
+
+    def start(self, label, fn, *args, **kwargs):
+        """Run ``fn(*args, **kwargs)`` in a thread.
+
+        Parameters
+        ----------
+        label : str
+            Description shown in the page.
+        fn : callable
+            The task.
+
+        Returns
+        -------
+        str
+            Job id.
+
+        Raises
+        ------
+        BusyError
+            If another task is still running.
+        """
+        with self.lock:
+            if self.current and self.jobs[self.current]["state"] == "running":
+                raise BusyError(f"busy with: {self.jobs[self.current]['label']}")
+            jid = secrets.token_hex(4)
+            job = {"id": jid, "label": label, "state": "running", "log": [],
+                   "result": None, "error": ""}
+            self.jobs[jid] = job
+            self.current = jid
+
+        def run():
+            _job_local.log = job["log"]
+            try:
+                job["result"] = fn(*args, **kwargs)
+                job["state"] = "done"
+            except Exception as err:  # reported to the page
+                job["error"] = str(err) or err.__class__.__name__
+                job["state"] = "error"
+                say(f"  ! {job['error']}")
+                if not isinstance(err, ValueError):  # ValueError: a reason meant for the user
+                    traceback.print_exc()
+            finally:
+                _job_local.log = None
+
+        threading.Thread(target=run, daemon=True).start()
+        return jid
+
+
+class AppServer(ThreadingHTTPServer):
+    """HTTP server for one library, reachable only from this computer.
+
+    Open pages report every few seconds that they are alive and say goodbye when they
+    are closed; once the last page has closed (and no task is running), the app stops.
+    """
+
+    daemon_threads = True
+
+    def __init__(self, port, lib):
+        super().__init__(("127.0.0.1", port), AppHandler)
+        self.lib = lib
+        self.token = secrets.token_urlsafe(24)
+        self.jobs = Jobs()
+        self.pages = {}          # page id -> time it was last heard from
+        self.closed_at = None    # when a page last said goodbye
+        self.pages_lock = threading.Lock()
+
+    def server_bind(self):
+        """Bind without the reverse DNS lookup of ``HTTPServer.server_bind``.
+
+        ``socket.getfqdn`` can take half a minute on some Macs, and the name is not used.
+        """
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+    def page_alive(self, page):
+        """Note that a page is open."""
+        with self.pages_lock:
+            self.pages[page] = time.monotonic()
+
+    def page_closed(self, page):
+        """Note that a page was closed (or reloaded)."""
+        with self.pages_lock:
+            self.pages.pop(page, None)
+            self.closed_at = time.monotonic()
+
+    def watch_pages(self):
+        """Stop the app once no page has been open for a while (runs in its own thread)."""
+        while True:
+            time.sleep(2)
+            with self.pages_lock:
+                if self.closed_at is None:
+                    continue
+                now = time.monotonic()
+                if any(now - t < PAGE_TIMEOUT for t in self.pages.values()):
+                    self.closed_at = None  # another page is still open
+                    continue
+                if now - self.closed_at < QUIT_GRACE:
+                    continue
+            cur = self.jobs.current
+            if cur and self.jobs.jobs[cur]["state"] == "running":
+                continue  # finish the task first
+            say("\nThe library page was closed, so the app has stopped.")
+            self.shutdown()
+            return
+
+    def handle_error(self, request, client_address):
+        """Ignore browsers closing a connection early (e.g. a cancelled PDF download)."""
+        err = sys.exc_info()[1]
+        if isinstance(err, (ConnectionError, TimeoutError)):
+            return
+        super().handle_error(request, client_address)
+
+
+class AppHandler(BaseHTTPRequestHandler):
+    """Requests from the library page."""
+
+    server_version = "LiteratureLibrary/2.0"
+
+    def log_message(self, fmt, *args):  # keep the console quiet
+        pass
+
+    def _host_ok(self):
+        port = self.server.server_address[1]
+        return (self.headers.get("Host") or "").lower() in (f"127.0.0.1:{port}",
+                                                            f"localhost:{port}")
+
+    def _send(self, code, body, ctype):
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _json(self, obj, code=200):
+        self._send(code, json.dumps(obj, ensure_ascii=False).encode("utf-8"),
+                   "application/json; charset=utf-8")
+
+    def _file(self, rel):
+        lib = self.server.lib
+        allowed = [lib.papers.resolve(), lib.thumb_dir.resolve()]
+        try:
+            target = (lib.root / rel).resolve()
+            inside = any(os.path.commonpath([str(target), str(a)]) == str(a) for a in allowed)
+        except (OSError, ValueError):
+            return self._send(404, b"Not found", "text/plain")
+        if not inside or not target.is_file():
+            return self._send(404, b"Not found", "text/plain")
+        ctype = {".pdf": "application/pdf", ".png": "image/png"}.get(target.suffix.lower())
+        if not ctype:
+            return self._send(404, b"Not found", "text/plain")
+        self._send(200, target.read_bytes(), ctype)
+
+    def do_GET(self):  # noqa: N802 (http.server naming)
+        if not self._host_ok():
+            return self._send(403, b"Forbidden", "text/plain")
+        url = urllib.parse.urlsplit(self.path)
+        path = urllib.parse.unquote(url.path)
+        lib, srv = self.server.lib, self.server
+        if path == "/ping":
+            return self._ping()
+        if path == "/api/alive":
+            if self.headers.get("X-Token") != srv.token:
+                return self._send(403, b"Forbidden", "text/plain")
+            page = urllib.parse.parse_qs(url.query).get("page", [""])[0][:64]
+            if page:
+                srv.page_alive(page)
+            return self._json({"ok": True})
+        if path == "/reader":
+            return self._send(200, reader_page().encode("utf-8"), "text/html; charset=utf-8")
+        if path in ("/reader-extra.css", "/reader-extra.js"):
+            kind = path.rsplit(".", 1)[1]
+            return self._send(200, reader_extra(kind).encode("utf-8"),
+                              "text/css; charset=utf-8" if kind == "css" else "text/javascript; charset=utf-8")
+        if path.startswith("/pdfjs/"):
+            return self._pdfjs(path[len("/pdfjs/"):])
+        if path in ("/", "/index.html"):
+            with lib.lock:
+                page = lib.page("app", srv.token)
+            return self._send(200, page.encode("utf-8"), "text/html; charset=utf-8")
+        if path.startswith("/api/"):
+            if self.headers.get("X-Token") != srv.token:
+                return self._send(403, b"Forbidden", "text/plain")
+            try:
+                return self._api_get(path, url)
+            except Exception as err:
+                traceback.print_exc()
+                return self._json({"error": f"unexpected error: {err}"}, 500)
+        return self._file(path.lstrip("/"))
+
+    def _pdfjs(self, rel):
+        base = (PROGRAM_DIR / PDFJS_DIR).resolve()
+        try:
+            target = (base / rel).resolve()
+            inside = os.path.commonpath([str(target), str(base)]) == str(base)
+        except (OSError, ValueError):
+            inside = False
+        types = {".mjs": "text/javascript", ".js": "text/javascript", ".css": "text/css",
+                 ".svg": "image/svg+xml", ".png": "image/png", ".gif": "image/gif",
+                 ".wasm": "application/wasm", ".bcmap": "application/octet-stream",
+                 ".pfb": "application/octet-stream", ".ttf": "font/ttf", ".icc": "application/octet-stream",
+                 ".ftl": "text/plain; charset=utf-8", ".json": "application/json"}
+        if not inside or not target.is_file() or target.suffix.lower() not in types:
+            return self._send(404, b"Not found", "text/plain")
+        self.send_response(200)
+        body = target.read_bytes()
+        self.send_header("Content-Type", types[target.suffix.lower()])
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "max-age=86400")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _ping(self):
+        body = json.dumps({"library": str(self.server.lib.root)}).encode("utf-8")
+        self._send(200, body, "application/json")
+
+    def _api_get(self, path, url):
+        lib, srv = self.server.lib, self.server
+        if path == "/api/library":
+            with lib.lock:
+                return self._json(lib.rows())
+        if path.startswith("/api/job/"):
+            job = srv.jobs.jobs.get(path.rsplit("/", 1)[-1])
+            return self._json(job) if job else self._json({"error": "unknown job"}, 404)
+        if path == "/api/search":
+            query = urllib.parse.parse_qs(url.query).get("q", [""])[0]
+            return self._json(lib.search_fulltext(query))
+        if path == "/api/note":
+            rid = urllib.parse.parse_qs(url.query).get("id", [""])[0]
+            with lib.lock:
+                try:
+                    rec = lib.find(rid)
+                except ValueError as err:
+                    return self._json({"error": str(err)}, 400)
+                body, version = lib.read_note(rec)
+                return self._json({"body": body, "version": version})
+        return self._json({"error": "unknown request"}, 404)
+
+    def do_POST(self):  # noqa: N802
+        if not self._host_ok() or self.headers.get("X-Token") != self.server.token:
+            return self._send(403, b"Forbidden", "text/plain")
+        length = int(self.headers.get("Content-Length") or 0)
+        url = urllib.parse.urlsplit(self.path)
+        if url.path == "/api/save_pdf":
+            if length > 500_000_000:
+                return self._json({"error": "file too large"}, 413)
+            q = {k: v[0] for k, v in urllib.parse.parse_qs(url.query).items()}
+            lib = self.server.lib
+            try:
+                body = self.rfile.read(length)
+                new = lib.save_pdf(q.get("id", ""), q.get("sha1", ""), q.get("folder", ""), body)
+                return self._json({"ok": True, "sha1": new})
+            except (ValueError, OSError) as err:
+                return self._json({"error": str(err)}, 400)
+            except Exception as err:
+                traceback.print_exc()
+                return self._json({"error": f"unexpected error: {err}"}, 500)
+        if length > 50_000_000:
+            return self._json({"error": "request too large"}, 413)
+        try:
+            data = json.loads(self.rfile.read(length) or b"{}")
+        except ValueError:
+            data = None
+        if not isinstance(data, dict):
+            return self._json({"error": "bad request"}, 400)
+        lib, jobs = self.server.lib, self.server.jobs
+        path = urllib.parse.urlsplit(self.path).path
+        if path == "/api/bye":
+            self.server.page_closed(str(data.get("page", ""))[:64])
+            return self._json({"ok": True})
+        if path not in ("/api/job", "/api/quit"):
+            if not lib.lock.acquire(timeout=5):
+                return self._json({"error": "Please wait: the app is busy with "
+                                   f"{jobs.jobs[jobs.current]['label'] if jobs.current else 'a task'}; "
+                                   "try again when it has finished."}, 409)
+            try:
+                return self._dispatch(path, data, lib, jobs)
+            finally:
+                lib.lock.release()
+        return self._dispatch(path, data, lib, jobs)
+
+    def _dispatch(self, path, data, lib, jobs):
+        try:
+            if path == "/api/update":
+                out = lib.update(data["id"], data.get("fields", {}))
+                if out.pop("needs_id"):
+                    out["job"] = jobs.start("identify", lib.scan, rename=True)
+                return self._json({"ok": True, **out})
+            if path == "/api/update_many":
+                return self._json({"ok": True, **lib.update_many(data.get("ids"),
+                                                                  data.get("changes"))})
+            if path in ("/api/note_file", "/api/open_note"):
+                rec = lib.find(data["id"])
+                note = lib.ensure_note_file(rec)
+                if path == "/api/open_note":
+                    open_with_default_app(note)
+                url_path = urllib.parse.quote(note.resolve().as_posix(), safe="/:")
+                return self._json({"ok": True, "path": str(note),
+                                   "vscode": "vscode://file/" + url_path})
+            if path == "/api/forget":
+                lib.forget(data["id"])
+            elif path == "/api/keep_link":
+                lib.keep_as_link(data["id"])
+            elif path == "/api/keep_both":
+                lib.keep_both(data["id"])
+            elif path == "/api/trash":
+                lib.trash_file(data["id"], data["sha1"], data.get("folder", ""))
+            elif path == "/api/summary_prompt":
+                return self._json({"ok": True, **lib.chat_prompt(data.get("ids"))})
+            elif path == "/api/set_summaries":
+                items = data.get("items")
+                if not isinstance(items, list):
+                    return self._json({"error": "bad request"}, 400)
+                return self._json({"ok": True, "saved": lib.set_summaries(items)})
+            elif path == "/api/undo_edits":
+                lib.undo_edits(data["id"], data["sha1"], data.get("folder", ""))
+            elif path == "/api/restore":
+                lib.restore_trash(data["file"])
+            elif path == "/api/purge":
+                lib.purge_trash(data["file"])
+            elif path == "/api/job":
+                kind = data.get("type")
+                if kind == "rescan":
+                    jid = jobs.start("rescan", lib.scan, refresh=bool(data.get("refresh")))
+                elif kind == "add":
+                    jid = jobs.start("add", lib.add, data["text"], folder=data.get("folder", ""),
+                                     pdf=bool(data.get("pdf")), tags=data.get("tags", []),
+                                     projects=data.get("projects", []),
+                                     status=data.get("status", ""))
+                elif kind == "get_pdf":
+                    jid = jobs.start("download", lib.get_pdf, data["id"], data.get("folder", ""))
+                elif kind == "import_preview":
+                    jid = jobs.start("import", lib.import_preview, data["text"])
+                elif kind == "import_commit":
+                    jid = jobs.start("import", lib.import_commit, data["items"])
+                elif kind == "summarize":
+                    ids = data.get("ids")
+                    if ids != "placeholders" and not (isinstance(ids, list) and ids):
+                        return self._json({"error": "no papers given"}, 400)
+                    jid = jobs.start("summarize", lib.summarize, ids)
+                else:
+                    return self._json({"error": "unknown task"}, 400)
+                return self._json({"ok": True, "job": jid})
+            elif path == "/api/quit":
+                self._json({"ok": True})
+                threading.Thread(target=self.server.shutdown, daemon=True).start()
+                return None
+            else:
+                return self._json({"error": "unknown request"}, 404)
+            return self._json({"ok": True})
+        except BusyError as err:
+            return self._json({"error": f"Please wait: the app is {err}."}, 409)
+        except ConflictError as err:
+            return self._json({"error": str(err), "conflict": True}, 409)
+        except KeyError as err:
+            return self._json({"error": f"missing field {err}"}, 400)
+        except (ValueError, OSError) as err:
+            return self._json({"error": str(err)}, 400)
+        except Exception as err:  # never drop the connection without an answer
+            traceback.print_exc()
+            return self._json({"error": f"unexpected error: {err}"}, 500)
+
+
+def open_with_default_app(path):
+    """Open a file with the program the computer uses for its type.
+
+    Parameters
+    ----------
+    path : Path
+        File to open.
+    """
+    if sys.platform.startswith("win"):
+        os.startfile(str(path))  # noqa: S606 (opening the user's own file)
+    else:
+        import subprocess
+        subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(path)])
+
+
+def reader_page():
+    """The PDF reader: pdf.js's viewer with the library's additions (comments, saving).
+
+    The viewer only runs scripts and styles from files (its security policy forbids
+    inline ones), so the additions in ``library_reader.html`` are linked as
+    ``/reader-extra.css`` and ``/reader-extra.js`` (see :func:`reader_extra`).
+
+    Returns
+    -------
+    str
+        HTML of ``pdfjs/web/viewer.html``, its relative links pointed at ``/pdfjs/web/``.
+    """
+    page = (PROGRAM_DIR / PDFJS_DIR / "web" / "viewer.html").read_text(encoding="utf-8")
+    page = re.sub(r"<head>", '<head>\n<base href="/pdfjs/web/">', page, count=1)
+    links = '<link rel="stylesheet" href="/reader-extra.css">\n<script src="/reader-extra.js"></script>\n'
+    return page.replace("</head>", links + "</head>", 1)
+
+
+def reader_extra(kind):
+    """The ``<style>`` (kind "css") or ``<script>`` (kind "js") part of ``library_reader.html``."""
+    text = (PROGRAM_DIR / READER_TEMPLATE).read_text(encoding="utf-8")
+    tag = "style" if kind == "css" else "script"
+    m = re.search(rf"<{tag}>(.*?)</{tag}>", text, re.S)
+    return m.group(1) if m else ""
+
+
+def serve(lib, port=PORT, open_browser=True):
+    """Start the app and (by default) open it in the browser.
+
+    Parameters
+    ----------
+    lib : Library
+        The library to serve.
+    port : int
+        First port to try; the next free one is used if it is taken.
+    open_browser : bool
+        Open the page in the default browser.
+    """
+    marker = lib.tools / ".app_port"
+    try:  # already running for this library? Then just open it.
+        old_port = int(marker.read_text().strip())
+        with urllib.request.urlopen(f"http://127.0.0.1:{old_port}/ping", timeout=2) as r:
+            if json.loads(r.read()).get("library") == str(lib.root):
+                url = f"http://127.0.0.1:{old_port}/"
+                say(f"The library app is already running at {url}; opening it.")
+                if open_browser:
+                    webbrowser.open(url)
+                return
+    except (OSError, ValueError):
+        pass
+    server = None
+    for p in range(port, port + 20):
+        try:
+            server = AppServer(p, lib)
+            break
+        except OSError:
+            continue
+    if server is None:
+        say(f"No free port between {port} and {port + 19}.")
+        return
+    lib.serving = True
+    lib.warm_up()
+    url = f"http://127.0.0.1:{server.server_address[1]}/"
+    say(f"\nLibrary app running at {url}")
+    say("Keep this window open while you use the library. It closes by itself when you "
+        "close the library page in your browser (or press Quit, or Ctrl+C here).")
+    try:
+        marker.write_text(str(server.server_address[1]))
+    except OSError:
+        pass
+    if open_browser:
+        threading.Timer(0.5, lambda: webbrowser.open(url)).start()
+    threading.Thread(target=server.watch_pages, daemon=True).start()
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+        try:
+            marker.unlink()
+        except OSError:
+            pass
+        say("Library app stopped.")

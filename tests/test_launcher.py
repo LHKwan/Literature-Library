@@ -1,4 +1,5 @@
 """Which library the program opens: a folder given, the remembered one, or its own."""
+import os
 import shutil
 import subprocess
 import sys
@@ -14,8 +15,11 @@ def program(tmp_path):
     repo = tmp_path / "repo"
     (repo / "library_tools").mkdir(parents=True)
     (repo / "papers").mkdir()
-    for name in ("build_library.py", "library_ui.html", "library_reader.html"):
+    for name in ("build_library.py", "library_reader.html"):
         shutil.copy(TOOLS / name, repo / "library_tools" / name)
+    for name in ("litlib", "ui"):
+        shutil.copytree(TOOLS / name, repo / "library_tools" / name,
+                        ignore=shutil.ignore_patterns("__pycache__"))
     return repo / "library_tools"
 
 
@@ -133,3 +137,23 @@ def test_remember_accepts_a_new_library_with_empty_papers(program, tmp_path):
     (new / "papers").mkdir(parents=True)
     code, out = run(program, str(new), "--remember")
     assert code == 0 and opened(run(program)[1]) == f"Library folder: {new.resolve()}"
+
+
+def test_starts_with_safe_import_path(program, onedrive):
+    """PYTHONSAFEPATH leaves the script's folder off the path: the code is still found."""
+    env = {**os.environ, "PYTHONSAFEPATH": "1"}
+    proc = subprocess.run([sys.executable, str(program / "build_library.py"), str(onedrive),
+                           "--offline", "--dry-run"], capture_output=True, text=True, env=env,
+                          timeout=120)
+    assert proc.returncode == 0, proc.stderr
+
+
+def test_page_scripts_skip_stray_files_and_missing_folder_is_reported(program, onedrive):
+    js = program / "ui" / "js"
+    (js / "._06-table.js").write_bytes(b"\x00\x05\x16\x07binary")  # macOS AppleDouble file
+    (js / "06-table.js~").write_text("not a script")
+    code, out = run(program, str(onedrive))
+    assert code == 0, out
+    shutil.rmtree(js)
+    code, out = run(program, str(onedrive))
+    assert code != 0 and "scripts are missing" in out

@@ -1,0 +1,40 @@
+// ---------- small helpers ----------
+function el(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === 'class') e.className = v;
+    else if (k === 'text') e.textContent = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const kid of kids.flat(Infinity)) {
+    if (kid === null || kid === undefined || kid === false) continue;
+    e.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  }
+  return e;
+}
+const $ = id => document.getElementById(id);
+// replaceChildren would insert the text "null" for empty slots: drop them first
+const put = (node, ...kids) => node.replaceChildren(...kids.flat(Infinity).filter(k => k !== null && k !== undefined && k !== false));
+function fold(s) { return (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+const enc = path => path.split('/').filter(Boolean).map(encodeURIComponent).join('/');
+const pdfHref = f => enc(CFG.papersDir + '/' + (f.folder ? f.folder + '/' : '')) + '/' + encodeURIComponent(f.name);
+const thumbHref = sha1 => enc(CFG.thumbDir) + '/' + sha1 + '.png';
+const onlineHref = p => p.doi ? 'https://doi.org/' + p.doi : p.arxiv ? 'https://arxiv.org/abs/' + p.arxiv : (p.url || '');
+const paperHref = p => p.files.length ? pdfHref(p.files[0]) : onlineHref(p);
+const projectsOf = p => [...new Set([...p.folder_projects, ...p.projects])];
+const byId = id => DATA.papers.find(p => p.id === id);
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2200);
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) {
+    const ta = el('textarea', {style: 'position:fixed;opacity:0'}); ta.value = text;
+    document.body.append(ta); ta.select(); let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e2) {}
+    ta.remove(); return ok;
+  }
+}

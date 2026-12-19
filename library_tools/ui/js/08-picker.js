@@ -1,0 +1,113 @@
+// ---------- tag picker ----------
+// Existing project or topic names with the number of papers using each.
+function tagPool(kind, extra) {
+  const n = new Map();
+  const add = v => { const k = v.toLowerCase(); const e = n.get(k); if (e) e.n++; else n.set(k, {name: v, n: 1}); };
+  for (const q of DATA.papers) for (const v of (kind === 'project' ? projectsOf(q) : q.tags)) add(v);
+  if (kind === 'project') for (const f of DATA.folders) { const v = f.split('/')[0]; if (!n.has(v.toLowerCase())) n.set(v.toLowerCase(), {name: v, n: 0}); }
+  for (const v of extra || []) if (!n.has(v.toLowerCase())) n.set(v.toLowerCase(), {name: v, n: 0});
+  return [...n.values()];
+}
+let tpOpen = null;  // the one suggestion menu that may be open
+// A field of chips plus a text box; typing or focusing shows matching names to pick.
+function tagPicker({kind, value, fixed, onChange, placeholder, extra, autofocus}) {
+  let tags = (value || []).slice();
+  const locked = fixed || [];
+  const noun = kind === 'project' ? 'project' : 'topic';
+  const chips = el('span', {class: 'tp-chips'});  // redrawn alone: the text box never moves
+  const box = el('div', {class: 'tp'});
+  const inp = el('input', {type: 'text', placeholder: placeholder || 'add ' + noun + '…', autocomplete: 'off', spellcheck: 'false',
+    'aria-label': 'Add a ' + noun, role: 'combobox', 'aria-expanded': 'false'});
+  let menu = null, items = [], active = -1;
+  const norm = v => v.trim().replace(/\s+/g, '-');
+  const taken = v => [...tags, ...locked].some(t => t.toLowerCase() === v.toLowerCase());
+  function draw() {
+    put(chips, locked.map(v => chip(v, kind, null, null, 'From the folder papers/' + v + ' (move the PDF to change it)')),
+      tags.map(v => chip(v, kind, null, () => { tags = tags.filter(t => t !== v); draw(); onChange(tags); inp.focus(); })));
+  }
+  function add(v) {
+    inp.value = '';
+    v = norm(v);
+    if (v && !taken(v)) {
+      const known = tagPool(kind, extra).find(x => x.name.toLowerCase() === v.toLowerCase());
+      tags = [...tags, known ? known.name : v]; draw(); onChange(tags);
+    }
+    inp.value = ''; inp.focus(); refresh();
+  }
+  function close() {
+    if (menu) { menu.remove(); menu = null; }
+    if (tpOpen && tpOpen.box === box) tpOpen = null;
+    inp.setAttribute('aria-expanded', 'false'); window.removeEventListener('scroll', place, true);
+  }
+  function place() {
+    if (!menu || !box.isConnected) { close(); return; }
+    const r = box.getBoundingClientRect();
+    menu.style.left = Math.min(r.left, window.innerWidth - 270) + 'px'; menu.style.width = Math.max(r.width, 260) + 'px';
+    const below = window.innerHeight - r.bottom;
+    if (below < 200 && r.top > below) { menu.style.top = ''; menu.style.bottom = (window.innerHeight - r.top + 4) + 'px'; }
+    else { menu.style.bottom = ''; menu.style.top = (r.bottom + 4) + 'px'; }
+  }
+  function refresh() {
+    if (document.activeElement !== inp) { close(); return; }
+    const raw = inp.value.trim(), q = norm(raw).toLowerCase();
+    let list = tagPool(kind, extra).filter(x => !taken(x.name) && (!q || x.name.toLowerCase().includes(q)));
+    list.sort((a, b) => (q ? (b.name.toLowerCase().startsWith(q) - a.name.toLowerCase().startsWith(q)) : 0) || b.n - a.n || a.name.localeCompare(b.name));
+    items = list.slice(0, 60).map(x => ({...x, type: 'pick'}));
+    if (q && !taken(q) && !tagPool(kind, extra).some(x => x.name.toLowerCase() === q)) items.push({type: 'create', name: norm(raw)});
+    active = q && items.length ? 0 : -1;
+    if (!menu) {
+      if (tpOpen) tpOpen.close();
+      menu = el('div', {class: 'tp-menu', role: 'listbox'}); document.body.append(menu);
+      tpOpen = {box, close}; window.addEventListener('scroll', place, true);
+    }
+    inp.setAttribute('aria-expanded', 'true');
+    const hl = name => {
+      const i = q ? name.toLowerCase().indexOf(q) : -1;
+      return i < 0 ? name : [name.slice(0, i), el('b', {}, name.slice(i, i + q.length)), name.slice(i + q.length)];
+    };
+    const rows = items.map((it, i) => {
+      const row = el('div', {class: 'tp-item ' + kind + (it.type === 'create' ? ' create' : '') + (i === active ? ' active' : ''), role: 'option'},
+        el('span', {class: 'dot'}),
+        el('span', {class: 'name'}, it.type === 'create' ? ['Create “', it.name, '”'] : hl(it.name)),
+        it.type === 'pick' ? el('span', {class: 'cnt'}, it.n ? it.n + (it.n === 1 ? ' paper' : ' papers') : 'folder') : null);
+      row.addEventListener('mousedown', e => { e.preventDefault(); add(it.name); });
+      row.addEventListener('mousemove', () => { if (active !== i) { active = i; mark(); } });
+      return row;
+    });
+    const head = !q ? el('div', {class: 'tp-head'}, (kind === 'project' ? 'Projects' : 'Topics') + ' in your library') : null;
+    put(menu, head, rows.length ? rows : el('div', {class: 'tp-empty'}, q ? 'Already added.' : 'No ' + noun + 's yet: type a name to create one.'));
+    place();
+  }
+  function mark() {
+    if (!menu) return;
+    menu.querySelectorAll('.tp-item').forEach((r, i) => r.classList.toggle('active', i === active));
+    const a = menu.querySelectorAll('.tp-item')[active]; if (a) a.scrollIntoView({block: 'nearest'});
+  }
+  inp.addEventListener('focus', refresh);
+  inp.addEventListener('click', () => { if (!menu) refresh(); });
+  inp.addEventListener('input', () => {
+    if (inp.value.includes(',')) { const parts = inp.value.split(','); inp.value = parts.pop(); parts.forEach(v => { if (v.trim()) add(v); }); }
+    refresh();
+  });
+  inp.addEventListener('blur', () => { if (inp.value.trim()) add(inp.value); close(); });
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault(); if (!menu) refresh(); if (!items.length) return;
+      active = e.key === 'ArrowDown' ? (active + 1) % items.length : (active <= 0 ? items.length - 1 : active - 1); mark();
+    } else if (e.key === 'Enter') {
+      e.preventDefault(); e.stopPropagation();
+      if (active >= 0 && items[active]) add(items[active].name); else if (inp.value.trim()) add(inp.value);
+    } else if (e.key === 'Escape' && menu) {
+      e.stopPropagation(); close();
+    } else if (e.key === 'Backspace' && !inp.value && tags.length) {
+      tags = tags.slice(0, -1); draw(); onChange(tags); inp.focus(); refresh();
+    } else if (e.key === 'Tab' && inp.value.trim()) {
+      if (active >= 0 && items[active]) { e.preventDefault(); add(items[active].name); }
+    }
+  });
+  box.addEventListener('mousedown', e => { if (e.target === box) { e.preventDefault(); inp.focus(); } });
+  box.append(chips, inp);
+  draw();
+  if (autofocus) setTimeout(() => inp.focus(), 0);
+  return {node: box, get value() { return [...tags, ...(inp.value.trim() ? [norm(inp.value)] : [])]; }, focus: () => inp.focus()};
+}

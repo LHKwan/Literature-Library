@@ -1,0 +1,83 @@
+// ---------- notes (stored as notes/<key>.md) ----------
+const NOTES_HINT = 'Markdown with LaTeX: $E = mc^2$ inline, $$\\int f\\,dx$$ displayed, # heading, - list, **bold**. Saved automatically.';
+function notesBox(p, compact) {
+  let body = p.notes || '', version = p.notes_version || '', dirty = false, timer = null, ta = null;
+  const box = el('div', {class: 'field notes'});
+  const rendered = el('div', {class: 'rendered'});
+  const status = el('span', {class: 'hint'});
+  const editBtn = el('button', {class: 'link small'});
+  const codeBtn = APP ? el('button', {class: 'link small', title: 'Open this note as a Markdown file in VS Code (notes/' + (p.key || 'untitled') + '.md)'}, 'Open in VS Code') : null;
+  const conflict = el('div', {class: 'conflict', hidden: true});
+  const show = text => {
+    rendered.innerHTML = text ? renderNotes(text) : '<span class="muted small">No notes yet.' + (APP ? ' Click <b>' + (compact ? 'Add notes' : 'Edit') + '</b> or open the file in VS Code.' : '') + '</span>';
+    typeset(rendered);
+  };
+  const label = () => { editBtn.textContent = ta ? 'Done' : (body ? 'Edit notes' : 'Add notes'); };
+  async function save(force) {
+    if (!ta || (!dirty && !force)) return true;
+    clearTimeout(timer); status.textContent = 'Saving…';
+    const text = ta.value;
+    try {
+      const j = await api('/api/update', {id: p.id, fields: {notes: text, notes_version: version}});
+      version = j.notes_version || ''; body = text; p.notes = text; p.notes_version = version; prepareOne(p);
+      if (ta && ta.value === text) dirty = false;
+      status.textContent = 'Saved ✓'; return true;
+    } catch (e) {
+      if (e.data && e.data.conflict) {
+        status.textContent = '';
+        conflict.hidden = false;
+        put(conflict, 'This note was changed in another program (e.g. VS Code). ',
+          el('button', {class: 'link', onclick: () => reloadNote(true)}, 'Load that version'), ' · ',
+          el('button', {class: 'link', onclick: async () => { const j = await api('/api/note?id=' + p.id); version = j.version; conflict.hidden = true; save(true); }}, 'Keep mine'));
+      } else { status.textContent = ''; toast(e.message); }
+      return false;
+    }
+  }
+  async function reloadNote(discard) {
+    if (dirty && !discard) return;
+    let j; try { j = await api('/api/note?id=' + encodeURIComponent(p.id)); } catch (e) { return; }
+    conflict.hidden = true;
+    if (j.version === version && !discard) return;
+    body = j.body; version = j.version; p.notes = body; p.notes_version = version; dirty = false; prepareOne(p);
+    if (ta) ta.value = body;
+    show(body); label();
+  }
+  function openEditor() {
+    ta = el('textarea', {placeholder: NOTES_HINT, rows: compact ? 8 : 18}); ta.value = body;
+    ta.addEventListener('input', () => {
+      dirty = true; status.textContent = 'Editing…';
+      clearTimeout(timer); timer = setTimeout(() => { show(ta.value); save(); }, 900);
+    });
+    ta.addEventListener('keydown', e => {
+      if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); e.stopPropagation(); closeEditor(); }
+    });
+    box.insertBefore(el('div', {class: 'editor'}, ta, el('div', {class: 'hint', style: 'margin:3px 0 6px'}, NOTES_HINT + ' Esc or Done closes the editor. Preview:')), rendered);
+    label(); ta.focus();
+  }
+  async function closeEditor() {
+    if (!(await save())) return;
+    const ed = box.querySelector('.editor'); if (ed) ed.remove();
+    ta = null; label(); show(body);
+    if (compact) { rowCache.delete(p.id); }
+  }
+  editBtn.addEventListener('click', () => ta ? closeEditor() : openEditor());
+  if (codeBtn) codeBtn.addEventListener('click', async () => {
+    await save();
+    try { const j = await api('/api/note_file', {id: p.id}); window.location.href = j.vscode; toast('Opening in VS Code… (save there; the app picks it up)'); }
+    catch (e) { alert(e.message); }
+  });
+  box.append(el('div', {class: 'row', style: 'justify-content:space-between'}, el('span', {class: 'lbl'}, 'Notes'),
+    el('span', {class: 'row'}, status, APP ? editBtn : null, codeBtn)), conflict, rendered);
+  label(); show(body);
+  // While the page is closing, a normal request may be cancelled: send unsaved text with keepalive.
+  const lastChance = () => {
+    if (!ta || !dirty) return;
+    try { fetch('/api/update', {method: 'POST', keepalive: true, headers: {'X-Token': CFG.token, 'Content-Type': 'application/json'},
+      body: JSON.stringify({id: p.id, fields: {notes: ta.value, notes_version: version}})}); } catch (e) {}
+  };
+  const api_ = {node: box, refresh: () => reloadNote(false), flush: () => save(), isDirty: () => dirty, lastChance};
+  noteBoxes.add(api_);
+  return api_;
+}
+const noteBoxes = new Set();
+window.addEventListener('focus', () => { for (const nb of noteBoxes) if (nb.node.isConnected) nb.refresh(); else noteBoxes.delete(nb); });

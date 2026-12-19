@@ -128,8 +128,9 @@ Literature/                     (any name)
 │   └── ...
 ├── notes/                      one Markdown file per paper: Key.md
 └── library_tools/
-    ├── build_library.py        the program
-    ├── library_ui.html         the page template
+    ├── build_library.py        starts the program
+    ├── litlib/                 the program's code, one module per job (see litlib/__init__.py)
+    ├── ui/                     the page: page.html, style.css, js/ (one file per area)
     ├── library_reader.html     additions to the PDF viewer (comments, saving)
     ├── pdfjs/                  Mozilla pdf.js 6.5 (the PDF viewer)
     ├── environment.yml         the conda environment
@@ -250,9 +251,12 @@ Crossref asks for and rewards with faster service), `THUMB_WIDTH`
 
 ## How it works
 
-`build_library.py` is a single Python module (standard library plus `pypdf` and `pypdfium2`)
-that is both a command-line tool and, with `--serve`, a local web server for the page in
-`library_ui.html`.
+`build_library.py` starts the program, whose code is the package `litlib/` (standard library
+plus `pypdf` and `pypdfium2`, one module per job: settings, text, PDFs, metadata, records,
+the `Library` class split by area in `litlib/library/`, the web server, the command line).
+It is both a command-line tool and, with `--serve`, a local web server for the page kept in
+`ui/` (`page.html`, `style.css` and one script per area in `ui/js/`; joined into one
+self-contained page when served or written as `library.html`).
 
 - **Scanning.** Files are identified by SHA-1 hash, with a cache of sizes and modification
   times so that unchanged files are never read again. New files are identified, renamed in

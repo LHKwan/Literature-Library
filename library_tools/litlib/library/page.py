@@ -1,0 +1,123 @@
+"""Data for the library page, and the page itself."""
+from __future__ import annotations
+
+import datetime as _dt
+import html
+import json
+import os
+
+from ..records import authors_text, bibtex, venue_text, volume_pending
+from ..settings import CACHE_DIR, LIBRARY_TITLE, PAPERS_DIR, PROGRAM_DIR, STATUSES, UI_DIR, pdfium
+from ..text import first_family
+
+
+def ui_template():
+    """The page template with its style and script put in (one self-contained file).
+
+    The page is kept as ``ui/page.html``, ``ui/style.css`` and one script file per area
+    of the page in ``ui/js/`` (joined in name order, inside one function).
+
+    Returns
+    -------
+    str
+        HTML with the placeholders ``__TITLE__``, ``__CONFIG__`` and ``__DATA__``.
+    """
+    ui = PROGRAM_DIR / UI_DIR
+    read = lambda path: path.read_text(encoding="utf-8")  # noqa: E731
+    # Only the numbered scripts: never editor backups or macOS "._" files.
+    parts = sorted(f for f in (ui / "js").glob("[0-9][0-9]-*.js") if f.is_file())
+    if not parts:
+        # an ordinary error: the app's request and task handlers answer it instead of dying
+        raise FileNotFoundError(f"The page's scripts are missing from {ui / 'js'}: copy the folder "
+                                f"{UI_DIR}/ from the repository again (or wait until OneDrive "
+                                "has downloaded it).")
+    script = "\n".join(read(f) for f in parts)
+    return (read(ui / "page.html").replace("/*__STYLE__*/", read(ui / "style.css"))
+            .replace("/*__SCRIPT__*/", script))
+
+
+class PageMixin:
+    """Part of :class:`Library`: data for the library page, and the page itself."""
+
+    # --- page data -------------------------------------------------------------------
+    def rows(self):
+        """Data for the page: one dict per record, plus the trash and the folders.
+
+        Returns
+        -------
+        dict
+            ``papers``, ``trash``, ``folders``.
+        """
+        rows = []
+        for rec in self.records:
+            notes, notes_version = self.read_note(rec)
+            short, full = authors_text(rec)
+            files = [{"folder": f["folder"], "name": f["name"], "sha1": f["sha1"],
+                      "version": f.get("version", ""), "edited": bool(f.get("original"))}
+                     for f in rec["files"]]
+            folder_projects = sorted({f["folder"].split("/")[0] for f in files if f["folder"]},
+                                     key=str.lower)
+            file_ids = sorted(f"{f['sha1']}:{f['folder']}" for f in rec["files"])
+            thumb = ""
+            if files and (self.thumb_dir / f"{files[0]['sha1']}.png").exists():
+                thumb = files[0]["sha1"]
+            rows.append({
+                "id": rec["id"], "key": rec.get("key", ""), "state": rec.get("state", ""),
+                "title": rec.get("title", ""), "authors": short, "authors_full": full,
+                "year": rec.get("year") or "", "journal": rec.get("journal", ""),
+                "venue": venue_text(rec), "published": bool(rec.get("published")),
+                "doi": rec.get("doi", ""), "arxiv": rec.get("arxiv", ""),
+                "url": rec.get("url", ""),
+                "summary": rec.get("summary", ""),
+                "summary_auto": rec.get("summary_source", "auto") == "auto",
+                "summary_by_claude": rec.get("summary_source") in ("claude", "claude-api"),
+                "abstract": rec.get("abstract", ""), "notes": notes,
+                "notes_version": notes_version,
+                "tags": rec.get("tags", []), "projects": rec.get("projects", []),
+                "folder_projects": folder_projects,
+                "reading_status": rec.get("reading_status", ""),
+                "starred": bool(rec.get("starred")), "link_only": bool(rec.get("link_only")),
+                "locked": bool(rec.get("locked")),
+                "added": rec.get("added", ""), "removed_on": rec.get("removed_on", ""),
+                "new": bool(rec.get("inbox")) and rec.get("state") != "missing",
+                "files": files, "thumb": thumb,
+                "duplicate": len(files) > 1 and file_ids != sorted(rec.get("keep_both") or []),
+                "volume_pending": volume_pending(rec),
+                "bibtex": bibtex(rec) if rec.get("state") == "ok" else "",
+                "first_author": first_family(rec),
+                "journal_abbr": rec.get("journal_abbr", ""),
+            })
+        trash = []
+        for t in self.db["trash"]:
+            if (self.trash_dir / t["file"]).exists():
+                trash.append(t)
+        return {"papers": rows, "trash": trash, "folders": self.folders()}
+
+    def page(self, mode, token=""):
+        """The library page.
+
+        Parameters
+        ----------
+        mode : str
+            ``"static"`` (read-only file) or ``"app"`` (served by :func:`serve`).
+        token : str
+            Secret the page sends with every request in app mode.
+
+        Returns
+        -------
+        str
+            Complete HTML document.
+        """
+        template = ui_template()
+        title = LIBRARY_TITLE or (self.root.name.strip("_ .") or "Literature")
+        tools_rel = os.path.relpath(self.tools, self.root).replace(os.sep, "/")
+        config = {
+            "mode": mode, "token": token, "title": title,
+            "papersDir": PAPERS_DIR, "thumbDir": f"{tools_rel}/{CACHE_DIR}/previews-hd",
+            "generated": _dt.datetime.now().strftime("%Y-%m-%d %H:%M"),
+            "statuses": list(STATUSES), "previews": pdfium is not None,
+            "claudeKey": mode == "app" and bool(os.environ.get("ANTHROPIC_API_KEY", "").strip()),
+        }
+        safe = lambda obj: json.dumps(obj, ensure_ascii=False).replace("</", "<\\/")  # noqa: E731
+        return (template.replace("__TITLE__", html.escape(title))
+                .replace("__CONFIG__", safe(config)).replace("__DATA__", safe(self.rows())))

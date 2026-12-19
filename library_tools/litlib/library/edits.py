@@ -1,0 +1,419 @@
+"""Edits from the app: fields, several papers, trash, saved annotations."""
+from __future__ import annotations
+
+import hashlib
+import os
+import re
+import shutil
+import time
+from pathlib import Path
+
+from ..metadata import check_pdf
+from ..pdfs import file_sha1
+from ..settings import ARXIV_ID_RE, ARXIV_URL_RE, STATUSES, say, today
+from ..text import clean_tags, clean_ws
+
+
+class EditMixin:
+    """Part of :class:`Library`: edits from the app: fields, several papers, trash, saved annotations."""
+
+    # --- edits from the app ----------------------------------------------------------
+    def update(self, rid, fields):
+        """Edit a record's own fields.
+
+        Parameters
+        ----------
+        rid : str
+            Record id.
+        fields : dict
+            Any of ``tags``, ``projects``, ``notes``, ``reading_status``, ``starred``,
+            ``summary``, ``doi``, ``arxiv``, ``locked``.
+
+        Returns
+        -------
+        dict
+            ``needs_id`` (a DOI or arXiv ID was added, so the paper must be looked up)
+            and ``notes_version`` (version of the note file after saving notes).
+        """
+        with self.lock:
+            rec = self.find(rid)
+            old_ids = (rec.get("doi", ""), rec.get("arxiv", ""))
+            out = {"needs_id": False}
+            for field, value in fields.items():
+                if field == "notes_version":
+                    continue
+                if field in ("tags", "projects"):
+                    rec[field] = clean_tags(value)
+                elif field == "notes":
+                    out["notes_version"] = self.write_note(rec, value, fields.get("notes_version"))
+                elif field == "reading_status":
+                    if value not in STATUSES and value not in ("", None):
+                        raise ValueError(f"unknown reading status {value!r}")
+                    rec["reading_status"] = value or ""
+                elif field in ("starred", "locked"):
+                    rec[field] = bool(value)
+                elif field == "summary":
+                    text = clean_ws(str(value))
+                    rec["summary"] = text
+                    rec["summary_source"] = "manual" if text else "auto"
+                elif field in ("doi", "arxiv"):
+                    value = clean_ws(str(value))
+                    if field == "doi":
+                        value = re.sub(r"^(https?://(dx\.)?doi\.org/|doi:\s*)", "", value, flags=re.I)
+                    else:
+                        m = ARXIV_URL_RE.search(value) or ARXIV_ID_RE.match(value)
+                        value = m.group(1) if m else value
+                    rec[field] = value
+                else:
+                    raise ValueError(f"cannot edit {field}")
+            new_ids = (rec.get("doi", ""), rec.get("arxiv", ""))
+            if new_ids != old_ids:
+                # An identifier left unchanged belonged to the old match: drop it.
+                if new_ids[0] != old_ids[0] and new_ids[1] == old_ids[1]:
+                    rec["arxiv"] = ""
+                elif new_ids[1] != old_ids[1] and new_ids[0] == old_ids[0]:
+                    rec["doi"] = ""
+                if rec.get("doi") or rec.get("arxiv"):
+                    rec["state"] = "unidentified"  # look it up again
+                    if rec.get("key"):  # its key may name the wrong paper: check it then
+                        rec.setdefault("rekey", {"doi": old_ids[0], "arxiv": old_ids[1]})
+            self._finalise()
+            self.save()
+            out["needs_id"] = rec.get("state") == "unidentified" and bool(rec.get("doi") or rec.get("arxiv"))
+            return out
+
+    def update_many(self, ids, changes):
+        """Apply the same change to several records at once (one save).
+
+        Parameters
+        ----------
+        ids : list of str
+            Record ids.
+        changes : dict
+            Any of ``add_tags`` and ``remove_tags`` (lists of topics; removing compares
+            without case), ``reading_status`` ("" for none), ``starred`` (bool) and
+            ``inbox`` (bool: false takes papers out of the *New* tab, true puts back
+            those without a topic).
+
+        Returns
+        -------
+        dict
+            ``changed``: number of records that changed.
+
+        Raises
+        ------
+        ValueError
+            For an unknown change, a bad value, no ids or an unknown id (nothing is
+            changed then).
+        """
+        if not isinstance(ids, list) or not ids or not all(isinstance(i, str) for i in ids):
+            raise ValueError("no papers given")
+        if not isinstance(changes, dict) or not changes:
+            raise ValueError("no change given")
+        unknown = set(changes) - {"add_tags", "remove_tags", "reading_status", "starred", "inbox"}
+        if unknown:
+            raise ValueError(f"cannot change {', '.join(sorted(unknown))} for several papers")
+        status = changes.get("reading_status")
+        if "reading_status" in changes and status not in STATUSES and status not in ("", None):
+            raise ValueError(f"unknown reading status {status!r}")
+        for field in ("starred", "inbox"):
+            if field in changes and not isinstance(changes[field], bool):
+                raise ValueError(f"{field} must be true or false")
+        for field in ("add_tags", "remove_tags"):
+            value = changes.get(field)
+            if value is not None and not (isinstance(value, list)
+                                          and all(isinstance(t, str) for t in value)):
+                raise ValueError(f"{field} must be a list of topics")
+        add = clean_tags(changes.get("add_tags") or [])
+        remove = {t.lower() for t in clean_tags(changes.get("remove_tags") or [])}
+        with self.lock:
+            by_id = {r.get("id"): r for r in self.records}
+            # all found, or nothing done (find also accepts keys and words the error)
+            recs = [by_id.get(rid) or self.find(rid) for rid in dict.fromkeys(ids)]
+            changed = 0
+            for rec in recs:
+                before = (list(rec.get("tags", [])), rec.get("reading_status", ""),
+                          bool(rec.get("starred")), bool(rec.get("inbox")))
+                tags = [t for t in rec.get("tags", []) if t.lower() not in remove]
+                rec["tags"] = clean_tags(tags + add)
+                if "reading_status" in changes:
+                    rec["reading_status"] = status or ""
+                if "starred" in changes:
+                    rec["starred"] = bool(changes["starred"])
+                if changes.get("inbox") is True and not rec["tags"]:
+                    rec["inbox"] = True
+                elif changes.get("inbox") is False or rec["tags"]:
+                    rec.pop("inbox", None)  # a paper given a topic has been looked at
+                after = (rec["tags"], rec.get("reading_status", ""), bool(rec.get("starred")),
+                         bool(rec.get("inbox")))
+                changed += before != after
+            if changed:
+                self.save()
+            return {"changed": changed}
+
+    def trash_file(self, rid, sha1, folder):
+        """Move one PDF of a record into the trash folder.
+
+        Parameters
+        ----------
+        rid : str
+            Record id.
+        sha1 : str
+            Content hash of the file.
+        folder : str
+            Its folder under ``papers/``.
+        """
+        with self.lock:
+            rec = self.find(rid)
+            f = next((f for f in rec["files"] if f["sha1"] == sha1 and f["folder"] == folder), None)
+            if f is None:
+                raise ValueError("That PDF is no longer there. Reload the page.")
+            self.trash_dir.mkdir(parents=True, exist_ok=True)
+            target = self.trash_dir / f"{sha1[:12]}_{f['name']}"
+            shutil.move(str(self.papers / folder / f["name"]), str(target))
+            self.db["trash"].append({"file": target.name, "name": f["name"], "folder": folder,
+                                     "sha1": sha1, "record": rec["id"], "title": rec["title"],
+                                     "key": rec.get("key", ""), "date": today()})
+            say(f"  moved {f['name']} to the trash")
+            self.quick_sync()
+            self.save()
+
+    def restore_trash(self, name):
+        """Put a trashed PDF back where it was.
+
+        Parameters
+        ----------
+        name : str
+            File name inside the trash folder.
+        """
+        with self.lock:
+            t = next((t for t in self.db["trash"] if t["file"] == name), None)
+            if t is None or not (self.trash_dir / name).exists():
+                raise ValueError("That file is no longer in the trash. Reload the page.")
+            folder = self.papers / t["folder"]
+            folder.mkdir(parents=True, exist_ok=True)
+            target, n = folder / t["name"], 2
+            while target.exists():
+                target, n = folder / f"{Path(t['name']).stem}_{n}.pdf", n + 1
+            shutil.move(str(self.trash_dir / name), str(target))
+            self.db["trash"].remove(t)
+            say(f"  restored {target.name}")
+            self.quick_sync()
+            self.save()
+
+    def purge_trash(self, name):
+        """Delete a trashed PDF for good.
+
+        Parameters
+        ----------
+        name : str
+            File name inside the trash folder.
+        """
+        with self.lock:
+            t = next((t for t in self.db["trash"] if t["file"] == name), None)
+            if t is None:
+                raise ValueError("That file is no longer in the trash. Reload the page.")
+            path = self.trash_dir / name
+            if path.exists():
+                path.unlink()
+            self.db["trash"].remove(t)
+            self.save()
+
+    def forget(self, rid):
+        """Delete a removed paper's entry (and any of its PDFs in the trash) for good.
+
+        Parameters
+        ----------
+        rid : str
+            Record id.
+        """
+        with self.lock:
+            rec = self.find(rid)
+            if rec["files"]:
+                raise ValueError("This paper still has a PDF in the papers folder; move it to "
+                                 "the trash first.")
+            hashes = {f["sha1"] for f in rec.get("removed_files", [])}
+            for t in [t for t in self.db["trash"] if t["record"] == rid or t["sha1"] in hashes]:
+                path = self.trash_dir / t["file"]
+                if path.exists():
+                    path.unlink()
+                self.db["trash"].remove(t)
+            note = self.note_path(rec)
+            if note.exists():
+                self.trash_dir.mkdir(parents=True, exist_ok=True)
+                target, n = self.trash_dir / f"notes_{note.name}", 2
+                while target.exists():
+                    target, n = self.trash_dir / f"notes_{note.stem}_{n}.md", n + 1
+                shutil.move(str(note), str(target))
+            self._retire_key(rec.get("key"), rec)
+            self.records.remove(rec)
+            say(f"  forgot {rec.get('key') or rec['title'][:60]}")
+            self.save()
+
+    def keep_as_link(self, rid):
+        """Keep a removed paper's entry without a PDF.
+
+        Parameters
+        ----------
+        rid : str
+            Record id.
+        """
+        with self.lock:
+            rec = self.find(rid)
+            rec["link_only"] = True
+            rec["state"] = "ok" if rec.get("key") else "unidentified"
+            rec.pop("removed_on", None)
+            self.save()
+
+    def keep_both(self, rid):
+        """Accept a record's current PDFs as intended duplicates.
+
+        Parameters
+        ----------
+        rid : str
+            Record id.
+        """
+        with self.lock:
+            rec = self.find(rid)
+            rec["keep_both"] = sorted(f"{f['sha1']}:{f['folder']}" for f in rec["files"])
+            self.save()
+
+    def _write_pdf(self, path, data):
+        """Replace a PDF's content safely (temporary file, then rename; retries while locked)."""
+        tmp = path.with_name(path.name + ".part")
+        tmp.write_bytes(data)
+        for attempt in range(6):
+            try:
+                os.replace(tmp, path)
+                return
+            except PermissionError:
+                if attempt == 5:
+                    tmp.unlink()
+                    raise ValueError("Could not save: the PDF is open in another program.")
+                time.sleep(0.5)
+
+    def _file_changed(self, rec, f, folder, old_sha1):
+        """Record a PDF's new content after the app changed it."""
+        path = self.papers / folder / f["name"]
+        st = path.stat()
+        new_sha1 = file_sha1(path)
+        if rec.get("keep_both"):  # the choice "keep both" still holds for this file
+            rec["keep_both"] = sorted(f"{new_sha1}:{folder}" if x == f"{old_sha1}:{folder}" else x
+                                      for x in rec["keep_both"])
+        f.update({"sha1": new_sha1, "size": st.st_size, "mtime": int(st.st_mtime)})
+        return new_sha1
+
+    @staticmethod
+    def _find_file(rec, sha1, folder):
+        """The file entry of ``rec`` with this content hash in this folder (ValueError if none)."""
+        f = next((f for f in rec["files"] if f["sha1"] == sha1 and f["folder"] == folder), None)
+        if f is None:
+            raise ValueError("This PDF has changed since it was opened. Close the reader "
+                             "and open the paper again.")
+        return f
+
+    def save_pdf(self, rid, sha1, folder, data):
+        """Replace a PDF with an edited version (e.g. with highlights added in the reader).
+
+        The reader saves by appending the changes to the end of the file, so the original
+        stays inside it: its size and hash are recorded and :meth:`undo_edits` restores it
+        exactly, with no extra copy. Only if a save rewrites the file (rare) does the
+        previous version go to the trash, once per file per day.
+
+        Parameters
+        ----------
+        rid : str
+            Record id.
+        sha1 : str
+            Content hash of the version being replaced.
+        folder : str
+            Its folder under ``papers/``.
+        data : bytes
+            The new PDF.
+
+        Returns
+        -------
+        str
+            Content hash of the new version.
+        """
+        check_pdf(data, "The edited PDF", active=False)
+        with self.lock:
+            rec = self.find(rid)
+            f = self._find_file(rec, sha1, folder)
+            path = self.papers / folder / f["name"]
+
+            def starts_with(o):
+                return bool(o) and len(data) >= o["size"] and \
+                    hashlib.sha1(data[:o["size"]]).hexdigest() == o["sha1"]
+
+            original = f.get("original")
+            if not starts_with(original):  # first edit, or the file changed outside the app
+                current = {"size": path.stat().st_size, "sha1": file_sha1(path)}
+                original = current if starts_with(current) else None
+            if original is None:  # the save rewrote the file: keep the old version in the trash
+                self.trash_dir.mkdir(parents=True, exist_ok=True)
+                backup = self.trash_dir / f"{sha1[:12]}_{f['name']}"
+                done = any(
+                    (self.trash_dir / t["file"]).exists() and (
+                        t.get("sha1") == sha1 or (
+                            t.get("record") == rec["id"] and t.get("date") == today()
+                            and t.get("note") == "version before your edits"
+                            and t.get("folder") == folder and t.get("name") == f["name"]))
+                    for t in self.db["trash"])
+                if not done:
+                    shutil.copy2(str(path), str(backup))
+                    self.db["trash"].append({"file": backup.name, "name": f["name"], "folder": folder,
+                                             "sha1": sha1, "record": rec["id"], "title": rec["title"],
+                                             "key": rec.get("key", ""), "date": today(),
+                                             "note": "version before your edits"})
+                    rec.setdefault("removed_files", []).append({**f, "removed_on": today()})
+                f.pop("original", None)
+            else:
+                f["original"] = original
+            self._write_pdf(path, data)
+            new_sha1 = self._file_changed(rec, f, folder, sha1)
+            say(f"  saved your edits to {f['name']}"
+                + ("" if original else " (previous version in the trash)"))
+            self._caches()
+            self.save()
+            return new_sha1
+
+    def undo_edits(self, rid, sha1, folder):
+        """Remove every annotation saved in the reader: restore the PDF's original bytes.
+
+        Parameters
+        ----------
+        rid : str
+            Record id.
+        sha1 : str
+            Content hash of the edited version.
+        folder : str
+            Its folder under ``papers/``.
+
+        Returns
+        -------
+        str
+            Content hash of the restored original.
+        """
+        with self.lock:
+            rec = self.find(rid)
+            f = self._find_file(rec, sha1, folder)
+            original = f.get("original")
+            if not original:
+                raise ValueError("This PDF has no annotations saved by the app.")
+            path = self.papers / folder / f["name"]
+            data = path.read_bytes()
+            head = data[:original["size"]]
+            if len(data) < original["size"] or hashlib.sha1(head).hexdigest() != original["sha1"]:
+                f.pop("original", None)
+                self.save()
+                raise ValueError("The original can no longer be recovered from this file (another "
+                                 "program has rewritten it). OneDrive's version history may still "
+                                 "have it.")
+            self._write_pdf(path, head)
+            f.pop("original", None)
+            new_sha1 = self._file_changed(rec, f, folder, sha1)
+            say(f"  removed your annotations from {f['name']}")
+            self._caches()
+            self.save()
+            return new_sha1

@@ -1,0 +1,64 @@
+// ---------- removed & duplicates ----------
+function renderRemoved() {
+  const gone = DATA.papers.filter(p => p.state === 'missing');
+  const main = $('main');
+  const parts = [el('p', {class: 'intro'}, 'When a PDF disappears from the papers folder, its entry waits here with its notes, tags and summary. Nothing is lost until you choose.')];
+  parts.push(el('div', {class: 'section-title'}, 'Papers whose PDF is gone (' + gone.length + ')'));
+  if (!gone.length) parts.push(el('p', {class: 'muted small'}, 'None.'));
+  for (const p of gone) {
+    const inTrash = DATA.trash.filter(t => t.record === p.id);
+    parts.push(el('div', {class: 'card'},
+      el('h3', {}, p.title),
+      el('div', {class: 'small muted'}, [p.authors, p.year, p.venue].filter(Boolean).join(' · '),
+        p.removed_on ? '  ·  PDF gone since ' + p.removed_on : '', inTrash.length ? '  ·  PDF is in the trash' : ''),
+      p.notes ? el('div', {class: 'small', style: 'margin-top:4px'}, 'Has notes.') : null,
+      APP ? el('div', {class: 'row', style: 'margin-top:9px'},
+        inTrash.length ? el('button', {onclick: () => restore(inTrash[0].file), title: 'Put the PDF back where it was'}, 'Restore PDF') : null,
+        el('button', {onclick: async () => { if (await act('/api/keep_link', {id: p.id}, 'Kept without a PDF')) reload(); },
+          title: 'Keep the entry, notes and BibTeX; the title will open the online version'}, 'Keep entry without PDF'),
+        el('button', {class: 'danger', onclick: () => forget(p), title: 'Delete the entry (and its PDF in the trash) for good'}, 'Delete entry')) :
+        el('div', {class: 'hint'}, 'Open the app to restore, keep or delete it.')));
+  }
+  const loose = DATA.trash.filter(t => !gone.some(p => p.id === t.record));
+  parts.push(el('div', {class: 'section-title'}, 'PDFs in the trash (' + loose.length + ')'));
+  parts.push(el('p', {class: 'muted small', style: 'margin-top:-4px'}, 'Extra copies you removed, and earlier versions of PDFs you edited in the reader.'));
+  if (!loose.length) parts.push(el('p', {class: 'muted small'}, 'None.'));
+  for (const t of loose) {
+    parts.push(el('div', {class: 'card'},
+      el('div', {}, el('code', {class: 'nomath'}, 'papers/' + (t.folder ? t.folder + '/' : '') + t.name)),
+      el('div', {class: 'small muted'}, t.note ? t.note + ' of ' : 'from ', t.key || t.title, ' · ', t.note ? 'saved on ' : 'moved to the trash on ', t.date),
+      APP ? el('div', {class: 'row', style: 'margin-top:9px'},
+        el('button', {onclick: () => restore(t.file)}, 'Restore'),
+        el('button', {class: 'danger', onclick: () => purge(t)}, 'Delete for good')) : null));
+  }
+  put(main, ...parts);
+}
+async function restore(file) { if (await act('/api/restore', {file}, 'Restored')) reload(); }
+async function purge(t) {
+  if (!confirm('Delete "' + t.name + '" for good? This cannot be undone.')) return;
+  if (await act('/api/purge', {file: t.file}, 'Deleted')) reload();
+}
+async function forget(p) {
+  if (!confirm('Delete the entry "' + p.title + '" for good?\n\nIts notes, tags and summary are deleted too' +
+    (DATA.trash.some(t => t.record === p.id) ? ', and its PDF in the trash' : '') + '. This cannot be undone.')) return;
+  if (await act('/api/forget', {id: p.id}, 'Deleted')) reload();
+}
+function renderDups() {
+  const dups = DATA.papers.filter(p => p.duplicate && p.state !== 'missing');
+  const parts = [el('p', {class: 'intro'}, 'These papers have more than one PDF in the papers folder (identical copies, or e.g. the arXiv and journal versions). Keep them, or move the copy you do not need to the trash. To file one paper under two projects, a project tag is usually better than a second copy.')];
+  if (!dups.length) parts.push(el('div', {class: 'empty'}, 'No duplicates.'));
+  for (const p of dups) {
+    const shas = p.files.map(f => f.sha1);
+    parts.push(el('div', {class: 'card'},
+      el('h3', {}, p.title), el('div', {class: 'small muted'}, [p.authors, p.year, p.venue].filter(Boolean).join(' · ')),
+      el('div', {style: 'margin-top:8px'}, p.files.map(f => el('div', {class: 'file', style: 'margin:3px 0'},
+        el('a', {href: pdfHref(f), target: '_blank', rel: 'noopener'}, 'Open'),
+        el('code', {class: 'nomath'}, 'papers/' + (f.folder ? f.folder + '/' : '') + f.name),
+        shas.filter(s => s === f.sha1).length > 1 ? el('span', {class: 'badge'}, 'identical copy') :
+          f.version === 'arxiv' ? el('span', {class: 'badge'}, 'arXiv version') : f.version === 'published' ? el('span', {class: 'badge'}, 'journal version') : null,
+        APP ? el('button', {class: 'link danger small', onclick: () => trashFile(p, f)}, 'Move to trash') : null))),
+      APP ? el('div', {class: 'row', style: 'margin-top:9px'}, el('button', {onclick: async () => {
+        if (await act('/api/keep_both', {id: p.id}, 'Kept all copies')) reload(); }}, 'Keep all copies')) : null));
+  }
+  put($('main'), ...parts);
+}
