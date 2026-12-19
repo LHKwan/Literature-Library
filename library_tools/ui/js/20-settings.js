@@ -10,7 +10,6 @@ const SETTINGS = [
    note: 'Off: the reader has only Notes and Details. Takes effect when a PDF is opened.', dflt: true},
 ];
 const setting = s => { const v = store.get(s.key); return v === null ? s.dflt : v === '1'; };
-const settingOn = key => setting(SETTINGS.find(s => s.key === key));
 function openSettings() {
   const rows = SETTINGS.map(s => {
     const box = el('input', {type: 'checkbox'});
