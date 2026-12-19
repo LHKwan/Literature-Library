@@ -1,0 +1,164 @@
+"""Supplementary material: PDFs kept with their paper (recognised, renamed, set by hand)."""
+from __future__ import annotations
+
+from ..supplements import looks_like_supplement, title_fit
+from ..records import merge_into, new_record, save_text
+from ..settings import say
+
+
+def is_supplement(f):
+    """Whether a file entry is supplementary material (not the paper itself)."""
+    return f.get("role") == "si"
+
+
+def order_files(files):
+    """A paper's files with its own PDFs first (the first one gives its preview, summary
+    text and reader), then its supplementary material, each in their previous order."""
+    return sorted(files, key=is_supplement)
+
+
+class AttachmentMixin:
+    """Part of :class:`Library`: supplementary material kept with its paper."""
+
+    def _paper_for_supplement(self, text):
+        """The one identified paper whose title appears in a supplement's first page.
+
+        Parameters
+        ----------
+        text : str
+            First-page text of the supplement.
+
+        Returns
+        -------
+        dict or None
+            The record, or None if no paper (or more than one) matches.
+        """
+        hits = [r for r in self.records if r.get("state") in ("ok", "missing")
+                and title_fit(r.get("title", ""), text)]
+        return hits[0] if len(hits) == 1 else None
+
+    def _keep_head(self, sha1, text):
+        """Keep a new PDF's opening text with its lines (the search text has none), so a
+        supplement can be matched to its paper in a later scan without reading the PDF."""
+        try:
+            self.head_dir.mkdir(parents=True, exist_ok=True)
+            save_text(self.head_dir / f"{sha1}.txt", (text or "")[:4000])
+        except OSError:
+            pass
+
+    def _cached_text(self, f, chars=4000):
+        """Opening text of a file: with its lines if kept when it was found, else the
+        start of its search text (one line); "" if neither is there yet."""
+        for cached in (self.head_dir / f"{f['sha1']}.txt", self.text_dir / f"{f['sha1']}.txt"):
+            try:
+                if cached.exists():
+                    return cached.read_text(encoding="utf-8")[:chars]
+            except OSError:
+                pass
+        return ""
+
+    def _find_supplements(self):
+        """Put supplements with their papers.
+
+        * A supplement found before its paper, in an earlier scan, with nothing on it to
+          identify it, became an unidentified entry of its own: once its paper is in the
+          library (its title on the supplement's first page), it moves there, with any
+          notes or topics given to it meanwhile.
+        * Papers with several PDFs (shown as duplicates before): supplements among them
+          are marked. A file whose role was set by hand is left alone, and one PDF of each
+          paper always stays its main PDF.
+
+        Reads only the cached search text, never the PDFs.
+        """
+        for rec in list(self.records):
+            if rec.get("state") != "unidentified" or not rec["files"] \
+                    or not all(is_supplement(f) for f in rec["files"]):
+                continue
+            paper = self._paper_for_supplement(self._cached_text(rec["files"][0]))
+            if paper is None:
+                continue
+            self._merge_notes(paper, rec)
+            merge_into(paper, rec)
+            paper["files"] = order_files(paper["files"])
+            self.records.remove(rec)
+            say(f"  {rec['files'][0]['name']} is supplementary material of "
+                f"{paper.get('key') or paper.get('title', '')[:60]}")
+        for rec in self.records:
+            main = [f for f in rec["files"] if not is_supplement(f)]
+            if len(main) < 2:
+                continue
+            found = []
+            for f in main:
+                if "role" in f:
+                    continue
+                if looks_like_supplement(self._cached_text(f), f.get("original_name") or f["name"]):
+                    found.append(f)
+            if found and len(found) < len(main):
+                for f in found:
+                    f["role"] = "si"
+                    say(f"  {f['name']} is supplementary material of "
+                        f"{rec.get('key') or rec.get('title', '')[:60]}")
+                rec["files"] = order_files(rec["files"])
+
+    def set_file_role(self, rid, sha1, folder, role):
+        """Mark one PDF of a paper as its supplementary material or as the paper itself.
+
+        Parameters
+        ----------
+        rid : str
+            Record id.
+        sha1, folder : str
+            Which file.
+        role : str
+            ``"si"`` or ``"main"``.
+        """
+        if role not in ("si", "main"):
+            raise ValueError(f"unknown role {role!r}")
+        with self.lock:
+            rec = self.find(rid)
+            f = self._find_file(rec, sha1, folder)
+            if role == "si" and all(is_supplement(g) or g is f for g in rec["files"]):
+                raise ValueError("A paper needs one PDF that is the paper itself.")
+            f["role"] = role  # set by hand: never changed automatically again
+            rec["files"] = order_files(rec["files"])
+            self._rename(False)
+            self.save()
+
+    def separate_file(self, rid, sha1, folder):
+        """Make one PDF of a paper into a paper of its own (unidentified until given an ID).
+
+        Parameters
+        ----------
+        rid : str
+            Record id.
+        sha1, folder : str
+            Which file.
+
+        Returns
+        -------
+        dict
+            ``id`` of the new paper.
+        """
+        with self.lock:
+            rec = self.find(rid)
+            f = self._find_file(rec, sha1, folder)
+            if len(rec["files"]) < 2:
+                raise ValueError("This is the paper's only PDF.")
+            if any(g["sha1"] == sha1 and g is not f for g in rec["files"]):
+                raise ValueError("An identical copy of this PDF is also stored in another folder "
+                                 "for this paper: move one copy to the trash instead.")
+            if not is_supplement(f) and not any(not is_supplement(g) for g in rec["files"]
+                                                if g is not f):
+                raise ValueError("This is the paper's own PDF: separate its supplementary "
+                                 "material instead, or mark another PDF as the main PDF first.")
+            rec["files"].remove(f)
+            entry = {k: v for k, v in f.items() if k != "role"}
+            new = new_record(title=entry.get("original_name") or entry["name"], files=[entry])
+            new["title"] = new["title"][:-4] if new["title"].lower().endswith(".pdf") else new["title"]
+            if rec.get("keep_both"):
+                rec["keep_both"] = [k for k in rec["keep_both"] if k != f"{sha1}:{folder}"]
+            self.records.append(new)
+            self._finalise()
+            self.save()
+            say(f"  {entry['name']} is now a paper of its own")
+            return {"id": new["id"]}

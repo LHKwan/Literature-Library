@@ -45,17 +45,18 @@ async function forget(p) {
 }
 function renderDups() {
   const dups = DATA.papers.filter(p => p.duplicate && p.state !== 'missing');
-  const parts = [el('p', {class: 'intro'}, 'These papers have more than one PDF in the papers folder (identical copies, or e.g. the arXiv and journal versions). Keep them, or move the copy you do not need to the trash. To file one paper under two projects, a project tag is usually better than a second copy.')];
+  const parts = [el('p', {class: 'intro'}, 'These papers have more than one PDF in the papers folder (identical copies, or e.g. the arXiv and journal versions). Keep them, or move the copy you do not need to the trash. Supplementary material is not a duplicate: mark it as such and it stays with the paper. To file one paper under two projects, a project tag is usually better than a second copy.')];
   if (!dups.length) parts.push(el('div', {class: 'empty'}, 'No duplicates.'));
   for (const p of dups) {
     const shas = p.files.map(f => f.sha1);
     parts.push(el('div', {class: 'card'},
       el('h3', {}, p.title), el('div', {class: 'small muted'}, [p.authors, p.year, p.venue].filter(Boolean).join(' · ')),
-      el('div', {style: 'margin-top:8px'}, p.files.map(f => el('div', {class: 'file', style: 'margin:3px 0'},
+      el('div', {style: 'margin-top:8px'}, p.files.filter(f => !isSI(f)).map(f => el('div', {class: 'file', style: 'margin:3px 0'},
         el('a', {href: pdfHref(f), target: '_blank', rel: 'noopener'}, 'Open'),
         el('code', {class: 'nomath'}, 'papers/' + (f.folder ? f.folder + '/' : '') + f.name),
         shas.filter(s => s === f.sha1).length > 1 ? el('span', {class: 'badge'}, 'identical copy') :
           f.version === 'arxiv' ? el('span', {class: 'badge'}, 'arXiv version') : f.version === 'published' ? el('span', {class: 'badge'}, 'journal version') : null,
+        fileActions(p, f),
         APP ? el('button', {class: 'link danger small', onclick: () => trashFile(p, f)}, 'Move to trash') : null))),
       APP ? el('div', {class: 'row', style: 'margin-top:9px'}, el('button', {onclick: async () => {
         if (await act('/api/keep_both', {id: p.id}, 'Kept all copies')) reload(); }}, 'Keep all copies')) : null));

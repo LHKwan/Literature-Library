@@ -55,7 +55,7 @@ function openReader(p, fileIndex, opts) {
   };
   showTab('Notes');
   const fileSel = p.files.length > 1 ? el('select', {title: 'Which PDF to show'}, p.files.map((x, i) =>
-    el('option', {value: i}, (x.folder ? x.folder + '/' : '') + x.name))) : null;
+    el('option', {value: i}, fileLabel(x)))) : null;
   const wide = !!(opts && opts.wide);  // a reader in its own tab stays one when it reopens
   if (fileSel) { fileSel.value = String(fileIndex || 0); fileSel.addEventListener('change', async () => { if (await closeReader()) openReader(p, Number(fileSel.value), {wide}); }); }
   put(root,

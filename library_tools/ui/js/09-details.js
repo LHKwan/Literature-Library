@@ -86,16 +86,18 @@ function detailsGrid(p, withNotes) {
   right.append(el('div', {class: 'field'}, el('div', {class: 'lbl'}, 'Projects'), editableChips(p, 'projects', 'project', withNotes),
     APP ? el('div', {class: 'hint'}, 'PDFs in papers/<project>/ belong to that project automatically.') : null));
   right.append(el('div', {class: 'field'}, el('div', {class: 'lbl'}, 'Topics'), editableChips(p, 'tags', 'topic', withNotes)));
-  const files = el('div', {class: 'field'}, el('div', {class: 'lbl'}, p.files.length > 1 ? 'PDFs' : 'PDF'));
+  const files = el('div', {class: 'field'}, el('div', {class: 'lbl'}, p.files.length > 1 ? 'Files' : 'PDF'));
   if (!p.files.length) files.append(el('div', {class: 'small muted'}, 'No PDF stored. ', onlineHref(p) ? el('a', {href: onlineHref(p), target: '_blank', rel: 'noopener'}, 'Open online') : null));
   for (const f of p.files) {
     files.append(el('div', {class: 'file'},
       el('a', {href: pdfHref(f), target: '_blank', rel: 'noopener'}, 'Open'),
       el('code', {class: 'nomath'}, 'papers/' + (f.folder ? f.folder + '/' : '') + f.name),
-      f.version === 'arxiv' ? el('span', {class: 'badge'}, 'arXiv version') : null,
+      isSI(f) ? el('span', {class: 'badge', title: 'Supplementary material of this paper'}, 'supplementary') : null,
+      f.version === 'arxiv' && !isSI(f) ? el('span', {class: 'badge'}, 'arXiv version') : null,
       f.edited ? el('span', {class: 'badge', title: 'You saved highlights, notes or drawings in this PDF'}, 'annotated') : null,
       APP && f.edited ? el('button', {class: 'link small', title: 'Restore the PDF exactly as it was before you annotated it',
         onclick: () => undoEdits(p, f)}, 'Remove my annotations') : null,
+      fileActions(p, f),
       APP ? el('button', {class: 'link danger small', title: 'Move this PDF to the trash (you can undo it in the Removed tab)',
         onclick: () => trashFile(p, f)}, 'Move to trash') : null));
   }

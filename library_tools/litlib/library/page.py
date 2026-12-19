@@ -9,6 +9,7 @@ import os
 from ..records import authors_text, bibtex, venue_text, volume_pending
 from ..settings import CACHE_DIR, LIBRARY_TITLE, PAPERS_DIR, PROGRAM_DIR, STATUSES, UI_DIR, pdfium
 from ..text import first_family
+from .attachments import is_supplement
 
 
 def ui_template():
@@ -52,12 +53,16 @@ class PageMixin:
         for rec in self.records:
             notes, notes_version = self.read_note(rec)
             short, full = authors_text(rec)
+            # the paper's own PDFs first, then its supplementary material
             files = [{"folder": f["folder"], "name": f["name"], "sha1": f["sha1"],
-                      "version": f.get("version", ""), "edited": bool(f.get("original"))}
-                     for f in rec["files"]]
+                      "version": f.get("version", ""), "edited": bool(f.get("original")),
+                      "role": "si" if is_supplement(f) else "main"}
+                     for f in sorted(rec["files"], key=is_supplement)]
             folder_projects = sorted({f["folder"].split("/")[0] for f in files if f["folder"]},
                                      key=str.lower)
-            file_ids = sorted(f"{f['sha1']}:{f['folder']}" for f in rec["files"])
+            # duplicates: several PDFs of the paper itself (supplements do not count), not
+            # all of them accepted with "Keep all copies"
+            main_ids = {f"{f['sha1']}:{f['folder']}" for f in rec["files"] if not is_supplement(f)}
             thumb = ""
             if files and (self.thumb_dir / f"{files[0]['sha1']}.png").exists():
                 thumb = files[0]["sha1"]
@@ -81,7 +86,7 @@ class PageMixin:
                 "added": rec.get("added", ""), "removed_on": rec.get("removed_on", ""),
                 "new": bool(rec.get("inbox")) and rec.get("state") != "missing",
                 "files": files, "thumb": thumb,
-                "duplicate": len(files) > 1 and file_ids != sorted(rec.get("keep_both") or []),
+                "duplicate": len(main_ids) > 1 and not main_ids <= set(rec.get("keep_both") or []),
                 "volume_pending": volume_pending(rec),
                 "bibtex": bibtex(rec) if rec.get("state") == "ok" else "",
                 "first_author": first_family(rec),

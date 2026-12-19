@@ -4,6 +4,7 @@ from __future__ import annotations
 import threading
 
 from ..text import fast_fold, fold_for_search, join_hyphens
+from .attachments import order_files
 
 
 class SearchMixin:
@@ -13,7 +14,7 @@ class SearchMixin:
         """Read the search text of every PDF into memory (folded for searching)."""
         texts = {}
         for rec in list(self.records):
-            for f in list(rec["files"]):
+            for f in order_files(rec["files"]):  # the paper's own text, not its supplement's
                 path = self.text_dir / f"{f['sha1']}.txt"
                 if rec["id"] in texts:
                     break

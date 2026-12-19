@@ -33,7 +33,9 @@ tests on Windows, macOS and Linux for every push and pull request
 | `test_pdf_safety.py` | `check_pdf` (web pages, truncated files, JavaScript, attachments, launch actions), redirects, download size, arXiv ID checks |
 | `test_summaries.py` | Anthropic API summaries (fake server), errors, claude.ai prompts and pasted replies, *volume pending* checks |
 | `test_bulk.py` | changing several papers at once (topics, status, star): validation, nothing changed on a bad request, one save, the API; which papers go into and out of the *New* tab |
+| `test_supplements.py` | supplementary material: first-page headings (and look-alikes), matched by DOI or title, SI before its paper, `_SI`/`_SI2` names, real duplicates still listed, roles set by hand, *Separate* |
 | `test_server.py` | the app's web server: token and host checks, which files are served, the API, background tasks, quitting; app lifetime (slow) |
+| `test_ui_files.py` | the *Files* section: *+ SI* badge, no false duplicate, *Mark as main PDF* / *Mark as supplementary*, *Separate* |
 | `test_ui_inbox.py` | the *New* tab: Done per paper, for ticked papers and for all shown, a topic takes a paper out, filters, empty tab, read-only page |
 | `test_ui_library.py` | the page: star, status, topics, notes (also edited outside), filters, search, *Removed* tab, *Copy BibTeX of shown*, read-only `library.html`, hover previews |
 | `test_ui_picker.py` | the topic/project picker (keyboard and mouse) and the *Add paper* dialog |
