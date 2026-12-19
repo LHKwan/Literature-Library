@@ -56,24 +56,35 @@ function openReader(p, fileIndex, opts) {
   showTab('Notes');
   const fileSel = p.files.length > 1 ? el('select', {title: 'Which PDF to show'}, p.files.map((x, i) =>
     el('option', {value: i}, (x.folder ? x.folder + '/' : '') + x.name))) : null;
-  if (fileSel) { fileSel.value = String(fileIndex || 0); fileSel.addEventListener('change', async () => { if (await closeReader()) openReader(p, Number(fileSel.value)); }); }
+  const wide = !!(opts && opts.wide);  // a reader in its own tab stays one when it reopens
+  if (fileSel) { fileSel.value = String(fileIndex || 0); fileSel.addEventListener('change', async () => { if (await closeReader()) openReader(p, Number(fileSel.value), {wide}); }); }
   put(root,
     el('div', {class: 'rhead'},
       el('button', {onclick: closeReader, title: 'Back to the list (your notes are saved)'}, '← Library'),
       el('span', {class: 'rtitle', title: p.title}, p.title),
       fileSel,
       f ? el('a', {href: readerHref(p, fileIndex), target: '_blank', rel: 'noopener', class: 'small',
-        title: 'Open this reader in a new browser tab, full width (saving and notes still work)'}, 'Open in new tab') : null),
+        title: 'Open this reader in a new browser tab, full width (saving and notes still work)',
+        onclick: e => {
+          // Two readers of one PDF would save over each other: this one closes as the new tab opens.
+          if (pdfDirty() && !confirm('Your highlights or drawings in this PDF are not saved yet. Open it in a new tab anyway (they are lost)?')) { e.preventDefault(); return; }
+          setTimeout(() => closeReader(true), 0);
+        }}, 'Open in new tab') : null),
     body);
   put(body, pdfPane, divider, el('div', {class: 'rside'}, tabs, pane), strip);
   fold(opts && opts.wide ? true : store.get('folded') === '1');
+  if (wide) history.replaceState(null, '', readerHref(p, fileIndex));
   typeset(root.querySelector('.rtitle'));
-  reader = {p, frame, notes, fileIndex: fileIndex || 0, tab: 'Notes', showTab};
+  reader = {p, frame, notes, fileIndex: fileIndex || 0, tab: 'Notes', showTab, wide};
 }
-async function closeReader() {
+function pdfDirty() {
+  try { return !!(reader && reader.frame && reader.frame.contentWindow.readerIsDirty && reader.frame.contentWindow.readerIsDirty()); }
+  catch (e) { return false; }
+}
+// force: close without asking about unsaved highlights (the person was asked already)
+async function closeReader(force) {
   if (!reader) return true;
-  const dirtyPdf = reader.frame && reader.frame.contentWindow && reader.frame.contentWindow.readerIsDirty && reader.frame.contentWindow.readerIsDirty();
-  if (dirtyPdf && !confirm('Your highlights or drawings in this PDF are not saved yet. Close without saving them?')) return false;
+  if (force !== true && pdfDirty() && !confirm('Your highlights or drawings in this PDF are not saved yet. Close without saving them?')) return false;
   await reader.notes.flush();
   reader = null;
   $('reader').classList.remove('on'); put($('reader')); document.body.style.overflow = '';
@@ -84,8 +95,12 @@ async function closeReader() {
 // Alt+Left and the mouse's back button: back to where a link in the PDF was followed from,
 // never away from the library page while the reader is open.
 const readerBack = () => { try { reader.frame.contentWindow.readerBack(); } catch (e) {} };
+// Not in a text box: there (macOS) Option+Left moves the cursor by a word.
+const inTextBox = t => t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable);
 document.addEventListener('keydown', e => {
-  if (reader && e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); readerBack(); }
+  if (reader && e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey && e.key === 'ArrowLeft' && !inTextBox(e.target)) {
+    e.preventDefault(); readerBack();
+  }
 });
 document.addEventListener('mouseup', e => { if (reader && e.button === 3) { e.preventDefault(); readerBack(); } });
 window.addEventListener('beforeunload', e => {
@@ -110,9 +125,10 @@ function folderSelect(value) {
 async function undoEdits(p, f) {
   if (!confirm('Remove every highlight, text box and drawing you saved in "' + f.name + '"?\n\nThe PDF goes back exactly to how it was before you annotated it. This cannot be undone.')) return;
   const open = reader && reader.p.id === p.id ? reader.fileIndex : -1;
+  const wide = open >= 0 && reader.wide;
   if (open >= 0 && !(await closeReader())) return;
   if (!(await act('/api/undo_edits', {id: p.id, sha1: f.sha1, folder: f.folder}, 'Annotations removed'))) return;
   await reload();
   const q = DATA.papers.find(x => x.id === p.id);
-  if (open >= 0 && q) openReader(q, open);
+  if (open >= 0 && q) openReader(q, open, {wide});
 }

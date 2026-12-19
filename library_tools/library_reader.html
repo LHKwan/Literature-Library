@@ -63,7 +63,11 @@
   window.readerBack = back;             // the library page forwards Alt+Left here
   document.addEventListener('keydown', e => {
     // Alt+Left would otherwise take the browser away from the library page
-    if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); back(); }
+    // not in a text box (the find bar, a text box on the page): there Option+Left moves by a word
+    const t = e.target, typing = t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable);
+    if (e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey && e.key === 'ArrowLeft' && !typing) {
+      e.preventDefault(); e.stopPropagation(); back();
+    }
   }, true);
   document.addEventListener('mouseup', e => { if (e.button === 3) { e.preventDefault(); back(); } }, true);
 

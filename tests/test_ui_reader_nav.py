@@ -115,3 +115,35 @@ def test_back_after_following_a_link(linked):
     page.wait_for_timeout(600)
     assert page.locator("#reader.on").count() == 1 and page.url.startswith(linked.app.base)
     assert not linked.errors
+
+
+def test_open_in_new_tab_closes_this_reader(ui):
+    """Two readers of one PDF would save over each other's changes."""
+    page = ui.page
+    open_reader(page)
+    with page.context.expect_page() as popup:
+        page.click("#reader a:has-text('Open in new tab')")
+    new = popup.value
+    new.wait_for_selector("#reader.on", timeout=30000)
+    page.wait_for_timeout(800)
+    assert page.locator("#reader.on").count() == 0, "the first tab's reader closed"
+    assert page.locator("tr.paper").count() == 6
+    new.close()
+
+
+def test_alt_left_in_notes_is_left_to_the_text(linked):
+    """In a text box, Option/Alt+Left moves the cursor (macOS): it must not go Back."""
+    page = linked.page
+    page.locator("tr.paper a.title").first.click()
+    frame = page.frame_locator("#reader iframe")
+    frame.locator(".page[data-page-number='1'] .textLayer span").first.wait_for(timeout=30000)
+    page.wait_for_timeout(1500)
+    if page.is_visible("#reader .rstrip"):
+        page.click("#reader .rstrip")
+    frame.locator(".page[data-page-number='1'] .annotationLayer a").first.click()
+    page.wait_for_timeout(800)
+    page.locator("#reader button", has_text="Add notes").first.click()
+    page.locator("#reader textarea").first.focus()
+    page.keyboard.press("Alt+ArrowLeft")
+    page.wait_for_timeout(400)
+    assert frame.locator("#libraryBack").is_visible(), "Back was not used up by the text box"
