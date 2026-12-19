@@ -3,6 +3,9 @@
 const SETTINGS = [
   {key: 'reopenLast', label: 'Open each PDF where I last left it',
    note: 'Off: PDFs always open at the first page.', dflt: true},
+  {key: 'guessLinks', label: 'Guess links in PDFs that have none',
+   note: 'Some PDFs have no clickable equation, reference or figure numbers; the reader then ' +
+         'finds them in the text. Takes effect when a PDF is opened.', dflt: true},
 ];
 const setting = s => { const v = store.get(s.key); return v === null ? s.dflt : v === '1'; };
 function openSettings() {

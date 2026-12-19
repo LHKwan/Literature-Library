@@ -52,8 +52,9 @@ def text_pdf(path, pages, subject="", links=()):
     ----------
     path : Path
         File to write; parent folders are created.
-    pages : list of list of str
-        Lines of text for each page (ASCII).
+    pages : list of list of (str or sequence of (float, str))
+        Lines of text for each page (ASCII). A line given as pieces ``(x, text)`` puts each
+        piece at its own distance from the left edge, like an equation and its number.
     subject : str
         Value of the Subject field (the fake service reads a DOI from it).
     links : sequence of (int, int, int)
@@ -78,8 +79,10 @@ def text_pdf(path, pages, subject="", links=()):
     kids = []
     annots = {}  # page index -> link annotation object numbers (added once pages exist)
     for lines in pages:
-        ops = ["BT", "/F1 10 Tf", "12 TL", "50 790 Td"]
-        ops += [f"({_escape(line)}) '" for line in lines]
+        ops = ["BT", "/F1 10 Tf"]
+        for i, line in enumerate(lines):
+            for x, piece in ([(50, line)] if isinstance(line, str) else line):
+                ops.append(f"1 0 0 1 {x} {778 - 12 * i} Tm ({_escape(piece)}) Tj")
         ops.append("ET")
         stream = zlib.compress("\n".join(ops).encode("latin-1"))
         content = add(b"<< /Length %d /Filter /FlateDecode >>\nstream\n" % len(stream)

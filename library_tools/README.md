@@ -45,6 +45,15 @@ lists all comments of the paper. *Save to library* (or Ctrl+S) writes everything
 PDF file itself, as standard PDF annotations, so Acrobat, Foxit and other readers show the
 highlights and comments too. If you leave with unsaved annotations, the app asks first.
 
+Some PDFs have no clickable equation, reference or figure numbers (the authors did not
+use LaTeX's `hyperref` package; arXiv prints what they upload). For those, the reader
+finds them in the text itself: "Eq. (3)", "[4, 7-9]", "Fig. 2(b)" and "Table II" become
+links to the equation, the entry in the reference list, the caption or the table, and
+*Back* returns. Hovering shows where a link goes. Only places it is sure of are linked,
+so a few numbers stay plain (citations as superscripts or as "Author (2020)" are not
+recognised). PDFs with links of their own are left as they are. To turn this off:
+**Settings → Guess links in PDFs that have none**.
+
 Saving only *adds* your annotations to the end of the file (a few KB); the original stays
 inside it untouched. So no extra copy is kept: *Details → Remove my annotations* gives back
 the original file exactly. (In the rare case a PDF cannot be saved that way, the previous
@@ -70,7 +79,7 @@ Literature/                  (any name)
 └── library_tools/
     ├── build_library.py     <- starts the program
     ├── litlib/              <- the program's code
-    ├── ui/                  <- the library page (HTML, style, scripts)
+    ├── ui/                  <- the library page (HTML, style, scripts) and reader/links.js
     ├── library_reader.html  <- the library's additions to the PDF viewer
     ├── pdfjs/               <- the PDF viewer (Mozilla pdf.js 6.5)
     ├── library.json         <- the database: entries, tags, summaries
