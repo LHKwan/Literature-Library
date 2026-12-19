@@ -1,0 +1,32 @@
+// ---------- the library data and the page state ----------
+const CFG = JSON.parse(document.getElementById('cfg').textContent);
+let DATA = JSON.parse(document.getElementById('data').textContent);
+// search and sort keys, built here rather than sent with the data
+const plain = s => String(s || '').replace(/<[^>]+>/g, ' ').replace(/\\[A-Za-z]+\*?/g, '').replace(/[{}$_^\\]/g, '');
+function prepare(data) {
+  for (const p of data.papers) prepareOne(p);
+  return data;
+}
+function prepareOne(p) {
+  {
+    p._t = fold(plain(p.title)); p._a = fold(p.authors_full); p._f = fold(p.first_author);
+    p._j = fold([p.journal, p.journal_abbr, p.venue].join(' '));
+    p._x = fold(plain([p.summary, p.abstract, p.notes].join(' ')));
+    p._k = fold([p.key, p.tags.join(' '), p.folder_projects.join(' '), p.projects.join(' ')].join(' '));
+    p._all = p._t + ' ' + p._a + ' ' + p._j + ' ' + p.year + ' ' + p._x + ' ' + p._k;
+  }
+}
+const APP = CFG.mode === 'app';
+if (APP) window.LIBRARY_TOKEN = CFG.token;
+const STATUS_LABEL = {someday: 'Someday', next: 'Next', reading: 'Reading', read: 'Read'};
+const store = {
+  get(k) { try { return localStorage.getItem('library:' + k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem('library:' + k, v); } catch (e) {} }
+};
+const S = {
+  tab: 'library', q: '', field: 'all', project: '', topic: '', status: '', starred: false,
+  sort: store.get('sort') || 'year', dir: Number(store.get('dir')) || -1,
+  open: new Set(), ft: null, ftQuery: '', limit: 150,
+  sel: new Set(), selAnchor: null  // ticked papers (kept across filters) and the last one clicked
+};
+const PAGE = 150;  // rows drawn at a time; more are added when you scroll to the end

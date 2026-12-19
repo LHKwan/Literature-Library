@@ -14,8 +14,11 @@ def program(tmp_path):
     repo = tmp_path / "repo"
     (repo / "library_tools").mkdir(parents=True)
     (repo / "papers").mkdir()
-    for name in ("build_library.py", "library_ui.html", "library_reader.html"):
+    for name in ("build_library.py", "library_reader.html"):
         shutil.copy(TOOLS / name, repo / "library_tools" / name)
+    for name in ("litlib", "ui"):
+        shutil.copytree(TOOLS / name, repo / "library_tools" / name,
+                        ignore=shutil.ignore_patterns("__pycache__"))
     return repo / "library_tools"
 
 

@@ -1,0 +1,44 @@
+"""The library: one folder of PDFs with its database, notes, caches and outputs."""
+from __future__ import annotations
+
+import threading
+from pathlib import Path
+
+from ..settings import BACKUP_DIR, CACHE_DIR, DB_NAME, NOTES_DIR, PAPERS_DIR, TRASH_DIR
+from .adding import AddMixin
+from .database import DatabaseMixin
+from .edits import EditMixin
+from .notes import NotesMixin
+from .page import PageMixin
+from .scanning import ScanMixin
+from .search import SearchMixin
+from .summaries import SummaryMixin
+
+
+class Library(DatabaseMixin, NotesMixin, ScanMixin, SummaryMixin, PageMixin, EditMixin, AddMixin, SearchMixin):
+    """One library folder: its PDFs, database, caches and outputs.
+
+    Parameters
+    ----------
+    root : Path
+        Library folder (holds ``papers/``).
+    tools : Path
+        Folder holding this script, ``library.json`` and the caches.
+    """
+
+    def __init__(self, root, tools):
+        self.root = Path(root)
+        self.tools = Path(tools)
+        self.papers = self.root / PAPERS_DIR
+        self.db_path = self.tools / DB_NAME
+        self.text_dir = self.tools / CACHE_DIR / "text"
+        self.thumb_dir = self.tools / CACHE_DIR / "previews-hd"
+        self.trash_dir = self.tools / TRASH_DIR
+        self.backup_dir = self.tools / BACKUP_DIR
+        self.notes_dir = self.root / NOTES_DIR
+        self.lock = threading.RLock()
+        self._fulltext = None
+        self.serving = False
+        self._note_cache = {}
+        self.db = self._load()
+        self._migrate_notes()

@@ -1,0 +1,51 @@
+// ---------- dialogs ----------
+function openModal(title, body, foot, wide) {
+  const box = $('mbox'); box.className = 'box' + (wide ? ' wide' : '');
+  put(box, el('div', {class: 'mhead'}, el('span', {}, title), el('button', {class: 'close', title: 'Close (Esc)', onclick: closeModal}, '×')),
+    el('div', {class: 'mbody'}, body), foot ? el('div', {class: 'mfoot'}, foot) : null);
+  $('modal').hidden = false;
+}
+function closeModal() { $('modal').hidden = true; put($('mbox')); }
+$('modal').addEventListener('mousedown', e => { if (e.target === $('modal')) closeModal(); });
+async function showBib(text, label) {
+  const status = el('span', {class: 'small muted'});
+  const pre = el('pre', {class: 'bib'}, text);
+  openModal('BibTeX · ' + label, pre, [status, el('button', {class: 'primary', onclick: async () => {
+    status.textContent = (await copyText(text)) ? 'Copied ✓' : 'Select the text and press Ctrl+C'; }}, 'Copy')]);
+  $('mbox').querySelector('.mbody').style.padding = '0';
+  status.textContent = (await copyText(text)) ? 'Copied to the clipboard ✓' : 'Select the text and press Ctrl+C';
+}
+function statusSelect(value) {
+  const s = el('select', {}, el('option', {value: ''}, '—'), CFG.statuses.map(v => el('option', {value: v}, STATUS_LABEL[v])));
+  s.value = value || ''; return s;
+}
+function openAdd() {
+  const text = el('input', {type: 'text', placeholder: 'e.g. https://arxiv.org/abs/2004.09812, 2004.09812, 10.1103/PhysRevB.102.014303'});
+  const pdf = el('input', {type: 'checkbox', checked: true});
+  const folder = folderSelect(S.project && S.project !== '(none)' ? S.project : '');
+  const topics = tagPicker({kind: 'topic', value: [], onChange: () => {}, placeholder: 'type or pick topics…'});
+  const status = statusSelect('');
+  const note = el('div', {class: 'hint'});
+  const sync = () => { note.textContent = pdf.checked ? 'The PDF is saved in the chosen folder, which also sets the project. Only arXiv papers can be downloaded; for journal-only papers, save the PDF yourself into the folder and press Rescan folder.'
+    : 'No PDF: the entry links to the online version, and the folder is used as a project tag. Drop the PDF into papers/ later and it attaches automatically.'; };
+  pdf.addEventListener('change', sync); sync();
+  const go = el('button', {class: 'primary'}, 'Add');
+  const submit = async () => {
+    if (!text.value.trim()) { text.focus(); return; }
+    const f = folder.value === '__new__' ? '' : folder.value;
+    const body = {type: 'add', text: text.value.trim(), pdf: pdf.checked, folder: pdf.checked ? f : '',
+      projects: !pdf.checked && f ? [f.split('/')[0]] : [], tags: topics.value, status: status.value};
+    closeModal(); await startJob(body, 'Adding the paper');
+  };
+  go.addEventListener('click', submit);
+  text.addEventListener('keydown', e => { if (e.key === 'Enter') submit(); });
+  openModal('Add a paper', el('div', {},
+    el('div', {class: 'form-grid'},
+      el('label', {}, 'Link, arXiv ID or DOI'), text,
+      el('label', {}, 'Download PDF'), el('label', {class: 'toggle'}, pdf, 'yes, from arXiv'),
+      el('label', {}, 'Project folder'), folder,
+      el('label', {}, 'Topics'), topics.node,
+      el('label', {}, 'Reading status'), status),
+    note), [go]);
+  text.focus();
+}

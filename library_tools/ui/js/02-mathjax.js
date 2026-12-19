@@ -1,0 +1,49 @@
+// ---------- MathJax ----------
+let mjReady = false; const mjQueue = [];
+window.addEventListener('mathjax-ready', () => { mjReady = true; typeset(mjQueue.splice(0)); });
+function typeset(nodes) {
+  nodes = (Array.isArray(nodes) ? nodes : [nodes]).filter(Boolean);
+  if (!nodes.length) return;
+  if (!mjReady) { mjQueue.push(...nodes); return; }
+  MathJax.typesetPromise(nodes).catch(() => {});
+}
+// Notes: Markdown (headings, lists, quotes, code, links, **bold**, *italic*) with $...$ and $$...$$ maths.
+function renderNotes(text) {
+  const math = [];
+  const keep = m => { math.push(m); return '\u0000' + (math.length - 1) + '\u0000'; };
+  let src = String(text || '').replace(/\r\n/g, '\n')
+    .replace(/\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$[^$\n]+?\$/g, keep);
+  const inline = t => esc(t)
+    .replace(/`([^`\n]+)`/g, '<code>$1</code>')
+    .replace(/\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+    .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,;:!?]|$)/g, '$1<em>$2</em>')
+    .replace(/(^|[\s(])_([^_\n]+)_(?=[\s).,;:!?]|$)/g, '$1<em>$2</em>');
+  const out = []; const lines = src.split('\n'); let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    if (!line.trim()) { i++; continue; }
+    if (/^```/.test(line)) {
+      const buf = []; i++;
+      while (i < lines.length && !/^```/.test(lines[i])) buf.push(lines[i++]);
+      i++; out.push('<pre class="nomath">' + esc(buf.join('\n')) + '</pre>'); continue;
+    }
+    let m = /^(#{1,4})\s+(.*)$/.exec(line);
+    if (m) { out.push('<h' + m[1].length + '>' + inline(m[2]) + '</h' + m[1].length + '>'); i++; continue; }
+    if (/^\s*[-*+]\s+/.test(line) || /^\s*\d+[.)]\s+/.test(line)) {
+      const ordered = /^\s*\d+[.)]\s+/.test(line); const items = [];
+      while (i < lines.length && (ordered ? /^\s*\d+[.)]\s+/ : /^\s*[-*+]\s+/).test(lines[i]))
+        items.push('<li>' + inline(lines[i++].replace(/^\s*(?:[-*+]|\d+[.)])\s+/, '')) + '</li>');
+      out.push((ordered ? '<ol>' : '<ul>') + items.join('') + (ordered ? '</ol>' : '</ul>')); continue;
+    }
+    if (/^>\s?/.test(line)) {
+      const buf = [];
+      while (i < lines.length && /^>\s?/.test(lines[i])) buf.push(inline(lines[i++].replace(/^>\s?/, '')));
+      out.push('<blockquote>' + buf.join('<br>') + '</blockquote>'); continue;
+    }
+    const buf = [];
+    while (i < lines.length && lines[i].trim() && !/^(#{1,4}\s|```|\s*[-*+]\s|\s*\d+[.)]\s|>)/.test(lines[i])) buf.push(inline(lines[i++]));
+    out.push('<p>' + buf.join('<br>') + '</p>');
+  }
+  return out.join('').replace(/\u0000(\d+)\u0000/g, (_, n) => esc(math[Number(n)]));
+}

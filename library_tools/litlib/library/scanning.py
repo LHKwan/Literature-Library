@@ -1,0 +1,467 @@
+"""Scanning the papers folder: finding, identifying and renaming PDFs."""
+from __future__ import annotations
+
+import datetime as _dt
+import os
+import shutil
+from pathlib import Path
+
+from ..metadata import fetch_metadata
+from ..pdfs import file_sha1, find_ids, full_text, make_thumbnail, read_pdf
+from ..records import (
+    apply_meta,
+    file_stem,
+    make_key,
+    merge_into,
+    new_record,
+    same_paper,
+    save_text,
+    volume_pending,
+)
+from ..settings import (
+    CACHE_DIR,
+    DB_NAME,
+    PAPERS_DIR,
+    PENDING_RECHECK_DAYS,
+    RECHECK_DAYS,
+    NetworkError,
+    State,
+    pdfium,
+    pypdf,
+    say,
+    today,
+)
+from ..text import auto_summary, first_family, name_token
+
+
+class ScanMixin:
+    """Part of :class:`Library`: scanning the papers folder: finding, identifying and renaming PDFs."""
+
+    # --- scanning --------------------------------------------------------------------
+    def folders(self):
+        """Sub-folders of ``papers/`` (posix paths, relative), sorted."""
+        out = []
+        if self.papers.is_dir():
+            for dirpath, dirnames, _ in os.walk(self.papers):
+                dirnames[:] = sorted(d for d in dirnames if not d.startswith("."))
+                rel = Path(dirpath).relative_to(self.papers).as_posix()
+                if rel != ".":
+                    out.append(rel)
+        return sorted(out, key=str.lower)
+
+    def _gather_strays(self, dry_run):
+        """Move PDFs dropped straight into the library folder into ``papers/``."""
+        strays = sorted(p for p in self.root.iterdir()
+                        if p.is_file() and p.suffix.lower() == ".pdf")
+        if not dry_run:
+            self.papers.mkdir(exist_ok=True)
+        for path in strays:
+            target, n = self.papers / path.name, 2
+            while target.exists():
+                target, n = self.papers / f"{path.stem}_{n}{path.suffix}", n + 1
+            say(f"  moving {path.name} into {PAPERS_DIR}/")
+            if not dry_run:
+                try:
+                    path.rename(target)
+                except OSError as err:
+                    say(f"    ! could not move {path.name} (open elsewhere?): {err}")
+
+    def _walk(self):
+        """All PDFs under ``papers/``, hashing only new or changed files.
+
+        Unchanged files (same size and modification time as last time) are not read, so
+        OneDrive "online-only" files stay online-only.
+
+        Returns
+        -------
+        list of dict
+            ``folder``, ``name``, ``sha1``, ``size``, ``mtime`` per file.
+        """
+        out = []
+        if not self.papers.is_dir():
+            return out
+        index = {(f["folder"], f["name"]): f for r in self.records for f in r["files"]}
+        for dirpath, dirnames, filenames in os.walk(self.papers):
+            dirnames[:] = sorted(d for d in dirnames if not d.startswith("."))
+            rel = Path(dirpath).relative_to(self.papers).as_posix()
+            folder = "" if rel == "." else rel
+            for name in sorted(filenames):
+                if not name.lower().endswith(".pdf") or name.endswith(".part"):
+                    continue
+                path = Path(dirpath) / name
+                try:
+                    st = path.stat()
+                except OSError:
+                    continue
+                size, mtime = st.st_size, int(st.st_mtime)
+                known = index.get((folder, name))
+                if known and known.get("size") == size and known.get("mtime") == mtime \
+                        and known.get("sha1"):
+                    sha1 = known["sha1"]
+                else:
+                    try:
+                        sha1 = file_sha1(path)
+                    except OSError as err:
+                        say(f"  ! could not read {folder}/{name}: {err}")
+                        continue
+                out.append({"folder": folder, "name": name, "sha1": sha1,
+                            "size": size, "mtime": mtime})
+        return out
+
+    def _match(self, found):
+        """Attach found PDFs to records by content; return the PDFs nobody knows.
+
+        Parameters
+        ----------
+        found : list of dict
+            Output of :meth:`_walk`.
+
+        Returns
+        -------
+        list of list of dict
+            Locations of each new file content (identical copies grouped together).
+        """
+        by_sha = {}
+        for loc in found:
+            by_sha.setdefault(loc["sha1"], []).append(loc)
+        pending = []
+        for rec in self.records:
+            entries = {}
+            for e in rec["files"] + rec.get("removed_files", []):
+                entries.setdefault(e["sha1"], e)
+            before = {(f["folder"], f["name"]) for f in rec["files"]}
+            files, gone = [], []
+            for sha1, e in entries.items():
+                locs = by_sha.pop(sha1, [])
+                if locs:
+                    base = {k: v for k, v in e.items() if k != "removed_on"}
+                    files += [{**base, **loc} for loc in locs]
+                else:
+                    gone.append((e, (e["folder"], e["name"]) in before))
+            pending.append((rec, files, gone))
+        # A file whose content changed where it was (edited in another program) is the
+        # same file: it keeps its paper, even if the new content cannot be identified.
+        unknown = {(loc["folder"], loc["name"].lower()): loc for locs in by_sha.values() for loc in locs}
+        for rec, files, gone in pending:
+            removed = []
+            for e, was_there in gone:
+                loc = unknown.pop((e["folder"], e["name"].lower()), None) if was_there else None
+                if loc is not None:
+                    by_sha[loc["sha1"]].remove(loc)
+                    if not by_sha[loc["sha1"]]:
+                        del by_sha[loc["sha1"]]
+                    files.append({**{k: v for k, v in e.items() if k != "removed_on"}, **loc})
+                    where = f"{e['folder']}/" if e["folder"] else ""
+                    say(f"  ~ {where}{e['name']} has changed (edited in another program?)")
+                    continue
+                if was_there:
+                    where = f"{e['folder']}/" if e["folder"] else ""
+                    say(f"  - {where}{e['name']} is no longer in {PAPERS_DIR}/")
+                    e = {**e, "removed_on": today()}
+                removed.append(e)
+            rec["files"] = files
+            if removed:
+                rec["removed_files"] = removed
+            else:
+                rec.pop("removed_files", None)
+            if files:
+                if rec.get("state") == "missing":
+                    rec["state"] = "ok" if rec.get("key") else "unidentified"
+                    rec.pop("removed_on", None)
+                    say(f"  + {files[0]['name']} is back ({rec.get('key') or rec['title'][:50]})")
+                rec["link_only"] = False
+            elif not rec.get("link_only") and rec.get("state") != "missing":
+                rec["state"] = "missing"
+                rec["removed_on"] = today()
+        return list(by_sha.values())
+
+    def _identify(self, groups):
+        """Identify new PDFs and file them under new or existing records.
+
+        Parameters
+        ----------
+        groups : list of list of dict
+            Output of :meth:`_match`.
+        """
+        for locs in groups:
+            loc = locs[0]
+            path = self.papers / loc["folder"] / loc["name"]
+            where = f"{loc['folder']}/" if loc["folder"] else ""
+            say(f"  + {where}{loc['name']}")
+            info = read_pdf(path)
+            ids = find_ids(loc["name"], info)
+            meta = self._try_fetch(ids, info, loc["name"])
+            entries = [{**l, "version": ids["version"], "original_name": l["name"]} for l in locs]
+            twin = next((r for r in self.records if r.get("state") in ("ok", "missing")
+                         and meta and same_paper(r, meta)), None)
+            if twin is not None:
+                twin["files"] += entries
+                twin["link_only"] = False
+                if twin.get("state") == "missing":
+                    twin["state"] = "ok"
+                    twin.pop("removed_on", None)
+                say(f"    belongs to {twin.get('key') or twin['title'][:60]}")
+                continue
+            # The first scan that finds PDFs finds a whole library, not "new papers"
+            # to look at (also when that scan failed half-way and runs again).
+            rec = new_record(title=info["title"] or Path(loc["name"]).stem,
+                             arxiv=ids["arxiv"], doi=ids["doi"], files=entries,
+                             inbox=bool(self.db.get("scanned")))
+            if meta:
+                apply_meta(rec, meta)
+                say(f"    {first_family(rec)} {rec['year']}: {rec['title'][:70]}"
+                    + ("" if rec["published"] else "  [preprint]"))
+            else:
+                say("    ! not identified: add its DOI or arXiv ID in the app (or in "
+                    f"{DB_NAME}) and run again")
+            self.records.append(rec)
+
+    def _try_fetch(self, ids, info, label):
+        """:func:`fetch_metadata` that switches to offline mode if the network is down."""
+        if State.offline:
+            return None
+        try:
+            return fetch_metadata(ids, info)
+        except NetworkError as err:
+            say(f"    ! network unavailable ({err}); continuing offline. "
+                f"{label} stays unidentified until the next online run.")
+            State.offline = True
+            return None
+
+    def _retry(self, refresh):
+        """Identify records given an ID by hand, check old preprints for a published
+        version, check published papers still missing their volume or pages (journals
+        often register a paper before it is in an issue), and with ``refresh`` re-fetch
+        all metadata."""
+        now = _dt.date.today()
+        for rec in list(self.records):
+            if State.offline:
+                return
+            retry = rec.get("state") == "unidentified" and (rec.get("doi") or rec.get("arxiv"))
+            again = refresh and rec.get("state") == "ok" and not rec.get("locked")
+            try:
+                last = _dt.date.fromisoformat(rec.get("checked") or rec.get("added") or "2000-01-01")
+            except ValueError:
+                last = _dt.date(2000, 1, 1)
+            stale = (rec.get("state") == "ok" and not rec.get("published") and not rec.get("locked")
+                     and rec.get("arxiv") and (now - last).days >= RECHECK_DAYS)
+            pending = (rec.get("state") == "ok" and volume_pending(rec) and not rec.get("locked")
+                       and (now - last).days >= PENDING_RECHECK_DAYS)
+            if not (retry or again or stale or pending):
+                continue
+            if stale and not (retry or again):
+                say(f"  checking whether {rec.get('key')} has been published ...")
+            elif pending and not (retry or again):
+                say(f"  checking whether {rec.get('key')} has its volume and pages yet ...")
+            stale = stale or pending
+            ids = {"arxiv": rec.get("arxiv", ""), "doi": rec.get("doi", ""), "doi_trusted": True}
+            meta = self._try_fetch(ids, {}, rec.get("key") or rec.get("title", ""))
+            if not meta:
+                if stale and not State.offline:
+                    rec["checked"] = today()
+                continue
+            twin = next((r for r in self.records if r is not rec and
+                         r.get("state") in ("ok", "missing") and same_paper(r, meta)), None)
+            if twin is not None and retry:
+                self._merge_notes(twin, rec)
+                merge_into(twin, rec)
+                self._retire_key(rec.get("key"), rec.get("rekey") or rec)
+                self.records.remove(rec)
+                say(f"  ~ merged into {twin.get('key')} (same paper)")
+                continue
+            was_published, was_pending = rec.get("published"), volume_pending(rec)
+            apply_meta(rec, meta)
+            rec["checked"] = today()
+            note = "  (now published!)" if rec["published"] and not was_published else \
+                "  (volume and pages added)" if was_pending and not volume_pending(rec) else ""
+            if retry or again or note:
+                say(f"  ~ updated {rec.get('key') or rec['title'][:60]}{note}")
+
+    def _retire_key(self, key, ids):
+        """Keep a key that no longer belongs to any entry from being given to another paper.
+
+        Parameters
+        ----------
+        key : str
+            The key (may be cited in your papers).
+        ids : dict
+            ``doi`` and ``arxiv`` of the paper it stood for (re-adding that paper gives
+            the key back).
+        """
+        if key:
+            self.db.setdefault("retired_keys", {})[key] = {
+                "doi": (ids.get("doi") or "").lower(), "arxiv": ids.get("arxiv") or ""}
+
+    def _move_note(self, rec, old_key):
+        """Move a paper's notes from the file of ``old_key`` to the file of its key."""
+        old = {"id": rec["id"], "key": old_key}
+        old_path, new_path = self.note_path(old), self.note_path(rec)
+        if old_path == new_path or not old_path.exists():
+            return
+        body = self.read_note(old)[0]
+        mine = self.read_note(rec)[0] if new_path.exists() else ""
+        if body and body not in mine:
+            self.write_note(rec, "\n\n".join(t for t in (mine, body) if t))
+        old_path.unlink()
+
+    def _finalise(self):
+        """Assign keys, placeholder summaries and states.
+
+        A key is never given to a different paper: keys of deleted or re-identified
+        entries stay reserved (re-adding the same paper gives its key back), and so do
+        names of existing notes files.
+        """
+        retired = self.db.setdefault("retired_keys", {})
+        taken = {r["key"].lower() for r in self.records if r.get("key")}
+        taken |= {k.lower() for k in retired}
+        if self.notes_dir.is_dir():
+            taken |= {p.stem.lower() for p in self.notes_dir.glob("*.md")}
+        for rec in self.records:
+            if rec.get("state") == "ok" and rec.get("rekey"):
+                old = rec.pop("rekey")
+                base = name_token(first_family(rec)) + str(rec.get("year") or "")
+                key = rec.get("key") or ""
+                if key.lower() != base.lower() and not (
+                        key[:-1].lower() == base.lower() and key[-1:] in "bcdefghijklmnopqrstuvwxyz"):
+                    self._retire_key(key, old)  # it named another paper: keep it reserved
+                    rec["key"] = ""
+                    rec["_old_key"] = key
+            if rec.get("state") == "ok" and not rec.get("key"):
+                old_key = rec.pop("_old_key", "")
+                doi, ax = (rec.get("doi") or "").lower(), rec.get("arxiv") or ""
+                back = next((k for k, v in retired.items()
+                             if (doi and v.get("doi") == doi) or (ax and v.get("arxiv") == ax)), None)
+                if back is not None:
+                    del retired[back]
+                    rec["key"] = back
+                    taken.add(back.lower())
+                else:
+                    rec["key"] = make_key(rec, taken)
+                self._move_note(rec, old_key)
+            if rec.get("state") == "ok" and rec.get("summary_source", "auto") == "auto":
+                rec["summary"] = auto_summary(rec.get("abstract", ""))
+                rec["summary_source"] = "auto"
+            if not rec["files"] and rec.get("link_only") and rec.get("state") == "missing":
+                rec["state"] = "ok" if rec.get("key") else "unidentified"
+
+    def _caches(self):
+        """Make missing first-page images and search text (once per PDF)."""
+        for name in ("thumbs", "previews"):  # lower-resolution previews of earlier versions
+            old = self.tools / CACHE_DIR / name
+            if old.is_dir():
+                shutil.rmtree(old, ignore_errors=True)
+        todo = {}
+        for rec in self.records:
+            for f in rec["files"]:
+                need_text = (pypdf is not None or pdfium is not None) and \
+                    not (self.text_dir / f"{f['sha1']}.txt").exists()
+                need_thumb = pdfium is not None and not (self.thumb_dir / f"{f['sha1']}.png").exists() \
+                    and not (self.thumb_dir / f"{f['sha1']}.none").exists()
+                if need_text or need_thumb:
+                    todo.setdefault(f["sha1"], (f, need_text, need_thumb))
+        if not todo:
+            return
+        say(f"  preparing previews and search text for {len(todo)} file(s)")
+        for sha1, (f, need_text, need_thumb) in todo.items():
+            path = self.papers / f["folder"] / f["name"]
+            if need_text:
+                save_text(self.text_dir / f"{sha1}.txt", full_text(path))
+            if need_thumb and not make_thumbnail(path, self.thumb_dir / f"{sha1}.png"):
+                save_text(self.thumb_dir / f"{sha1}.none", "")  # do not retry every run
+        self._fulltext = None
+
+    def _rename(self, dry_run):
+        """Rename every PDF of an identified paper to its standard name."""
+        plan, used = [], {}
+
+        def take(folder, name):
+            used.setdefault(folder, set()).add(name.lower())
+
+        for rec in self.records:
+            if rec.get("state") != "ok":
+                for f in rec["files"]:
+                    take(f["folder"], f["name"])
+        rank = {"published": 0, "unknown": 1, "arxiv": 2}
+        for rec in self.records:
+            if rec.get("state") != "ok" or not rec["files"]:
+                continue
+            stem = file_stem(rec)
+            files = sorted(rec["files"], key=lambda f: (
+                rank.get(f.get("version"), 1) if rec.get("published") else 0, f["name"]))
+            count = {}
+            for f in files:
+                i = count.get(f["folder"], 0)
+                count[f["folder"]] = i + 1
+                suffix = "" if i == 0 else ("_arXiv" if f.get("version") == "arxiv"
+                                            and rec.get("published") else f"_{i + 1}")
+                name, n = f"{stem}{suffix}.pdf", 2
+                while name.lower() in used.get(f["folder"], set()):
+                    name, n = f"{stem}{suffix}_{n}.pdf", n + 1
+                take(f["folder"], name)
+                if name != f["name"]:
+                    plan.append((f, name))
+        if not plan:
+            return
+        say(f"\nRenaming {len(plan)} file(s):")
+        staged = []
+        for f, name in plan:
+            where = f"{f['folder']}/" if f["folder"] else ""
+            say(f"    {where}{f['name']}  ->  {name}")
+            if dry_run:
+                continue
+            folder = self.papers / f["folder"]
+            tmp = folder / f".renaming_{f['sha1'][:12]}.pdf"
+            try:
+                (folder / f["name"]).rename(tmp)
+                staged.append((f, name, tmp))
+            except OSError as err:
+                say(f"    ! could not rename {f['name']} (open elsewhere?): {err}")
+        for f, name, tmp in staged:
+            target, n = tmp.parent / name, 2
+            while target.exists():
+                target, n = tmp.parent / f"{Path(name).stem}_{n}.pdf", n + 1
+            tmp.rename(target)
+            f["name"] = target.name
+            f["mtime"] = int(target.stat().st_mtime)
+
+    def scan(self, refresh=False, rename=True, dry_run=False, summarize=False):
+        """Bring the database in line with the folder.
+
+        Parameters
+        ----------
+        refresh : bool
+            Re-fetch metadata of every unlocked paper.
+        rename : bool
+            Rename PDFs to the standard names.
+        dry_run : bool
+            Report only; change nothing on disk.
+        summarize : bool
+            Replace placeholder summaries using the Anthropic API.
+        """
+        with self.lock:
+            State.offline = State.offline_requested
+            self._gather_strays(dry_run)
+            new = self._match(self._walk())
+            self._identify(new)
+            if new and not dry_run:
+                self.db["scanned"] = True  # from now on, PDFs found are new papers
+            self._retry(refresh)
+            self._finalise()
+            if summarize and not dry_run:
+                self.summarize("placeholders")
+            if rename:
+                self._rename(dry_run)
+            if not dry_run:
+                self._caches()
+                self.save()
+            self._fulltext = None
+            if self.serving:
+                self.warm_up()
+
+    def quick_sync(self):
+        """Re-read the folder without identifying new PDFs or renaming (fast)."""
+        with self.lock:
+            new = self._match(self._walk())
+            if new:
+                say(f"  {len(new)} new PDF(s) found: press Rescan to add them")
+            self._finalise()

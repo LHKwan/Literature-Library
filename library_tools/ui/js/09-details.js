@@ -1,0 +1,121 @@
+// ---------- details panel ----------
+function editableChips(p, field, kind, inList) {
+  const fixed = field === 'projects' ? p.folder_projects : [];
+  if (!APP) {
+    const wrap = el('div', {class: 'row'});
+    for (const v of fixed) wrap.append(chip(v, 'project', null, null, 'From the folder papers/' + v));
+    for (const v of p[field]) if (!fixed.includes(v)) wrap.append(chip(v, kind));
+    if (!wrap.children.length) wrap.append(el('span', {class: 'muted small'}, 'none'));
+    return wrap;
+  }
+  const keep = p[field].filter(v => fixed.includes(v));  // stored but shown as folder chips
+  return tagPicker({kind, value: p[field].filter(v => !fixed.includes(v)), fixed,
+    onChange: list => updateQuiet(p, {[field]: [...keep, ...list]})}).node;
+}
+function editBox(p, field, label, hint, rows) {
+  const box = el('div', {class: 'field'});
+  const value = field === 'summary' && p.summary_auto ? '' : (p[field] || '');
+  const shown = field === 'summary' ? p.summary : value;
+  const rendered = el('div', {class: 'rendered'});
+  const show = text => {
+    rendered.innerHTML = text ? renderNotes(text) : '<span class="muted small">' + (field === 'notes' ? 'No notes yet.' : 'No summary yet.') + '</span>';
+    typeset(rendered);
+  };
+  show(shown);
+  const who = field !== 'summary' ? '' : p.summary_auto ? ' · from abstract' : p.summary_by_claude ? ' · by Claude' : '';
+  const head = el('div', {class: 'row', style: 'justify-content:space-between'}, el('span', {class: 'lbl'}, label, who ? el('span', {class: 'lbl-note'}, who) : null));
+  box.append(head, rendered);
+  if (!APP) return box;
+  const editBtn = el('button', {class: 'link small'}, field === 'notes' ? (value ? 'Edit notes' : 'Add notes') : (value ? 'Edit summary' : 'Write a summary'));
+  if (field === 'summary') {
+    const claudeBtn = el('button', {class: 'link small', title: CFG.claudeKey
+        ? 'Claude reads the paper and writes two or three sentences on what it does and finds (uses your Anthropic API key)'
+        : 'Copies a prompt with the paper for a claude.ai chat; paste Claude’s reply back here',
+      onclick: () => claudeSummary(p, false)}, CFG.claudeKey ? 'Summarize with Claude' : 'Summarize with claude.ai');
+    head.append(el('span', {class: 'row', style: 'gap:12px'}, claudeBtn, editBtn));
+    const waiting = DATA.papers.filter(q => q.state === 'ok' && q.summary_auto).length;
+    if (p.summary_auto && waiting > 1) box.append(el('div', {class: 'hint'},
+      el('button', {class: 'link small', onclick: () => claudeSummary(p, true)},
+        'Summarize all ' + waiting + ' papers with a summary “from abstract”' + (CFG.claudeKey ? '' : ' in one claude.ai chat'))));
+  } else head.append(editBtn);
+  editBtn.addEventListener('click', () => {
+    const ta = el('textarea', {rows: rows || 5, placeholder: hint}); ta.value = value;
+    const save = el('button', {class: 'primary'}, 'Save');
+    const cancel = el('button', {}, 'Cancel');
+    let timer = null;
+    ta.addEventListener('input', () => {
+      clearTimeout(timer); timer = setTimeout(() => show(ta.value || (field === 'summary' ? p.summary : '')), 250);
+    });
+    ta.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save.click(); }
+      if (e.key === 'Escape') { e.stopPropagation(); cancel.click(); }
+    });
+    save.addEventListener('click', () => update(p, {[field]: ta.value}, 'Saved'));
+    cancel.addEventListener('click', () => { editor.remove(); editBtn.hidden = false; show(shown); });
+    const editor = el('div', {}, ta, el('div', {class: 'row', style: 'margin:6px 0'}, save, cancel,
+      el('span', {class: 'hint'}, 'Ctrl+Enter saves, Esc cancels. Preview below.')));
+    editBtn.hidden = true;
+    box.insertBefore(editor, rendered);
+    ta.focus();
+  });
+  return box;
+}
+function buildDetails(p) {
+  const td = el('td', {colspan: 8}, detailsGrid(p, true));
+  td.addEventListener('click', e => e.stopPropagation());
+  return el('tr', {class: 'details'}, td);
+}
+function detailsGrid(p, withNotes) {
+  const left = el('div', {});
+  if (withNotes) left.append(notesBox(p, true).node);
+  left.append(editBox(p, 'summary', 'Summary' + (p.summary_auto ? ' (currently the start of the abstract)' : ''),
+    'Two or three sentences: what the paper does and its key finding. Leave empty to use the start of the abstract.', 3));
+  if (p.abstract) {
+    const ab = el('details', {class: 'field'}, el('summary', {class: 'small', style: 'cursor:pointer;color:var(--accent)'}, 'Abstract'),
+      el('p', {class: 'small', style: 'margin:6px 0 0'}, p.abstract));
+    left.append(ab);
+  }
+  const right = el('div', {});
+  const seg = el('div', {class: 'seg'});
+  for (const s of ['', ...CFG.statuses]) {
+    const b = el('button', {class: p.reading_status === s ? 'on' : '', disabled: !APP && p.reading_status !== s}, s ? STATUS_LABEL[s] : '—');
+    if (APP) b.addEventListener('click', () => update(p, {reading_status: s}));
+    seg.append(b);
+  }
+  right.append(el('div', {class: 'field'}, el('div', {class: 'lbl'}, 'Reading status'), seg));
+  right.append(el('div', {class: 'field'}, el('div', {class: 'lbl'}, 'Projects'), editableChips(p, 'projects', 'project', withNotes),
+    APP ? el('div', {class: 'hint'}, 'PDFs in papers/<project>/ belong to that project automatically.') : null));
+  right.append(el('div', {class: 'field'}, el('div', {class: 'lbl'}, 'Topics'), editableChips(p, 'tags', 'topic', withNotes)));
+  const files = el('div', {class: 'field'}, el('div', {class: 'lbl'}, p.files.length > 1 ? 'PDFs' : 'PDF'));
+  if (!p.files.length) files.append(el('div', {class: 'small muted'}, 'No PDF stored. ', onlineHref(p) ? el('a', {href: onlineHref(p), target: '_blank', rel: 'noopener'}, 'Open online') : null));
+  for (const f of p.files) {
+    files.append(el('div', {class: 'file'},
+      el('a', {href: pdfHref(f), target: '_blank', rel: 'noopener'}, 'Open'),
+      el('code', {class: 'nomath'}, 'papers/' + (f.folder ? f.folder + '/' : '') + f.name),
+      f.version === 'arxiv' ? el('span', {class: 'badge'}, 'arXiv version') : null,
+      f.edited ? el('span', {class: 'badge', title: 'You saved highlights, notes or drawings in this PDF'}, 'annotated') : null,
+      APP && f.edited ? el('button', {class: 'link small', title: 'Restore the PDF exactly as it was before you annotated it',
+        onclick: () => undoEdits(p, f)}, 'Remove my annotations') : null,
+      APP ? el('button', {class: 'link danger small', title: 'Move this PDF to the trash (you can undo it in the Removed tab)',
+        onclick: () => trashFile(p, f)}, 'Move to trash') : null));
+  }
+  if (APP && p.arxiv && !p.files.some(f => f.version === 'arxiv') && !p.files.length) {
+    const sel = folderSelect(projectsOf(p)[0] || '');
+    files.append(el('div', {class: 'row', style: 'margin-top:6px'},
+      el('button', {onclick: () => startJob({type: 'get_pdf', id: p.id, folder: sel.value}, 'Downloading the PDF')}, 'Download PDF from arXiv'),
+      el('span', {class: 'small muted'}, 'into'), sel));
+  }
+  right.append(files);
+  if (APP) {
+    const doi = el('input', {type: 'text', placeholder: 'DOI, e.g. 10.1103/PhysRevX.5.011022', value: p.doi || ''});
+    const ax = el('input', {type: 'text', placeholder: 'arXiv ID, e.g. 2004.09812', value: p.arxiv || ''});
+    const form = el('div', {}, el('div', {class: 'form-grid', style: 'grid-template-columns:52px 1fr;margin-top:6px'},
+        el('span', {class: 'small'}, 'DOI'), doi, el('span', {class: 'small'}, 'arXiv'), ax),
+      el('div', {class: 'row', style: 'margin-top:6px'}, el('button', {class: 'primary',
+        onclick: () => update(p, {doi: doi.value.trim(), arxiv: ax.value.trim()})}, 'Look it up')));
+    if (p.state === 'unidentified') right.append(el('div', {class: 'field'}, el('div', {class: 'lbl'}, 'Identify this paper'), form));
+    else right.append(el('details', {class: 'field small'}, el('summary', {style: 'cursor:pointer;color:var(--accent)'}, 'Wrong paper? Correct its DOI or arXiv ID'), form));
+  }
+  if (p.key) right.append(el('div', {class: 'field small muted'}, 'BibTeX key: ', el('code', {class: 'nomath'}, p.key)));
+  return el('div', {class: 'dgrid'}, left, right);
+}

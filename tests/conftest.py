@@ -57,8 +57,12 @@ def library(tmp_path):
 def fake_meta(monkeypatch):
     """Replace arXiv/Crossref by a dictionary; returns the `FakeMetadata` to fill in."""
     fake = FakeMetadata({})
-    monkeypatch.setattr(b, "fetch_metadata", fake.fetch)
-    monkeypatch.setattr(b, "find_ids", fake.find_ids)
+    # Each module of the program imports these functions by name: replace them everywhere.
+    for name, module in list(sys.modules.items()):
+        if name == "build_library" or name.startswith("litlib"):
+            for func, repl in (("fetch_metadata", fake.fetch), ("find_ids", fake.find_ids)):
+                if hasattr(module, func):
+                    monkeypatch.setattr(module, func, repl)
     return fake
 
 

@@ -1,0 +1,72 @@
+// ---------- summaries by Claude ----------
+// With an Anthropic API key the app asks Claude itself; without one, it prepares a prompt
+// for a claude.ai chat and saves the reply pasted back.
+function claudeSummary(p, all) {
+  if (!all && p.summary && !p.summary_auto && !confirm('Replace this summary with one written by Claude?')) return;
+  if (!CFG.claudeKey) { chatSummary(p, all); return; }
+  if (all) {
+    const n = DATA.papers.filter(q => q.state === 'ok' && q.summary_auto).length;
+    if (!confirm('Have Claude write the summaries of all ' + n + ' papers whose summary is the start of their abstract?\n\nThis uses your Anthropic API credits (well under 1 US cent per paper) and takes a few seconds per paper.')) return;
+  }
+  startJob({type: 'summarize', ids: all ? 'placeholders' : [p.id]}, 'Claude is writing ' + (all ? 'the summaries' : 'the summary'));
+}
+// Split a reply for several papers ("=== key" before each summary) into summaries.
+function splitReply(text, papers) {
+  const byKey = new Map(papers.map(x => [x.key.toLowerCase(), x.id]));
+  const found = new Map(); let id = null, lines = [];
+  const flush = () => { const t = lines.join('\n').trim(); if (id && t) found.set(id, t); };
+  for (const line of text.replace(/\r/g, '').split('\n')) {
+    const m = line.match(/^\s*[#*_\s]*={3,}\s*[*_]*\s*([^\s=*_][^*_]*?)\s*[*_]*\s*$/);
+    if (m) { flush(); id = byKey.get(m[1].toLowerCase()) || null; lines = []; }
+    else if (!/^\s*```/.test(line)) lines.push(line);
+  }
+  flush();
+  return [...found].map(([pid, summary]) => ({id: pid, summary}));
+}
+async function chatSummary(p, all) {
+  const j = await act('/api/summary_prompt', {ids: all ? 'placeholders' : [p.id]});
+  if (!j) return;
+  const many = j.papers.length > 1;
+  const size = Math.round(j.prompt.length / 1000) + 'k characters';
+  const status = el('span', {class: 'small muted'});
+  const copy = async () => { status.textContent = (await copyText(j.prompt)) ? 'Copied ✓' : 'Could not copy: try again'; };
+  const ta = el('textarea', {rows: many ? 12 : 6, placeholder: many
+    ? 'Paste Claude’s whole reply here (a line “=== key” comes before each summary)' : 'Paste Claude’s reply here'});
+  const preview = el('div', {class: many ? 'small' : 'rendered', style: 'margin-top:8px'});
+  const save = el('button', {class: 'primary', disabled: true}, many ? 'Save summaries' : 'Save summary');
+  const parse = () => many ? splitReply(ta.value, j.papers) : (ta.value.trim() ? [{id: j.papers[0].id, summary: ta.value.trim()}] : []);
+  let timer = null;
+  ta.addEventListener('input', () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const found = parse(); save.disabled = !found.length;
+      if (many) {
+        const got = new Set(found.map(x => x.id)), missing = j.papers.filter(x => !got.has(x.id)).map(x => x.key);
+        save.textContent = 'Save ' + found.length + ' summar' + (found.length === 1 ? 'y' : 'ies');
+        put(preview, ta.value.trim() ? found.length + ' of ' + j.papers.length + ' summaries found' +
+          (missing.length ? '; missing: ' + missing.slice(0, 8).join(', ') + (missing.length > 8 ? ', …' : '') + ' (ask Claude for these, then save again)' : '.') : '');
+      } else { preview.innerHTML = ta.value.trim() ? renderNotes(ta.value) : ''; typeset(preview); }
+    }, 200);
+  });
+  save.addEventListener('click', async () => {
+    const found = parse(); if (!found.length) return;
+    const r = await act('/api/set_summaries', {items: found}, 'Saved ' + found.length + ' summar' + (found.length === 1 ? 'y' : 'ies'));
+    if (r) { closeModal(); await reload(); }
+  });
+  openModal(many ? 'Summaries from claude.ai' : 'Summary from claude.ai', el('div', {},
+    el('ol', {class: 'steps'},
+      el('li', {}, 'The prompt ', many ? '(' + j.papers.length + ' papers, ' + size + ')' : '(' + size + ')',
+        ' is on your clipboard. ', el('button', {class: 'link', onclick: copy}, 'Copy again'), ' ', status),
+      el('li', {}, 'Paste it into a new chat on ', el('a', {href: 'https://claude.ai/new', target: '_blank', rel: 'noopener'}, 'claude.ai'), ' and send it.'),
+      el('li', {}, 'Copy Claude’s reply (the copy button under it) and paste it below.')),
+    ta, preview,
+    el('p', {class: 'hint'}, 'With an Anthropic API key the app can do this in one click: see “Summaries” in library_tools/README.md.')),
+    [el('button', {onclick: closeModal}, 'Cancel'), save], many);
+  await copy();
+  ta.focus();
+}
+
+async function trashFile(p, f) {
+  if (!confirm('Move "' + f.name + '" to the trash?\n\nNothing is deleted yet: you can restore it or delete it for good in the Removed tab.')) return;
+  if (await act('/api/trash', {id: p.id, sha1: f.sha1, folder: f.folder}, 'Moved to the trash')) reload();
+}

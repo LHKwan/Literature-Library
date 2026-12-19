@@ -55,8 +55,9 @@ Literature/                  (any name)
 │   └── ...
 ├── notes/                   <- one Markdown file of notes per paper (Key.md)
 └── library_tools/
-    ├── build_library.py     <- the program
-    ├── library_ui.html      <- the page template
+    ├── build_library.py     <- starts the program
+    ├── litlib/              <- the program's code
+    ├── ui/                  <- the library page (HTML, style, scripts)
     ├── library_reader.html  <- the library's additions to the PDF viewer
     ├── pdfjs/               <- the PDF viewer (Mozilla pdf.js 6.5)
     ├── library.json         <- the database: entries, tags, summaries
@@ -283,7 +284,7 @@ From the library folder, `python library_tools/build_library.py` with:
 Either run the program on another folder (`python library_tools/build_library.py
 ~/Other-library --serve`: it creates `papers/`, and keeps that library's data in its own
 `library_tools/`), or copy `Open library.bat`, `open-library.sh` and, from
-`library_tools`, the files `build_library.py`, `library_ui.html`, `library_reader.html`,
+`library_tools`, the files `build_library.py`, `library_reader.html`, the folders `litlib/` and `ui/`,
 `environment.yml`, this README and the folder `pdfjs/` into a new folder with the same
 layout. Do not copy `notes/`, `library.json`, `cache/`, `backups/` or `trash/`: they belong
 to the old library.

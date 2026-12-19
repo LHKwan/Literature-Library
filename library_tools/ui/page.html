@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<script>
+window.MathJax = {
+  tex: {inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']]},
+  options: {ignoreHtmlClass: 'nomath'},
+  startup: {typeset: false, ready() { MathJax.startup.defaultReady(); window.dispatchEvent(new Event('mathjax-ready')); }}
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+<style>
+/*__STYLE__*/
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>__TITLE__</h1>
+    <span class="count" id="count"></span>
+    <span class="spacer"></span>
+    <span id="appbuttons"></span>
+  </div>
+  <div class="banner" id="banner" hidden></div>
+  <div class="filters" id="filters">
+    <input id="q" type="search" placeholder="Search…  (press / to jump here)" autocomplete="off">
+    <select id="field" title="Where to search">
+      <option value="all">All fields</option>
+      <option value="title">Title</option>
+      <option value="author">Author</option>
+      <option value="journal">Journal</option>
+      <option value="year">Year (e.g. 2015-2020)</option>
+      <option value="text">Summary, notes &amp; abstract</option>
+      <option value="fulltext">Inside the PDFs</option>
+    </select>
+    <select id="f-project" title="Show one project"></select>
+    <select id="f-topic" title="Show one topic"></select>
+    <select id="f-status" title="Show one reading status"></select>
+    <label class="toggle" title="Show starred papers only"><input type="checkbox" id="f-star"> ★ Starred</label>
+    <button class="link small" id="clear" hidden>Clear filters</button>
+  </div>
+  <div class="tabrow"><nav class="tabs" id="tabs"></nav><span class="spacer"></span>
+    <span class="selbar" id="selbar" hidden></span>
+    <button id="copyall" title="Copy the BibTeX of every paper currently shown">Copy BibTeX of shown</button>
+    <button id="doneall" title="Take every paper shown out of the New tab" hidden>Done with all shown</button></div>
+</header>
+<main id="main"></main>
+<div id="reader"></div>
+<div id="pop"></div>
+<div class="modal" id="modal" hidden><div class="box" id="mbox"></div></div>
+<div id="job"></div>
+<div id="toast"></div>
+<script id="cfg" type="application/json">__CONFIG__</script>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+(function () {
+  'use strict';
+/*__SCRIPT__*/
+})();
+</script>
+</body>
+</html>

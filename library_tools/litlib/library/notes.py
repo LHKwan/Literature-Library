@@ -1,0 +1,138 @@
+"""Notes: one Markdown file per paper."""
+from __future__ import annotations
+
+import json
+import re
+
+from ..records import authors_text, save_text
+from ..settings import NOTES_DIR, ConflictError, say
+
+
+class NotesMixin:
+    """Part of :class:`Library`: notes: one Markdown file per paper."""
+
+    # --- notes (one Markdown file per paper) -------------------------------------------
+    def note_path(self, rec):
+        """File holding a paper's notes: ``notes/<key>.md``.
+
+        Parameters
+        ----------
+        rec : dict
+            Library record.
+
+        Returns
+        -------
+        Path
+            The file (which may not exist yet).
+        """
+        return self.notes_dir / f"{rec.get('key') or '_unidentified-' + rec['id']}.md"
+
+    @staticmethod
+    def _front_matter(rec):
+        """Header written at the top of a note file (for reading it outside the app)."""
+        short, full = authors_text(rec, limit=99)
+        return ("---\n"
+                f"paper: {rec.get('key') or rec['id']}\n"
+                f"title: {json.dumps(rec.get('title', ''), ensure_ascii=False)}\n"
+                f"authors: {json.dumps(full, ensure_ascii=False)}\n"
+                f"year: {rec.get('year') or ''}\n"
+                "---\n\n")
+
+    def read_note(self, rec):
+        """A paper's notes and the version of its file.
+
+        Parameters
+        ----------
+        rec : dict
+            Library record.
+
+        Returns
+        -------
+        tuple of (str, str)
+            The notes (without the header) and a version tag ("" if there is no file).
+        """
+        path = self.note_path(rec)
+        try:
+            st = path.stat()
+        except OSError:
+            return "", ""
+        version = f"{int(st.st_mtime * 1000)}-{st.st_size}"
+        cached = self._note_cache.get(path)
+        if cached and cached[0] == version:
+            return cached[1], version
+        try:
+            text = path.read_text(encoding="utf-8-sig").replace("\r\n", "\n")
+        except (OSError, UnicodeDecodeError):
+            return "", version
+        m = re.match(r"---\n.*?\n---[ \t]*\n", text, re.S)
+        body = (text[m.end():] if m else text).strip("\n")
+        self._note_cache[path] = (version, body)
+        return body, version
+
+    def write_note(self, rec, body, base=None):
+        """Save a paper's notes (an empty text deletes the file).
+
+        Parameters
+        ----------
+        rec : dict
+            Library record.
+        body : str
+            The notes.
+        base : str, optional
+            Version the editor started from; if the file has changed since (e.g. it
+            was edited in VS Code), nothing is written.
+
+        Returns
+        -------
+        str
+            The new version tag.
+
+        Raises
+        ------
+        ConflictError
+            If the file changed after ``base``.
+        """
+        with self.lock:
+            path = self.note_path(rec)
+            current = self.read_note(rec)[1]
+            if base is not None and current != base:
+                raise ConflictError("These notes were changed in another program since you "
+                                    "opened them. Reload them first (your text is kept in "
+                                    "the editor).")
+            body = str(body).replace("\r\n", "\n").strip("\n")
+            if not body.strip():
+                if path.exists():
+                    path.unlink()
+                return ""
+            save_text(path, self._front_matter(rec) + body + "\n")
+            return self.read_note(rec)[1]
+
+    def ensure_note_file(self, rec):
+        """Create a paper's note file (header only) if it does not exist; return its path."""
+        path = self.note_path(rec)
+        if not path.exists():
+            save_text(path, self._front_matter(rec))
+        return path
+
+    def _migrate_notes(self):
+        """Move notes kept in library.json by earlier versions into note files."""
+        moved = False
+        for rec in self.records:
+            text = rec.pop("notes", None)
+            if text:
+                moved = True
+                if not self.note_path(rec).exists():
+                    save_text(self.note_path(rec), self._front_matter(rec) + text.strip() + "\n")
+        if moved:
+            say(f"  moved notes into {NOTES_DIR}/")
+
+    def _merge_notes(self, keep, other):
+        """Append the notes of ``other`` to those of ``keep`` and remove its file."""
+        body, _ = self.read_note(other)
+        if body:
+            mine, _ = self.read_note(keep)
+            if body not in mine:
+                self.write_note(keep, "\n\n".join(t for t in (mine, body) if t))
+        path = self.note_path(other)
+        if path.exists() and path != self.note_path(keep):
+            path.unlink()

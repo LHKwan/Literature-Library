@@ -1,0 +1,429 @@
+"""Reading PDFs: identifiers, text, safety checks and previews."""
+from __future__ import annotations
+
+import hashlib
+import os
+import re
+import struct
+import unicodedata
+import urllib.error
+import urllib.parse
+import urllib.request
+import zlib
+from pathlib import Path
+
+from .settings import (
+    APS_JOURNALS,
+    APS_RE,
+    ARXIV_ID_RE,
+    ARXIV_NEW_NAME_RE,
+    ARXIV_OLD_NAME_RE,
+    ARXIV_STAMP_RE,
+    ARXIV_URL_RE,
+    COVER_PAGE_MARKERS,
+    DOI_RE,
+    THUMB_ASPECT,
+    THUMB_WIDTH,
+    pdfium,
+    pypdf,
+    say,
+)
+from .text import clean_ws, join_hyphens
+
+
+def file_sha1(path):
+    """SHA-1 of a file's content.
+
+    Parameters
+    ----------
+    path : Path
+        File to hash.
+
+    Returns
+    -------
+    str
+        Hex digest.
+    """
+    digest = hashlib.sha1()
+    with open(path, "rb") as fh:
+        for block in iter(lambda: fh.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def read_pdf(path, pages=2):
+    """Metadata and first-page text of a PDF.
+
+    Parameters
+    ----------
+    path : Path
+        PDF file.
+    pages : int
+        Number of pages of text to extract.
+
+    Returns
+    -------
+    dict
+        ``title``, ``subject``, ``doi`` (from the PDF metadata) and ``text``.
+    """
+    info = {"title": "", "subject": "", "doi": "", "text": ""}
+    try:
+        if pypdf is not None:
+            reader = pypdf.PdfReader(str(path))
+            meta = reader.metadata or {}
+            info["title"] = clean_ws(str(meta.get("/Title") or ""))
+            info["subject"] = clean_ws(str(meta.get("/Subject") or ""))
+            info["doi"] = clean_ws(str(meta.get("/doi") or meta.get("/DOI") or ""))
+            if pdfium is None:
+                chunks = []
+                for page in reader.pages[:pages]:
+                    try:
+                        chunks.append(page.extract_text() or "")
+                    except Exception:  # damaged page: skip it
+                        pass
+                info["text"] = "\n".join(chunks)
+        if pdfium is not None:
+            doc = pdfium.PdfDocument(str(path))
+            try:
+                if pypdf is None:
+                    meta = doc.get_metadata_dict()
+                    info["title"] = clean_ws(meta.get("Title", ""))
+                    info["subject"] = clean_ws(meta.get("Subject", ""))
+                info["text"] = join_hyphens("\n".join(doc[i].get_textpage().get_text_range()
+                                                      for i in range(min(pages, len(doc)))))
+            finally:
+                doc.close()
+    except Exception as err:
+        say(f"    ! could not read {Path(path).name}: {err}")
+    return info
+
+
+def full_text(path):
+    """All text of a PDF, for full-text search.
+
+    Parameters
+    ----------
+    path : Path
+        PDF file.
+
+    Returns
+    -------
+    str
+        Text with normalised characters and white space ("" if none can be read).
+    """
+    text = ""
+    try:
+        if pdfium is not None:
+            doc = pdfium.PdfDocument(str(path))
+            try:
+                text = " ".join(doc[i].get_textpage().get_text_range() for i in range(len(doc)))
+            finally:
+                doc.close()
+        elif pypdf is not None:
+            reader = pypdf.PdfReader(str(path))
+            parts = []
+            for page in reader.pages:
+                try:
+                    parts.append(page.extract_text() or "")
+                except Exception:
+                    pass
+            text = " ".join(parts)
+    except Exception as err:
+        say(f"    ! could not extract text from {Path(path).name}: {err}")
+    return clean_ws(unicodedata.normalize("NFKC", join_hyphens(text)))
+
+
+def _text_block(page, width, height):
+    """Where the ink of a page is, with the margins trimmed (in PDF points).
+
+    The page is looked at at low resolution; narrow strips beside the text (an arXiv stamp
+    in the margin, line numbers) are ignored.
+
+    Parameters
+    ----------
+    page : pypdfium2 page
+        The page.
+    width, height : float
+        Its size in points.
+
+    Returns
+    -------
+    tuple of float or None
+        ``(left, right, top)``, top measured from the top edge; None for a blank page.
+    """
+    scale = 300 / width
+    bitmap = page.render(scale=scale, grayscale=True)
+    w, h, stride = bitmap.width, bitmap.height, bitmap.stride
+    buf = bytes(bitmap.buffer)
+    step = max(1, stride // max(w, 1))
+    ink_of = bytes(255 - v if v < 200 else 0 for v in range(256))  # ignore faint background
+    rows = [buf[y * stride:y * stride + w * step:step].translate(ink_of) for y in range(h)]
+    cols = [0] * w
+    for row in rows:
+        if row.count(0) < w:
+            for x, v in enumerate(row):
+                cols[x] += v
+    total = sum(cols)
+    if not total:
+        return None
+    runs, gap = [], max(2, int(0.015 * w))  # columns with ink, small gaps (a gutter) bridged
+    for x, v in enumerate(cols):
+        if v:
+            if runs and x - runs[-1][1] <= gap:
+                runs[-1][1] = x
+            else:
+                runs.append([x, x])
+    # keep blocks of text; drop faint or narrow strips (a stamp in the margin, line numbers)
+    keep = [r for r in runs if sum(cols[r[0]:r[1] + 1]) >= 0.04 * total
+            and r[1] - r[0] >= 0.08 * w] or runs
+    left, right = min(r[0] for r in keep), max(r[1] for r in keep)
+    top = next((y for y, row in enumerate(rows) if any(row[left:right + 1])), 0)
+    return left / scale, (right + 1) / scale, top / scale
+
+
+def png_gray4(width, height, rows):
+    """Encode a 16-shade grayscale PNG (plain Python, no imaging library needed).
+
+    Parameters
+    ----------
+    width, height : int
+        Image size in pixels.
+    rows : list of bytes
+        ``height`` rows of ``width`` 8-bit gray values.
+
+    Returns
+    -------
+    bytes
+        The PNG file.
+    """
+    hi = bytes((v >> 4) << 4 for v in range(256))
+    lo = bytes(v >> 4 for v in range(256))
+    packed = []
+    for row in rows:
+        if len(row) % 2:
+            row += b"\xff"
+        a, b = row[0::2].translate(hi), row[1::2].translate(lo)
+        # two 4-bit pixels per byte; adding the big integers never carries between bytes
+        packed.append(b"\x00" + (int.from_bytes(a, "big") + int.from_bytes(b, "big")).to_bytes(len(a), "big"))
+
+    def chunk(kind, data):
+        return (struct.pack(">I", len(data)) + kind + data
+                + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF))
+
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 4, 0, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(b"".join(packed), 9)) + chunk(b"IEND", b""))
+
+
+def make_thumbnail(path, out):
+    """Save a preview of the top of a PDF's first page (title, authors, abstract).
+
+    The margins are trimmed so the text is as large as possible; the image is a 16-shade
+    grayscale PNG, sharp on high-resolution screens (needs pypdfium2, nothing else).
+
+    Parameters
+    ----------
+    path : Path
+        PDF file.
+    out : Path
+        Destination ``.png``.
+
+    Returns
+    -------
+    bool
+        True if the image was written.
+    """
+    if pdfium is None:
+        return False
+    try:
+        doc = pdfium.PdfDocument(str(path))
+        try:
+            page = doc[0]
+            if len(doc) > 1:
+                first = page.get_textpage().get_text_range().lower()
+                if any(m in first for m in COVER_PAGE_MARKERS):
+                    page = doc[1]
+            width, height = max(page.get_width(), 1.0), max(page.get_height(), 1.0)
+            left, right, top = 0.0, width, 0.0
+            block = _text_block(page, width, height)
+            if block and block[1] - block[0] > 0.45 * width:
+                pad = 0.02 * width
+                left, right = max(0.0, block[0] - pad), min(width, block[1] + pad)
+                top = max(0.0, block[2] - pad)
+            scale = THUMB_WIDTH / (right - left)
+            keep = min(height - top, (right - left) * THUMB_ASPECT)  # points shown, from the top
+            bitmap = page.render(scale=scale, grayscale=True,
+                                 crop=(left, height - top - keep, width - right, top))
+            w, h, stride = bitmap.width, bitmap.height, bitmap.stride
+            buf = bytes(bitmap.buffer)
+        finally:
+            doc.close()
+        step = max(1, stride // max(w, 1))  # bytes per pixel: 1 if gray, else take one channel
+        rows = [buf[y * stride:y * stride + w * step:step] for y in range(h)]
+        out.parent.mkdir(parents=True, exist_ok=True)
+        tmp = out.with_name(out.name + ".tmp")
+        tmp.write_bytes(png_gray4(w, h, rows))
+        os.replace(tmp, out)
+        return True
+    except Exception as err:
+        say(f"    ! could not make a preview of {Path(path).name}: {err}")
+        return False
+
+
+def _clean_doi(doi):
+    """Strip trailing punctuation picked up with a DOI."""
+    doi = doi.strip()
+    while doi and doi[-1] in ".,;:)]}>":
+        doi = doi[:-1]
+    return doi
+
+
+def is_arxiv_doi(doi):
+    """Whether a DOI is arXiv's own (``10.48550/arXiv.xxxx``) rather than a journal's."""
+    return doi.lower().startswith("10.48550/")
+
+
+def pretty_doi(doi):
+    """Restore the usual capitalisation of APS DOIs, which Crossref returns in lower case.
+
+    Parameters
+    ----------
+    doi : str
+        DOI as returned by Crossref.
+
+    Returns
+    -------
+    str
+        E.g. ``10.1103/PhysRevB.102.014303`` for ``10.1103/physrevb.102.014303``.
+    """
+    m = re.match(r"(10\.1103/)(physrev(?:lett|research|applied|materials|fluids|[a-ex])"
+                 r"|prxquantum|revmodphys)(\..*)$", doi, re.I)
+    if not m:
+        return doi
+    code = m.group(2).lower()
+    fixed = {"prxquantum": "PRXQuantum", "revmodphys": "RevModPhys"}.get(code)
+    if not fixed:
+        rest = code[len("physrev"):]
+        fixed = "PhysRev" + (rest.upper() if len(rest) == 1 else rest.capitalize())
+    return m.group(1) + fixed + m.group(3)
+
+
+def find_ids(filename, info):
+    """Find the arXiv ID and DOI of a PDF.
+
+    Parameters
+    ----------
+    filename : str
+        Current file name.
+    info : dict
+        Output of :func:`read_pdf`.
+
+    Returns
+    -------
+    dict
+        ``arxiv``, ``doi``, ``doi_trusted`` (DOI came from metadata or an APS-style name
+        rather than free text) and ``version`` ("arxiv", "published" or "unknown").
+    """
+    stem = Path(filename).stem
+    ids = {"arxiv": "", "doi": "", "doi_trusted": False, "version": "unknown"}
+
+    stamp = ARXIV_STAMP_RE.search(info["text"])
+    if stamp:
+        ids["arxiv"] = stamp.group(1)
+    else:
+        m = ARXIV_NEW_NAME_RE.match(stem)
+        if m:
+            ids["arxiv"] = m.group(1)
+        m = ARXIV_OLD_NAME_RE.match(stem)
+        if m:
+            ids["arxiv"] = m.group(1) + "/" + m.group(2)
+
+    for source in (info["doi"], info["subject"]):
+        m = DOI_RE.search(source)
+        if m and not is_arxiv_doi(m.group(1)):
+            ids["doi"], ids["doi_trusted"] = _clean_doi(m.group(1)), True
+            break
+        if m and not ids["arxiv"]:
+            ids["arxiv"] = _clean_doi(m.group(1)).split("arXiv.", 1)[-1]
+    if not ids["doi"]:
+        for source in (stem, info["title"]):
+            m = APS_RE.search(source)
+            if m:
+                code = APS_JOURNALS.get(m.group(1), m.group(1))
+                ids["doi"] = f"10.1103/{code}.{m.group(2)}.{m.group(3)}"
+                ids["doi_trusted"] = True
+                break
+    if not ids["doi"]:
+        for m in DOI_RE.finditer(info["text"]):
+            if not is_arxiv_doi(m.group(1)):
+                ids["doi"] = _clean_doi(m.group(1))
+                break
+
+    if ids["arxiv"] and not ids["doi_trusted"]:
+        ids["version"] = "arxiv"
+    elif ids["doi"]:
+        ids["version"] = "published"
+    return ids
+
+
+def title_hints(text):
+    """Candidate titles from the text of a pasted link.
+
+    Parameters
+    ----------
+    text : str
+        Link text, e.g. ``"[2511.01822] Some title"`` or ``"Some title | Phys. Rev. B"``.
+
+    Returns
+    -------
+    list of str
+        Candidates, most likely first.
+    """
+    text = clean_ws(re.sub(r"^\[[^\]]*\]\s*", "", text or ""))
+    out = []
+    for cand in (text.split(" | ")[0], text):
+        cand = clean_ws(cand)
+        if cand and cand not in out:
+            out.append(cand)
+        short = clean_ws(re.split(r"\s[-\u2013\u2014]\s", cand)[0])
+        if short and short not in out:
+            out.append(short)
+    return out
+
+
+def ids_from_text(text, link_text=""):
+    """Identifiers in a pasted link, arXiv ID, DOI or title.
+
+    Parameters
+    ----------
+    text : str
+        URL, ID, DOI or title.
+    link_text : str
+        Text shown for the link, used as a title if there is no identifier.
+
+    Returns
+    -------
+    dict
+        ``arxiv``, ``doi``, ``doi_trusted`` and ``titles`` (title candidates).
+    """
+    text = clean_ws(text)
+    ids = {"arxiv": "", "doi": "", "doi_trusted": True, "titles": []}
+    m = ARXIV_URL_RE.search(text) or ARXIV_ID_RE.match(text)
+    if m:
+        ids["arxiv"] = m.group(1)
+        return ids
+    url = urllib.parse.urlsplit(text) if text.lower().startswith("http") else None
+    where = urllib.parse.unquote(url.path) if url else text
+    m = re.search(r"nature\.com/articles/([A-Za-z0-9.\-]+)", text)
+    if m:
+        ids["doi"] = "10.1038/" + m.group(1)
+        return ids
+    m = DOI_RE.search(where)
+    if m and not is_arxiv_doi(m.group(1)):
+        ids["doi"] = _clean_doi(m.group(1))
+        return ids
+    m = APS_RE.search(where)
+    if m:
+        ids["doi"] = f"10.1103/{APS_JOURNALS.get(m.group(1), m.group(1))}.{m.group(2)}.{m.group(3)}"
+        return ids
+    ids["titles"] = title_hints(link_text or ("" if url else text))
+    return ids
