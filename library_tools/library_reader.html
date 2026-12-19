@@ -67,7 +67,8 @@
     } else requestAnimationFrame(() => v.container.scrollTo(place.scrollLeft, place.scrollTop));
     return true;
   }
-  window.readerBack = back;             // the library page forwards Alt+Left here
+  window.readerBack = back;             // the library page forwards Alt+Left and Backspace here
+  window.readerCanGoBack = () => backStack.length > 0;
   document.addEventListener('keydown', e => {
     // Alt+Left would otherwise take the browser away from the library page
     // On a Mac, Option+Left in a text box (the find bar, a text box on the page) moves by a
@@ -76,6 +77,16 @@
     const t = e.target, typing = t && (t.tagName === 'TEXTAREA' || t.isContentEditable ||
       (t.tagName === 'INPUT' && !/^(checkbox|radio|button)$/.test(t.type)));
     if (/Mac|iPhone|iPad/.test(navigator.platform) && typing) return;
+    e.preventDefault(); e.stopPropagation(); back();
+  }, true);
+  // Backspace is Back too (for keyboards where Alt+Left is remapped), except in a text box
+  // and while an annotation tool is on (there it deletes the selected highlight or drawing).
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Backspace' || e.altKey || e.shiftKey || e.ctrlKey || e.metaKey || !backStack.length) return;
+    const t = e.target;
+    if (t && (t.tagName === 'TEXTAREA' || t.isContentEditable || t.tagName === 'INPUT' || t.tagName === 'SELECT')) return;
+    const mode = app && app.pdfViewer ? app.pdfViewer.annotationEditorMode : 0;
+    if (mode !== 0 && mode !== -1) return;
     e.preventDefault(); e.stopPropagation(); back();
   }, true);
   document.addEventListener('mousedown', e => { if (e.button === 3) e.preventDefault(); }, true);
@@ -132,6 +143,8 @@
       enableHighlightFloatingButton: true,
       enableScripting: false, enablePermissions: false,
       sidebarViewOnLoad: 0, defaultZoomValue: 'page-width',
+      // open where this PDF was last left (pdf.js remembers it), unless switched off in Settings
+      viewOnLoad: localStorage.getItem('library:reopenLast') === '0' ? 1 : 0,
       localeProperties: {lang: 'en-US'}, defaultUrl: ''
     };
     for (const [k, v] of Object.entries(options)) O.set(k, v);
@@ -150,7 +163,7 @@
   document.addEventListener('DOMContentLoaded', () => {
     const box = document.createElement('div');
     box.id = 'libraryTools';
-    box.innerHTML = '<button id="libraryBack" type="button" hidden title="Back to where you were before following a link (Alt+Left)">↩ Back</button>' +
+    box.innerHTML = '<button id="libraryBack" type="button" hidden title="Back to where you were before following a link (Alt+Left or Backspace)">↩ Back</button>' +
       '<span id="libraryStatus"></span>' +
       '<button id="librarySave" type="button" disabled title="Write your highlights, comments, text and drawings into the PDF (Ctrl+S). ' +
       'You can remove them all again later: Details, Remove my annotations.">Save to library</button>';

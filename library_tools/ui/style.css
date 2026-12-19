@@ -244,3 +244,7 @@ tr.excluded td { opacity: .45; }
   .dgrid { grid-template-columns: 1fr; }
   tr.details > td { padding-left: 14px; }
 }
+
+/* settings */
+label.setting { display: flex; gap: 10px; align-items: flex-start; margin: 4px 0 12px; cursor: pointer; }
+label.setting input { margin-top: 3px; }

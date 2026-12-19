@@ -7,6 +7,7 @@ function setupHeader() {
       ' ', el('button', {onclick: openImport, title: 'Paste a reading list (e.g. from Obsidian) and add all its papers'}, 'Import list'),
       ' ', el('button', {onclick: () => startJob({type: 'rescan'}, 'Rescanning the papers folder'),
         title: 'Look for PDFs you added, moved or deleted in the papers folder'}, 'Rescan folder'),
+      ' ', el('button', {onclick: openSettings, title: 'Settings'}, 'Settings'),
       ' ', el('button', {onclick: quit, title: 'Stop the library app'}, 'Quit'));
   } else {
     const b = $('banner'); b.hidden = false;

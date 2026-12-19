@@ -188,3 +188,116 @@ def test_one_reader_per_paper_across_tabs(ui):
     assert page.locator("#reader.on").count() == 0, "the first tab's reader of this paper closed"
     assert other.locator("#reader.on").count() == 1
     other.close()
+
+
+def open_linked(page, start_scroll=60):
+    """Open the linked PDF scrolled a little down page 1 (so "the top" is not "the place")."""
+    page.locator("tr.paper a.title").first.click()
+    frame = page.frame_locator("#reader iframe")
+    frame.locator(".page[data-page-number='1'] .textLayer span").first.wait_for(timeout=30000)
+    page.wait_for_timeout(1500)
+    iframe = page.locator("#reader iframe").element_handle().content_frame()
+    iframe.evaluate(f"PDFViewerApplication.pdfViewer.container.scrollTop = {start_scroll}")
+    page.wait_for_timeout(400)
+    return frame, iframe
+
+
+SCROLL = "PDFViewerApplication.pdfViewer.container.scrollTop"
+
+
+def press(page, keys):
+    """Press keys with the left or right modifier named (``AltRight+ArrowLeft``)."""
+    *mods, key = keys.split("+")
+    for m in mods:
+        page.keyboard.down(m)
+    page.keyboard.press(key)
+    for m in reversed(mods):
+        page.keyboard.up(m)
+
+
+# Left and right Alt/Shift are pressed separately: keyboards and remapping tools treat them
+# differently (a right Alt is AltGr on many layouts).
+@pytest.mark.parametrize("focus", ["pdf", "library"])
+@pytest.mark.parametrize("keys", ["AltLeft+ArrowLeft", "AltRight+ArrowLeft", "Backspace"])
+def test_back_keys(linked, keys, focus):
+    page = linked.page
+    frame, iframe = open_linked(page)
+    start = iframe.evaluate(SCROLL)
+    frame.locator(".page[data-page-number='1'] .annotationLayer a").first.click()
+    page.wait_for_timeout(800)
+    assert iframe.evaluate(SCROLL) > start + 500
+    if focus == "library":
+        page.locator("#reader .rtitle").click()
+    press(page, keys)
+    page.wait_for_timeout(700)
+    assert abs(iframe.evaluate(SCROLL) - start) < 5, f"{keys} goes back to the place, not the top"
+    assert frame.locator("#libraryBack").is_hidden()
+    press(page, keys)  # nothing left to go back to: the browser must not leave the page
+    page.wait_for_timeout(500)
+    assert page.locator("#reader.on").count() == 1 and page.url.startswith(linked.app.base)
+    assert not linked.errors
+
+
+@pytest.mark.parametrize("keys", ["ShiftLeft+Backspace", "ShiftRight+Backspace",
+                                  "ShiftLeft+AltLeft+ArrowLeft", "ShiftRight+AltRight+ArrowLeft"])
+def test_shifted_keys_are_not_back(linked, keys):
+    page = linked.page
+    frame, iframe = open_linked(page)
+    frame.locator(".page[data-page-number='1'] .annotationLayer a").first.click()
+    page.wait_for_timeout(800)
+    press(page, keys)
+    page.wait_for_timeout(500)
+    assert frame.locator("#libraryBack").is_visible(), f"{keys} is not Back"
+    assert page.locator("#reader.on").count() == 1
+
+
+def test_backspace_in_the_notes_deletes_text(linked):
+    page = linked.page
+    frame, iframe = open_linked(page)
+    if page.is_visible("#reader .rstrip"):
+        page.click("#reader .rstrip")
+    frame.locator(".page[data-page-number='1'] .annotationLayer a").first.click()
+    page.wait_for_timeout(800)
+    page.locator("#reader button", has_text="Add notes").first.click()
+    box = page.locator("#reader textarea").first
+    box.fill("abc")
+    box.press("Backspace")
+    assert box.input_value() == "ab"
+    assert frame.locator("#libraryBack").is_visible(), "not Back while typing"
+
+
+def test_backspace_with_a_drawing_tool_on_is_not_back(linked):
+    """With an annotation tool on, Backspace deletes the selected highlight or drawing."""
+    page = linked.page
+    frame, iframe = open_linked(page)
+    frame.locator(".page[data-page-number='1'] .annotationLayer a").first.click()
+    page.wait_for_timeout(800)
+    iframe.evaluate("PDFViewerApplication.eventBus.dispatch('switchannotationeditormode', {source: null, mode: 9})")
+    page.wait_for_timeout(300)
+    frame.locator("#viewerContainer").click(position={"x": 400, "y": 300})
+    press(page, "Backspace")
+    page.wait_for_timeout(400)
+    assert frame.locator("#libraryBack").is_visible()
+
+
+@pytest.mark.parametrize("reopen", [True, False])
+def test_reopen_at_last_place_setting(linked, reopen):
+    page = linked.page
+    if not reopen:
+        page.click("#appbuttons button:has-text('Settings')")
+        page.locator("#mbox label.setting", has_text="where I last left it").locator("input").uncheck()
+        page.locator("#mbox .close").click()
+    open_linked(page, start_scroll=1500)
+    page.wait_for_timeout(800)  # pdf.js stores the place after a moment
+    close_reader(page)
+    page.locator("tr.paper a.title").first.click()
+    frame = page.frame_locator("#reader iframe")
+    frame.locator(".textLayer span").first.wait_for(timeout=30000)
+    page.wait_for_timeout(1500)
+    iframe = page.locator("#reader iframe").element_handle().content_frame()
+    where = iframe.evaluate(SCROLL)
+    if reopen:
+        assert where > 1000, "opens where it was left"
+    else:
+        assert where < 50, "opens at the first page"
+    assert not linked.errors
