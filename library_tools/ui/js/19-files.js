@@ -25,7 +25,8 @@ function fileActions(p, f) {
     sel.addEventListener('change', () => setFileRole(p, f, sel.value));
     out.push(sel);
   }
-  out.push(el('button', {class: 'link small', title: 'This PDF belongs to another paper (e.g. its supplementary material): move it there',
+  // (an identified paper's only PDF stays: it would be left without one)
+  if (p.files.length > 1 || p.state === 'unidentified') out.push(el('button', {class: 'link small', title: 'This PDF belongs to another paper (e.g. its supplementary material): move it there',
     onclick: () => moveFileDialog(p, f)}, 'Attach to another paper…'));
   if (p.files.length > 1 && (isAttachment(f) || mains > 1)) out.push(el('button', {class: 'link small', title: 'This PDF is another paper: make it an entry of its own',
     onclick: () => separateFile(p, f)}, 'Separate'));
@@ -71,7 +72,9 @@ function attachDialog(p, dropped) {
     if (!pdfs.length) { status.textContent = 'Choose a PDF first.'; return; }
     go.disabled = true;
     const notices = [];
+    let ran = false;
     await withReaderClosed(p, async () => {
+      ran = true;
       for (const f of pdfs) {
         status.textContent = 'Attaching ' + f.name + '…';
         try {
@@ -83,6 +86,7 @@ function attachDialog(p, dropped) {
         } catch (e) { notices.push(f.name + ': the library app is not running.'); }
       }
     });
+    if (!ran) { go.disabled = false; status.textContent = ''; return; }  // the reader stayed open
     closeModal();
     if (notices.length) alert(notices.join('\n\n')); else toast(pdfs.length > 1 ? pdfs.length + ' PDFs attached' : 'Attached');
   }}, 'Attach');

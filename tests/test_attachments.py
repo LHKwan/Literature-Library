@@ -88,6 +88,35 @@ def test_a_different_supplement_is_no_notice(lib, tmp_path):
     assert lib.attach_pdf(rec["id"], "si", "SI2.pdf", pdf_bytes(tmp_path, other, name="o.pdf"))["notice"] == ""
 
 
+def test_parts_of_one_supplement_are_not_the_same(lib, tmp_path):
+    """SI Methods and SI Tables open with the same title, authors and affiliations."""
+    rec = rec_of(lib)
+    head = ["Supplementary Information for", TITLE, "A. Smith, B. Jones and C. Lee",
+            "Department of Physics, University of Somewhere, Somewhere 12345"]
+    methods = head + [f"Methods {i}: the sample was grown by molecular beam epitaxy at {i}00 K"
+                      for i in range(1, 10)]
+    tables = head + [f"Table S{i}: fitted exchange constants J{i} and anisotropies of film {i}"
+                     for i in range(1, 10)]
+    lib.attach_pdf(rec["id"], "si", "SI_Methods.pdf", pdf_bytes(tmp_path, methods, name="m.pdf"))
+    out = lib.attach_pdf(rec["id"], "si", "SI_Tables.pdf", pdf_bytes(tmp_path, tables, name="t.pdf"))
+    assert out["notice"] == ""
+    assert all(f["same_as"] == "" for f in row(lib)["files"])
+
+
+def test_attached_file_is_not_claimed_by_an_old_entry(lib, library, scan, tmp_path):
+    """Content another entry once had (now missing) stays with the paper it is attached to."""
+    data = pdf_bytes(tmp_path, LINES)
+    import hashlib
+    jones = rec_of(lib, "Jones2019")
+    jones["removed_files"] = [{"name": "old.pdf", "folder": "", "sha1": hashlib.sha1(data).hexdigest(),
+                               "size": len(data), "mtime": 0, "removed_on": "2026-01-01"}]
+    lib.save()
+    lib.attach_pdf(rec_of(lib)["id"], "si", "SM.pdf", data)
+    lib = scan()
+    assert ("proj", f"{STEM}_SI.pdf", "si") in names(lib)
+    assert len(rec_of(lib, "Jones2019")["files"]) == 1
+
+
 def test_attach_refusals(lib, tmp_path):
     rec = rec_of(lib)
     with pytest.raises(ValueError):
@@ -111,10 +140,12 @@ def test_attach_a_stray_entry_to_its_paper(lib, library, scan):
     out = lib.attach_to(stray["id"], f["sha1"], f["folder"], rec_of(lib)["id"], "notes")
     assert out["id"] == rec_of(lib)["id"] and out["notice"] == ""
     assert len(lib.records) == 2, "the stray entry is gone"
-    assert ("", f"{STEM}_Notes.pdf", "notes") in names(lib)
+    assert ("proj", f"{STEM}_Notes.pdf", "notes") in names(lib), "moved beside the paper"
+    assert not (library / "papers" / "scan_0001.pdf").exists()
     assert "magnons" in rec_of(lib)["tags"]
     lib = scan()
-    assert len(lib.records) == 2 and ("", f"{STEM}_Notes.pdf", "notes") in names(lib), "kept after a rescan"
+    assert len(lib.records) == 2 and ("proj", f"{STEM}_Notes.pdf", "notes") in names(lib), \
+        "kept after a rescan"
 
 
 def test_move_a_wrongly_filed_supplement(lib, library, scan, tmp_path):
@@ -123,12 +154,15 @@ def test_move_a_wrongly_filed_supplement(lib, library, scan, tmp_path):
     si = next(f for f in rec_of(lib)["files"] if f.get("role") == "si")
     lib.attach_to(rec["id"], si["sha1"], si["folder"], rec_of(lib, "Jones2019")["id"], "si")
     assert [n for _, n, _ in names(lib)] == [f"{STEM}.pdf"]
-    assert ("proj", "Jones2019_Classical_Limits_SI.pdf", "si") in names(lib, "Jones2019")
+    assert ("", "Jones2019_Classical_Limits_SI.pdf", "si") in names(lib, "Jones2019")
 
 
 def test_attach_to_refusals(lib):
     rec = rec_of(lib)
     f = rec["files"][0]
+    with pytest.raises(ValueError, match="only PDF of an identified paper"):
+        lib.attach_to(rec["id"], f["sha1"], f["folder"], rec_of(lib, "Jones2019")["id"], "si")
+    assert len(lib.records) == 2, "the paper is not lost"
     with pytest.raises(ValueError, match="already with this paper"):
         lib.attach_to(rec["id"], f["sha1"], f["folder"], rec["id"], "si")
     with pytest.raises(ValueError, match="unknown kind"):

@@ -5,6 +5,7 @@ from __future__ import annotations
 import difflib
 import hashlib
 import re
+import shutil
 from pathlib import Path
 
 from ..metadata import check_pdf
@@ -15,17 +16,21 @@ from ..text import fold_for_search
 from .attachments import KIND_WORDS, KINDS, file_kind, is_attachment, order_files
 
 
-def _squashed(text, chars=1500):
+def _squashed(text, chars=4000):
     return re.sub(r"[^a-z0-9]", "", fold_for_search((text or "")[:chars]))
 
 
 def same_text(a, b):
-    """Whether two first pages read the same (a PDF downloaded twice is often not the same
-    file: the publisher stamps the download date or adds a cover page)."""
+    """Whether two PDFs' opening text reads the same (a PDF downloaded twice is often not
+    the same file: the publisher stamps the download date or adds a cover page).
+
+    The whole kept opening (about two pages) is compared, not only the first lines: parts
+    of one supplement ("SI Methods", "SI Tables") open with the same title and authors.
+    """
     a, b = _squashed(a), _squashed(b)
-    if min(len(a), len(b)) < 200:
+    if min(len(a), len(b)) < 200 or min(len(a), len(b)) < 0.9 * max(len(a), len(b)):
         return False
-    return a == b or difflib.SequenceMatcher(None, a, b, autojunk=False).ratio() >= 0.9
+    return a == b or difflib.SequenceMatcher(None, a, b, autojunk=False).ratio() >= 0.95
 
 
 def _safe_name(name):
@@ -75,6 +80,18 @@ class AttachingMixin:
                 return (g["folder"] + "/" if g["folder"] else "") + g["name"]
         return ""
 
+    def _paper_folder(self, rec):
+        """Folder of a paper's own PDF (where its attachments go)."""
+        own = [g for g in rec["files"] if not is_attachment(g)] or rec["files"]
+        return own[0]["folder"] if own else ""
+
+    def _forget_removed(self, sha1, keep=None):
+        """Drop this content from other entries' lists of PDFs that went missing (or the
+        next scan could give the file back to them)."""
+        for other in self.records:
+            if other is not keep and other.get("removed_files"):
+                other["removed_files"] = [g for g in other["removed_files"] if g["sha1"] != sha1]
+
     @staticmethod
     def _notice(rec, kind, twin):
         word = KIND_WORDS.get(kind, "an attachment")
@@ -112,7 +129,7 @@ class AttachingMixin:
         """
         if kind != "main" and kind not in KINDS:
             raise ValueError(f"unknown kind {kind!r}")
-        check_pdf(data, "The file")
+        check_pdf(data, "The file", active=False)  # your own file, as it would be in papers/
         sha1 = hashlib.sha1(data).hexdigest()
         with self.lock:
             rec = self.find(rid)
@@ -126,8 +143,7 @@ class AttachingMixin:
             if same is not None:  # nothing to add
                 where = (same["folder"] + "/" if same["folder"] else "") + same["name"]
                 return {"notice": f"This paper already has this file ({where}): nothing was added."}
-            own = [g for g in rec["files"] if not is_attachment(g)] or rec["files"]
-            folder = own[0]["folder"] if own else ""
+            folder = self._paper_folder(rec)
             target = self.papers / folder
             target.mkdir(parents=True, exist_ok=True)
             fname, n = _safe_name(name), 2
@@ -149,8 +165,10 @@ class AttachingMixin:
                 notice = self._notice(rec, kind, {**twin, "_identical": twin["sha1"] == sha1})
             rec["files"] = order_files(rec["files"] + [entry])
             rec["link_only"] = False
+            self._forget_removed(sha1, keep=rec)
             say(f"  + {fname} attached to {rec.get('key') or rec['title'][:60]} as {KIND_WORDS[kind]}")
             self._rename(False)
+            self._caches()  # preview and search text of the new file
             self.save()
             return {"notice": notice}
 
@@ -186,6 +204,9 @@ class AttachingMixin:
             if any(g["sha1"] == sha1 and g is not f for g in rec["files"]):
                 raise ValueError("An identical copy of this PDF is also stored in another folder "
                                  "for this entry: move one copy to the trash first.")
+            if len(rec["files"]) == 1 and rec.get("state") != "unidentified":
+                raise ValueError("This is the only PDF of an identified paper: it would be left "
+                                 "without one. Attach a copy from your computer instead.")
             if len(rec["files"]) > 1 and not is_attachment(f) \
                     and not any(not is_attachment(g) for g in rec["files"] if g is not f):
                 raise ValueError("This is the entry's own PDF and it has attachments: move "
@@ -194,6 +215,14 @@ class AttachingMixin:
             rec["files"].remove(f)
             entry = {k: v for k, v in f.items() if k not in ("role", "similar_to")}
             entry["role"] = kind
+            dest = self._paper_folder(target)
+            if dest != f["folder"]:  # into the paper's own folder, beside it
+                (self.papers / dest).mkdir(parents=True, exist_ok=True)
+                name, n = f["name"], 2
+                while (self.papers / dest / name).exists():
+                    name, n = f"{Path(f['name']).stem}_{n}.pdf", n + 1
+                shutil.move(str(self.papers / f["folder"] / f["name"]), str(self.papers / dest / name))
+                entry["folder"], entry["name"] = dest, name
             notice = ""
             if twin is not None:
                 if twin["sha1"] != sha1:
@@ -208,6 +237,7 @@ class AttachingMixin:
                 self.records.remove(rec)
             target["files"] = order_files(target["files"] + [entry])
             target["link_only"] = False
+            self._forget_removed(sha1, keep=target)
             say(f"  {entry['name']} now with {target.get('key') or target['title'][:60]} "
                 f"as {KIND_WORDS[kind]}")
             self._finalise()
