@@ -32,10 +32,12 @@ tests on Windows, macOS and Linux for every push and pull request
 | `test_edits.py` | saving annotations, *Remove my annotations*, identical copies, PDFs changed by other programs, hand-entered DOIs |
 | `test_pdf_safety.py` | `check_pdf` (web pages, truncated files, JavaScript, attachments, launch actions), redirects, download size, arXiv ID checks |
 | `test_summaries.py` | Anthropic API summaries (fake server), errors, claude.ai prompts and pasted replies, *volume pending* checks |
+| `test_bulk.py` | changing several papers at once (topics, status, star): validation, nothing changed on a bad request, one save, the API |
 | `test_server.py` | the app's web server: token and host checks, which files are served, the API, background tasks, quitting; app lifetime (slow) |
 | `test_ui_library.py` | the page: star, status, topics, notes (also edited outside), filters, search, *Removed* tab, *Copy BibTeX of shown*, read-only `library.html`, hover previews |
 | `test_ui_picker.py` | the topic/project picker (keyboard and mouse) and the *Add paper* dialog |
 | `test_ui_reader.py` | the reader: highlight, comment, Ctrl+S, comments sidebar, unsaved drawing warning, *Remove my annotations* |
+| `test_ui_select.py` | ticking papers: Shift+click ranges, tick all with filters, ticks kept across filters and tabs, Esc, bulk Copy BibTeX, topics, status, star, read-only page |
 | `test_ui_summaries.py` | summaries in the page: claude.ai copy/paste (one, all, from the reader), API summaries, *volume pending* badge |
 | `test_ui_lifetime.py` | notes saved when the page closes, the "app has stopped" banner; closing stops the app and 3000-paper speed (slow) |
 
