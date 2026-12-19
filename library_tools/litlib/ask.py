@@ -129,8 +129,10 @@ def models(key):
 
 def instructions(record):
     """What the model is told about its job and the paper (title, authors, year)."""
-    authors = ", ".join(record.get("authors", [])[:8]) if isinstance(record.get("authors"), list) \
-        else record.get("authors", "")
+    authors = record.get("authors") or []
+    if isinstance(authors, list):  # the library keeps {"given": ..., "family": ...}; plain names work too
+        authors = ", ".join(" ".join(filter(None, (a.get("given", ""), a.get("family", "")))) if isinstance(a, dict)
+                            else str(a) for a in authors[:8])
     about = f"\"{record.get('title', '')}\"" + (f" by {authors}" if authors else "") + \
         (f" ({record.get('year')})" if record.get("year") else "")
     return ("You help a researcher in physics and mathematics read a paper: " + about + ". Its text, extracted from "
