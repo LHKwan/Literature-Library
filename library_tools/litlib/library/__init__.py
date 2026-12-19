@@ -15,10 +15,11 @@ from .page import PageMixin
 from .scanning import ScanMixin
 from .search import SearchMixin
 from .summaries import SummaryMixin
+from .versions import VersionMixin
 
 
 class Library(DatabaseMixin, NotesMixin, ScanMixin, SummaryMixin, PageMixin, EditMixin, AddMixin,
-              SearchMixin, AttachmentMixin, AttachingMixin):
+              SearchMixin, AttachmentMixin, AttachingMixin, VersionMixin):
     """One library folder: its PDFs, database, caches and outputs.
 
     Parameters

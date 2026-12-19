@@ -95,7 +95,7 @@ function detailsGrid(p, withNotes) {
       el('a', {href: pdfHref(f), target: '_blank', rel: 'noopener'}, 'Open'),
       el('code', {class: 'nomath'}, 'papers/' + (f.folder ? f.folder + '/' : '') + f.name),
       isAttachment(f) ? el('span', {class: 'badge', title: 'Kept with this paper; not the paper itself'}, KIND_BADGE[f.role]) : null,
-      f.version === 'arxiv' && !isAttachment(f) ? el('span', {class: 'badge'}, 'arXiv version') : null,
+      f.version === 'arxiv' && !isAttachment(f) ? arxivBadge(p, f) : null,
       f.same_as ? el('span', {class: 'badge warn', title: 'This paper already has ' + f.same_as + ', which looks the same. Move one to the trash if you do not need both.'}, 'same as ' + f.same_as.split('/').pop()) : null,
       f.edited ? el('span', {class: 'badge', title: 'You saved highlights, notes or drawings in this PDF'}, 'annotated') : null,
       APP && f.edited ? el('button', {class: 'link small', title: 'Restore the PDF exactly as it was before you annotated it',
@@ -104,6 +104,8 @@ function detailsGrid(p, withNotes) {
       APP ? el('button', {class: 'link danger small', title: 'Move this PDF to the trash (you can undo it in the Removed tab)',
         onclick: () => trashFile(p, f)}, 'Move to trash') : null));
   }
+  const vnote = versionNote(p);
+  if (vnote) files.append(vnote);
   if (APP && p.arxiv && !p.files.some(f => f.version === 'arxiv') && !p.files.length) {
     const sel = folderSelect(projectsOf(p)[0] || '');
     files.append(el('div', {class: 'row', style: 'margin-top:6px'},
@@ -129,4 +131,29 @@ function detailsGrid(p, withNotes) {
   }
   if (p.key) right.append(el('div', {class: 'field small muted'}, 'BibTeX key: ', el('code', {class: 'nomath'}, p.key)));
   return el('div', {class: 'dgrid'}, left, right);
+}
+
+// ---------- is the PDF the newest version? ----------
+// arXiv prints the version in the margin of page 1 ("arXiv:2004.09812v2"); the app reads it
+// and asks arXiv for its newest version now and then (see litlib/library/versions.py).
+function arxivBadge(p, f) {
+  const v = f.arxiv_v, latest = (p.versions || {}).latest || 0;
+  if (!v) return el('span', {class: 'badge'}, 'arXiv version');
+  return latest > v ? el('span', {class: 'badge warn', title: 'arXiv now has v' + latest}, 'arXiv v' + v + ' (older)')
+                    : el('span', {class: 'badge', title: latest ? 'The newest version on arXiv' : ''}, 'arXiv v' + v);
+}
+function versionNote(p) {
+  const v = p.versions || {};
+  if (v.newer) {
+    const f = p.files.find(x => x.version === 'arxiv' && x.arxiv_v === v.have) || p.files[0];
+    return el('div', {class: 'vnote small'}, 'arXiv has a newer version of this paper (v' + v.latest + '; your PDF is v' + v.have + '). ',
+      APP ? el('button', {class: 'small', title: 'Saved next to your PDF, which stays (with any annotations) until you move it to the trash',
+        onclick: () => startJob({type: 'get_pdf', id: p.id, folder: f ? f.folder : ''}, 'Downloading arXiv v' + v.latest)}, 'Get v' + v.latest) : null,
+      ' ', el('a', {href: 'https://arxiv.org/abs/' + p.arxiv, target: '_blank', rel: 'noopener'}, 'What changed (arXiv)'));
+  }
+  if (v.arxiv_only) {
+    return el('div', {class: 'vnote small'}, 'Published' + (p.venue ? ' in ' + p.venue : '') + '; your PDF is the arXiv version. ',
+      p.doi ? el('a', {href: 'https://doi.org/' + p.doi, target: '_blank', rel: 'noopener'}, 'Open the published version') : null);
+  }
+  return null;
 }

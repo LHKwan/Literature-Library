@@ -56,7 +56,8 @@ class PageMixin:
             short, full = authors_text(rec)
             # the paper's own PDFs first, then its supplementary material
             files = [{"folder": f["folder"], "name": f["name"], "sha1": f["sha1"],
-                      "version": f.get("version", ""), "edited": bool(f.get("original")),
+                      "version": f.get("version", ""), "arxiv_v": f.get("arxiv_v") or 0,
+                      "edited": bool(f.get("original")),
                       "role": file_kind(f), "same_as": self._same_as(rec, f)}
                      for f in sorted(rec["files"], key=is_attachment)]
             folder_projects = sorted({f["folder"].split("/")[0] for f in files if f["folder"]},
@@ -91,6 +92,7 @@ class PageMixin:
                 "files": files, "thumb": thumb,
                 "duplicate": len(main_ids) > 1 and not main_ids <= set(rec.get("keep_both") or []),
                 "volume_pending": volume_pending(rec),
+                "versions": self.version_info(rec),
                 "bibtex": bibtex(rec) if rec.get("state") == "ok" else "",
                 "first_author": first_family(rec),
                 "journal_abbr": rec.get("journal_abbr", ""),

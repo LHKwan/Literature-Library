@@ -10,7 +10,8 @@ Everything is plain files in one folder, so it syncs with OneDrive or Dropbox.
 ## What it does
 
 - **Drop in PDFs, get a tidy library.** Papers are identified, renamed (`Family2024_Short_Title.pdf`)
-  and filled in from arXiv and Crossref. Preprints are matched to their published version.
+  and filled in from arXiv and Crossref. Preprints are matched to their published version, and
+  arXiv PDFs with a newer version on arXiv are flagged.
 - **Read and annotate.** A built-in PDF reader with highlights, comments and drawings saved
   into the PDF, your notes beside it, and clickable equation and reference numbers, even
   in PDFs that have none.

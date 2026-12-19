@@ -321,18 +321,21 @@ def find_ids(filename, info):
     -------
     dict
         ``arxiv``, ``doi``, ``doi_trusted`` (DOI came from metadata or an APS-style name
-        rather than free text) and ``version`` ("arxiv", "published" or "unknown").
+        rather than free text), ``version`` ("arxiv", "published" or "unknown") and
+        ``arxiv_v`` (the arXiv version of this file, e.g. 2 for "v2"; 0 if unknown).
     """
     stem = Path(filename).stem
-    ids = {"arxiv": "", "doi": "", "doi_trusted": False, "version": "unknown"}
+    ids = {"arxiv": "", "doi": "", "doi_trusted": False, "version": "unknown", "arxiv_v": 0}
 
     stamp = ARXIV_STAMP_RE.search(info["text"])
     if stamp:
         ids["arxiv"] = stamp.group(1)
+        ids["arxiv_v"] = int(stamp.group(2)[1:]) if stamp.group(2) else 0
     else:
         m = ARXIV_NEW_NAME_RE.match(stem)
         if m:
             ids["arxiv"] = m.group(1)
+            ids["arxiv_v"] = int(m.group(2)[1:]) if m.group(2) else 0
         m = ARXIV_OLD_NAME_RE.match(stem)
         if m:
             ids["arxiv"] = m.group(1) + "/" + m.group(2)
@@ -363,6 +366,27 @@ def find_ids(filename, info):
     elif ids["doi"]:
         ids["version"] = "published"
     return ids
+
+
+def arxiv_version(text, arxiv_id=""):
+    """The arXiv version printed in a PDF's text (arXiv stamps it in the margin of page 1).
+
+    Parameters
+    ----------
+    text : str
+        Text of the PDF (its first page is enough).
+    arxiv_id : str
+        Only a stamp with this arXiv ID counts ("" for any).
+
+    Returns
+    -------
+    int
+        The version, e.g. 2 for "arXiv:2004.09812v2"; 0 if none is printed.
+    """
+    for m in ARXIV_STAMP_RE.finditer(text or ""):
+        if m.group(2) and (not arxiv_id or m.group(1).lower() == arxiv_id.lower()):
+            return int(m.group(2)[1:])
+    return 0
 
 
 def title_hints(text):

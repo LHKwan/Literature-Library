@@ -292,6 +292,14 @@ project) and copy them all.
 - Preprints get published over time. Each preprint is checked for a published version
   about once a month, when the app starts or you press *Rescan folder*; it then switches to
   the journal citation, keeping its key, tags and notes.
+- **Is your PDF the newest version?** arXiv prints the version in the margin of a PDF's
+  first page ("arXiv:2004.09812v2"); the app reads it, and Details shows it next to the
+  file (*arXiv v2*). About once a month it asks arXiv for the newest version (many papers
+  in one request). When arXiv has a newer one, the paper is labelled *newer arXiv v3* and
+  Details offers *Get v3*: the new PDF is saved next to yours, which stays, with any
+  highlights and notes, until you move it to the trash. A published paper whose only PDF is
+  the arXiv version is labelled *arXiv PDF*, and Details links to the published version
+  (journals' PDFs must be downloaded by hand).
 - Journals often register a paper (its DOI) as soon as it is online, before it is in an
   issue; until then it has no volume or page (article) number, and its citation has only
   the journal and DOI. Such papers are labelled *volume pending* and checked again every

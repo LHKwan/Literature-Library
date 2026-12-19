@@ -199,6 +199,7 @@ class ScanMixin:
             si = looks_like_supplement(info["text"], loc["name"], info["title"])
             self._keep_head(locs[0]["sha1"], info["text"])
             entries = [{**l, "version": ids["version"], "original_name": l["name"],
+                        **({"arxiv_v": ids.get("arxiv_v", 0)} if ids["version"] == "arxiv" else {}),
                         **({"role": "si"} if si else {})} for l in locs]
             twin = None
             if si:
@@ -313,10 +314,12 @@ class ScanMixin:
                 say(f"  ~ merged into {twin.get('key')} (same paper)")
                 continue
             was_published, was_pending = rec.get("published"), volume_pending(rec)
+            was_newer = self.version_info(rec)["newer"]
             apply_meta(rec, meta)
             rec["checked"] = today()
             note = "  (now published!)" if rec["published"] and not was_published else \
-                "  (volume and pages added)" if was_pending and not volume_pending(rec) else ""
+                "  (volume and pages added)" if was_pending and not volume_pending(rec) else \
+                f"  (arXiv has v{rec['arxiv_latest']})" if self.version_info(rec)["newer"] and not was_newer else ""
             if retry or again or note:
                 say(f"  ~ updated {rec.get('key') or rec['title'][:60]}{note}")
 
@@ -403,6 +406,7 @@ class ScanMixin:
                 if need_text or need_thumb:
                     todo.setdefault(f["sha1"], (f, need_text, need_thumb))
         if not todo:
+            self._file_versions()  # PDFs from before versions were read
             return
         say(f"  preparing previews and search text for {len(todo)} file(s)")
         for sha1, (f, need_text, need_thumb) in todo.items():
@@ -412,6 +416,7 @@ class ScanMixin:
             if need_thumb and not make_thumbnail(path, self.thumb_dir / f"{sha1}.png"):
                 save_text(self.thumb_dir / f"{sha1}.none", "")  # do not retry every run
         self._fulltext = None
+        self._file_versions()
 
     def _rename(self, dry_run):
         """Rename every PDF of an identified paper to its standard name."""
@@ -505,6 +510,7 @@ class ScanMixin:
                 self._rename(dry_run)
             if not dry_run:
                 self._caches()
+                self._check_versions()
                 self.save()
             self._fulltext = None
             if self.serving:

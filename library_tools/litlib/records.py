@@ -11,12 +11,12 @@ from .text import clean_tags, clean_ws, first_family, name_token, short_title
 
 META_FIELDS = ("title", "authors", "editors_only", "year", "journal", "journal_abbr",
                "publisher", "volume", "issue", "pages", "doi", "type", "arxiv",
-               "arxiv_category", "journal_ref", "abstract", "published")
+               "arxiv_category", "arxiv_latest", "journal_ref", "abstract", "published")
 FIELD_ORDER = ("id", "key", "state", "title", "authors", "year", "journal", "journal_abbr",
                "publisher", "volume", "issue", "pages", "doi", "arxiv", "arxiv_category",
-               "journal_ref", "url", "type", "published", "projects", "tags",
+               "arxiv_latest", "journal_ref", "url", "type", "published", "projects", "tags",
                "reading_status", "starred", "summary", "summary_source", "notes", "abstract",
-               "link_only", "locked", "added", "inbox", "checked", "removed_on", "keep_both", "files",
+               "link_only", "locked", "added", "inbox", "checked", "versions_checked", "removed_on", "keep_both", "files",
                "removed_files")
 
 
