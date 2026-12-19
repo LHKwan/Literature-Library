@@ -1,0 +1,235 @@
+# Technical reference
+
+The details behind the [README](../README.md): how a library is laid out on disk, how papers
+get their keys, the command line and settings, what goes over the network, how the program
+works inside, and how it is tested. For step-by-step use of every feature, see the
+[user guide](../library_tools/README.md).
+
+## Contents
+
+- [How a library is organised](#how-a-library-is-organised)
+- [Citations and keys](#citations-and-keys)
+- [Command line](#command-line)
+- [Settings and configuration](#settings-and-configuration)
+- [Data, network access and privacy](#data-network-access-and-privacy)
+- [How it works](#how-it-works)
+- [Development and tests](#development-and-tests)
+- [History](#history)
+- [Limitations](#limitations)
+- [Third-party software](#third-party-software)
+
+## How a library is organised
+
+```
+Literature/                     (any name)
+├── Open library.bat            starts the app (Windows)
+├── open-library.sh             starts the app (macOS, Linux)
+├── library.html                read-only copy of the library page
+├── library.bib                 every BibTeX entry
+├── papers/                     the PDFs
+│   ├── my-project/             a project: one folder per piece of your work
+│   ├── to-learn/               e.g. reading that belongs to no project yet
+│   └── ...
+├── notes/                      one Markdown file per paper: Key.md
+└── library_tools/
+    ├── build_library.py        starts the program
+    ├── litlib/                 the program's code, one module per job (see litlib/__init__.py;
+    │                           ask.py: the reader's Ask tab and Gemini)
+    ├── ui/                     the page: page.html, style.css, js/ (one file per area);
+    │                           reader/links.js guesses links in PDFs that have none
+    ├── library_reader.html     additions to the PDF viewer (comments, saving)
+    ├── pdfjs/                  Mozilla pdf.js 6.5 (the PDF viewer)
+    ├── environment.yml         the conda environment
+    ├── README.md               the user manual
+    ├── library.json            the database: entries, tags, summaries, dates
+    ├── cache/                  previews and search text (rebuilt if deleted)
+    ├── backups/                hourly copies of library.json (up to 30)
+    └── trash/                  removed PDFs, until you delete them for good
+```
+
+Your data are `papers/`, `notes/` and `library_tools/library.json`; everything else can be
+recreated. They are listed in [`.gitignore`](../.gitignore), so a clone of this repository that
+you use as your library does not commit your papers.
+
+## Citations and keys
+
+- Keys are `FamilyYear` (accents removed, e.g. `Muller2021`); a second paper by the same first
+  author in the same year gets `FamilyYearb`, then `c`. Keys are compared ignoring case, since
+  the notes files share a folder on case-insensitive file systems.
+- A key never changes and is never given to a different paper: the key of a deleted entry
+  stays reserved, and adding the same paper again gives it back. The one exception is a
+  correction (*Wrong paper?*), after which the paper gets a key for its real author and year.
+- Published papers give `@article` (author, title, journal, volume, pages, year, DOI); books
+  `@book`; preprints arXiv's `@misc` with `eprint`.
+- Journals often register a DOI before the paper is in an issue; such papers are labelled
+  *volume pending* and checked weekly until the volume and page appear.
+
+## Command line
+
+```
+python library_tools/build_library.py [FOLDER] [options]
+```
+
+| Option | Effect |
+|---|---|
+| *(none)* | Rescan `papers/`, rename files, rewrite `library.html` and `library.bib`. |
+| `FOLDER` | Work on the library in `FOLDER` (default: the one saved with `--remember`, else the folder around `library_tools`). |
+| `--remember` | With `FOLDER`: open it from now on when no folder is given. |
+| `--serve` | Start the app and open it in the browser. |
+| `--port N` | First port to try for `--serve` (default 8765). |
+| `--no-browser` | With `--serve`: do not open a browser. |
+| `--add ID` | Add a paper by link, arXiv ID or DOI; `--to FOLDER` puts it in a project, `--pdf` downloads its arXiv PDF. |
+| `--refresh` | Fetch the metadata of every paper again (except those marked `locked`). |
+| `--forget KEY` | Delete the entry of a removed paper for good. |
+| `--dry-run` | Show what would happen; change nothing. |
+| `--no-rename` | Keep file names as they are. |
+| `--offline` | Use no network. |
+| `--summarize` | Summarise every placeholder with the Anthropic API (needs `ANTHROPIC_API_KEY`). |
+
+## Settings and configuration
+
+**In the app**, the *Settings* button holds the choices that are kept in each browser:
+
+- *Open each PDF where I last left it* (on by default);
+- *Guess links in PDFs that have none* (on);
+- *Show the Ask tab* in the reader (on);
+- the **Gemini key** for the Ask tab and summaries (free from
+  [aistudio.google.com/apikey](https://aistudio.google.com/apikey)), and optionally a
+  particular Gemini model instead of "auto".
+
+**In the program**, settings are constants in `library_tools/litlib/settings.py`, for example
+`LIBRARY_TITLE` (page heading; default: the folder name), `PORT`, `STATUSES` (reading
+statuses), `RECHECK_DAYS` (how often preprints are checked), `KEEP_BACKUPS`,
+`CONTACT_EMAIL` (empty by default; an address sent with metadata requests, which
+Crossref asks for and rewards with faster service), `THUMB_WIDTH`
+(preview resolution) and `ANTHROPIC_MODEL`.
+
+**Environment variable** (optional): `ANTHROPIC_API_KEY` enables one-click summaries by Claude.
+
+## Data, network access and privacy
+
+- **Local only.** The app is a small web server bound to `127.0.0.1`, reachable only from
+  your computer. Requests naming another host are refused, and every request that reads or
+  changes the library needs a random token issued when the app starts.
+- **Plain files.** `library.json` is readable JSON; notes are Markdown. The browser keeps
+  only the Settings choices and, if you enter one, your Gemini key (never written to a file).
+- **Network access** happens only when the program contacts:
+  - `export.arxiv.org` and `api.crossref.org`, to identify papers (with `--offline`, never);
+  - `arxiv.org`, to download a PDF you asked for;
+  - `cdn.jsdelivr.net`, for MathJax, which draws maths in notes (offline, maths shows as LaTeX);
+  - `api.anthropic.com`, only if `ANTHROPIC_API_KEY` is set and you ask for a summary;
+  - `generativelanguage.googleapis.com` (Gemini), only when you ask a question in the Ask tab
+    or ask Gemini for a summary. The question and the paper's text are sent; with a free key,
+    Google may keep them to improve its products, so don't use it for confidential drafts.
+
+  Links you click (DOI, arXiv, claude.ai) open in your browser as usual.
+- **Downloaded PDFs are checked** before they are saved: they must come from arXiv itself, be
+  complete PDFs under 200 MB that open, and contain no JavaScript, launch actions, attached
+  files, rich media or form submission. The reader runs no scripts inside PDFs.
+
+## How it works
+
+`build_library.py` starts the program, whose code is the package `litlib/` (standard library
+plus `pypdf` and `pypdfium2`, one module per job: settings, text, PDFs, metadata, records,
+the `Library` class split by area in `litlib/library/`, the web server, the command line).
+It is both a command-line tool and, with `--serve`, a local web server for the page kept in
+`ui/` (`page.html`, `style.css` and one script per area in `ui/js/`; joined into one
+self-contained page when served or written as `library.html`).
+
+- **Scanning.** Files are identified by SHA-1 hash, with a cache of sizes and modification
+  times so that unchanged files are never read again. New files are identified, renamed in
+  two phases (no clashes, even when names swap), and get a preview and search text once.
+  A file that changes in place keeps its paper even if the new content cannot be identified.
+- **Identification.** arXiv IDs and DOIs are found in the file name, metadata and first pages.
+  arXiv's Atom API and Crossref's REST API supply metadata; a published version is accepted
+  if its title matches the preprint's closely (or less closely when the author lists agree).
+- **The page** is a single HTML file with plain JavaScript and no build step. Lists of
+  thousands of papers stay fast: the page draws 150 rows at a time and searches prepared keys
+  in the browser (about 0.1 s per keystroke with 3,000 papers); full-text search uses an
+  index held by the server.
+- **The reader** is the pdf.js viewer with a small addition (`library_reader.html`) that
+  enables comments and replaces *Download* by *Save to library*. pdf.js saves incrementally,
+  which is what makes *Remove my annotations* exact. For PDFs without links to their own
+  pages, `ui/reader/links.js` finds equation numbers (set apart at the right of a line), the
+  numbered reference list (a run of consecutive "[n]" opening lines), captions, headings (short
+  lines in capitals or their own font, with space above, not in the margins or the contents)
+  and theorems where they are stated (in their own font), and links "Eq. (3)", "expression
+  (2.1)", "[4, 7-9]", "[12, Lemma 3]", "Fig. 2", "Sec. II A", "Appendix B" and "Lemma 3.1"
+  to them, skipping look-alikes in formulas ("[3, 2, 2] code", "x in [1, 2]") and "Eq. (4) of
+  Ref. [22]". On 44 recent arXiv papers in physics and mathematics that do have links, it
+  reproduced about 8,000 of them; those that differ go to the same page, a page next to it
+  (where hyperref puts its mark before a page break), or a section rather than its subsection.
+- **Notes** are versioned by modification time and size, so edits made in two places are
+  detected instead of overwritten.
+- **Ask and Gemini summaries** (`litlib/ask.py`) send the paper's text (from the search cache)
+  with the question and earlier questions to the Gemini API. With "auto", the app lists the
+  free models and uses the newest "flash-lite", moving on to the next when one's free limit
+  is used up, it is no longer free, or Google is overloaded. When Gemini can't answer,
+  *Generate prompt* copies the same question and text for any AI chat.
+- **Lifetime.** Open pages report every 10 seconds; the server stops 20 seconds after the
+  last page has closed (a reload keeps it running).
+
+The demo library is built by [`examples/make_demo.py`](../examples/make_demo.py) (needs
+`reportlab`).
+
+## Development and tests
+
+Changes are made on a branch and merged through a pull request once the tests pass.
+
+```
+python -m pip install pypdf pypdfium2 pytest playwright
+python -m playwright install chromium
+python -m pytest            # fast and browser tests (about 5 minutes)
+python -m pytest -m slow    # a few slower end-to-end tests
+```
+
+The tests ([`tests/`](../tests), described in [`tests/README.md`](../tests/README.md)) build
+libraries in temporary folders and never touch a real one; network services (arXiv,
+Crossref, Anthropic, Gemini) are replaced by local stand-ins. Browser tests drive the page
+with Playwright. GitHub Actions ([`.github/workflows/tests.yml`](../.github/workflows/tests.yml))
+runs them on Windows, macOS and Linux, with Python 3.10 and 3.12, and once more in Edge.
+
+The screenshots in `docs/screenshots` are taken from the demo library by
+`python scripts/shots.py` (it shows the Ask tab with a stand-in for Gemini, so no key is needed).
+
+## History
+
+Built in December 2026, one pull request per feature:
+
+| PR | What it added |
+|---|---|
+| [#1](https://github.com/LHKwan/Literature-Library/pull/1) | Automatic tests and CI on three systems |
+| [#2](https://github.com/LHKwan/Literature-Library/pull/2) | Launchers remember a library kept elsewhere (drag its folder on once) |
+| [#3](https://github.com/LHKwan/Literature-Library/pull/3) | Tick several papers: copy all their BibTeX, set topics and status at once |
+| [#4](https://github.com/LHKwan/Literature-Library/pull/4) | *New* tab: an inbox for papers just added |
+| [#5](https://github.com/LHKwan/Literature-Library/pull/5) | Code split into modules and one script per page area |
+| [#6](https://github.com/LHKwan/Literature-Library/pull/6) | Reader: fold the notes away, *Back* after links, reader in its own tab |
+| [#7](https://github.com/LHKwan/Literature-Library/pull/7) | Supplementary material recognised and kept with its paper |
+| [#8](https://github.com/LHKwan/Literature-Library/pull/8) | Backspace as *Back*, the Settings page (reopen where you left off), tests in Edge |
+| [#9](https://github.com/LHKwan/Literature-Library/pull/9) | Attach SI, corrections, notes or other files by hand |
+| [#10](https://github.com/LHKwan/Literature-Library/pull/10) | Guessed equation, reference and figure links in PDFs without links |
+| [#11](https://github.com/LHKwan/Literature-Library/pull/11) | More guessed links: "expression", tables, sections, appendices, theorems |
+| [#12](https://github.com/LHKwan/Literature-Library/pull/12) | The reader's *Ask* tab (Gemini, free key) and *Generate prompt* |
+| [#13](https://github.com/LHKwan/Literature-Library/pull/13) | Fix: Ask tab on papers with authors |
+| [#14](https://github.com/LHKwan/Literature-Library/pull/14) | Summaries by Gemini; moving on when Gemini is overloaded |
+| [#15](https://github.com/LHKwan/Literature-Library/pull/15) | README brought up to date |
+| [#16](https://github.com/LHKwan/Literature-Library/pull/16) | Shorter summaries; three lines per row with *more* |
+| [#17](https://github.com/LHKwan/Literature-Library/pull/17) | A short README; this technical reference; new screenshots |
+
+## Limitations
+
+- One user at a time: do not run the app on two computers on the same synced folder at once.
+- Identification needs an arXiv ID or DOI somewhere in the PDF; scanned papers without one
+  must be identified by hand.
+- Only arXiv PDFs can be downloaded automatically; journals' PDFs must be saved by hand.
+- Previews are grayscale, of the top of the first page.
+- Ask and Gemini summaries need an internet connection and are bound by Google's free limits
+  (a few hundred requests a day); answers can be wrong, so check them against the paper.
+
+## Third-party software
+
+- [pdf.js](https://github.com/mozilla/pdf.js) 6.5.438 by Mozilla, Apache License 2.0
+  (included in `library_tools/pdfjs/`, with its license).
+- [MathJax](https://www.mathjax.org/) 3, Apache License 2.0 (loaded from a CDN).
+- [pypdf](https://github.com/py-pdf/pypdf) (BSD) and
+  [pypdfium2](https://github.com/pypdfium2-team/pypdfium2) (Apache 2.0 / BSD, with PDFium).

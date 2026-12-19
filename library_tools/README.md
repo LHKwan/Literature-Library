@@ -1,8 +1,17 @@
-# Literature library
+# Literature library: user guide
 
 A folder of paper PDFs with an app to browse, read, annotate, tag and cite them. Papers
 are identified automatically (arXiv and Crossref), renamed consistently, and cited in their
-published version whenever one exists.
+published version whenever one exists. This guide explains every feature step by step; the
+[README](../README.md) has the short version and an FAQ, and the
+[technical reference](../docs/technical.md) the details behind it.
+
+| | |
+|---|---|
+| ![Hover preview](../docs/screenshots/preview.png) | ![Choosing topics](../docs/screenshots/tag-picker.png) |
+| Hovering over a title shows the top of the first page. | Topics: existing tags with how many papers use each. |
+| ![Summary from claude.ai](../docs/screenshots/summary.png) | ![Dark mode](../docs/screenshots/library-dark.png) |
+| A summary from claude.ai, pasted back. | Dark mode follows the system setting. |
 
 ## Starting the app
 
