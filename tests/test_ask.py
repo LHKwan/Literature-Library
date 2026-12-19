@@ -1,6 +1,7 @@
 """The reader's Ask tab: questions about a paper to Gemini, and copying them for another AI
 when Gemini cannot answer. A stand-in for the Gemini API runs locally (``GEMINI_BASE_URL``)."""
 import json
+import os
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -140,7 +141,10 @@ def test_copy_prompt_has_the_question_and_fits_the_websites():
 @pytest.fixture
 def reader(library, start_app, open_page, gemini):
     text_pdf(library / "papers" / "spins.pdf", [["Truncated Wigner spins", "The paper says TWA works well."]])
-    ui = open_page(start_app(library, env={"GEMINI_BASE_URL": gemini.url}), viewport=(1400, 900))
+    # the whole environment (Windows needs SystemRoot to open sockets), minus any real key
+    env = {k: v for k, v in os.environ.items() if k != "GEMINI_API_KEY"}
+    env["GEMINI_BASE_URL"] = gemini.url
+    ui = open_page(start_app(library, env=env), viewport=(1400, 900))
     ui.context.route("https://aistudio.google.com/**", lambda route: route.abort())
     ui.page.locator("tr.paper a.title").first.click()
     ui.page.locator(".rtabs button", has_text="Ask").click()
