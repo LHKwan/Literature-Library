@@ -1,0 +1,134 @@
+"""Shared helpers for the tests: synthetic PDFs and a fake metadata service.
+
+Nothing here touches the network or a real library; every test works in a
+temporary folder created by pytest.
+"""
+from __future__ import annotations
+
+import zlib
+from pathlib import Path
+
+from pypdf import PdfWriter
+
+
+def blank_pdf(path, doi="", keywords=""):
+    """Write a one-page blank PDF whose DOI is stored in the Subject field.
+
+    The fake identification service (`FakeMetadata`) reads the DOI from there,
+    so a test decides which paper each file is.
+
+    Parameters
+    ----------
+    path : Path
+        File to write; parent folders are created.
+    doi : str
+        DOI to store, or "" for an unidentifiable file.
+    keywords : str
+        Extra text for the Keywords field, to make otherwise equal files differ.
+
+    Returns
+    -------
+    Path
+        The path written.
+    """
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    writer = PdfWriter()
+    writer.add_blank_page(100, 100)
+    writer.add_metadata({"/Title": "x", "/Subject": doi, "/Keywords": keywords})
+    with open(path, "wb") as fh:
+        writer.write(fh)
+    return path
+
+
+def _escape(text):
+    return text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+
+
+def text_pdf(path, pages, subject=""):
+    """Write a PDF with real, extractable text (Helvetica), without extra packages.
+
+    Parameters
+    ----------
+    path : Path
+        File to write; parent folders are created.
+    pages : list of list of str
+        Lines of text for each page (ASCII).
+    subject : str
+        Value of the Subject field (the fake service reads a DOI from it).
+
+    Returns
+    -------
+    Path
+        The path written.
+    """
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    objects = []  # bodies of objects 1..n
+
+    def add(body):
+        objects.append(body)
+        return len(objects)
+
+    font = add(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+    pages_id = add(b"")  # placeholder, filled in below
+    kids = []
+    for lines in pages:
+        ops = ["BT", "/F1 10 Tf", "12 TL", "50 790 Td"]
+        ops += [f"({_escape(line)}) '" for line in lines]
+        ops.append("ET")
+        stream = zlib.compress("\n".join(ops).encode("latin-1"))
+        content = add(b"<< /Length %d /Filter /FlateDecode >>\nstream\n" % len(stream)
+                      + stream + b"\nendstream")
+        kids.append(add(b"<< /Type /Page /Parent %d 0 R /MediaBox [0 0 595 842] "
+                        b"/Resources << /Font << /F1 %d 0 R >> >> /Contents %d 0 R >>"
+                        % (pages_id, font, content)))
+    objects[pages_id - 1] = (b"<< /Type /Pages /Count %d /Kids [%s] >>"
+                             % (len(kids), b" ".join(b"%d 0 R" % k for k in kids)))
+    catalog = add(b"<< /Type /Catalog /Pages %d 0 R >>" % pages_id)
+    info = add(b"<< /Title (x) /Subject (%s) >>" % _escape(subject).encode("latin-1"))
+
+    out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
+    offsets = []
+    for number, body in enumerate(objects, start=1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n" % number + body + b"\nendobj\n"
+    xref = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1)
+    out += b"".join(b"%010d 00000 n \n" % o for o in offsets)
+    out += (b"trailer\n<< /Size %d /Root %d 0 R /Info %d 0 R >>\nstartxref\n%d\n%%%%EOF\n"
+            % (len(objects) + 1, catalog, info, xref))
+    path.write_bytes(bytes(out))
+    return path
+
+
+class FakeMetadata:
+    """Stand-in for arXiv and Crossref: papers are looked up in a dictionary.
+
+    Parameters
+    ----------
+    papers : dict
+        DOI -> (family name, year, title).
+    """
+
+    def __init__(self, papers):
+        self.papers = dict(papers)
+        self.calls = []
+
+    def fetch(self, ids, info):
+        """Replacement for ``build_library.fetch_metadata``."""
+        doi = (ids.get("doi") or "").lower()
+        self.calls.append(doi)
+        if doi not in self.papers:
+            return None
+        family, year, title = self.papers[doi]
+        return {"title": title, "authors": [{"given": "A.", "family": family}], "year": year,
+                "journal": "Phys. Rev. Test", "journal_abbr": "Phys. Rev. T", "volume": "1",
+                "pages": "1", "doi": doi, "type": "journal-article", "arxiv": "",
+                "published": True, "abstract": title + ". We study it."}
+
+    @staticmethod
+    def find_ids(name, info):
+        """Replacement for ``build_library.find_ids``: the DOI is the Subject field."""
+        return {"arxiv": "", "doi": info.get("subject", ""), "doi_trusted": True,
+                "version": "published", "titles": []}

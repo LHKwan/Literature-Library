@@ -34,6 +34,7 @@ import os
 import re
 import secrets
 import shutil
+import socketserver
 import struct
 import sys
 import threading
@@ -3550,6 +3551,14 @@ class AppServer(ThreadingHTTPServer):
         self.pages = {}          # page id -> time it was last heard from
         self.closed_at = None    # when a page last said goodbye
         self.pages_lock = threading.Lock()
+
+    def server_bind(self):
+        """Bind without the reverse DNS lookup of ``HTTPServer.server_bind``.
+
+        ``socket.getfqdn`` can take half a minute on some Macs, and the name is not used.
+        """
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
     def page_alive(self, page):
         """Note that a page is open."""
