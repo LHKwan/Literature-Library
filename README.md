@@ -46,8 +46,11 @@ library and maintains this repository.
   the app or in any editor (an *Open in VS Code* button is built in).
 - **Summaries by Claude.** Copy a prepared prompt into a claude.ai chat and paste the reply
   back, for one paper or all at once; or, with an Anthropic API key, in one click.
-- **BibTeX.** One click copies a paper's entry; keys are stable (`FamilyYear`, `b`, `c` on
-  clashes) and are never reused for a different paper. `library.bib` holds every entry.
+- **BibTeX.** One click copies a paper's entry, or tick several papers and copy all their
+  entries at once; keys are stable (`FamilyYear`, `b`, `c` on clashes) and are never reused
+  for a different paper. `library.bib` holds every entry.
+- **Bulk edits.** Ticked papers can get a topic, lose one, or get a reading status or star
+  in one step.
 - **Nothing lost silently.** A PDF that disappears waits in a *Removed* tab with its notes
   and tags; duplicates are listed; the database is backed up hourly.
 - **Reading lists.** Paste a list of links (e.g. from Obsidian); headings become tags.

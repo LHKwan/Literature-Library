@@ -2949,6 +2949,67 @@ class Library:
             out["needs_id"] = rec.get("state") == "unidentified" and bool(rec.get("doi") or rec.get("arxiv"))
             return out
 
+    def update_many(self, ids, changes):
+        """Apply the same change to several records at once (one save).
+
+        Parameters
+        ----------
+        ids : list of str
+            Record ids.
+        changes : dict
+            Any of ``add_tags`` and ``remove_tags`` (lists of topics; removing compares
+            without case), ``reading_status`` ("" for none) and ``starred`` (bool).
+
+        Returns
+        -------
+        dict
+            ``changed``: number of records that changed.
+
+        Raises
+        ------
+        ValueError
+            For an unknown change, a bad value, no ids or an unknown id (nothing is
+            changed then).
+        """
+        if not isinstance(ids, list) or not ids or not all(isinstance(i, str) for i in ids):
+            raise ValueError("no papers given")
+        if not isinstance(changes, dict) or not changes:
+            raise ValueError("no change given")
+        unknown = set(changes) - {"add_tags", "remove_tags", "reading_status", "starred"}
+        if unknown:
+            raise ValueError(f"cannot change {', '.join(sorted(unknown))} for several papers")
+        status = changes.get("reading_status")
+        if "reading_status" in changes and status not in STATUSES and status not in ("", None):
+            raise ValueError(f"unknown reading status {status!r}")
+        if "starred" in changes and not isinstance(changes["starred"], bool):
+            raise ValueError("starred must be true or false")
+        for field in ("add_tags", "remove_tags"):
+            value = changes.get(field)
+            if value is not None and not (isinstance(value, list)
+                                          and all(isinstance(t, str) for t in value)):
+                raise ValueError(f"{field} must be a list of topics")
+        add = clean_tags(changes.get("add_tags") or [])
+        remove = {t.lower() for t in clean_tags(changes.get("remove_tags") or [])}
+        with self.lock:
+            by_id = {r.get("id"): r for r in self.records}
+            # all found, or nothing done (find also accepts keys and words the error)
+            recs = [by_id.get(rid) or self.find(rid) for rid in dict.fromkeys(ids)]
+            changed = 0
+            for rec in recs:
+                before = (list(rec.get("tags", [])), rec.get("reading_status", ""),
+                          bool(rec.get("starred")))
+                tags = [t for t in rec.get("tags", []) if t.lower() not in remove]
+                rec["tags"] = clean_tags(tags + add)
+                if "reading_status" in changes:
+                    rec["reading_status"] = status or ""
+                if "starred" in changes:
+                    rec["starred"] = bool(changes["starred"])
+                after = (rec["tags"], rec.get("reading_status", ""), bool(rec.get("starred")))
+                changed += before != after
+            if changed:
+                self.save()
+            return {"changed": changed}
+
     def trash_file(self, rid, sha1, folder):
         """Move one PDF of a record into the trash folder.
 
@@ -3775,6 +3836,9 @@ class AppHandler(BaseHTTPRequestHandler):
                 if out.pop("needs_id"):
                     out["job"] = jobs.start("identify", lib.scan, rename=True)
                 return self._json({"ok": True, **out})
+            if path == "/api/update_many":
+                return self._json({"ok": True, **lib.update_many(data.get("ids"),
+                                                                  data.get("changes"))})
             if path in ("/api/note_file", "/api/open_note"):
                 rec = lib.find(data["id"])
                 note = lib.ensure_note_file(rec)

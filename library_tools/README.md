@@ -102,6 +102,14 @@ project called `to-learn` (their PDFs in `papers/to-learn/`).
 **Reading status.** `someday` → `next` → `reading` → `read`, or none for papers that are
 not on your reading list. Stars mark papers you find useful.
 
+**Several papers at once.** Tick the box at the left of a row to select it; Shift+click a
+second box to tick (or untick) every row between them, and the box in the header ticks all
+papers shown. A bar then offers *Copy BibTeX*, *Topics…* (add topics to all of them, or
+remove one from all), *Set status…* and *Star*. Ticks stay while you change the filters, so
+you can collect papers from several searches; the bar says how many are hidden by the
+current filters. *Clear* or Esc unticks all. The read-only `library.html` can tick and copy
+BibTeX too.
+
 **Papers without a PDF.** An entry can exist without a PDF (it is labelled *no PDF* and
 its title opens the online version). Drop its PDF into a `papers/` folder later and it
 attaches to the entry automatically.
@@ -165,6 +173,8 @@ Claude Code (started in this folder) can also write all summaries at once:
 
 *BibTeX* copies a paper's entry and shows it; *Copy BibTeX of shown* copies every paper
 currently listed, so you can filter first (e.g. a project) and copy them all.
+To copy a hand-picked set, tick the boxes at the left of the rows and press *Copy BibTeX*
+in the bar that appears (see *Several papers at once* below).
 `library.bib` holds every entry.
 
 - Keys are `FamilyYear`; a second paper by the same first author in the same year gets
