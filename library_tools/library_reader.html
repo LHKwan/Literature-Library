@@ -19,6 +19,8 @@
   :root { color-scheme: light dark; }
   #viewerContainer, #sidebarContent, #outlineView, #thumbnailView {
     scrollbar-width: thin; scrollbar-color: rgba(128, 128, 128, .45) transparent; }
+  /* links guessed from the text (ui/reader/links.js) look and act like the PDF's own links */
+  .annotationLayer section.libraryGuessed { position: absolute; }
 </style>
 <script>
 (() => {
@@ -67,6 +69,69 @@
     } else requestAnimationFrame(() => v.container.scrollTo(place.scrollLeft, place.scrollTop));
     return true;
   }
+  // PDFs without links of their own (no hyperref): links guessed from the text, see
+  // ui/reader/links.js. Drawn into pdf.js's layer of links, so they look and behave the same.
+  let guessed = null;                  // page number -> guessed links on it
+  const KIND_NAME = {eq: 'equation', ref: 'reference', fig: 'figure', table: 'table'};
+  async function guessLinks() {
+    guessed = null;
+    const doc = app.pdfDocument, G = window.LibraryGuessedLinks;
+    let on = true;
+    try { on = localStorage.getItem('library:guessLinks') !== '0'; } catch (e) {}
+    if (!on || !doc || !G) return;
+    try {
+      const annotations = [];
+      for (let i = 1; i <= doc.numPages; i++) annotations.push(await (await doc.getPage(i)).getAnnotations());
+      if (app.pdfDocument !== doc || G.hasOwnLinks(annotations)) return;
+      const pages = [];
+      for (let i = 1; i <= doc.numPages; i++) {
+        const page = await doc.getPage(i), text = await page.getTextContent();
+        pages.push({view: page.view, items: text.items.filter(t => 'str' in t)
+          .map(t => ({s: t.str, t: t.transform, w: t.width, h: t.height, eol: t.hasEOL}))});
+      }
+      if (app.pdfDocument !== doc) return;
+      guessed = new Map();
+      for (const link of G.guess(pages)) {
+        if (!guessed.has(link.page)) guessed.set(link.page, []);
+        guessed.get(link.page).push(link);
+      }
+      guessed.views = pages.map(p => p.view);
+      for (let i = 0; i < doc.numPages; i++) drawGuessed(app.pdfViewer.getPageView(i));
+    } catch (e) { console.warn('Guessing links failed:', e); }
+  }
+  function drawGuessed(view) {
+    const layer = view && view.annotationLayer && view.annotationLayer.div;
+    if (!guessed || !layer || layer.querySelector('.libraryGuessed')) return;
+    const [vx0, vy0, vx1, vy1] = guessed.views[view.id - 1], w = vx1 - vx0, h = vy1 - vy0;
+    for (const link of guessed.get(view.id) || []) {
+      const [x0, y0, x1, y1] = link.rect;
+      const box = document.createElement('section');
+      box.className = 'linkAnnotation libraryGuessed';
+      Object.assign(box.style, {left: (100 * (x0 - vx0) / w) + '%', top: (100 * (vy1 - y1) / h) + '%',
+                                width: (100 * (x1 - x0) / w) + '%', height: (100 * (y1 - y0) / h) + '%'});
+      const a = document.createElement('a');
+      a.href = '#';
+      a.title = 'Go to ' + KIND_NAME[link.kind] + ' ' + (link.kind === 'eq' ? '(' + link.label + ')' : link.label) +
+                ' (link guessed from the text)';
+      a.addEventListener('click', e => { e.preventDefault(); goGuessed(link); });
+      box.append(a);
+      layer.append(box);
+    }
+  }
+  function goGuessed(link) {
+    const v = app.pdfViewer, to = link.to;
+    let top = to.y;
+    if (link.kind === 'fig') {
+      // the caption is below its figure: put it lower in the window, so the figure shows too
+      const shown = v.container.clientHeight / (v.currentScale * 96 / 72);
+      top = Math.min(guessed.views[to.page - 1][3], to.y + 0.6 * shown);
+    }
+    rememberPlace();
+    v.scrollPageIntoView({pageNumber: to.page, destArray: [null, {name: 'XYZ'}, null, top, null],
+                          allowNegativeOffset: true, ignoreDestinationZoom: true});
+  }
+  window.readerGuessedLinks = () => guessed ? [...guessed.values()].flat() : null;   // for tests
+
   window.readerBack = back;             // the library page forwards Alt+Left and Backspace here
   window.readerCanGoBack = () => backStack.length > 0;
   document.addEventListener('keydown', e => {
@@ -156,6 +221,8 @@
     app.initializedPromise.then(() => {
       const links = app.pdfLinkService, go = links.goToDestination.bind(links);
       links.goToDestination = async dest => { rememberPlace(); return go(dest); };
+      app.eventBus.on('documentloaded', guessLinks);
+      app.eventBus.on('annotationlayerrendered', e => drawGuessed(e.source));
     });
   };
   host.addEventListener('webviewerloaded', onLoaded);

@@ -28,6 +28,7 @@ HTML_NAME = "library.html"
 BIB_NAME = "library.bib"
 UI_DIR = "ui"                     # the library page: page.html, style.css and js/, next to this script
 READER_TEMPLATE = "library_reader.html"  # PDF reader page, next to this script
+READER_LINKS = "ui/reader/links.js"  # links guessed for PDFs without their own
 PDFJS_DIR = "pdfjs"               # PDF.js (the PDF viewer), next to this script
 NOTES_DIR = "notes"               # one Markdown file of notes per paper, in the library folder
 CACHE_DIR = "cache"               # first-page images and extracted text
