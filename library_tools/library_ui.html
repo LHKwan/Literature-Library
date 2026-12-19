@@ -27,6 +27,8 @@ window.MathJax = {
       --s-someday: #8f959c; --s-next: #86b3df; --s-reading: #e0a85a; --s-read: #7cc99a; --star: #f2c14e;
     }
   }
+  /* native controls (tick boxes, scroll bars, menus) follow the light or dark theme */
+  :root { color-scheme: light dark; accent-color: var(--accent); }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--fg);
          font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
@@ -83,6 +85,7 @@ window.MathJax = {
   .c-jour { width: 190px; font-size: 14px; }
   .c-added { width: 98px; white-space: nowrap; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .c-cite { width: 82px; text-align: right; }
+  .c-cite .done { margin-top: 6px; }
   .c-sel { width: 26px; padding-right: 0 !important; cursor: pointer; }
   .c-sel input { margin: 3px 0 0; cursor: pointer; }
   tr.paper.sel > td { background: var(--accent-bg); }
@@ -273,7 +276,8 @@ window.MathJax = {
   </div>
   <div class="tabrow"><nav class="tabs" id="tabs"></nav><span class="spacer"></span>
     <span class="selbar" id="selbar" hidden></span>
-    <button id="copyall" title="Copy the BibTeX of every paper currently shown">Copy BibTeX of shown</button></div>
+    <button id="copyall" title="Copy the BibTeX of every paper currently shown">Copy BibTeX of shown</button>
+    <button id="doneall" title="Take every paper shown out of the New tab" hidden>Done with all shown</button></div>
 </header>
 <main id="main"></main>
 <div id="reader"></div>
@@ -441,6 +445,7 @@ window.MathJax = {
     if (!j) return false;
     if (j.job) { watchJob(j.job, 'Identifying the paper'); return true; }
     Object.assign(p, fields);
+    if (fields.tags && fields.tags.length) p.new = false;  // the server takes it out of New too
     if ('summary' in fields) p.summary_auto = !fields.summary;
     prepareOne(p);
     rowCache.delete(p.id); renderAll(); return true;
@@ -452,6 +457,7 @@ window.MathJax = {
     const j = await act('/api/update', {id: p.id, fields});
     if (!j) return false;
     Object.assign(p, fields); prepareOne(p);
+    if (fields.tags && fields.tags.length) p.new = false;  // stays on screen until the list is redrawn
     const pair = rowCache.get(p.id);
     if (pair && pair[0].isConnected) { const tr = buildRow(p)[0]; pair[0].replaceWith(tr); pair[0] = tr; lazyMath.observe(tr); }
     renderFilters();
@@ -521,12 +527,13 @@ window.MathJax = {
       const a = document.activeElement;
       return /TEXTAREA|SELECT/.test(a.tagName) || (a.tagName === 'INPUT' && !/^(checkbox|radio|button)$/.test(a.type));
     };
+    $('doneall').addEventListener('click', () => { if (shownIds.length && !$('doneall').hidden) markDone(shownIds.slice()); });
     document.addEventListener('keydown', e => {
       const typing = isTyping();
       if (e.key === 'Escape') {
         if (!$('modal').hidden) closeModal();
         else if (reader && !typing) closeReader();
-        else if (S.sel.size && S.tab === 'library' && !typing) clearSel();
+        else if (S.sel.size && listTab() && !typing) clearSel();
         hidePop();
       }
       if (e.key === '/' && !typing) { e.preventDefault(); q.focus(); }
@@ -569,13 +576,23 @@ window.MathJax = {
     const removed = DATA.papers.filter(p => p.state === 'missing').length + DATA.trash.length;
     const dups = DATA.papers.filter(p => p.duplicate && p.state !== 'missing').length;
     const live = DATA.papers.filter(p => p.state !== 'missing').length;
+    const fresh = APP ? DATA.papers.filter(p => p.new).length : 0;
+    if (S.tab === 'new' && !APP) S.tab = 'library';
     const tab = (id, label, n, alert, tip) => el('button', {class: 'tab' + (S.tab === id ? ' on' : ''), title: tip,
-      onclick: () => { S.tab = id; renderAll(); }}, label, el('span', {class: 'n' + (alert && n ? ' alert' : '')}, String(n)));
+      onclick: () => {
+        if (S.tab !== id) {
+          // ticks belong to the Library or to the New tab: actions never reach papers the tab cannot show
+          if (S.tab === 'new' || id === 'new') { S.sel.clear(); S.selAnchor = null; }
+          S.tab = id; S.limit = PAGE; rowCache.clear();
+        }
+        renderAll();
+      }}, label, el('span', {class: 'n' + (alert && n ? ' alert' : '')}, String(n)));
     put($('tabs'), 
       tab('library', 'Library', live, false, 'All your papers'),
+      fresh || S.tab === 'new' ? tab('new', 'New', fresh, false, 'Papers added since you last looked: they stay here until you give them a topic or press Done') : null,
       tab('removed', 'Removed', removed, true, 'Papers whose PDF was deleted, and PDFs in the trash: confirm or undo here'),
       tab('dups', 'Duplicates', dups, true, 'Papers with more than one PDF: keep both or remove one'));
-    $('filters').style.display = S.tab === 'library' ? '' : 'none';
+    $('filters').style.display = listTab() ? '' : 'none';
     syncSel();
     $('count').textContent = live + ' papers';
   }
@@ -583,7 +600,7 @@ window.MathJax = {
     hidePop();
     setTimeout(() => { if (tpOpen && !tpOpen.box.isConnected) tpOpen.close(); }, 0);
     renderFilters(); renderTabs();
-    if (S.tab === 'library') renderLibrary();
+    if (listTab()) renderLibrary();
     else if (S.tab === 'removed') renderRemoved();
     else renderDups();
   }
@@ -624,7 +641,8 @@ window.MathJax = {
     for (let i = 0; i < ka.length; i++) { if (ka[i] < kb[i]) return -S.dir; if (ka[i] > kb[i]) return S.dir; }
     return 0;
   }
-  const visiblePapers = () => DATA.papers.filter(p => p.state !== 'missing').filter(matches).sort(cmp);
+  const listTab = () => S.tab === 'library' || S.tab === 'new';
+  const visiblePapers = () => DATA.papers.filter(p => p.state !== 'missing' && (S.tab !== 'new' || p.new)).filter(matches).sort(cmp);
 
   function renderLibrary() {
     const list = visiblePapers();
@@ -668,7 +686,10 @@ window.MathJax = {
         }})), th('star', '★', 'c-star'), th('year', 'Year', 'c-year'), th('author', 'Authors', 'c-auth'),
         th('title', 'Title'), th('journal', 'Journal', 'c-jour'), th('added', 'Added', 'c-added'), th(null, '', 'c-cite'))),
       tbody);
-    put(main, list.length ? table : el('div', {class: 'empty'}, 'No papers match these filters. ',
+    const pool = S.tab === 'new' ? DATA.papers.filter(p => p.new).length : live;
+    put(main, list.length ? table : !pool ? el('div', {class: 'empty'},
+      'No new papers. Papers that Rescan folder or + Add paper finds wait here until you give them a topic or press Done.')
+      : el('div', {class: 'empty'}, 'No papers match these filters. ',
       el('button', {class: 'link', onclick: () => $('clear').click()}, 'Clear filters')));
     $('count').textContent = (list.length === live ? live : list.length + ' of ' + live) + ' papers';
     for (const node of fresh) lazyMath.observe(node);
@@ -706,6 +727,7 @@ window.MathJax = {
       p.state === 'ok' && !p.published ? el('span', {class: 'badge', title: 'No published version found yet'}, 'preprint') : null,
       p.state === 'ok' && p.volume_pending ? el('span', {class: 'badge', title: 'The journal has not given this paper a volume and page (article) number yet, so its citation has only the journal and DOI. The library checks again every week.'}, 'volume pending') : null,
       p.link_only ? el('span', {class: 'badge', title: 'No PDF stored: the title opens the online version'}, 'no PDF') : null,
+      APP && p.new && S.tab !== 'new' ? el('span', {class: 'badge', title: 'In the New tab until you give it a topic or press Done there'}, 'new') : null,
       p.files.length > 1 ? el('span', {class: 'badge', title: 'This paper has ' + p.files.length + ' PDFs'}, p.files.length + ' PDFs') : null);
     const main = el('td', {}, title, meta);
     if (S.ft && p.id in S.ft) {
@@ -737,7 +759,9 @@ window.MathJax = {
       el('td', {class: 'c-auth', title: p.authors_full}, p.authors || '—'), main, jour,
       el('td', {class: 'c-added'}, p.added || ''),
       el('td', {class: 'c-cite'}, p.bibtex ? el('button', {title: 'Show and copy the BibTeX entry (' + p.key + ')',
-        onclick: e => { e.stopPropagation(); showBib(p.bibtex, p.key); }}, 'BibTeX') : null));
+        onclick: e => { e.stopPropagation(); showBib(p.bibtex, p.key); }}, 'BibTeX') : null,
+        S.tab === 'new' ? el('button', {class: 'done', title: 'Looked at: take it out of the New tab (giving it a topic does this too)',
+          onclick: e => { e.stopPropagation(); markDone([p.id]); }}, 'Done') : null));
     tr.addEventListener('click', e => { if (!window.getSelection().toString()) toggleDetails(p); });
     return [tr, null];
   }
@@ -764,6 +788,7 @@ window.MathJax = {
   function syncSel() {
     const live = new Set(DATA.papers.filter(p => p.state !== 'missing').map(p => p.id));
     for (const id of [...S.sel]) if (!live.has(id)) S.sel.delete(id);  // removed since
+    if (S.tab === 'new') for (const p of DATA.papers) if (!p.new) S.sel.delete(p.id);  // left the tab
     for (const box of document.querySelectorAll('input.sel')) {
       const on = S.sel.has(box.dataset.id);
       box.checked = on; box.closest('tr').classList.toggle('sel', on);
@@ -774,10 +799,13 @@ window.MathJax = {
       all.checked = n > 0 && n === shownIds.length; all.indeterminate = n > 0 && n < shownIds.length;
       all.title = all.checked ? 'Untick all shown papers' : 'Tick all ' + shownIds.length + ' shown papers';
     }
-    const bar = $('selbar'), on = S.tab === 'library' && S.sel.size > 0;
+    const bar = $('selbar'), on = listTab() && S.sel.size > 0;
     bar.hidden = !on;
     $('copyall').style.display = on ? 'none' : '';
-    $('copyall').style.visibility = S.tab === 'library' ? 'visible' : 'hidden';
+    $('copyall').style.visibility = listTab() ? 'visible' : 'hidden';
+    // a full-text search still on its way shows every paper: never offer "all shown" then
+    const ftPending = S.field === 'fulltext' && S.q.trim() && (!S.ft || S.ftQuery !== S.q.trim());
+    $('doneall').hidden = on || S.tab !== 'new' || !shownIds.length || ftPending;
     if (on) renderSelBar(bar);
   }
   function renderSelBar(bar) {
@@ -798,6 +826,7 @@ window.MathJax = {
         el('button', {onclick: () => bulk({starred: !allStarred}), title: allStarred ? 'Unstar the ticked papers' : 'Star the ticked papers'},
           allStarred ? '☆ Unstar' : '★ Star'));
     }
+    if (APP && S.tab === 'new') parts.push(el('button', {onclick: () => markDone([...S.sel]), title: 'Take the ticked papers out of the New tab'}, 'Done'));
     parts.push(el('button', {class: 'link small', onclick: clearSel, title: 'Untick all (Esc)'}, 'Clear'));
     put(bar, parts);
   }
@@ -810,6 +839,13 @@ window.MathJax = {
     const what = list.length + ' BibTeX entr' + (list.length > 1 ? 'ies' : 'y');
     if (await copyText(text)) toast('Copied ' + what + note);
     else showBib(text, what + note);
+  }
+  async function markDone(ids) {
+    const j = await act('/api/update_many', {ids, changes: {inbox: false}});
+    if (!j) return;
+    toast(ids.length > 1 ? 'Done with ' + ids.length + ' papers' : 'Done: it is in the Library');
+    for (const id of ids) S.sel.delete(id);
+    await reload();
   }
   async function bulk(changes) {
     const j = await act('/api/update_many', {ids: [...S.sel], changes});

@@ -49,6 +49,8 @@ library and maintains this repository.
 - **BibTeX.** One click copies a paper's entry, or tick several papers and copy all their
   entries at once; keys are stable (`FamilyYear`, `b`, `c` on clashes) and are never reused
   for a different paper. `library.bib` holds every entry.
+- **New-papers inbox.** Papers you add wait in a *New* tab until you give them a topic or
+  press *Done*, so they don't sink into the list untagged.
 - **Bulk edits.** Ticked papers can get a topic, lose one, or get a reading status or star
   in one step.
 - **Nothing lost silently.** A PDF that disappears waits in a *Removed* tab with its notes
