@@ -25,9 +25,14 @@ Requires Python >= 3.8 and pypdf; pypdfium2 (recommended) adds page previews and
 full-text search. Documentation: README.md in the repository, and library_tools/README.md.
 """
 import sys
+from pathlib import Path
 
-from litlib import *  # noqa: F401,F403  (the program's API, e.g. for the tests)
-from litlib import main
+# The code lives next to this file; find it even when Python leaves the script's folder
+# off the import path (PYTHONSAFEPATH, python -P or -I).
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from litlib import *  # noqa: E402,F401,F403  (the program's API, e.g. for the tests)
+from litlib import main  # noqa: E402
 
 if __name__ == "__main__":
     sys.exit(main())
