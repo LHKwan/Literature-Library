@@ -222,16 +222,22 @@ and `` `code` `` work too. Maths is drawn with MathJax, loaded from the internet
 offline it shows as raw LaTeX.
 
 New papers get the first sentences of their abstract as a placeholder summary (labelled
-*from abstract*). To replace it, write your own in *Details*, or let Claude write it
-(labelled *by Claude*):
+*from abstract*). To replace it, write your own in *Details*, or let Gemini or Claude write
+it (labelled *by Gemini* or *by Claude*):
 
+- **With a free Gemini key** (one click, free). Once the key from the Ask tab is set
+  (see *Ask about the paper*, or **Settings**), the button reads *Summarize with Gemini*
+  and the app asks Gemini itself. *Summarize all ...* does every placeholder in turn; when
+  the free limit per minute is reached it waits a minute and goes on. The free limit per
+  day is a few hundred papers. As with questions, Google may keep what is sent on a free key.
 - **With claude.ai** (no extra cost: it uses your plan). Press *Summarize with claude.ai*
   in *Details*. The app copies a prompt with the paper's details and text to the
   clipboard; paste it into a new chat on claude.ai, then copy Claude's reply and paste it
   back into the app. *Summarize all ... in one claude.ai chat* (under a placeholder) puts
   every paper that still has a placeholder into a single prompt; Claude's reply has a line
   `=== Key` before each summary, and the app files each one under its paper.
-- **With an Anthropic API key** (one click, paid per use). The button then reads
+- **With an Anthropic API key** (one click, paid per use; used when no Gemini key is set).
+  The button then reads
   *Summarize with Claude* and the app asks Claude itself (model Claude Haiku 5.5); a
   summary costs well under one US cent. The key is separate from a claude.ai
   subscription: create it in the [Claude Console](https://platform.claude.com/keys/api-keys)

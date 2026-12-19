@@ -5,6 +5,8 @@ import pytest
 
 import build_library as b
 from helpers import text_pdf
+from litlib.library import summaries as summaries_mod
+from test_ask import gemini  # noqa: F401  (the stand-in Gemini API)
 
 TITLE = "Quantum diffusion in spin chains"
 PAPERS = {"10.1/long": ("Wurtz", 2020, TITLE),
@@ -109,6 +111,26 @@ def test_all_placeholders_summarised(summary_library, fake_api, monkeypatch):
     assert len(waiting) == 3
     assert lib.summarize("placeholders")["done"] == 3 and len(seen) == 3
     assert all(r.get("summary_source") == "claude-api" for r in waiting)
+
+
+def test_gemini_summaries_free_key(summary_library, gemini, monkeypatch):  # noqa: F811
+    lib = summary_library
+    rec = rec_by(lib, "10.1/long")
+    assert lib.summarize([rec["id"]], gemini_key="good-key")["done"] == 1
+    assert rec["summary_source"] == "gemini" and "Summarise this paper" in rec["summary"]
+    sent = gemini.posts()[-1][3]["contents"][0]["parts"][0]["text"]
+    assert TITLE in sent and LINE in sent, "the paper's text went along"
+    row = next(r for r in lib.rows()["papers"] if r["id"] == rec["id"])
+    assert row["summary_by"] == "Gemini" and not row["summary_by_claude"]
+    # the free limit per minute: wait once, then go on
+    gemini.fail["*"] = (429, "RESOURCE_EXHAUSTED", "Quota exceeded for requests per minute")
+    waits = []
+    monkeypatch.setattr(summaries_mod.time, "sleep", lambda s: (waits.append(s), gemini.fail.clear()))
+    assert lib.summarize("placeholders", gemini_key="good-key")["done"] == 2
+    assert waits == [summaries_mod.GEMINI_WAIT]
+    # a key Google no longer accepts: a readable reason, nothing changed
+    with pytest.raises(b.SummaryError, match="did not accept"):
+        lib.summarize([rec["id"]], gemini_key="old-key")
 
 
 def test_claude_ai_prompt_and_pasted_replies(summary_library):

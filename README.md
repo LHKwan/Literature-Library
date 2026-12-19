@@ -49,8 +49,9 @@ library and maintains this repository.
   paper's text to paste into ChatGPT, Gemini or Claude. Settings can turn the tab off.
 - **Notes as Markdown files.** One `notes/Key.md` per paper, with LaTeX maths, editable in
   the app or in any editor (an *Open in VS Code* button is built in).
-- **Summaries by Claude.** Copy a prepared prompt into a claude.ai chat and paste the reply
-  back, for one paper or all at once; or, with an Anthropic API key, in one click.
+- **Summaries by Gemini or Claude.** With the free Gemini key, one click writes a paper's
+  summary (or every placeholder). Or copy a prepared prompt into a claude.ai chat and paste
+  the reply back; or, with an Anthropic API key, let Claude do it in one click.
 - **BibTeX.** One click copies a paper's entry, or tick several papers and copy all their
   entries at once; keys are stable (`FamilyYear`, `b`, `c` on clashes) and are never reused
   for a different paper. `library.bib` holds every entry.
@@ -186,8 +187,9 @@ the page, and if both changed, you choose. Every paper starts with the first sen
 abstract as a placeholder summary. *Summarize with claude.ai* copies a prompt with the paper's
 details and text; paste it into a chat on claude.ai and paste the reply back. *Summarize all …
 in one claude.ai chat* does every placeholder in a single prompt, and the reply is split back
-into papers by their keys. With an `ANTHROPIC_API_KEY` set, the button calls the Anthropic API
-directly (Claude Haiku 5.5; well under one US cent per paper).
+into papers by their keys. With a Gemini key set (Settings), the button asks Gemini (free); with an
+`ANTHROPIC_API_KEY` set, it calls the Anthropic API directly (Claude Haiku 5.5; well under one
+US cent per paper).
 
 **Search.** The search box looks in titles, authors, journals, summaries, notes and
 abstracts; *Inside the PDFs* searches the text of every PDF (from a cache, so it never opens

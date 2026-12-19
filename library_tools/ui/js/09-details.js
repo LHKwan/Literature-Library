@@ -22,21 +22,23 @@ function editBox(p, field, label, hint, rows) {
     typeset(rendered);
   };
   show(shown);
-  const who = field !== 'summary' ? '' : p.summary_auto ? ' · from abstract' : p.summary_by_claude ? ' · by Claude' : '';
+  const who = field !== 'summary' ? '' : p.summary_auto ? ' · from abstract' : p.summary_by ? ' · by ' + p.summary_by : '';
   const head = el('div', {class: 'row', style: 'justify-content:space-between'}, el('span', {class: 'lbl'}, label, who ? el('span', {class: 'lbl-note'}, who) : null));
   box.append(head, rendered);
   if (!APP) return box;
   const editBtn = el('button', {class: 'link small'}, field === 'notes' ? (value ? 'Edit notes' : 'Add notes') : (value ? 'Edit summary' : 'Write a summary'));
   if (field === 'summary') {
-    const claudeBtn = el('button', {class: 'link small', title: CFG.claudeKey
-        ? 'Claude reads the paper and writes two or three sentences on what it does and finds (uses your Anthropic API key)'
+    const who = summaryAI();
+    const claudeBtn = el('button', {class: 'link small', title: who === 'Gemini'
+        ? 'Gemini reads the paper and writes two or three sentences on what it does and finds (free, with your Gemini key)'
+        : who ? 'Claude reads the paper and writes two or three sentences on what it does and finds (uses your Anthropic API key)'
         : 'Copies a prompt with the paper for a claude.ai chat; paste Claude’s reply back here',
-      onclick: () => claudeSummary(p, false)}, CFG.claudeKey ? 'Summarize with Claude' : 'Summarize with claude.ai');
+      onclick: () => claudeSummary(p, false)}, who ? 'Summarize with ' + who : 'Summarize with claude.ai');
     head.append(el('span', {class: 'row', style: 'gap:12px'}, claudeBtn, editBtn));
     const waiting = DATA.papers.filter(q => q.state === 'ok' && q.summary_auto).length;
     if (p.summary_auto && waiting > 1) box.append(el('div', {class: 'hint'},
       el('button', {class: 'link small', onclick: () => claudeSummary(p, true)},
-        'Summarize all ' + waiting + ' papers with a summary “from abstract”' + (CFG.claudeKey ? '' : ' in one claude.ai chat'))));
+        'Summarize all ' + waiting + ' papers with a summary “from abstract”' + (who ? '' : ' in one claude.ai chat'))));
   } else head.append(editBtn);
   editBtn.addEventListener('click', () => {
     const ta = el('textarea', {rows: rows || 5, placeholder: hint}); ta.value = value;

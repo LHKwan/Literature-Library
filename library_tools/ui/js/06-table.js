@@ -133,8 +133,8 @@ function buildRow(p) {
     sn.innerHTML = esc(S.ft[p.id]).replace(new RegExp('(' + words.join('|') + ')', 'gi'), '<mark>$1</mark>');
     main.append(sn);
   } else if (p.summary) {
-    main.append(el('p', {class: 'summary'}, p.summary_auto ? el('span', {class: 'auto', title: 'First sentences of the abstract; write your own or let Claude write one in Details'}, 'from abstract')
-      : p.summary_by_claude ? el('span', {class: 'auto', title: 'Written by Claude from the paper; you can edit it in Details'}, 'by Claude') : null, p.summary));
+    main.append(el('p', {class: 'summary'}, p.summary_auto ? el('span', {class: 'auto', title: 'First sentences of the abstract; write your own or let Gemini or Claude write one in Details'}, 'from abstract')
+      : p.summary_by ? el('span', {class: 'auto', title: 'Written by ' + p.summary_by + ' from the paper; you can edit it in Details'}, 'by ' + p.summary_by) : null, p.summary));
   }
   main.append(el('div', {class: 'more'}, el('button', {class: 'link', onclick: e => { e.stopPropagation(); toggleDetails(p); }},
     S.open.has(p.id) ? 'Hide details' : (APP ? 'Details, notes & tags' : 'Details & notes')),

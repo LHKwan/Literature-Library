@@ -12,6 +12,9 @@ import os
 import urllib.error
 import urllib.request
 
+from .metadata import make_summary_prompt
+from .text import clean_ws
+
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta"
 MAX_PAPER_CHARS = 400_000      # about 100k tokens: any paper; free models take 1M
 MAX_COPY_CHARS = 120_000       # what fits in the free ChatGPT / Gemini / Claude websites
@@ -86,7 +89,8 @@ def _explain(code, status, detail):
     if code == 404:
         return AskError("This Gemini model does not exist (any more).", "model")
     if code >= 500:
-        return AskError("Gemini is busy or down right now: try again in a minute.", "other")
+        return AskError("Google's Gemini servers are overloaded right now (this is not your limit): "
+                        "try again in a minute.", "busy")
     return AskError(detail or f"Gemini error {code}.", "other")
 
 
@@ -185,13 +189,40 @@ def ask(question, record, text, key, history=(), model="auto"):
     contents.append({"role": "user", "parts": [{"text": question.strip() + "\n\n--- The paper ---\n" + paper}]})
     body = {"systemInstruction": {"parts": [{"text": instructions(record)}]}, "contents": contents,
             "generationConfig": {"maxOutputTokens": 4096}}
+    answer, name = generate(body, key, model)
+    return {"answer": answer, "model": name}
+
+
+def generate(body, key, model="auto"):
+    """Send a generateContent request, moving on to the next free model when one can't answer.
+
+    Parameters
+    ----------
+    body : dict
+        The request body (systemInstruction, contents, generationConfig).
+    key : str
+        Gemini API key.
+    model : str
+        A model name, or "auto": the free models of :func:`models` in turn, the next one
+        when a model's limit is used up, it is no longer free, missing or overloaded.
+
+    Returns
+    -------
+    tuple of (str, str)
+        The reply's text and the model that wrote it.
+
+    Raises
+    ------
+    AskError
+        If no model could answer (the last model's reason).
+    """
     tried = [model] if model and model != "auto" else (models(key) or ["gemini-flash-lite-latest"])
     last = None
     for name in tried[:4]:
         try:
             reply = _request(f"/models/{name}:generateContent", key, body)
         except AskError as err:
-            if err.kind in ("limit", "paid", "model") and model == "auto":
+            if err.kind in ("limit", "paid", "model", "busy") and model in ("", "auto"):
                 last = err
                 continue
             raise
@@ -201,8 +232,37 @@ def ask(question, record, text, key, history=(), model="auto"):
             reason = (reply.get("candidates") or [{}])[0].get("finishReason", "") or \
                 reply.get("promptFeedback", {}).get("blockReason", "")
             raise AskError("Gemini gave no answer" + (f" ({reason.lower()})." if reason else "."))
-        return {"answer": answer, "model": name}
+        return answer, name
     raise last or AskError("No Gemini model could answer.")
+
+
+def summary(record, text, key, model="auto"):
+    """Have Gemini write the two- or three-sentence summary of a paper (as Claude would).
+
+    Parameters
+    ----------
+    record : dict
+        Library record (title, authors, year, journal and abstract are used).
+    text : str
+        The paper's text ("" if it has no PDF: the abstract is used).
+    key : str
+        Gemini API key.
+    model : str
+        A model name, or "auto".
+
+    Returns
+    -------
+    str
+        The summary.
+
+    Raises
+    ------
+    AskError
+        If Gemini could not write it.
+    """
+    body = {"contents": [{"role": "user", "parts": [{"text": make_summary_prompt(record, text)}]}],
+            "generationConfig": {"maxOutputTokens": 4096}}
+    return clean_ws(generate(body, key, model)[0])
 
 
 def copy_prompt(question, record, text):

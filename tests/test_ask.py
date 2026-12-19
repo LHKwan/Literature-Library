@@ -130,6 +130,22 @@ def test_no_connection(monkeypatch):
     assert err.value.kind == "network"
 
 
+def test_overloaded_model_moves_on_to_the_next(gemini):
+    gemini.fail["gemini-9.5-flash-lite"] = (503, "UNAVAILABLE", "The model is overloaded. Please try again later.")
+    out = ask("Q?", REC, "text", "good-key")
+    assert out["model"] == "gemini-9.0-flash-lite"
+    with pytest.raises(AskError) as err:
+        ask("Q?", REC, "text", "good-key", model="gemini-9.5-flash-lite")
+    assert err.value.kind == "busy" and "not your limit" in str(err.value)
+
+
+def test_summary_by_gemini(gemini):
+    text = ask_mod.summary(REC, "The paper says TWA works well.", "good-key")
+    sent = gemini.posts()[-1][3]["contents"][0]["parts"][0]["text"]
+    assert sent.startswith("Summarise this paper") and "TWA works well" in sent and "Hartmann" in sent
+    assert "Summarise this paper" in text and "\n" not in text
+
+
 def test_instructions_name_the_authors_as_the_library_keeps_them():
     text = ask_mod.instructions(REC)
     assert "by J. Hartmann, T. Schlegel (2026)" in text
