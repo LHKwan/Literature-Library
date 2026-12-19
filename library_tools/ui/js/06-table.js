@@ -121,6 +121,11 @@ function buildRow(p) {
     p.tags.map(t => chip(t, 'topic', () => { S.topic = t; renderAll(); }, null, 'Topic. Click to show this topic.')),
     p.state === 'unidentified' ? el('span', {class: 'badge warn', title: 'Add its DOI or arXiv ID in Details'}, 'unidentified') : null,
     p.state === 'ok' && !p.published ? el('span', {class: 'badge', title: 'No published version found yet'}, 'preprint') : null,
+    // a newer arXiv version than the PDF here, or a published paper kept only as its arXiv version
+    p.state === 'ok' && p.versions && p.versions.newer ? el('span', {class: 'badge warn',
+      title: 'Your PDF is arXiv v' + p.versions.have + '; arXiv now has v' + p.versions.latest + '. Details has a button to get it.'}, 'newer arXiv v' + p.versions.latest) : null,
+    p.state === 'ok' && p.versions && p.versions.arxiv_only && !p.versions.newer ? el('span', {class: 'badge',
+      title: 'Published' + (p.venue ? ' in ' + p.venue : '') + ', but the PDF here is the arXiv version. The published version opens from the DOI link in Details.'}, 'arXiv PDF') : null,
     p.state === 'ok' && p.volume_pending ? el('span', {class: 'badge', title: 'The journal has not given this paper a volume and page (article) number yet, so its citation has only the journal and DOI. The library checks again every week.'}, 'volume pending') : null,
     p.link_only ? el('span', {class: 'badge', title: 'No PDF stored: the title opens the online version'}, 'no PDF') : null,
     APP && p.new && S.tab !== 'new' ? el('span', {class: 'badge', title: 'In the New tab until you give it a topic or press Done there'}, 'new') : null,

@@ -100,7 +100,7 @@ python library_tools/build_library.py [FOLDER] [options]
 
 **In the program**, settings are constants in `library_tools/litlib/settings.py`, for example
 `LIBRARY_TITLE` (page heading when none is set under Settings → Library name; default: the folder name), `PORT`, `STATUSES` (reading
-statuses), `RECHECK_DAYS` (how often preprints are checked), `KEEP_BACKUPS`,
+statuses), `RECHECK_DAYS` (how often preprints are checked for a published version, and arXiv PDFs for a newer one), `KEEP_BACKUPS`,
 `CONTACT_EMAIL` (empty by default; an address sent with metadata requests, which
 Crossref asks for and rewards with faster service), `THUMB_WIDTH`
 (preview resolution) and `ANTHROPIC_MODEL`.
@@ -122,7 +122,7 @@ Crossref asks for and rewards with faster service), `THUMB_WIDTH`
   calls the AI. A key kept in the browser by an earlier version is moved there once and
   removed from the browser.
 - **Network access** happens only when the program contacts:
-  - `export.arxiv.org` and `api.crossref.org`, to identify papers (with `--offline`, never);
+  - `export.arxiv.org` and `api.crossref.org`, to identify papers and check for published or newer versions (with `--offline`, never);
   - `arxiv.org`, to download a PDF you asked for;
   - `cdn.jsdelivr.net`, for MathJax, which draws maths in notes (offline, maths shows as LaTeX);
   - `api.anthropic.com`, only with Claude chosen, when you ask a question or for a summary;
@@ -151,6 +151,11 @@ self-contained page when served or written as `library.html`).
 - **Identification.** arXiv IDs and DOIs are found in the file name, metadata and first pages.
   arXiv's Atom API and Crossref's REST API supply metadata; a published version is accepted
   if its title matches the preprint's closely (or less closely when the author lists agree).
+- **Versions** (`litlib/library/versions.py`). Each arXiv PDF keeps the version stamped on
+  its first page (`arxiv_v` in its file entry, read from the cached text); each paper keeps
+  the newest version on arXiv (`arxiv_latest`). Preprints get it when they are checked for a
+  published version; published papers whose PDF is an arXiv version are checked every
+  `RECHECK_DAYS` in batches of 50 IDs per arXiv request (`versions_checked`).
 - **The page** is a single HTML file with plain JavaScript and no build step. Lists of
   thousands of papers stay fast: the page draws 150 rows at a time and searches prepared keys
   in the browser (about 0.1 s per keystroke with 3,000 papers); full-text search uses an
@@ -226,6 +231,7 @@ Built in December 2026, one pull request per feature:
 | [#17](https://github.com/LHKwan/Literature-Library/pull/17) | A short README; this technical reference; new screenshots |
 | [#18](https://github.com/LHKwan/Literature-Library/pull/18) | Details open without jumping to the top; library name in Settings; tab icon; smaller previews; *Copy BibTeX of shown* gives way to the tick boxes |
 | [#19](https://github.com/LHKwan/Literature-Library/pull/19) | Settings: choose the AI (None, Gemini or Claude); keys kept per user outside the library and the browser (encrypted on Windows); Claude for questions |
+| [#20](https://github.com/LHKwan/Literature-Library/pull/20) | Is the PDF the newest version: arXiv version shown per file, newer arXiv versions found (*Get v3*), published papers kept as arXiv PDFs labelled |
 
 ## Limitations
 

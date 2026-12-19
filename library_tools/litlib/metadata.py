@@ -132,12 +132,13 @@ def arxiv_entries(params):
     out = []
     for entry in root.findall("a:entry", ATOM_NS):
         get = lambda tag: clean_ws(entry.findtext(tag, default="", namespaces=ATOM_NS))  # noqa: E731
-        m = re.search(r"arxiv\.org/abs/(.+?)(v\d+)?$", get("a:id"))
+        m = re.search(r"arxiv\.org/abs/(.+?)(v\d+)?$", get("a:id"))  # the newest version
         if not m:  # error entries have an id under arxiv.org/api/errors
             continue
         category = entry.find("x:primary_category", ATOM_NS)
         out.append({
             "arxiv": m.group(1),
+            "arxiv_version": int(m.group(2)[1:]) if m.group(2) else 0,
             "title": get("a:title"),
             "abstract": get("a:summary"),
             "authors": [split_name(a.findtext("a:name", default="", namespaces=ATOM_NS))
@@ -446,6 +447,7 @@ def fetch_metadata(ids, info):
         "type": cr["type"] if cr else "preprint",
         "arxiv": ax["arxiv"] if ax else "",
         "arxiv_category": ax["arxiv_category"] if ax else "",
+        "arxiv_latest": ax.get("arxiv_version", 0) if ax else 0,
         "journal_ref": ax["journal_ref"] if ax else "",
         "abstract": (ax["abstract"] if ax and ax["abstract"] else (cr or {}).get("abstract", "")),
         "published": bool(cr),
