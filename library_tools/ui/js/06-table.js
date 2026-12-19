@@ -89,13 +89,15 @@ function renderLibrary() {
   syncSel();
 }
 
-function chip(label, kind, onclick, onremove, tip) {
-  const c = el('span', {class: 'chip' + (kind === 'project' ? ' project' : ''), title: tip || null}, label);
+function chip(label, kind, onclick, onremove, tip, name) {
+  // a colour of its own if one is set (23-colours.js)
+  const c = el('span', {class: 'chip' + (kind === 'project' ? ' project' : ''), title: tip || null,
+    style: tagStyle(kind, name === undefined ? label : name)}, label);
   if (onclick) c.addEventListener('click', e => { e.stopPropagation(); onclick(); });
   if (onremove) c.append(el('button', {class: 'x', title: 'Remove', onclick: e => { e.stopPropagation(); onremove(); }}, '×'));
   return c;
 }
-function statusPill(s) { return s ? el('span', {class: 'status ' + s, title: 'Reading status'}, STATUS_LABEL[s]) : null; }
+function statusPill(s) { return s ? el('span', {class: 'status ' + s, title: 'Reading status', style: tagStyle('status', s)}, STATUS_LABEL[s]) : null; }
 
 function buildRow(p) {
   const tr = el('tr', {class: 'paper' + (S.open.has(p.id) ? ' open' : '')});

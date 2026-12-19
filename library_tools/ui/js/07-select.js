@@ -94,7 +94,7 @@ function openSelTopics() {
   const drawRemove = () => put(list, have.size ? [...have.values()].sort((a, b) => a.name.localeCompare(b.name)).map(t => {
     const gone = remove.has(t.name);
     const c = chip(t.name + ' (' + t.n + ')', 'topic', null, gone ? null : () => { remove.add(t.name); drawRemove(); },
-      gone ? 'Will be removed' : 'On ' + t.n + ' of the ticked papers');
+      gone ? 'Will be removed' : 'On ' + t.n + ' of the ticked papers', t.name);
     if (gone) { c.style.textDecoration = 'line-through'; c.append(el('button', {class: 'x', title: 'Keep', onclick: e => { e.stopPropagation(); remove.delete(t.name); drawRemove(); }}, '↺')); }
     return c;
   }) : el('span', {class: 'muted small'}, 'None of them has a topic yet.'));

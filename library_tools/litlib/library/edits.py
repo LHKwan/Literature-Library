@@ -104,6 +104,47 @@ class EditMixin:
             self.save()
         return self.title()
 
+    def set_color(self, kind, name, color):
+        """Give a project, topic or reading status its own colour (or the default back).
+
+        Parameters
+        ----------
+        kind : str
+            "project", "topic" or "status".
+        name : str
+            The project's or topic's name, or the status ("next", "read"...).
+        color : str
+            "#rrggbb", or "" for the default look.
+
+        Returns
+        -------
+        dict
+            Every colour set, by ``"kind:name"``.
+
+        Raises
+        ------
+        ValueError
+            For an unknown kind or status, an empty name or a colour that is not "#rrggbb".
+        """
+        name = clean_ws(str(name or ""))[:120]
+        color = str(color or "").strip().lower()
+        if kind not in ("project", "topic", "status") or not name:
+            raise ValueError("unknown tag")
+        if kind == "status" and name not in STATUSES:
+            raise ValueError("unknown reading status")
+        if color and not re.fullmatch(r"#[0-9a-f]{6}", color):
+            raise ValueError("a colour must look like #2b5f8e")
+        with self.lock:
+            colors = self.db.setdefault("colors", {})
+            if color:
+                colors[f"{kind}:{name}"] = color
+            else:
+                colors.pop(f"{kind}:{name}", None)
+            if not colors:
+                self.db.pop("colors", None)
+            self.save()
+            return dict(self.db.get("colors") or {})
+
     def title(self):
         """The library's name: the one given in the app, else from its folder's name."""
         return self.db.get("title") or LIBRARY_TITLE or (self.root.name.strip("_ .") or "Literature")
