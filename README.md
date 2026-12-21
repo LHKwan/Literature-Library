@@ -76,6 +76,16 @@ The [user guide](library_tools/README.md) explains every feature step by step.
 
 ## FAQ
 
+**A paper's authors, journal or title are wrong in its BibTeX. Can I fix them?**
+Yes: open its Details and press *Correct details…* next to the BibTeX key. Rescans then
+leave it as you typed it. The app already repairs the usual Crossref mistakes by itself
+(conference editors listed as authors, "A J Daley" for A. J. Daley, missing accents,
+"Commun.Math. Phys."). *Settings → Journal names* switches between abbreviated and full names.
+
+**One of my PDFs is my own notes, not a paper.**
+Open its Details and choose *Give it a title* (it then gets a key and a BibTeX entry) or
+*mark it as not a paper* (it stays in the library, no longer labelled unidentified).
+
 **How do I get a free Gemini key for the Ask tab and summaries?**
 Open [aistudio.google.com/apikey](https://aistudio.google.com/apikey), sign in with a Google
 account, press *Create API key* and copy it. Paste it into the Ask tab or *Settings*. No payment

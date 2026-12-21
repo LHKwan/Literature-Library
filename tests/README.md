@@ -34,6 +34,9 @@ tests on Windows, macOS and Linux for every push and pull request
 |---|---|
 | `test_keys.py` | citation keys: clashes, accents and case, retired keys, notes files as taken, corrections, merges |
 | `test_scanning.py` | rescans that rename: two byte-identical copies in one folder (at once or later) both kept, no `.renaming` files left, a second rescan changes nothing; *Look it up* with both boxes empty refused; *+ Add paper* of a paper you have downloads nothing |
+| `test_cleanup.py` | metadata repairs on the real Crossref and arXiv records of five papers (`data/problem_papers.json`): Kitaev's editors, "A J Daley", Navascués's accents from the PDF, "Commun.Math. Phys." and DOI capitals, "Colloquium :"; TeX in abstracts; journals without volumes; Quantum PDFs; full journal names |
+| `test_handedits.py` | *Correct details…*: locked against rescans and re-fetches, bad values refused (nothing changed), a new key moves the notes and reserves the old one; a notes PDF given a title; *not a paper* |
+| `test_ui_editmeta.py` | in the browser: correcting details and the key, *Unlock*, a taken key refused with the form kept, *Give it a title* and *not a paper* for an unidentified PDF, *Settings → Journal names* |
 | `test_network.py` | busy services: waits on HTTP 429 (and `Retry-After`), a busy host left alone for a while, server errors still give up, a scan goes on online when one paper meets a busy service |
 | `test_edits.py` | saving annotations, *Remove my annotations*, identical copies, PDFs changed by other programs, hand-entered DOIs, saving after the PDF was renamed or moved outside the app (or deleted) |
 | `test_pdf_safety.py` | `check_pdf` (web pages, truncated files, JavaScript, attachments, launch actions), redirects, download size, arXiv ID checks |

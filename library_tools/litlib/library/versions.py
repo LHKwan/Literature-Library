@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import datetime as _dt
 
+from ..cleanup import OVERLAY_DOI_PREFIXES, doi_starts
 from ..metadata import arxiv_entries
 from ..pdfs import arxiv_version
 from ..settings import RECHECK_DAYS, NetworkError, State, say, today
@@ -103,13 +104,17 @@ class VersionMixin:
             ``have``: the newest arXiv version among its own PDFs (0 if unknown or none);
             ``latest``: the newest version on arXiv (0 if unknown); ``newer``: arXiv has a
             newer version than every PDF here (and none of them is the published one);
-            ``arxiv_only``: the paper is published but every PDF here is an arXiv version.
+            ``arxiv_only``: the paper is published but every PDF here is an arXiv version
+            (not said of journals such as Quantum that publish the newest arXiv version).
         """
         own = [f for f in rec.get("files", []) if not is_attachment(f)]
         arxiv = [f for f in own if f.get("version") == "arxiv"]
         have = max((f.get("arxiv_v") or 0 for f in arxiv), default=0)
         latest = rec.get("arxiv_latest") or 0
         published_pdf = any(f.get("version") == "published" for f in own)
+        # arXiv overlay journals (Quantum) publish the arXiv PDF itself
+        overlay = doi_starts(rec.get("doi"), OVERLAY_DOI_PREFIXES) and (not latest or have >= latest)
         return {"have": have, "latest": latest,
                 "newer": bool(have and latest > have and not published_pdf),
-                "arxiv_only": bool(rec.get("published") and arxiv and len(arxiv) == len(own))}
+                "arxiv_only": bool(rec.get("published") and arxiv and len(arxiv) == len(own)
+                                   and not overlay)}

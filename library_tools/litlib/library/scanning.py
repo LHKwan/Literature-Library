@@ -6,6 +6,7 @@ import os
 import shutil
 from pathlib import Path
 
+from ..cleanup import CLEANUP_VERSION
 from ..metadata import fetch_metadata
 from ..pdfs import file_sha1, find_ids, full_text, make_thumbnail, read_pdf
 from ..supplements import looks_like_supplement
@@ -289,6 +290,10 @@ class ScanMixin:
                 return
             retry = rec.get("state") == "unidentified" and (rec.get("doi") or rec.get("arxiv"))
             again = refresh and rec.get("state") == "ok" and not rec.get("locked")
+            # identified before the metadata repairs of litlib/cleanup.py: fetch once more
+            tidy = (rec.get("state") == "ok" and not rec.get("locked") and (rec.get("doi") or rec.get("arxiv"))
+                    and (rec.get("meta_v") or 1) < CLEANUP_VERSION)
+            again = again or tidy
             try:
                 last = _dt.date.fromisoformat(rec.get("checked") or rec.get("added") or "2000-01-01")
             except ValueError:
@@ -305,10 +310,14 @@ class ScanMixin:
                 say(f"  checking whether {rec.get('key')} has its volume and pages yet ...")
             stale = stale or pending
             ids = {"arxiv": rec.get("arxiv", ""), "doi": rec.get("doi", ""), "doi_trusted": True}
-            meta = self._try_fetch(ids, {}, rec.get("key") or rec.get("title", ""))
+            own = [f for f in rec.get("files", []) if not is_attachment(f)]
+            info = {"text": self._cached_text(own[0]) if own else ""}  # names with accents
+            meta = self._try_fetch(ids, info, rec.get("key") or rec.get("title", ""))
             if not meta:
                 if stale and not State.offline:
                     rec["checked"] = today()
+                if tidy and not State.offline:
+                    rec["meta_v"] = CLEANUP_VERSION  # tried once: not again at every scan
                 continue
             twin = next((r for r in self.records if r is not rec and
                          r.get("state") in ("ok", "missing") and same_paper(r, meta)), None)
@@ -326,7 +335,7 @@ class ScanMixin:
             note = "  (now published!)" if rec["published"] and not was_published else \
                 "  (volume and pages added)" if was_pending and not volume_pending(rec) else \
                 f"  (arXiv has v{rec['arxiv_latest']})" if self.version_info(rec)["newer"] and not was_newer else ""
-            if retry or again or note:
+            if (retry or again or note) and not (tidy and not (retry or refresh or note)):
                 say(f"  ~ updated {rec.get('key') or rec['title'][:60]}{note}")
 
     def _retire_key(self, key, ids):

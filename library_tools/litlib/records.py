@@ -6,6 +6,7 @@ import re
 import secrets
 import time
 
+from .cleanup import CLEANUP_VERSION, NO_VOLUME_DOI_PREFIXES, doi_starts
 from .settings import BOOK_TYPES, today
 from .text import clean_tags, clean_ws, first_family, name_token, short_title
 
@@ -16,8 +17,8 @@ FIELD_ORDER = ("id", "key", "state", "title", "authors", "year", "journal", "jou
                "publisher", "volume", "issue", "pages", "doi", "arxiv", "arxiv_category",
                "arxiv_latest", "journal_ref", "url", "type", "published", "projects", "tags",
                "reading_status", "starred", "summary", "summary_source", "notes", "abstract",
-               "link_only", "locked", "added", "inbox", "checked", "versions_checked", "removed_on", "keep_both", "files",
-               "removed_files")
+               "link_only", "locked", "not_paper", "meta_v", "added", "inbox", "checked",
+               "versions_checked", "removed_on", "keep_both", "files", "removed_files")
 
 
 def ordered(record):
@@ -126,7 +127,27 @@ def _bib_text(text):
     return re.sub(r"(?<!\\)([&%#])", r"\\\1", text)
 
 
-def bibtex(record):
+def journal_name(record, full=False):
+    """The journal's name in the style chosen in Settings.
+
+    Parameters
+    ----------
+    record : dict
+        Library record.
+    full : bool
+        Full names ("Physical Review B") instead of abbreviations ("Phys. Rev. B").
+
+    Returns
+    -------
+    str
+        The name (the full one when no abbreviation is known).
+    """
+    if full:
+        return record.get("journal") or record.get("journal_abbr", "")
+    return record.get("journal_abbr") or record.get("journal", "")
+
+
+def bibtex(record, full_journal=False):
     """BibTeX entry with the essential fields only.
 
     Published papers give ``@article`` (author, title, journal, volume, pages, year,
@@ -136,6 +157,8 @@ def bibtex(record):
     ----------
     record : dict
         Identified record.
+    full_journal : bool
+        Write full journal names instead of abbreviations.
 
     Returns
     -------
@@ -154,16 +177,16 @@ def bibtex(record):
         kind = "book"
         fields += [("publisher", _bib_text(record.get("publisher", ""))),
                    ("year", str(record.get("year") or "")), ("doi", record.get("doi", ""))]
-    elif record.get("published") and record.get("doi"):
+    elif record.get("published") and (record.get("doi") or record.get("journal")):
         kind = {"proceedings-article": "inproceedings",
                 "book-chapter": "incollection"}.get(kind_of, "article")
-        venue = record.get("journal_abbr") or record.get("journal", "")
+        venue = journal_name(record, full_journal)
         fields.append(("journal" if kind == "article" else "booktitle", _bib_text(venue)))
         pages = record.get("pages", "")
         if re.fullmatch(r"\w+-\w+", pages):
             pages = pages.replace("-", "--")
         fields += [("volume", record.get("volume", "")), ("pages", pages),
-                   ("year", str(record.get("year") or "")), ("doi", record["doi"])]
+                   ("year", str(record.get("year") or "")), ("doi", record.get("doi", ""))]
     elif record.get("arxiv"):
         kind = "misc"
         fields += [("year", str(record.get("year") or "")), ("eprint", record["arxiv"]),
@@ -179,13 +202,15 @@ def bibtex(record):
     return f"@{kind}{{{record['key']},\n{body}\n}}"
 
 
-def venue_text(record):
+def venue_text(record, full_journal=False):
     """Short citation shown in the Journal column.
 
     Parameters
     ----------
     record : dict
         Library record.
+    full_journal : bool
+        Full journal name instead of its abbreviation.
 
     Returns
     -------
@@ -195,7 +220,7 @@ def venue_text(record):
     if record.get("published") and record.get("type") in BOOK_TYPES:
         return f"{record.get('publisher') or 'Book'} (book)"
     if record.get("published"):
-        text = record.get("journal_abbr") or record.get("journal", "")
+        text = journal_name(record, full_journal)
         if record.get("volume"):
             text += f" {record['volume']}"
         if record.get("pages"):
@@ -244,13 +269,15 @@ def apply_meta(record, meta):
     for field in META_FIELDS:
         record[field] = meta.get(field, record.get(field))
     record["state"] = "ok"
+    record["meta_v"] = CLEANUP_VERSION
 
 
 def volume_pending(rec):
     """Whether a published journal article still lacks its volume or pages.
 
     Journals (e.g. APS) register a paper's DOI when it is published online, often before
-    it is in an issue; Crossref then has no volume or article number yet.
+    it is in an issue; Crossref then has no volume or article number yet. Series without
+    volumes (SciPost Physics Lecture Notes, Codebases) never count.
 
     Parameters
     ----------
@@ -263,6 +290,7 @@ def volume_pending(rec):
         True if the citation is still incomplete.
     """
     return bool(rec.get("published") and rec.get("type") == "journal-article" and rec.get("doi")
+                and not doi_starts(rec["doi"], NO_VOLUME_DOI_PREFIXES)
                 and not (rec.get("volume") and rec.get("pages")))
 
 

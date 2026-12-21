@@ -188,7 +188,7 @@ ol.steps code { background: var(--pre); padding: 1px 5px; border-radius: 4px; fo
 pre.bib { margin: 0; padding: 14px 16px; background: var(--pre); font: 13px/1.45 ui-monospace, SFMono-Regular, Consolas, monospace;
           white-space: pre-wrap; word-break: break-word; max-height: 60vh; overflow: auto; user-select: all; }
 .form-grid { display: grid; grid-template-columns: 150px 1fr; gap: 10px 12px; align-items: center; }
-.form-grid input[type=text], .form-grid select { width: 100%; }
+.form-grid input[type=text], .form-grid select, .form-grid textarea { width: 100%; }
 table.plain { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 table.plain th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted);
                  padding: 6px 8px; border-bottom: 1px solid var(--line); }

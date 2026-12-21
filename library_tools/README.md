@@ -324,7 +324,36 @@ project) and copy them all.
 - Journals often register a paper (its DOI) as soon as it is online, before it is in an
   issue; until then it has no volume or page (article) number, and its citation has only
   the journal and DOI. Such papers are labelled *volume pending* and checked again every
-  week until the numbers appear.
+  week until the numbers appear. (SciPost Lecture Notes and Codebases have no volumes and
+  are never labelled.)
+- Journal names are abbreviated (*Phys. Rev. B*); *Settings → Journal names → Full* writes
+  *Physical Review B* instead, in BibTeX, `library.bib` and the Journal column.
+- PDFs from Quantum, which publishes the arXiv version itself, count as the published paper.
+
+### When the details are wrong
+
+The details come from Crossref (the publishers' registry) and arXiv, and some publishers
+register wrong data. The app repairs the usual mistakes by itself: a conference's editors
+listed as authors (it keeps arXiv's authors), initials stuck to the surname ("A J Daley"),
+names without their accents (taken from arXiv or the PDF's first page), "Commun.Math.
+Phys.", "Colloquium : ...", TeX such as `{\it ...}` in abstracts, a missing volume for AIP
+Conference Proceedings, DOIs in lower case. Papers identified by an older version of the
+app are looked up once more, in the background, at the next start or rescan.
+
+Anything else you correct by hand: Details → *Correct details…* (next to the BibTeX key)
+lets you change the title, authors (one per line, `Alexei Kitaev` or `Daley, A. J.`), year,
+journal and its abbreviation, volume, pages and key. The entry is then **locked**: rescans
+and checks for a published version leave it as you typed it. *Unlock* (in Details) lets
+them update it again.
+
+A new key moves the paper's notes file with it. The old key stays reserved for this paper,
+so it never names another one (your `.tex` files may cite it); a key that another paper has
+or had is refused.
+
+**PDFs that are not papers.** An unidentified PDF without a DOI or arXiv ID (your notes, a
+thesis, slides) can be given a title (*Give it a title* in Details): it then gets a key and
+a `@misc` BibTeX entry. Or *mark it as not a paper*: it stays in the library and can be
+read and tagged, but has no BibTeX entry and is no longer labelled *unidentified*.
 
 ## OneDrive, Dropbox and other cloud folders
 

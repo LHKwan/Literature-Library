@@ -51,6 +51,7 @@ class PageMixin:
             ``papers``, ``trash``, ``folders``.
         """
         rows = []
+        full_journal = self.full_journal()
         for rec in self.records:
             notes, notes_version = self.read_note(rec)
             short, full = authors_text(rec)
@@ -72,7 +73,7 @@ class PageMixin:
                 "id": rec["id"], "key": rec.get("key", ""), "state": rec.get("state", ""),
                 "title": rec.get("title", ""), "authors": short, "authors_full": full,
                 "year": rec.get("year") or "", "journal": rec.get("journal", ""),
-                "venue": venue_text(rec), "published": bool(rec.get("published")),
+                "venue": venue_text(rec, full_journal), "published": bool(rec.get("published")),
                 "doi": rec.get("doi", ""), "arxiv": rec.get("arxiv", ""),
                 "url": rec.get("url", ""),
                 "summary": rec.get("summary", ""),
@@ -93,9 +94,13 @@ class PageMixin:
                 "duplicate": len(main_ids) > 1 and not main_ids <= set(rec.get("keep_both") or []),
                 "volume_pending": volume_pending(rec),
                 "versions": self.version_info(rec),
-                "bibtex": bibtex(rec) if rec.get("state") == "ok" else "",
+                "bibtex": bibtex(rec, full_journal) if rec.get("state") == "ok" else "",
                 "first_author": first_family(rec),
                 "journal_abbr": rec.get("journal_abbr", ""),
+                "authors_list": [{"given": a.get("given", ""), "family": a.get("family", "")}
+                                 for a in rec.get("authors", [])],
+                "volume": rec.get("volume", ""), "pages": rec.get("pages", ""),
+                "not_paper": bool(rec.get("not_paper")),
             })
         trash = []
         for t in self.db["trash"]:
@@ -128,6 +133,7 @@ class PageMixin:
             "generated": _dt.datetime.now().strftime("%Y-%m-%d %H:%M"),
             "statuses": list(STATUSES), "previews": pdfium is not None,
             "ai": aiconfig.status() if mode == "app" else None,
+            "fullJournal": self.full_journal(),
         }
         safe = lambda obj: json.dumps(obj, ensure_ascii=False).replace("</", "<\\/")  # noqa: E731
         return (template.replace("__TITLE__", html.escape(title))

@@ -10,6 +10,7 @@ from .attaching import AttachingMixin
 from .attachments import AttachmentMixin
 from .database import DatabaseMixin
 from .edits import EditMixin
+from .handedits import HandEditMixin
 from .notes import NotesMixin
 from .page import PageMixin
 from .scanning import ScanMixin
@@ -19,7 +20,7 @@ from .versions import VersionMixin
 
 
 class Library(DatabaseMixin, NotesMixin, ScanMixin, SummaryMixin, PageMixin, EditMixin, AddMixin,
-              SearchMixin, AttachmentMixin, AttachingMixin, VersionMixin):
+              HandEditMixin, SearchMixin, AttachmentMixin, AttachingMixin, VersionMixin):
     """One library folder: its PDFs, database, caches and outputs.
 
     Parameters
