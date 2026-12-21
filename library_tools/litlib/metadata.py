@@ -25,6 +25,7 @@ from .settings import (
     SUMMARY_CHARS,
     USER_AGENT,
     NetworkError,
+    ServiceBusyError,
     State,
     pypdf,
 )
@@ -43,6 +44,16 @@ from .text import (
 )
 
 _last_call = {}
+_busy_until = {}      # host -> time before which it is not asked again (it answered 429/503)
+BUSY_PAUSE = 300      # seconds a busy host is left alone after the last retry failed
+BUSY_WAITS = (5, 20, 45)  # waits before each retry of a busy host, unless it says Retry-After
+MAX_RETRY_AFTER = 120
+
+
+def _retry_after(err):
+    """Seconds asked for in a ``Retry-After`` header (None if absent or a date)."""
+    value = (err.headers.get("Retry-After") if getattr(err, "headers", None) else None) or ""
+    return min(int(value), MAX_RETRY_AFTER) if value.strip().isdigit() else None
 
 
 def http_get(url, host_gap=0.0, retries=3, binary=False, max_bytes=None, hosts=None):
@@ -70,15 +81,23 @@ def http_get(url, host_gap=0.0, retries=3, binary=False, max_bytes=None, hosts=N
 
     Raises
     ------
+    ServiceBusyError
+        If the host kept answering "too many requests" (HTTP 429 or 503); it is then left
+        alone for ``BUSY_PAUSE`` seconds.
     NetworkError
         If the host cannot be reached after all retries.
     """
     if State.offline:
         raise NetworkError("offline")
     host = urllib.parse.urlparse(url).netloc
+    if _busy_until.get(host, 0.0) > time.time():
+        raise ServiceBusyError(host)
+    busy = 0
     agent = USER_AGENT + (f" (mailto:{CONTACT_EMAIL})" if CONTACT_EMAIL else "")
     last_error = None
-    for attempt in range(retries):
+    attempt = 0
+    while attempt < retries + busy:  # each "busy" answer earns one more, longer-spaced try
+        attempt += 1
         wait = _last_call.get(host, 0.0) + host_gap - time.time()
         if wait > 0:
             time.sleep(wait)
@@ -100,12 +119,23 @@ def http_get(url, host_gap=0.0, retries=3, binary=False, max_bytes=None, hosts=N
             if err.code == 404:
                 return None
             last_error = f"HTTP {err.code}"
-            if err.code not in (408, 429, 500, 502, 503, 504):
+            if err.code in (429, 503):
+                # "too many requests": wait as asked (or longer each time), then try again
+                busy += 1
+                if busy > len(BUSY_WAITS):
+                    break
+                time.sleep(_retry_after(err) or BUSY_WAITS[busy - 1])
+                continue
+            if err.code not in (408, 500, 502, 504):
                 break
         except (urllib.error.URLError, OSError) as err:
             _last_call[host] = time.time()
             last_error = str(getattr(err, "reason", err))
-        time.sleep(2 * (attempt + 1))
+        if attempt < retries:
+            time.sleep(2 * attempt)
+    if busy:
+        _busy_until[host] = time.time() + BUSY_PAUSE
+        raise ServiceBusyError(host)
     raise NetworkError(f"{host}: {last_error}")
 
 

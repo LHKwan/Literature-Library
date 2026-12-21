@@ -23,6 +23,12 @@ function notesBox(p, compact) {
       if (ta && ta.value === text) dirty = false;
       status.textContent = 'Saved ✓'; return true;
     } catch (e) {
+      if (e.status === 409 && !(e.data && e.data.conflict)) {
+        // the app is busy (e.g. rescanning): keep the text and try again shortly
+        status.textContent = 'Waiting for the app to finish its task… your text is kept';
+        clearTimeout(timer); timer = setTimeout(() => save(true), 3000);
+        return false;
+      }
       if (e.data && e.data.conflict) {
         status.textContent = '';
         conflict.hidden = false;
@@ -69,6 +75,12 @@ function notesBox(p, compact) {
   box.append(el('div', {class: 'row', style: 'justify-content:space-between'}, el('span', {class: 'lbl'}, 'Notes'),
     el('span', {class: 'row'}, status, APP ? editBtn : null, codeBtn)), conflict, rendered);
   label(); show(body);
+  const draft = noteDrafts.get(p.id);
+  if (APP && draft !== undefined) {  // unsaved text from before the page was redrawn
+    noteDrafts.delete(p.id);
+    openEditor(); ta.value = draft; dirty = true; show(draft);
+    timer = setTimeout(() => save(true), 300);
+  }
   // While the page is closing, a normal request may be cancelled: send unsaved text with keepalive.
   const lastChance = () => {
     if (!ta || !dirty) return;
@@ -86,9 +98,17 @@ function notesBox(p, compact) {
       show(body); label(); return true;
     } catch (e) { body = old; toast(e.data && e.data.conflict ? 'The note was changed elsewhere: open Notes and try again' : e.message); return false; }
   }
-  const api_ = {node: box, refresh: () => reloadNote(false), flush: () => save(), isDirty: () => dirty, lastChance, add};
+  const api_ = {node: box, id: p.id, compact, text: () => (ta ? ta.value : body), refresh: () => reloadNote(false),
+    flush: () => save(), isDirty: () => dirty, drop: () => { clearTimeout(timer); dirty = false; ta = null; }, lastChance, add};
   noteBoxes.add(api_);
   return api_;
 }
 const noteBoxes = new Set();
+const noteDrafts = new Map();  // paper id -> notes text not saved yet when the page is redrawn
+function keepNoteDrafts() {
+  // only the notes in the list's Details are drawn again; the reader's notes stay as they are
+  for (const nb of noteBoxes) if (nb.compact && nb.node.isConnected && nb.isDirty()) {
+    noteDrafts.set(nb.id, nb.text()); nb.drop(); noteBoxes.delete(nb);
+  }
+}
 window.addEventListener('focus', () => { for (const nb of noteBoxes) if (nb.node.isConnected) nb.refresh(); else noteBoxes.delete(nb); });

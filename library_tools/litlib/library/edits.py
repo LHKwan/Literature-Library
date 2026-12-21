@@ -38,6 +38,11 @@ class EditMixin:
         with self.lock:
             rec = self.find(rid)
             old_ids = (rec.get("doi", ""), rec.get("arxiv", ""))
+            if ("doi" in fields or "arxiv" in fields) and any(old_ids) and not any(
+                    clean_ws(str(fields.get(k, old))) for k, old in zip(("doi", "arxiv"), old_ids)):
+                # Both boxes empty: that would silently turn a cited paper into a bare @misc.
+                raise ValueError("Type a DOI or an arXiv ID first: with both boxes empty "
+                                 "nothing was changed.")
             out = {"needs_id": False}
             for field, value in fields.items():
                 if field == "notes_version":

@@ -144,15 +144,23 @@ plus `pypdf` and `pypdfium2`, one module per job: settings, text, PDFs, metadata
 the `Library` class split by area in `litlib/library/`, the web server, the command line).
 It is both a command-line tool and, with `--serve`, a local web server for the page kept in
 `ui/` (`page.html`, `style.css` and one script per area in `ui/js/`; joined into one
-self-contained page when served or written as `library.html`).
+self-contained page when served or written as `library.html`). The scripts are joined in
+name order and `99-start.js`, which draws the page, comes last, so that every other script
+has run first; a paper whose row cannot be drawn shows a one-line error in its place instead
+of blanking the list.
 
 - **Scanning.** Files are identified by SHA-1 hash, with a cache of sizes and modification
   times so that unchanged files are never read again. New files are identified, renamed in
-  two phases (no clashes, even when names swap), and get a preview and search text once.
+  two phases (no clashes, even when names swap or two copies are byte-identical; a rename that
+  fails gives the file its old name back), and get a preview and search text once.
   A file that changes in place keeps its paper even if the new content cannot be identified.
 - **Identification.** arXiv IDs and DOIs are found in the file name, metadata and first pages.
   arXiv's Atom API and Crossref's REST API supply metadata; a published version is accepted
   if its title matches the preprint's closely (or less closely when the author lists agree).
+  A service that answers "too many requests" (HTTP 429 or 503) is asked again after the wait
+  it names (`Retry-After`, else 5, 20 and 45 s), then left alone for five minutes: the papers
+  that needed it stay unidentified until the next *Rescan folder*, and the scan goes on
+  online. Only a network that cannot be reached at all switches a scan to offline.
 - **Versions** (`litlib/library/versions.py`). Each arXiv PDF keeps the version stamped on
   its first page (`arxiv_v` in its file entry, read from the cached text); each paper keeps
   the newest version on arXiv (`arxiv_latest`). Preprints get it when they are checked for a
@@ -239,6 +247,7 @@ Built in December 2026, one pull request per feature:
 | [#20](https://github.com/LHKwan/Literature-Library/pull/20) | Is the PDF the newest version: arXiv version shown per file, newer arXiv versions found (*Get v3*), published papers kept as arXiv PDFs labelled |
 | [#21](https://github.com/LHKwan/Literature-Library/pull/21) | Colours of your choice for reading statuses, projects and topics; the three kinds differ in shape |
 | [#22](https://github.com/LHKwan/Literature-Library/pull/22) | Documentation brought up to date with #18 to #21 |
+| [#23](https://github.com/LHKwan/Literature-Library/pull/23) | Fixes from the test-user study: the list no longer goes blank with a *My notes* or *Other* attachment; rescans never lose one of two identical copies; a busy arXiv or Crossref no longer turns a scan offline; notes typed during a rescan are kept; *+ Add paper* doesn't download a paper you already have; *Look it up* with both boxes empty is refused |
 
 ## Limitations
 

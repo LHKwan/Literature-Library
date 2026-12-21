@@ -60,9 +60,9 @@ function renderLibrary() {
   const fresh = [];
   for (const p of list.slice(0, S.limit)) {
     let pair = rowCache.get(p.id);
-    if (!pair || S.ft) { pair = buildRow(p); if (!S.ft) rowCache.set(p.id, pair); fresh.push(pair[0]); }
+    if (!pair || S.ft) { pair = safeBuild(buildRow, p); if (!S.ft) rowCache.set(p.id, pair); fresh.push(pair[0]); }
     tbody.append(pair[0]);
-    if (S.open.has(p.id)) { if (!pair[1]) { pair[1] = buildDetails(p); fresh.push(pair[1]); } tbody.append(pair[1]); }
+    if (S.open.has(p.id)) { if (!pair[1]) { pair[1] = safeBuild(buildDetails, p)[0]; fresh.push(pair[1]); } tbody.append(pair[1]); }
   }
   if (list.length > S.limit) {
     const more = el('tr', {}, el('td', {colspan: 8, class: 'muted small', style: 'text-align:center;padding:14px'},
@@ -98,6 +98,17 @@ function chip(label, kind, onclick, onremove, tip, name) {
   return c;
 }
 function statusPill(s) { return s ? el('span', {class: 'status ' + s, title: 'Reading status', style: tagStyle('status', s)}, STATUS_LABEL[s]) : null; }
+
+// One paper that cannot be drawn must never blank the whole list: show a row saying so instead.
+function safeBuild(build, p) {
+  try { const out = build(p); return Array.isArray(out) ? out : [out]; }
+  catch (err) {
+    console.error('Could not show', p.key || p.id, err);
+    return [el('tr', {class: 'paper broken'}, el('td', {colspan: 8, class: 'muted small'},
+      'This paper (' + (p.key || p.title || 'untitled') + ') could not be shown: ' + err.message +
+      '. The other papers are not affected; please report this with the message.'))];
+  }
+}
 
 function buildRow(p) {
   const tr = el('tr', {class: 'paper' + (S.open.has(p.id) ? ' open' : '')});

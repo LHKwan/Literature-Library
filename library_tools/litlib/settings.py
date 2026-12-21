@@ -111,6 +111,15 @@ class NetworkError(RuntimeError):
     """Raised when a metadata service cannot be reached."""
 
 
+class ServiceBusyError(NetworkError):
+    """Raised when a service answers but asks us to slow down (HTTP 429 or 503): the
+    network works, so the app stays online and tries that service again later."""
+
+    def __init__(self, host, message=None):
+        super().__init__(message or f"{host} is busy (too many requests); try again in a few minutes")
+        self.host = host
+
+
 class BusyError(RuntimeError):
     """Raised when the app is already running a long task."""
 
