@@ -19,12 +19,15 @@ function statusSelect(value) {
   const s = el('select', {}, el('option', {value: ''}, '—'), CFG.statuses.map(v => el('option', {value: v}, STATUS_LABEL[v])));
   s.value = value || ''; return s;
 }
-function openAdd() {
+function openAdd(before) {
+  // before: what was typed last time, when adding did not work (the dialog comes back with it)
+  const was = before || {};
   const text = el('input', {type: 'text', placeholder: 'e.g. https://arxiv.org/abs/2004.09812, 2004.09812, 10.1103/PhysRevB.102.014303'});
-  const pdf = el('input', {type: 'checkbox', checked: true});
-  const folder = folderSelect(S.project && S.project !== '(none)' ? S.project : '');
-  const topics = tagPicker({kind: 'topic', value: [], onChange: () => {}, placeholder: 'type or pick topics…'});
-  const status = statusSelect('');
+  text.value = was.text || '';
+  const pdf = el('input', {type: 'checkbox', checked: was.pdf !== undefined ? was.pdf : true});
+  const folder = folderSelect(was.folderChoice !== undefined ? was.folderChoice : S.project && S.project !== '(none)' ? S.project : '');
+  const topics = tagPicker({kind: 'topic', value: was.tags || [], onChange: () => {}, placeholder: 'type or pick topics…'});
+  const status = statusSelect(was.status || '');
   const note = el('div', {class: 'hint'});
   const sync = () => { note.textContent = pdf.checked ? 'The PDF is saved in the chosen folder, which also sets the project. Only arXiv papers can be downloaded; for journal-only papers, save the PDF yourself into the folder and press Rescan folder.'
     : 'No PDF: the entry links to the online version, and the folder is used as a project tag. Drop the PDF into papers/ later and it attaches automatically.'; };
@@ -35,7 +38,11 @@ function openAdd() {
     const f = folder.value === '__new__' ? '' : folder.value;
     const body = {type: 'add', text: text.value.trim(), pdf: pdf.checked, folder: pdf.checked ? f : '',
       projects: !pdf.checked && f ? [f.split('/')[0]] : [], tags: topics.value, status: status.value};
-    closeModal(); await startJob(body, 'Adding the paper');
+    closeModal();
+    await startJob(body, 'Adding the paper', async job => {
+      await reload();
+      if (job.state !== 'done') openAdd({...body, folderChoice: folder.value});
+    });
   };
   go.addEventListener('click', submit);
   text.addEventListener('keydown', e => { if (e.key === 'Enter') submit(); });

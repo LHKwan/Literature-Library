@@ -107,6 +107,16 @@ BULLET_RE = re.compile(r"^(\s*)(?:[*+\-]|\d+[.)])\s+(.*)$")
 HEADING_RE = re.compile(r"^(#{1,6})\s+(.*)$")
 
 
+SERVICE_NAMES = {"export.arxiv.org": "arXiv", "arxiv.org": "arXiv", "api.crossref.org": "Crossref",
+                 "api.datacite.org": "DataCite", "doi.org": "doi.org",
+                 "generativelanguage.googleapis.com": "Gemini", "api.anthropic.com": "Claude"}
+
+
+def service_name(host):
+    """A service's usual name (``arXiv`` for ``export.arxiv.org``)."""
+    return SERVICE_NAMES.get(host, host)
+
+
 class NetworkError(RuntimeError):
     """Raised when a metadata service cannot be reached."""
 
@@ -116,7 +126,8 @@ class ServiceBusyError(NetworkError):
     network works, so the app stays online and tries that service again later."""
 
     def __init__(self, host, message=None):
-        super().__init__(message or f"{host} is busy (too many requests); try again in a few minutes")
+        super().__init__(message or f"{service_name(host)} is busy just now (too many requests); "
+                                    "try again in a minute")
         self.host = host
 
 
@@ -168,6 +179,21 @@ def progress(done, total, what):
     job = getattr(_job_local, "job", None)
     if job is not None:
         job["progress"] = {"done": done, "total": total, "what": what}
+
+
+def notice(message):
+    """Say something the user should read even though the task worked (shown on the page
+    until closed, e.g. "Added, but there is no arXiv PDF to download").
+
+    Parameters
+    ----------
+    message : str
+        Text to show.
+    """
+    say(f"  Note: {message}")
+    job = getattr(_job_local, "job", None)
+    if job is not None:
+        job["notice"] = " ".join(filter(None, (job.get("notice"), message)))
 
 
 def today():

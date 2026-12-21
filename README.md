@@ -172,6 +172,13 @@ and updating the program never touches your papers.
 Open its *Details* and enter its DOI or arXiv ID. Scanned papers without one can't be
 identified automatically.
 
+**A paper says *damaged PDF*.** The file is not a whole PDF: usually a download that was cut off,
+or a web page (a publisher's "are you human?" check) saved with a `.pdf` name. Download it again
+and put it in place of the damaged one; the next *Rescan folder* identifies it.
+
+**Maths in notes and summaries shows as `$...$`.** MathJax, which draws it, is loaded from the
+internet the first time; offline, the page shows the LaTeX as typed and says so once.
+
 **Where is my data, and how do I back it up?**
 In `papers/` (the PDFs), `notes/` (your notes) and `library_tools/library.json` (everything
 else). Back up those three; the app also keeps hourly copies of `library.json` in

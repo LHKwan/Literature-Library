@@ -32,6 +32,9 @@ function syncSel() {
   // a full-text search still on its way shows every paper: never offer "all shown" then
   const ftPending = S.field === 'fulltext' && S.q.trim() && (!S.ft || S.ftQuery !== S.q.trim());
   $('doneall').hidden = on || S.tab !== 'new' || !shownIds.length || ftPending;
+  const fresh = DATA.papers.filter(p => p.new).length;
+  $('doneall').textContent = shownIds.length === 1 ? 'Done with the one shown' : 'Done with all ' + shownIds.length + ' shown';
+  $('doneall').title = 'Take ' + (shownIds.length === fresh ? 'every new paper' : 'the ' + shownIds.length + ' papers shown (of ' + fresh + ' new; filters hide the others)') + ' out of the New tab';
   // a quiet hint in the corner where "Copy BibTeX of shown" used to be: the tick boxes do that now
   const hint = $('selhint');
   hint.hidden = on || !listTab() || !shownIds.length || !$('doneall').hidden;

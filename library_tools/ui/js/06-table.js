@@ -132,7 +132,9 @@ function buildRow(p) {
     projectsOf(p).map(pr => chip(pr, 'project', () => { S.project = pr; renderAll(); }, null,
       p.folder_projects.includes(pr) ? 'Project (PDF is in papers/' + pr + '). Click to show this project.' : 'Project. Click to show this project.')),
     p.tags.map(t => chip(t, 'topic', () => { S.topic = t; renderAll(); }, null, 'Topic. Click to show this topic.')),
-    p.state === 'unidentified' && !p.not_paper ? el('span', {class: 'badge warn', title: 'Add its DOI or arXiv ID in Details'}, 'unidentified') : null,
+    p.files.some(f => f.damaged && !isAttachment(f)) ? el('span', {class: 'badge warn',
+      title: 'This PDF is damaged: ' + p.files.find(f => f.damaged).damaged + '. Download it again and put it in place of this one.'}, 'damaged PDF') : null,
+    p.state === 'unidentified' && !p.not_paper && !p.files.some(f => f.damaged) ? el('span', {class: 'badge warn', title: 'Add its DOI or arXiv ID in Details'}, 'unidentified') : null,
     p.state === 'ok' && !p.published ? el('span', {class: 'badge', title: 'No published version found yet'}, 'preprint') : null,
     // a newer arXiv version than the PDF here, or a published paper kept only as its arXiv version
     p.state === 'ok' && p.versions && p.versions.newer ? el('span', {class: 'badge warn',

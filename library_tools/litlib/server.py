@@ -17,9 +17,11 @@ import urllib.parse
 import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 from . import aiconfig
 from .ask import AskError, ask, copy_prompt
+from .messages import plain_error
 from .settings import (
     PAGE_TIMEOUT,
     PDFJS_DIR,
@@ -30,6 +32,7 @@ from .settings import (
     READER_TEMPLATE,
     BusyError,
     ConflictError,
+    NetworkError,
     _job_local,
     say,
 )
@@ -68,7 +71,7 @@ class Jobs:
                 raise BusyError(f"busy with: {self.jobs[self.current]['label']}")
             jid = secrets.token_hex(4)
             job = {"id": jid, "label": label, "state": "running", "log": [],
-                   "result": None, "error": "", "progress": None}
+                   "result": None, "error": "", "progress": None, "notice": ""}
             self.jobs[jid] = job
             self.current = jid
 
@@ -79,7 +82,7 @@ class Jobs:
                 job["result"] = fn(*args, **kwargs)
                 job["state"] = "done"
             except Exception as err:  # reported to the page
-                job["error"] = str(err) or err.__class__.__name__
+                job["error"] = plain_error(err)
                 job["state"] = "error"
                 say(f"  ! {job['error']}")
                 if not isinstance(err, ValueError):  # ValueError: a reason meant for the user
@@ -233,7 +236,7 @@ class AppHandler(BaseHTTPRequestHandler):
                 return self._api_get(path, url)
             except Exception as err:
                 traceback.print_exc()
-                return self._json({"error": f"unexpected error: {err}"}, 500)
+                return self._json({"error": plain_error(err)}, 500)
         return self._file(path.lstrip("/"))
 
     def _pdfjs(self, rel):
@@ -303,10 +306,10 @@ class AppHandler(BaseHTTPRequestHandler):
                 where = next((f["folder"] for f in lib.find(q.get("id", ""))["files"] if f["sha1"] == new), None)
                 return self._json({"ok": True, "sha1": new, **({"folder": where} if where is not None else {})})
             except (ValueError, OSError) as err:
-                return self._json({"error": str(err)}, 400)
+                return self._json({"error": plain_error(err)}, 400)
             except Exception as err:
                 traceback.print_exc()
-                return self._json({"error": f"unexpected error: {err}"}, 500)
+                return self._json({"error": plain_error(err)}, 500)
         if length > 50_000_000:
             return self._json({"error": "request too large"}, 413)
         try:
@@ -397,8 +400,9 @@ class AppHandler(BaseHTTPRequestHandler):
                 if path == "/api/open_note":
                     open_with_default_app(note)
                 url_path = urllib.parse.quote(note.resolve().as_posix(), safe="/:")
-                return self._json({"ok": True, "path": str(note),
-                                   "vscode": "vscode://file/" + url_path})
+                rel = os.path.relpath(note, lib.root).replace(os.sep, "/")
+                return self._json({"ok": True, "path": str(note), "rel": rel,
+                                   "vscode": "vscode://file/" + url_path if vscode_installed() else ""})
             if path == "/api/forget":
                 lib.forget(data["id"])
             elif path == "/api/keep_link":
@@ -464,11 +468,29 @@ class AppHandler(BaseHTTPRequestHandler):
             return self._json({"error": str(err), "conflict": True}, 409)
         except KeyError as err:
             return self._json({"error": f"missing field {err}"}, 400)
-        except (ValueError, OSError) as err:
-            return self._json({"error": str(err)}, 400)
+        except (ValueError, OSError, NetworkError) as err:
+            return self._json({"error": plain_error(err)}, 400)
         except Exception as err:  # never drop the connection without an answer
             traceback.print_exc()
-            return self._json({"error": f"unexpected error: {err}"}, 500)
+            return self._json({"error": plain_error(err)}, 500)
+
+
+def vscode_installed():
+    """Whether Visual Studio Code is installed (its ``code`` command or its usual folders).
+
+    Returns
+    -------
+    bool
+        True if found.
+    """
+    if shutil.which("code"):
+        return True
+    places = [Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Microsoft VS Code" / "Code.exe",
+              Path(os.environ.get("ProgramFiles", "")) / "Microsoft VS Code" / "Code.exe",
+              Path("/Applications/Visual Studio Code.app"),
+              Path.home() / "Applications" / "Visual Studio Code.app",
+              Path("/usr/share/code"), Path("/snap/bin/code")]
+    return any(p.exists() for p in places if str(p) not in ("", "."))
 
 
 def open_with_default_app(path):

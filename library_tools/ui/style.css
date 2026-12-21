@@ -199,12 +199,14 @@ tr.excluded td { opacity: .45; }
        background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
        box-shadow: 0 10px 30px rgba(0,0,0,.25); padding: 12px 14px; display: none; }
 #job .jhead { display: flex; gap: 8px; align-items: center; font-weight: 600; font-size: 14px; }
+#job .jnotice { margin: 8px 0 0; padding: 8px 10px; border-radius: 6px; background: var(--bg); font-size: 13.5px; line-height: 1.4; }
 #job pre { margin: 8px 0 0; max-height: 160px; overflow: auto; font: 12px/1.4 ui-monospace, Consolas, monospace;
            white-space: pre-wrap; color: var(--muted); }
 .spin { width: 13px; height: 13px; border: 2px solid var(--line); border-top-color: var(--accent);
         border-radius: 50%; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 #toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: var(--fg); color: var(--bg);
+         max-width: min(720px, calc(100vw - 40px)); overflow-wrap: anywhere; text-align: center;
          padding: 8px 16px; border-radius: 8px; font-size: 14px; opacity: 0; transition: opacity .2s;
          pointer-events: none; z-index: 70; }
 #toast.show { opacity: .94; }
@@ -288,3 +290,6 @@ button.swatch:hover { transform: scale(1.15); }
 details.colourset { margin: 4px 0 12px; padding-top: 10px; border-top: 1px solid var(--line); }
 details.colourset[open] > summary { margin-bottom: 6px; }
 details.colourset .colours { margin-top: 6px; }
+#mjnote { position: fixed; left: 18px; bottom: 18px; z-index: 55; max-width: 380px; padding: 8px 12px;
+          border-radius: 8px; background: var(--panel); border: 1px solid var(--line); color: var(--muted);
+          font-size: 12.5px; line-height: 1.4; pointer-events: none; box-shadow: 0 4px 14px rgba(0,0,0,.12); }

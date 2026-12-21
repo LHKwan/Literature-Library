@@ -22,7 +22,7 @@ function editBox(p, field, label, hint, rows) {
     typeset(rendered);
   };
   show(shown);
-  const who = field !== 'summary' ? '' : p.summary_auto ? ' · from abstract' : p.summary_by ? ' · by ' + p.summary_by : '';
+  const who = field !== 'summary' || p.summary_auto ? '' : p.summary_by ? ' · by ' + p.summary_by : '';
   const head = el('div', {class: 'row', style: 'justify-content:space-between'}, el('span', {class: 'lbl'}, label, who ? el('span', {class: 'lbl-note'}, who) : null));
   box.append(head, rendered);
   if (!APP) return box;
@@ -71,7 +71,7 @@ function buildDetails(p) {
 function detailsGrid(p, withNotes) {
   const left = el('div', {});
   if (withNotes) left.append(notesBox(p, true).node);
-  left.append(editBox(p, 'summary', 'Summary' + (p.summary_auto ? ' (currently the start of the abstract)' : ''),
+  left.append(editBox(p, 'summary', 'Summary' + (p.summary_auto && p.summary ? ' (currently the start of the abstract)' : ''),
     'Two or three sentences: what the paper does and its key finding. Leave empty to use the start of the abstract.', 3));
   if (p.abstract) {
     const ab = el('details', {class: 'field'}, el('summary', {class: 'small', style: 'cursor:pointer;color:var(--accent)'}, 'Abstract'),
@@ -99,6 +99,7 @@ function detailsGrid(p, withNotes) {
       f.version === 'arxiv' && !isAttachment(f) ? arxivBadge(p, f) : null,
       f.same_as ? el('span', {class: 'badge warn', title: 'This paper already has ' + f.same_as + ', which looks the same. Move one to the trash if you do not need both.'}, 'same as ' + f.same_as.split('/').pop()) : null,
       f.edited ? el('span', {class: 'badge', title: 'You saved highlights, notes or drawings in this PDF'}, 'annotated') : null,
+      f.damaged ? el('span', {class: 'badge warn', title: 'Download it again and put it in place of this one'}, 'damaged: ' + f.damaged) : null,
       APP && f.edited ? el('button', {class: 'link small', title: 'Restore the PDF exactly as it was before you annotated it',
         onclick: () => undoEdits(p, f)}, 'Remove my annotations') : null,
       fileActions(p, f),

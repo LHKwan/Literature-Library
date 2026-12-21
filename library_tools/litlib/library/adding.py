@@ -7,7 +7,8 @@ from ..metadata import download_arxiv_pdf, fetch_metadata
 from ..pdfs import file_sha1, ids_from_text, title_hints
 from ..reading_lists import parse_reading_list
 from ..records import apply_meta, file_stem, new_record, same_paper
-from ..settings import NO_TAG_HEADINGS, PAPERS_DIR, STATUS_WORDS, STATUSES, NetworkError, State, say
+from ..messages import plain_error
+from ..settings import NO_TAG_HEADINGS, PAPERS_DIR, STATUS_WORDS, STATUSES, NetworkError, State, notice, say
 from ..text import clean_tags, first_family, slug
 from .attachments import is_attachment, order_files
 
@@ -49,7 +50,7 @@ class AddMixin:
         State.offline = State.offline_requested
         meta = fetch_metadata(ids, {})
         if not meta:
-            raise ValueError("could not identify that paper; check the link or ID")
+            raise ValueError("Could not identify that paper: check the link, arXiv ID or DOI.")
         with self.lock:
             rec = next((r for r in self.records if r.get("state") in ("ok", "missing")
                         and same_paper(r, meta)), None)
@@ -69,8 +70,16 @@ class AddMixin:
                 rec["reading_status"] = status
             self._finalise()
             self.save()
-        if pdf:
-            self.get_pdf(rec["id"], folder)
+        if pdf and not rec.get("arxiv"):
+            where = f"{PAPERS_DIR}/{folder + '/' if folder else ''}"
+            notice(f"Added {rec.get('key') or 'the paper'}. It has no arXiv version, so there was no "
+                   f"PDF to download: save the journal's PDF into {where} and press Rescan folder.")
+        elif pdf:
+            try:
+                self.get_pdf(rec["id"], folder)
+            except (NetworkError, ValueError) as err:
+                notice(f"Added {rec.get('key') or 'the paper'}, but its PDF could not be downloaded: "
+                       f"{plain_error(err)} Later, Details → Download PDF from arXiv tries again.")
         return rec.get("key", "")
 
     def get_pdf(self, rid, folder=""):

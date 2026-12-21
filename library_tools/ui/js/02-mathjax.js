@@ -1,10 +1,22 @@
 // ---------- MathJax ----------
 let mjReady = false; const mjQueue = [];
 window.addEventListener('mathjax-ready', () => { mjReady = true; typeset(mjQueue.splice(0)); });
+// MathJax comes from the internet (cdn.jsdelivr.net): offline, say once why LaTeX shows as
+// typed, the first time there is maths to draw (a quiet note at the bottom left, not a toast)
+let mjFailed = !!window.mathjaxFailed;
+window.addEventListener('mathjax-failed', () => { mjFailed = true; if (mjQueue.length) mathjaxOffline(mjQueue); });
+function mathjaxOffline(nodes) {
+  if (mathjaxOffline.done || !nodes.some(n => /\$|\\\(|\\\[/.test(n.textContent || ''))) return;
+  mathjaxOffline.done = true;
+  const note = el('div', {id: 'mjnote', role: 'status'}, 'Maths shows as typed LaTeX: MathJax, which draws it, is loaded from the ' +
+    'internet (cdn.jsdelivr.net) and could not be reached. Reload once you are online.');
+  document.body.append(note);
+  setTimeout(() => note.remove(), 15000);
+}
 function typeset(nodes) {
   nodes = (Array.isArray(nodes) ? nodes : [nodes]).filter(Boolean);
   if (!nodes.length) return;
-  if (!mjReady) { mjQueue.push(...nodes); return; }
+  if (!mjReady) { mjQueue.push(...nodes); if (mjFailed) mathjaxOffline(nodes); return; }
   MathJax.typesetPromise(nodes).catch(() => {});
 }
 // Notes: Markdown (headings, lists, quotes, code, links, **bold**, *italic*) with $...$ and $$...$$ maths.

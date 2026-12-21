@@ -1,7 +1,7 @@
 // ---------- background tasks ----------
-async function startJob(body, label) {
+async function startJob(body, label, onDone) {
   const j = await act('/api/job', body);
-  if (j && j.job) watchJob(j.job, label);
+  if (j && j.job) watchJob(j.job, label, onDone);
   return j;
 }
 function watchJob(id, label, onDone) {
@@ -17,9 +17,11 @@ function watchJob(id, label, onDone) {
     what.textContent = label + '…' + (p && p.total > 1 ? ' ' + p.done + ' of ' + p.total + ' (' + p.what + ')' : '');
     if (job.state === 'running') { setTimeout(tick, 700); return; }
     const ok = job.state === 'done';
-    put(head, el('span', {text: ok ? '✓ ' + label + ': done' : '✗ ' + label + ' failed: ' + job.error}),
+    put(head, el('span', {text: ok ? '✓ ' + label + ': done' : '✗ ' + label + ' did not work: ' + job.error}),
       el('button', {class: 'close', title: 'Close', onclick: () => { box.style.display = 'none'; }}, '×'));
-    if (ok) setTimeout(() => { if (head.isConnected) box.style.display = 'none'; }, 4000);
+    // a note to read (e.g. "Added, but no arXiv PDF exists") stays until closed, like an error
+    if (job.notice) box.insertBefore(el('div', {class: 'jnotice'}, job.notice), log);
+    if (ok && !job.notice) setTimeout(() => { if (head.isConnected) box.style.display = 'none'; }, 4000);
     if (onDone) onDone(job); else await reload();
   };
   setTimeout(tick, 400);

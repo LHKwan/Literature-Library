@@ -270,6 +270,20 @@
       const links = app.pdfLinkService, go = links.goToDestination.bind(links);
       links.goToDestination = async dest => { rememberPlace(); return go(dest); };
       app.eventBus.on('documentloaded', guessLinks);
+      // a damaged or cut-off PDF: say so in words, instead of a grey page and "0 of 0"
+      app.eventBus.on('documenterror', e => {
+        if (document.getElementById('libraryBroken')) return;
+        const box = document.createElement('div');
+        box.id = 'libraryBroken';
+        box.setAttribute('role', 'alert');
+        box.style.cssText = 'position:absolute;top:30%;left:50%;transform:translateX(-50%);max-width:520px;' +
+          'padding:18px 22px;background:#fff;color:#222;border:1px solid #c99;border-radius:10px;' +
+          'font:15px/1.45 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.2);z-index:100';
+        box.textContent = 'This PDF cannot be shown: the file is damaged or incomplete (often a download ' +
+          'that was cut off). Download it again and put it in place of this one in the papers folder, ' +
+          'then press Rescan folder.' + (e && e.reason ? ' (The viewer says: ' + e.reason + ')' : '');
+        (document.getElementById('viewerContainer') || document.body).appendChild(box);
+      });
       app.eventBus.on('annotationlayerrendered', e => drawGuessed(e.source));
     });
   };
