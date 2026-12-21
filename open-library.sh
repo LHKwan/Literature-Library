@@ -24,7 +24,7 @@ if [ -z "$PY" ]; then
   [ -n "$PY" ] && echo "Using $PY (no conda environment called 'literature' was found)."
 fi
 if [ -z "$PY" ]; then
-  echo "Python 3 was not found. See README.md, section 'Installation'."
+  echo "Python 3 was not found. See README.md, section 'Getting started'."
   exit 1
 fi
 exec "$PY" library_tools/build_library.py "$@" --serve

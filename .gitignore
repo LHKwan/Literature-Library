@@ -9,6 +9,7 @@
 /library_tools/backups/
 /library_tools/trash/
 .app_port
+.last_port
 /library_tools/library_location.txt
 
 # Generated files of the demo library (rebuilt when it is opened)

@@ -8,7 +8,7 @@ if (APP) {
       if (stopped || !/not running/.test(e.message)) return;
       stopped = true;
       const b = $('banner'); b.hidden = false;
-      put(b, 'The library app has stopped, so changes cannot be saved. Double-click "Open library" to start it again.');
+      put(b, 'The library app has stopped, so changes cannot be saved. To start it again, ' + CFG.startHint + '.');
     }
   };
   alive(); setInterval(alive, 10000);

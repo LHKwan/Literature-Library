@@ -1,4 +1,4 @@
-"""Bibliographic data corrected by hand, and the journal-name style."""
+"""Bibliographic data corrected by hand; library-wide choices (journal names, file names)."""
 from __future__ import annotations
 
 import re
@@ -7,6 +7,7 @@ from ..cleanup import abbreviate
 from ..text import clean_ws, split_name
 
 KEY_RE = re.compile(r"[A-Za-z][A-Za-z0-9_:.+\-]*")
+RENAMING = ("keep_mine", "all", "off")
 TEXT_FIELDS = ("title", "journal", "journal_abbr", "volume", "pages")
 
 
@@ -72,6 +73,27 @@ class HandEditMixin:
                 self.db.pop("journal_names", None)
             self.save()
         return self.full_journal()
+
+    def set_renaming(self, policy):
+        """Choose how PDFs are named.
+
+        Parameters
+        ----------
+        policy : str
+            ``"keep_mine"`` (rename to Author2024_Title.pdf, but keep a name you gave a
+            PDF yourself; the default), ``"all"`` (rename every PDF) or ``"off"``.
+
+        Returns
+        -------
+        str
+            The policy now in force.
+        """
+        if policy not in RENAMING:
+            raise ValueError(f"unknown choice {policy!r}")
+        with self.lock:
+            self.db["renaming"] = policy
+            self.save()
+        return policy
 
     def edit_meta(self, rid, fields):
         """Correct a paper's title, authors, year, journal, volume, pages or key by hand.

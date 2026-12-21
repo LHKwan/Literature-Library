@@ -59,6 +59,30 @@ The repository folder is itself an empty library: put PDFs into `papers/` and pr
 *Rescan folder*. To try it first with six fictional papers:
 `python library_tools/build_library.py examples/demo --serve`.
 
+### I already have a folder of papers
+
+Keep the program where you cloned it, and point it at your folder once:
+
+- **Windows:** drag your folder (e.g. `Documents\Papers`) onto `Open library.bat`.
+- **macOS, Linux:** `./open-library.sh ~/Documents/Papers --remember`.
+
+A library keeps its PDFs in a sub-folder called `papers/`, and each folder inside
+`papers/` is a project. If your folder has no `papers/` yet, the app lists what it will do,
+then asks *Make Papers a library? [y/N]* in the black window (terminal):
+
+- your loose PDFs move into `papers/`;
+- each sub-folder that holds PDFs moves into `papers/` whole, and becomes a project;
+- sub-folders without PDFs stay where they are;
+- the app adds `library.bib`, `library.html`, `notes/` and `library_tools/` (its data)
+  next to `papers/`.
+
+Files are moved, never changed or deleted. The first scan looks every paper up online
+(about 5 seconds per paper). Before it renames them to `Author2024_Short_Title.pdf`, it
+shows the new names and asks once; *Settings → File names* changes this later. From then
+on, double-clicking `Open library.bat` (or `./open-library.sh` without a folder) opens your
+library. The app uses the same address each day (`http://127.0.0.1:8765/`, or the next free
+port if that one is busy), so a bookmark keeps working.
+
 ## Everyday use
 
 | To… | Do this |
@@ -75,6 +99,14 @@ The repository folder is itself an empty library: put PDFs into `papers/` and pr
 The [user guide](library_tools/README.md) explains every feature step by step.
 
 ## FAQ
+
+**The browser did not open.** Copy the address the black window (terminal) shows, e.g.
+`http://127.0.0.1:8765/`, into your browser.
+
+**What are `library.bib`, `library.html`, `notes/` and `library_tools/` in my folder?**
+The app's outputs and data: every BibTeX entry, a read-only copy of the page, your notes
+(one Markdown file per paper), and the database with previews and backups. Keep them with
+your papers (so a cloud folder syncs them too); the program itself stays in its own folder.
 
 **A paper's authors, journal or title are wrong in its BibTeX. Can I fix them?**
 Yes: open its Details and press *Correct details…* next to the BibTeX key. Rescans then

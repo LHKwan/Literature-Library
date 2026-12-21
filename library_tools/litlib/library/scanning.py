@@ -7,6 +7,7 @@ import shutil
 from pathlib import Path
 
 from ..cleanup import CLEANUP_VERSION
+from ..firststart import outside_pdfs
 from ..metadata import fetch_metadata
 from ..pdfs import file_sha1, find_ids, full_text, make_thumbnail, read_pdf
 from ..supplements import looks_like_supplement
@@ -30,6 +31,7 @@ from ..settings import (
     ServiceBusyError,
     State,
     pdfium,
+    progress,
     pypdf,
     say,
     today,
@@ -38,8 +40,36 @@ from ..text import auto_summary, first_family, name_token
 from .attachments import KINDS, file_kind, is_attachment, order_files
 
 
+def _own_name(f):
+    """Note whether a PDF has a name you gave it yourself: the app had named it
+    (``app_name``) and the file now has another name."""
+    if f.get("app_name") and f["name"] != f["app_name"]:
+        f["own_name"] = True
+    elif f.get("app_name"):
+        f.pop("own_name", None)
+    return f
+
+
 class ScanMixin:
     """Part of :class:`Library`: scanning the papers folder: finding, identifying and renaming PDFs."""
+
+    ask_rename = None   # set by the command line: asks in the terminal at a first scan
+    _fresh = False
+    _outside = None
+
+    def outside(self):
+        """Sub-folders beside ``papers/`` that hold PDFs, which are not in the library.
+
+        Returns
+        -------
+        list of tuple
+            ``(folder, number of PDFs)``; none for the library around the program itself
+            (the repository holds example PDFs).
+        """
+        if self._outside is None:
+            own = (self.tools / "build_library.py").exists()
+            self._outside = [] if own else outside_pdfs(self.root)
+        return self._outside
 
     # --- scanning --------------------------------------------------------------------
     def folders(self):
@@ -139,7 +169,7 @@ class ScanMixin:
                 locs = by_sha.pop(sha1, [])
                 if locs:
                     base = {k: v for k, v in e.items() if k != "removed_on"}
-                    files += [{**base, **loc} for loc in locs]
+                    files += [_own_name({**base, **loc}) for loc in locs]
                 else:
                     gone.append((e, (e["folder"], e["name"]) in before))
             pending.append((rec, files, gone))
@@ -188,11 +218,12 @@ class ScanMixin:
             Output of :meth:`_match`.
         """
         later = []  # supplements whose paper may be among the PDFs still to come
-        for locs in groups:
+        for n, locs in enumerate(groups, 1):
             loc = locs[0]
             path = self.papers / loc["folder"] / loc["name"]
             where = f"{loc['folder']}/" if loc["folder"] else ""
-            say(f"  + {where}{loc['name']}")
+            progress(n, len(groups), "identifying new PDFs")
+            say(f"  + ({n} of {len(groups)}) {where}{loc['name']}" if len(groups) > 1 else f"  + {where}{loc['name']}")
             info = read_pdf(path)
             ids = find_ids(loc["name"], info)
             meta = self._try_fetch(ids, info, loc["name"])
@@ -285,9 +316,8 @@ class ScanMixin:
         often register a paper before it is in an issue), and with ``refresh`` re-fetch
         all metadata."""
         now = _dt.date.today()
+        todo = []
         for rec in list(self.records):
-            if State.offline:
-                return
             retry = rec.get("state") == "unidentified" and (rec.get("doi") or rec.get("arxiv"))
             again = refresh and rec.get("state") == "ok" and not rec.get("locked")
             # identified before the metadata repairs of litlib/cleanup.py: fetch once more
@@ -302,8 +332,14 @@ class ScanMixin:
                      and rec.get("arxiv") and (now - last).days >= RECHECK_DAYS)
             pending = (rec.get("state") == "ok" and volume_pending(rec) and not rec.get("locked")
                        and (now - last).days >= PENDING_RECHECK_DAYS)
-            if not (retry or again or stale or pending):
+            if retry or again or stale or pending:
+                todo.append((rec, retry, again, tidy, stale, pending))
+        for n, (rec, retry, again, tidy, stale, pending) in enumerate(todo, 1):
+            if State.offline:
+                return
+            if rec not in self.records:  # merged into another entry meanwhile
                 continue
+            progress(n, len(todo), "checking papers online")
             if stale and not (retry or again):
                 say(f"  checking whether {rec.get('key')} has been published ...")
             elif pending and not (retry or again):
@@ -332,7 +368,8 @@ class ScanMixin:
             was_newer = self.version_info(rec)["newer"]
             apply_meta(rec, meta)
             rec["checked"] = today()
-            note = "  (now published!)" if rec["published"] and not was_published else \
+            note = "  (identified)" if retry else \
+                "  (published version found)" if rec["published"] and not was_published else \
                 "  (volume and pages added)" if was_pending and not volume_pending(rec) else \
                 f"  (arXiv has v{rec['arxiv_latest']})" if self.version_info(rec)["newer"] and not was_newer else ""
             if (retry or again or note) and not (tidy and not (retry or refresh or note)):
@@ -434,15 +471,25 @@ class ScanMixin:
         self._file_versions()
 
     def _rename(self, dry_run):
-        """Rename every PDF of an identified paper to its standard name."""
+        """Rename every PDF of an identified paper to its standard name.
+
+        Settings → File names can keep the names you give PDFs yourself (the default) or
+        stop renaming. A new library asks once, at its first scan, in the terminal.
+        """
+        policy = self.db.get("renaming", "keep_mine")
+        if policy == "off":
+            return
         plan, used = [], {}
 
         def take(folder, name):
             used.setdefault(folder, set()).add(name.lower())
 
+        def kept(f):  # a name you gave this PDF yourself, after the app had named it
+            return policy == "keep_mine" and f.get("own_name")
+
         for rec in self.records:
-            if rec.get("state") != "ok":
-                for f in rec["files"]:
+            for f in rec["files"]:
+                if rec.get("state") != "ok" or kept(f):
                     take(f["folder"], f["name"])
         rank = {"published": 0, "unknown": 1, "arxiv": 2}
         for rec in self.records:
@@ -455,6 +502,8 @@ class ScanMixin:
                 0, rank.get(f.get("version"), 1) if rec.get("published") else 0, f["name"]))
             count = {}
             for f in files:
+                if kept(f):
+                    continue
                 kind = file_kind(f)
                 if kind != "main":  # Key_Short_Title_SI.pdf, then _SI2; _Correction, _Notes, ...
                     i = count.get((f["folder"], kind), 0)
@@ -471,8 +520,17 @@ class ScanMixin:
                 take(f["folder"], name)
                 if name != f["name"]:
                     plan.append((f, name))
+                elif not dry_run:
+                    f["app_name"] = name
         if not plan:
             return
+        if self._fresh and "renaming" not in self.db and self.ask_rename and not dry_run:
+            answer = self.ask_rename([f"{f['folder'] + '/' if f['folder'] else ''}{f['name']}  ->  {name}"
+                                      for f, name in plan])
+            self.db["renaming"] = "off" if answer is False else "keep_mine"
+            if answer is False:
+                say("  File names are kept as they are (Settings → File names changes this).")
+                return
         say(f"\nRenaming {len(plan)} file(s):")
         # Two steps, so that names can be swapped (a -> b while b -> a): first every file to
         # a temporary name, then to its new name. Each temporary name is unique, even for
@@ -510,7 +568,8 @@ class ScanMixin:
                 else:
                     f["name"] = tmp.name
                 continue
-            f["name"] = target.name
+            f["name"] = f["app_name"] = target.name
+            f.pop("own_name", None)
             f["mtime"] = int(target.stat().st_mtime)
 
     def scan(self, refresh=False, rename=True, dry_run=False, summarize=False):
@@ -529,7 +588,12 @@ class ScanMixin:
         """
         with self.lock:
             State.offline = State.offline_requested
+            self._fresh = not self.records  # a new library: its first scan asks before renaming
             self._gather_strays(dry_run)
+            self._outside = None
+            for name, n in self.outside():
+                say(f"  Note: {n} PDF(s) in {name}/ are outside {PAPERS_DIR}/, so not in the library; "
+                    f"move them into {PAPERS_DIR}/ to add them.")
             new = self._match(self._walk())
             self._identify(new)
             if new and not dry_run:

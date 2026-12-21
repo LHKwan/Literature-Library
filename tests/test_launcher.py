@@ -127,7 +127,8 @@ def test_remember_refuses_a_folder_that_is_not_a_library(program, onedrive, tmp_
     folder = onedrive / "papers" if wrong == "papers" else tmp_path / "Downloads"
     folder.mkdir(exist_ok=True)
     code, out = run(program, str(folder), "--remember")
-    assert code == 1 and "does not look like a library" in out
+    assert code == 1
+    assert ("give that folder instead" if wrong == "papers" else "does not look like a library") in out
     assert not (program / "library_location.txt").exists()
     assert not (folder / "library_tools").exists(), "nothing written into the wrong folder"
 
@@ -157,3 +158,49 @@ def test_page_scripts_skip_stray_files_and_missing_folder_is_reported(program, o
     shutil.rmtree(js)
     code, out = run(program, str(onedrive))
     assert code != 0 and "scripts are missing" in out
+
+
+# --- a plain folder of PDFs (no papers/ yet) ---------------------------------------------
+@pytest.fixture
+def messy(tmp_path):
+    """A folder of PDFs as people have it: loose files, sub-folders, a folder without PDFs."""
+    from helpers import blank_pdf
+    root = tmp_path / "papers to read"
+    blank_pdf(root / "loose one.pdf", keywords="1")
+    blank_pdf(root / "tn" / "mps.pdf", keywords="2")
+    blank_pdf(root / "tn" / "deeper" / "peps.pdf", keywords="3")
+    (root / "tn" / "draft.tex").write_text("x", encoding="utf-8")
+    (root / "figures").mkdir()
+    (root / "figures" / "plot.png").write_bytes(b"png")
+    return root
+
+
+def test_plain_folder_without_terminal_is_left_alone(program, messy):
+    code, out = run(program, str(messy), "--remember")
+    assert code == 1
+    assert "move its 1 PDF(s) into papers/" in out and "tn (2 PDFs)" in out and "figures" in out
+    assert "--yes" in out
+    assert not (messy / "papers").exists() and not (messy / "library_tools").exists()
+    assert not (program / "library_location.txt").exists()
+
+
+def test_plain_folder_dry_run_moves_nothing(program, messy):
+    code, out = run(program, str(messy), "--dry-run")
+    assert code == 0 and "Dry run" in out and not (messy / "papers").exists()
+
+
+def test_plain_folder_becomes_a_library_with_yes(program, messy):
+    code, out = run(program, str(messy), "--remember", "--yes")
+    assert code == 0, out
+    assert (messy / "papers" / "tn" / "deeper").is_dir() and (messy / "papers" / "tn" / "draft.tex").exists()
+    assert len(list((messy / "papers").rglob("*.pdf"))) == 3, "every PDF, sub-folders included"
+    assert (messy / "figures" / "plot.png").exists(), "folders without PDFs stay"
+    assert (program / "library_location.txt").exists()
+    assert "3 papers" in out
+
+
+def test_library_says_which_pdfs_are_outside_papers(program, onedrive):
+    from helpers import blank_pdf
+    blank_pdf(onedrive / "old stuff" / "a.pdf")
+    code, out = run(program, str(onedrive))
+    assert code == 0 and "1 PDF(s) in old stuff/ are outside papers/" in out

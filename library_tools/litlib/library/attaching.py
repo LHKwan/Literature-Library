@@ -232,6 +232,7 @@ class AttachingMixin:
                 except OSError as err:
                     raise ValueError(f"Could not move {f['name']} (open in another program?): {err}")
                 entry["folder"], entry["name"] = dest, name
+                entry.pop("app_name", None)  # moved by the app: the next rename names it
             rec["files"].remove(f)
             notice = ""
             if twin is not None:
