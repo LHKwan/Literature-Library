@@ -171,7 +171,12 @@ of blanking the list.
   in the browser (about 0.1 s per keystroke with 3,000 papers); full-text search uses an
   index held by the server.
 - **The reader** is the pdf.js viewer with a small addition (`library_reader.html`) that
-  enables comments and replaces *Download* by *Save to library*. pdf.js saves incrementally,
+  enables comments and replaces *Download* by *Save to library*. With automatic saving on
+  (Settings, `library:autoSave` in the browser), a change that pdf.js holds as finished is
+  saved 2 s after it stops changing, and again when the tab is hidden or the reader closes;
+  a failed save stays counted as unsaved (pdf.js itself forgets that once it has produced
+  the bytes) and is retried after 15 s. A save whose file was renamed or moved outside the
+  app finds it by size and hash. pdf.js saves incrementally,
   which is what makes *Remove my annotations* exact. For PDFs without links to their own
   pages, `ui/reader/links.js` finds equation numbers (set apart at the right of a line), the
   numbered reference list (a run of consecutive "[n]" opening lines), captions, headings (short
@@ -248,6 +253,7 @@ Built in December 2026, one pull request per feature:
 | [#21](https://github.com/LHKwan/Literature-Library/pull/21) | Colours of your choice for reading statuses, projects and topics; the three kinds differ in shape |
 | [#22](https://github.com/LHKwan/Literature-Library/pull/22) | Documentation brought up to date with #18 to #21 |
 | [#23](https://github.com/LHKwan/Literature-Library/pull/23) | Fixes from the test-user study: the list no longer goes blank with a *My notes* or *Other* attachment; rescans never lose one of two identical copies; a busy arXiv or Crossref no longer turns a scan offline; notes typed during a rescan are kept; *+ Add paper* doesn't download a paper you already have; *Look it up* with both boxes empty is refused |
+| [#24](https://github.com/LHKwan/Literature-Library/pull/24) | Highlights never lost: saved automatically (Settings switch), saved before the reader closes, found again after the PDF was renamed outside the app; a failed save says so; Esc keeps a typed summary and closes tool menus |
 
 ## Limitations
 

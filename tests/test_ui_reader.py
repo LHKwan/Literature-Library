@@ -106,8 +106,18 @@ def test_comment_save_reopen_and_undo(ui):
     assert not ui.errors
 
 
+def autosave_off(page):
+    """Settings: switch off automatic saving of highlights, as a person would."""
+    page.click("header button:has-text('Settings')")
+    page.locator("#mbox label.setting", has_text="Save highlights").locator("input").uncheck()
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(300)
+
+
 def test_unsaved_drawing_asks_before_closing(ui):
+    """With automatic saving off, leaving with unsaved work asks first."""
     page, path = ui.page, pdf_path(ui)
+    autosave_off(page)
     frame = open_reader(page)
     frame.locator("#editorHighlightButton").click()
     highlight(page, frame, LINE)
@@ -138,3 +148,83 @@ def test_unsaved_drawing_asks_before_closing(ui):
         "after saving, closing does not ask"
     assert ui.db()["Example2024"]["files"][0].get("original")
     assert not ui.errors
+
+
+def test_highlight_saved_automatically(ui):
+    """Found by the test users: highlights were lost on Back, F5 or closing the tab. Now each
+    finished one is written into the PDF a moment later."""
+    page, path = ui.page, pdf_path(ui)
+    original = path.read_bytes()
+    frame = open_reader(page)
+    frame.locator("#editorHighlightButton").click()
+    highlight(page, frame, LINE)
+    for _ in range(40):
+        page.wait_for_timeout(250)
+        if "/Highlight" in [a.get("/Subtype") for a in annotations(path)]:
+            break
+    assert "/Highlight" in [a.get("/Subtype") for a in annotations(path)], "saved without Ctrl+S"
+    assert path.read_bytes().startswith(original), "saved incrementally (undo still exact)"
+    assert "automatically" in frame.locator("#libraryStatus").inner_text()
+    page.reload()                       # F5: nothing to lose, no question asked
+    page.wait_for_selector("tr.paper")
+    assert not ui.dialogs
+    assert not ui.errors
+
+
+def test_drawing_saved_when_the_reader_closes_at_once(ui):
+    """Closing straight after drawing (before the automatic save) saves instead of asking."""
+    page, path = ui.page, pdf_path(ui)
+    frame = open_reader(page)
+    frame.locator("#editorInkButton").click()
+    page.wait_for_timeout(300)
+    box = frame.locator(".page[data-page-number='1']").bounding_box()
+    page.mouse.move(box["x"] + 200, box["y"] + 600)
+    page.mouse.down()
+    page.mouse.move(box["x"] + 400, box["y"] + 660, steps=10)
+    page.mouse.up()
+    page.locator("#reader >> text=← Library").click()
+    page.wait_for_timeout(2500)
+    assert not ui.dialogs, "nothing to ask: it was saved"
+    assert page.locator("#reader.on").count() == 0
+    assert "/Ink" in [a.get("/Subtype") for a in annotations(path)]
+    assert not ui.errors
+
+
+def test_failed_save_says_so_and_stays_unsaved(ui):
+    page, path = ui.page, pdf_path(ui)
+    frame = open_reader(page)
+    page.route("**/api/save_pdf**", lambda r: r.fulfill(
+        status=400, content_type="application/json", body='{"error": "disk full"}'))
+    frame.locator("#editorHighlightButton").click()
+    highlight(page, frame, LINE)
+    for _ in range(30):
+        page.wait_for_timeout(250)
+        if "Not saved" in frame.locator("#libraryStatus").inner_text():
+            break
+    assert "Not saved: disk full" in frame.locator("#libraryStatus").inner_text()
+    assert not frame.locator("#librarySave").is_disabled(), "Save stays active"
+    page.unroute("**/api/save_pdf**")
+    page.keyboard.press("Control+s")
+    for _ in range(20):
+        page.wait_for_timeout(250)
+        if "Saved" in frame.locator("#libraryStatus").inner_text():
+            break
+    assert "/Highlight" in [a.get("/Subtype") for a in annotations(path)]
+    ui.dialogs.clear()
+
+
+def test_escape_closes_the_tool_menu_not_the_reader(ui):
+    page = ui.page
+    frame = open_reader(page)
+    frame.locator("#editorHighlightButton").click()
+    page.wait_for_timeout(400)
+    menu = frame.locator("#editorHighlightParamsToolbar")
+    if not menu.is_visible():
+        frame.locator("#editorHighlightButton").click()   # some versions open it on a second click
+        page.wait_for_timeout(300)
+    if menu.is_visible():
+        frame.locator("#viewerContainer").focus()
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(300)
+        assert not menu.is_visible()
+    assert page.locator("#reader.on").count() == 1

@@ -136,3 +136,48 @@ def test_hand_identified_paper_survives_outside_edit(library, fake_meta, scan, o
     assert len(lib.records[0]["files"]) == 1
     assert lib.read_note(lib.records[0])[0] == "my notes"
     assert lib.records[0]["tags"] == ["dtwa"]
+
+
+@pytest.fixture
+def one_paper(library, fake_meta, scan):
+    """One identified paper in papers/dTWA; returns (lib, id, path)."""
+    fake_meta.papers.update(PAPERS)
+    blank_pdf(library / "papers" / "dTWA" / "a.pdf", "10.1/a")
+    lib = scan()
+    rec = lib.records[0]
+    return lib, rec["id"], library / "papers" / "dTWA" / rec["files"][0]["name"]
+
+
+def test_save_after_the_pdf_was_renamed_outside(one_paper, library):
+    """Found by a test user: renaming the open PDF in the file manager, then Ctrl+S, gave a
+    raw "[Errno 2]" and the highlights were lost."""
+    lib, rid, path = one_paper
+    sha1 = lib.find(rid)["files"][0]["sha1"]
+    data = edited(path, "after rename")
+    moved = library / "papers" / "elsewhere" / "my name.pdf"
+    moved.parent.mkdir()
+    path.rename(moved)
+    lib.save_pdf(rid, sha1, "dTWA", data)
+    assert b"% edit after rename" in moved.read_bytes()
+    f = lib.find(rid)["files"][0]
+    assert (f["folder"], f["name"]) == ("elsewhere", "my name.pdf")
+
+
+def test_save_after_a_rescan_moved_the_file(one_paper, library, scan):
+    lib, rid, path = one_paper
+    sha1 = lib.find(rid)["files"][0]["sha1"]
+    (library / "papers" / "spin").mkdir()
+    shutil.move(path, library / "papers" / "spin" / path.name)
+    lib = scan()                       # the page still thinks the file is in dTWA
+    new = library / "papers" / "spin" / path.name
+    lib.save_pdf(rid, sha1, "dTWA", edited(new, "x"))
+    assert b"% edit x" in new.read_bytes()
+
+
+def test_save_after_the_pdf_was_deleted_says_so(one_paper):
+    lib, rid, path = one_paper
+    sha1 = lib.find(rid)["files"][0]["sha1"]
+    data = edited(path, "gone")
+    path.unlink()
+    with pytest.raises(ValueError, match="still on the page"):
+        lib.save_pdf(rid, sha1, "dTWA", data)
