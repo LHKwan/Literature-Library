@@ -145,8 +145,28 @@ def test_note_file_link(app):
     rid = papers(app)["Example2024"]["id"]
     assert "error" in app.call("/api/note_file", {"id": ""})[1]
     out = app.call("/api/note_file", {"id": rid})[1]
-    assert out["vscode"].startswith("vscode://file/") and out["vscode"].endswith("notes/Example2024.md")
+    assert out["rel"] == "notes/Example2024.md"
+    # a link for VS Code only where it is installed (else the page says where the file is)
+    assert out["vscode"] == "" or (out["vscode"].startswith("vscode://file/")
+                                   and out["vscode"].endswith("notes/Example2024.md"))
     assert (app.root / "notes" / "Example2024.md").exists()
+
+
+def test_vscode_found(monkeypatch, tmp_path):
+    from litlib import server
+    monkeypatch.setattr(server.shutil, "which", lambda name: None)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.setenv("ProgramFiles", str(tmp_path))
+    monkeypatch.setattr(server.Path, "home", staticmethod(lambda: tmp_path))
+    real = server.Path.exists
+    monkeypatch.setattr(server.Path, "exists", lambda p: str(p).startswith(str(tmp_path)) and real(p))
+    assert not server.vscode_installed()
+    exe = tmp_path / "Programs" / "Microsoft VS Code" / "Code.exe"
+    exe.parent.mkdir(parents=True)
+    exe.write_bytes(b"")
+    assert server.vscode_installed()
+    monkeypatch.setattr(server.shutil, "which", lambda name: "/usr/bin/code")
+    assert server.vscode_installed()
 
 
 def test_quit(app):

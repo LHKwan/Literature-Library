@@ -88,7 +88,9 @@ function renderFilters() {
   $('clear').hidden = !(S.q || S.project || S.topic || S.status || S.starred);
 }
 function renderTabs() {
-  const removed = DATA.papers.filter(p => p.state === 'missing').length + DATA.trash.length;
+  // as the tab lists them: papers whose PDF is gone, and PDFs in the trash not of those papers
+  const goneIds = new Set(DATA.papers.filter(p => p.state === 'missing').map(p => p.id));
+  const removed = goneIds.size + DATA.trash.filter(t => !goneIds.has(t.record)).length;
   const dups = DATA.papers.filter(p => p.duplicate && p.state !== 'missing').length;
   const live = DATA.papers.filter(p => p.state !== 'missing').length;
   const fresh = APP ? DATA.papers.filter(p => p.new).length : 0;

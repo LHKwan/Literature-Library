@@ -432,12 +432,20 @@ From the library folder, `python library_tools/build_library.py` with:
   Open *Details*, enter its DOI or arXiv ID, and press *Look it up*.
 - **"could not rename ... (open elsewhere?)"**: Windows does not rename a file that is open.
   Close the PDF and press *Rescan folder*.
-- **"network unavailable"**: new papers stay unidentified and are looked up again on the
-  next rescan with internet access.
-- **"export.arxiv.org is busy (too many requests)"**: arXiv or Crossref asked the app to
+- **"Could not reach arXiv (or Crossref)"**: no internet. The scan goes on; new papers
+  are looked up again at the next *Rescan folder* with internet access.
+- **"arXiv is busy just now (too many requests)"**: arXiv or Crossref asked the app to
   slow down, which happens when many papers are looked up at once. The app waits and tries
   again; papers still unidentified afterwards are looked up when you press *Rescan folder*
   a few minutes later. Notes you type meanwhile are kept and saved once the app is free.
+- **"damaged PDF"**: the file is cut off or is a web page saved as `.pdf`. Download it
+  again and put it in place of this one. The reader says the same if it cannot open a PDF.
+- **"... is no longer where the app expected it"**: a file was moved or renamed outside
+  the app while the page was open. Press *Rescan folder*, then try again.
+- **"+ Add paper" says there was no PDF to download**: only arXiv papers can be
+  downloaded. The entry is added; save the journal's PDF into the folder it names and press
+  *Rescan folder*. If adding fails (offline, a mistyped ID), the dialog comes back with what
+  you typed.
 - **A wrong match**: correct its DOI in *Details* (*Look it up* re-identifies it). To stop
   `--refresh` from changing an entry, set `"locked": true` for it in `library.json`.
 - **"library.json is damaged"**: usually a hand edit gone wrong. The app refuses to start
@@ -446,8 +454,9 @@ From the library folder, `python library_tools/build_library.py` with:
   the app stopped (e.g. the tab had been closed and restored). Start the app again.
 - **The black window stays open after closing the tab**: harmless; close it yourself (the
   browser did not say goodbye, e.g. because it was closed abruptly).
-- **"Open in VS Code" does nothing**: VS Code is not installed, or the browser blocked
-  the link. The notes file is `notes/<Key>.md` in the library folder; open it by hand.
+- **"VS Code is not installed"**: the message names the notes file (`notes/<Key>.md` in the
+  library folder) and offers to open it with your default editor instead. If VS Code is
+  installed and the link still does nothing, the browser blocked it; open the file by hand.
 - **The PDF does not show in the reader**: the file may be damaged or online-only with no
   connection. *Open* under *PDF* in *Details* tries the browser's own viewer.
 - **`Open library.bat` cannot find Python**: create the environment (see *Setting up*).

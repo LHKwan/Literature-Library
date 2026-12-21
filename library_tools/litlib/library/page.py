@@ -58,7 +58,7 @@ class PageMixin:
             # the paper's own PDFs first, then its supplementary material
             files = [{"folder": f["folder"], "name": f["name"], "sha1": f["sha1"],
                       "version": f.get("version", ""), "arxiv_v": f.get("arxiv_v") or 0,
-                      "edited": bool(f.get("original")),
+                      "edited": bool(f.get("original")), "damaged": f.get("damaged", ""),
                       "role": file_kind(f), "same_as": self._same_as(rec, f)}
                      for f in sorted(rec["files"], key=is_attachment)]
             folder_projects = sorted({f["folder"].split("/")[0] for f in files if f["folder"]},

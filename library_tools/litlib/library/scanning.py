@@ -8,8 +8,9 @@ from pathlib import Path
 
 from ..cleanup import CLEANUP_VERSION
 from ..firststart import outside_pdfs
+from ..messages import plain_error
 from ..metadata import fetch_metadata
-from ..pdfs import file_sha1, find_ids, full_text, make_thumbnail, read_pdf
+from ..pdfs import file_sha1, find_ids, full_text, make_thumbnail, read_pdf, usable_title
 from ..supplements import looks_like_supplement
 from ..records import (
     apply_meta,
@@ -163,7 +164,7 @@ class ScanMixin:
             entries = {}
             for e in rec["files"] + rec.get("removed_files", []):
                 entries.setdefault(e["sha1"], e)
-            before = {(f["folder"], f["name"]) for f in rec["files"]}
+            before = {f["sha1"] for f in rec["files"]}  # contents that were here at the last scan
             files, gone = [], []
             for sha1, e in entries.items():
                 locs = by_sha.pop(sha1, [])
@@ -171,7 +172,7 @@ class ScanMixin:
                     base = {k: v for k, v in e.items() if k != "removed_on"}
                     files += [_own_name({**base, **loc}) for loc in locs]
                 else:
-                    gone.append((e, (e["folder"], e["name"]) in before))
+                    gone.append((e, e["sha1"] in before))
             pending.append((rec, files, gone))
         # A file whose content changed where it was (edited in another program) is the
         # same file: it keeps its paper, even if the new content cannot be identified.
@@ -233,7 +234,8 @@ class ScanMixin:
             self._keep_head(locs[0]["sha1"], info["text"])
             entries = [{**l, "version": ids["version"], "original_name": l["name"],
                         **({"arxiv_v": ids.get("arxiv_v", 0)} if ids["version"] == "arxiv" else {}),
-                        **({"role": "si"} if si else {})} for l in locs]
+                        **({"role": "si"} if si else {}),
+                        **({"damaged": info["damaged"]} if info.get("damaged") else {})} for l in locs]
             twin = None
             if si:
                 # Its paper's title as its heading first: a DOI found further down is
@@ -281,13 +283,16 @@ class ScanMixin:
             return
         # The first scan that finds PDFs finds a whole library, not "new papers"
         # to look at (also when that scan failed half-way and runs again).
-        rec = new_record(title=info["title"] or Path(loc["name"]).stem,
+        rec = new_record(title=usable_title(info["title"]) or Path(loc["name"]).stem,
                          arxiv=ids["arxiv"], doi=ids["doi"], files=entries,
                          inbox=bool(self.db.get("scanned")))
         if meta:
             apply_meta(rec, meta)
             say(f"    {first_family(rec)} {rec['year']}: {rec['title'][:70]}"
                 + ("" if rec["published"] else "  [preprint]"))
+        elif info.get("damaged"):
+            say(f"    ! this PDF is damaged: {info['damaged']}. Download it again and put it in "
+                "place of this one.")
         else:
             say("    ! not identified: add its DOI or arXiv ID in the app (or in "
                 f"{DB_NAME}) and run again")
@@ -305,8 +310,8 @@ class ScanMixin:
                 "later to try again.")
             return None
         except NetworkError as err:
-            say(f"    ! network unavailable ({err}); continuing offline. "
-                f"{label} stays unidentified until the next online run.")
+            say(f"    ! {plain_error(err)} The scan goes on without the internet; {label} is "
+                "looked up at the next Rescan folder.")
             State.offline = True
             return None
 

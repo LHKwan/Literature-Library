@@ -26,9 +26,10 @@ const onlineHref = p => p.doi ? 'https://doi.org/' + p.doi : p.arxiv ? 'https://
 const paperHref = p => p.files.length ? pdfHref(p.files[0]) : onlineHref(p);
 const projectsOf = p => [...new Set([...p.folder_projects, ...p.projects])];
 const byId = id => DATA.papers.find(p => p.id === id);
-function toast(msg) {
+function toast(msg, ms) {
+  // long messages stay longer: about 60 ms a character, at least 2.2 s
   const t = $('toast'); t.textContent = msg; t.classList.add('show');
-  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2200);
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), ms || Math.max(2200, String(msg).length * 60));
 }
 async function copyText(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch (e) {

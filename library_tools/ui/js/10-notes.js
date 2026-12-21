@@ -9,7 +9,7 @@ function notesBox(p, compact) {
   const codeBtn = APP ? el('button', {class: 'link small', title: 'Open this note as a Markdown file in VS Code (notes/' + (p.key || 'untitled') + '.md)'}, 'Open in VS Code') : null;
   const conflict = el('div', {class: 'conflict', hidden: true});
   const show = text => {
-    rendered.innerHTML = text ? renderNotes(text) : '<span class="muted small">No notes yet.' + (APP ? ' Click <b>' + (compact ? 'Add notes' : 'Edit') + '</b> or open the file in VS Code.' : '') + '</span>';
+    rendered.innerHTML = text ? renderNotes(text) : '<span class="muted small">No notes yet.' + (APP ? ' Click <b>Add notes</b>' + (codeBtn ? ' or open the file in VS Code' : '') + '.' : '') + '</span>';
     typeset(rendered);
   };
   const label = () => { editBtn.textContent = ta ? 'Done' : (body ? 'Edit notes' : 'Add notes'); };
@@ -69,8 +69,16 @@ function notesBox(p, compact) {
   editBtn.addEventListener('click', () => ta ? closeEditor() : openEditor());
   if (codeBtn) codeBtn.addEventListener('click', async () => {
     await save();
-    try { const j = await api('/api/note_file', {id: p.id}); window.location.href = j.vscode; toast('Opening in VS Code… (save there; the app picks it up)'); }
-    catch (e) { alert(e.message); }
+    try {
+      const j = await api('/api/note_file', {id: p.id});
+      if (j.vscode) { window.location.href = j.vscode; toast('Opening in VS Code… (save there; the app picks it up)'); return; }
+      openModal('VS Code is not installed', el('div', {},
+        el('p', {}, 'Your notes on this paper are a plain Markdown file, ', el('code', {class: 'nomath'}, j.rel),
+          ', in the library folder. Any text editor can change it; the app picks up what you save.'),
+        el('p', {class: 'small muted'}, 'To use VS Code, install it from code.visualstudio.com.')),
+        [el('button', {class: 'primary', onclick: async () => { closeModal(); await act('/api/open_note', {id: p.id}, 'Opening it…'); }},
+          'Open it with my default editor')]);
+    } catch (e) { alert(e.message); }
   });
   box.append(el('div', {class: 'row', style: 'justify-content:space-between'}, el('span', {class: 'lbl'}, 'Notes'),
     el('span', {class: 'row'}, status, APP ? editBtn : null, codeBtn)), conflict, rendered);

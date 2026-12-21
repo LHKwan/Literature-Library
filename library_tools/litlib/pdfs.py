@@ -67,7 +67,8 @@ def read_pdf(path, pages=2):
     dict
         ``title``, ``subject``, ``doi`` (from the PDF metadata) and ``text``.
     """
-    info = {"title": "", "subject": "", "doi": "", "text": ""}
+    info = {"title": "", "subject": "", "doi": "", "text": "", "damaged": ""}
+    info["damaged"] = damage(path)
     try:
         if pypdf is not None:
             reader = pypdf.PdfReader(str(path))
@@ -96,7 +97,57 @@ def read_pdf(path, pages=2):
                 doc.close()
     except Exception as err:
         say(f"    ! could not read {Path(path).name}: {err}")
+        info["damaged"] = info["damaged"] or "it cannot be read"
     return info
+
+
+def damage(path):
+    """Why a file cannot be a whole PDF, if it cannot: checked on its first and last bytes.
+
+    Parameters
+    ----------
+    path : Path
+        The file.
+
+    Returns
+    -------
+    str
+        E.g. "it is incomplete (a download that was cut off?)"; "" for a whole PDF.
+    """
+    try:
+        with open(path, "rb") as fh:
+            head = fh.read(1024)
+            fh.seek(0, os.SEEK_END)
+            fh.seek(max(0, fh.tell() - 4096))
+            tail = fh.read()
+    except OSError:
+        return "it cannot be read"
+    if b"%PDF" not in head:
+        return "it is not a PDF (perhaps a web page saved with a .pdf name)"
+    if b"%%EOF" not in tail:
+        return "it is incomplete (a download that was cut off?)"
+    return ""
+
+
+_JUNK_TITLE_RE = re.compile(r"^(untitled|title|no title|document\d*|slide \d+|\W*|.{0,3})$", re.I)
+
+
+def usable_title(title):
+    """A PDF's own title if it is a real one (not "untitled", "Microsoft Word - x.docx").
+
+    Parameters
+    ----------
+    title : str
+        The title stored in the PDF.
+
+    Returns
+    -------
+    str
+        The title, or "" when the file name says more.
+    """
+    title = clean_ws(re.sub(r"^Microsoft (Word|PowerPoint) - ", "", title or ""))
+    title = re.sub(r"\.(docx?|pptx?|tex|dvi)$", "", title, flags=re.I)
+    return "" if _JUNK_TITLE_RE.match(title) else title
 
 
 def full_text(path):
