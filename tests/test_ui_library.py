@@ -202,3 +202,36 @@ def test_library_name_from_settings(ui):
 def test_tab_has_an_icon(ui):
     href = ui.page.get_attribute("link[rel=icon]", "href")
     assert href.startswith("data:image/svg+xml,")
+
+
+def test_notes_typed_during_a_rescan_are_kept(ui):
+    """Found by the test users: notes typed while the app was busy rescanning stayed at
+    "Saving…", then the redrawn page showed "No notes yet" and nothing was saved."""
+    page = ui.page
+    title = "A second look at classical trajectories"
+    busy = {"on": True}
+
+    def answer(route):
+        if busy["on"]:
+            route.fulfill(status=409, content_type="application/json",
+                          body='{"error": "Please wait: the app is busy with Rescanning"}')
+        else:
+            route.continue_()
+    page.route("**/api/update", answer)
+    row(page, title).click()
+    page.locator("tr.details button", has_text="Add notes").click()
+    page.locator("tr.details textarea").fill("Typed while the app was busy")
+    page.wait_for_timeout(1500)
+    assert "Waiting" in page.locator("tr.details .notes .hint").first.inner_text()
+    page.click("text=Rescan folder")      # the page is redrawn when the rescan ends
+    wait_job(page)
+    page.wait_for_timeout(800)
+    assert page.locator("tr.details textarea").input_value() == "Typed while the app was busy"
+    busy["on"] = False
+    note = ui.app.root / "notes" / "Example2024b.md"
+    for _ in range(50):          # page waits, not sleeps: the route answers only during them
+        if note.exists():
+            break
+        page.wait_for_timeout(200)
+    assert "Typed while the app was busy" in note.read_text(encoding="utf-8")
+    assert not ui.errors

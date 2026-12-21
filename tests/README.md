@@ -33,6 +33,8 @@ tests on Windows, macOS and Linux for every push and pull request
 | File | Covers |
 |---|---|
 | `test_keys.py` | citation keys: clashes, accents and case, retired keys, notes files as taken, corrections, merges |
+| `test_scanning.py` | rescans that rename: two byte-identical copies in one folder (at once or later) both kept, no `.renaming` files left, a second rescan changes nothing; *Look it up* with both boxes empty refused; *+ Add paper* of a paper you have downloads nothing |
+| `test_network.py` | busy services: waits on HTTP 429 (and `Retry-After`), a busy host left alone for a while, server errors still give up, a scan goes on online when one paper meets a busy service |
 | `test_edits.py` | saving annotations, *Remove my annotations*, identical copies, PDFs changed by other programs, hand-entered DOIs |
 | `test_pdf_safety.py` | `check_pdf` (web pages, truncated files, JavaScript, attachments, launch actions), redirects, download size, arXiv ID checks |
 | `test_summaries.py` | summaries by the AI chosen in Settings: Anthropic API and Gemini (fake servers; waiting out the free limit per minute), errors, claude.ai prompts and pasted replies, *volume pending* checks |
@@ -43,9 +45,9 @@ tests on Windows, macOS and Linux for every push and pull request
 | `test_aiconfig.py` | the choice of AI and its keys: None wins, a saved key makes its AI active, bad values refused, the file private and outside the library, default places per system |
 | `test_versions.py` | newest versions: the arXiv version printed on a PDF (real stamp formats), arXiv's newest version, many papers per request, no check offline or for a journal PDF, the badges and notes in the page |
 | `test_attachments.py` | attachments set by hand: kinds and their names, attaching from the computer, moving a stray entry or a wrongly filed SI, refusals, the notice for the same attachment twice (also found by a scan) |
-| `test_ui_files.py` | the *Files* section: *+ SI* badge, no false duplicate, what each file is (drop-down), *Separate*, *Attach a PDF…* (with the *same as* notice), *Attach to another paper…* |
+| `test_ui_files.py` | the *Files* section: *+ SI* badge, no false duplicate, what each file is (drop-down), *Separate*, *Attach a PDF…* (with the *same as* notice), *Attach to another paper…*, the list and Settings still working after a reload with a *My notes* or *Other* attachment |
 | `test_ui_inbox.py` | the *New* tab: Done per paper, for ticked papers and for all shown, a topic takes a paper out, filters, empty tab, read-only page |
-| `test_ui_library.py` | the page: star, status, topics, notes (also edited outside), filters, search, *Removed* tab, tick all + *Copy BibTeX*, read-only `library.html`, hover previews, long summaries folded, details opening in place, the library name, the tab icon |
+| `test_ui_library.py` | the page: star, status, topics, notes (also edited outside), filters, search, *Removed* tab, tick all + *Copy BibTeX*, read-only `library.html`, hover previews, long summaries folded, details opening in place, the library name, the tab icon, notes typed while the app is busy kept through the redraw and saved |
 | `test_ui_colours.py` | label colours: default look and shapes, colours chosen in Settings with readable text, kept in `library.json`, bad colours refused |
 | `test_ui_picker.py` | the topic/project picker (keyboard and mouse) and the *Add paper* dialog |
 | `test_ui_reader_nav.py` | the reader: folding the side panel, Back after a link in the PDF (button, left and right Alt+Left, Backspace; not with Shift, in the notes or with a drawing tool on), reopening at the last place or not (Settings), the reader in its own tab (and saving there) |

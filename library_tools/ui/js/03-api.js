@@ -9,7 +9,7 @@ async function api(path, body) {
   catch (e) { throw new Error('The library app is not running. Start it again with "Open library".'); }
   let j = {};
   try { j = await r.json(); } catch (e) {}
-  if (!r.ok) { const err = new Error(j.error || 'Request failed (' + r.status + ')'); err.data = j; throw err; }
+  if (!r.ok) { const err = new Error(j.error || 'Request failed (' + r.status + ')'); err.data = j; err.status = r.status; throw err; }
   return j;
 }
 async function act(path, body, okMsg) {
@@ -18,6 +18,7 @@ async function act(path, body, okMsg) {
 }
 async function reload() {
   try { DATA = prepare(await api('/api/library')); } catch (e) { alert(e.message); return; }
+  keepNoteDrafts();  // notes typed but not saved yet (e.g. during a rescan) survive the redraw
   rowCache.clear(); S.ft = null; renderAll();
   if (reader) {  // keep the reader's Details tab up to date (e.g. a new summary)
     const q = DATA.papers.find(x => x.id === reader.p.id);
@@ -44,7 +45,7 @@ async function updateQuiet(p, fields) {
   Object.assign(p, fields); prepareOne(p);
   if (fields.tags && fields.tags.length) p.new = false;  // stays on screen until the list is redrawn
   const pair = rowCache.get(p.id);
-  if (pair && pair[0].isConnected) { const tr = buildRow(p)[0]; pair[0].replaceWith(tr); pair[0] = tr; lazyMath.observe(tr); }
+  if (pair && pair[0].isConnected) { const tr = safeBuild(buildRow, p)[0]; pair[0].replaceWith(tr); pair[0] = tr; lazyMath.observe(tr); }
   renderFilters();
   return true;
 }

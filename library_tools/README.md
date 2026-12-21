@@ -382,6 +382,10 @@ From the library folder, `python library_tools/build_library.py` with:
   Close the PDF and press *Rescan folder*.
 - **"network unavailable"**: new papers stay unidentified and are looked up again on the
   next rescan with internet access.
+- **"export.arxiv.org is busy (too many requests)"**: arXiv or Crossref asked the app to
+  slow down, which happens when many papers are looked up at once. The app waits and tries
+  again; papers still unidentified afterwards are looked up when you press *Rescan folder*
+  a few minutes later. Notes you type meanwhile are kept and saved once the app is free.
 - **A wrong match**: correct its DOI in *Details* (*Look it up* re-identifies it). To stop
   `--refresh` from changing an entry, set `"locked": true` for it in `library.json`.
 - **"library.json is damaged"**: usually a hand edit gone wrong. The app refuses to start

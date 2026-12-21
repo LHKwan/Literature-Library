@@ -129,3 +129,21 @@ def test_attach_a_stray_entry_to_its_paper(demo_library, start_app, open_page):
     names = [(f["name"], f.get("role")) for f in ui.db()["Example2024"]["files"]]
     assert ("Example2024_Diffusive_Relaxation_Toy_Spin_Chain_Notes.pdf", "notes") in names
     assert not ui.errors
+
+
+@pytest.mark.parametrize("role, word", [("notes", "my notes"), ("other", "attachment")])
+def test_page_still_draws_with_an_attachment_after_reload(ui, role, word):
+    """Found by the test users: with a "My notes" or "Other" file the list was blank after a
+    reload, and Settings stopped working, because the page drew itself before all its scripts
+    had run."""
+    page = ui.page
+    row(page).click()
+    page.locator("tr.details .file", has_text="_SI.pdf").locator("select").select_option(role)
+    page.wait_for_timeout(1200)
+    page.reload()
+    page.locator("tr.paper").first.wait_for(timeout=15000)
+    assert page.locator("tr.paper").count() == 6
+    assert row(page).locator(".badge", has_text="+ " + word).count() == 1
+    page.click("header button:has-text('Settings')")
+    assert page.locator("#mbox input[type=text]").first.is_visible(), "Settings opens"
+    assert not ui.errors

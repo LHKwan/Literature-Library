@@ -9,7 +9,7 @@ from ..reading_lists import parse_reading_list
 from ..records import apply_meta, file_stem, new_record, same_paper
 from ..settings import NO_TAG_HEADINGS, PAPERS_DIR, STATUS_WORDS, STATUSES, NetworkError, State, say
 from ..text import clean_tags, first_family, slug
-from .attachments import order_files
+from .attachments import is_attachment, order_files
 
 
 class AddMixin:
@@ -59,6 +59,10 @@ class AddMixin:
                 say(f"  added {first_family(rec)} {rec['year']}: {rec['title'][:70]}")
             else:
                 say(f"  already in the library as {rec.get('key')}")
+                if pdf and any(not is_attachment(f) and (self.papers / f["folder"] / f["name"]).is_file()
+                               for f in rec["files"]):
+                    say("  it already has its PDF: nothing downloaded")
+                    pdf = False
             rec["tags"] = clean_tags(rec["tags"] + list(tags))
             rec["projects"] = clean_tags(rec["projects"] + list(projects))
             if status in STATUSES:

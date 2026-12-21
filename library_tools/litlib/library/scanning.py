@@ -26,6 +26,7 @@ from ..settings import (
     PENDING_RECHECK_DAYS,
     RECHECK_DAYS,
     NetworkError,
+    ServiceBusyError,
     State,
     pdfium,
     pypdf,
@@ -266,6 +267,11 @@ class ScanMixin:
             return None
         try:
             return fetch_metadata(ids, info)
+        except ServiceBusyError as err:
+            # the network works: only this paper waits, the scan goes on
+            say(f"    ! {err}. {label} stays unidentified for now; press Rescan folder "
+                "later to try again.")
+            return None
         except NetworkError as err:
             say(f"    ! network unavailable ({err}); continuing offline. "
                 f"{label} stays unidentified until the next online run.")
@@ -459,15 +465,20 @@ class ScanMixin:
         if not plan:
             return
         say(f"\nRenaming {len(plan)} file(s):")
+        # Two steps, so that names can be swapped (a -> b while b -> a): first every file to
+        # a temporary name, then to its new name. Each temporary name is unique, even for
+        # byte-identical copies, and nothing is ever renamed onto an existing file.
         staged = []
-        for f, name in plan:
+        for i, (f, name) in enumerate(plan):
             where = f"{f['folder']}/" if f["folder"] else ""
             say(f"    {where}{f['name']}  ->  {name}")
             if dry_run:
                 continue
             folder = self.papers / f["folder"]
-            tmp = folder / f".renaming_{f['sha1'][:12]}.pdf"
+            tmp = folder / f".renaming_{os.getpid()}_{i}_{f['sha1'][:8]}.pdf"
             try:
+                if tmp.exists():
+                    raise FileExistsError(f"{tmp.name} is in the way")
                 (folder / f["name"]).rename(tmp)
                 staged.append((f, name, tmp))
             except OSError as err:
@@ -476,7 +487,20 @@ class ScanMixin:
             target, n = tmp.parent / name, 2
             while target.exists():
                 target, n = tmp.parent / f"{Path(name).stem}_{n}.pdf", n + 1
-            tmp.rename(target)
+            try:
+                tmp.rename(target)
+            except OSError as err:
+                # give the file its old name back (or the temporary one stays, visible to the next scan)
+                say(f"    ! could not rename {f['name']} to {target.name}: {err}")
+                back = tmp.parent / f["name"]
+                if not back.exists():
+                    try:
+                        tmp.rename(back)
+                    except OSError:
+                        f["name"] = tmp.name
+                else:
+                    f["name"] = tmp.name
+                continue
             f["name"] = target.name
             f["mtime"] = int(target.stat().st_mtime)
 
