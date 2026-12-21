@@ -106,7 +106,7 @@ class PageMixin:
         for t in self.db["trash"]:
             if (self.trash_dir / t["file"]).exists():
                 trash.append(t)
-        return {"papers": rows, "trash": trash, "folders": self.folders(),
+        return {"papers": rows, "trash": trash, "folders": self.folders(), "outside": self.outside(),
                 "colors": dict(self.db.get("colors") or {})}
 
     def page(self, mode, token=""):
@@ -134,6 +134,9 @@ class PageMixin:
             "statuses": list(STATUSES), "previews": pdfium is not None,
             "ai": aiconfig.status() if mode == "app" else None,
             "fullJournal": self.full_journal(),
+            "renaming": self.db.get("renaming", "keep_mine"),
+            "startHint": ('double-click "Open library" in the program folder' if os.name == "nt"
+                          else "run ./open-library.sh in the program folder"),
         }
         safe = lambda obj: json.dumps(obj, ensure_ascii=False).replace("</", "<\\/")  # noqa: E731
         return (template.replace("__TITLE__", html.escape(title))

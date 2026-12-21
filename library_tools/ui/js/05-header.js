@@ -1,4 +1,14 @@
 // ---------- header, tabs, filters ----------
+// PDFs in folders beside papers/ are not in the library: say so, rather than ignore them.
+function showOutside() {
+  const b = $('banner'), out = DATA.outside || [];
+  b.hidden = !out.length;
+  if (!out.length) return;
+  const n = out.reduce((a, o) => a + o[1], 0);
+  b.textContent = n + (n === 1 ? ' PDF' : ' PDFs') + ' in ' + out.map(o => o[0] + '/').join(', ') +
+    ' ' + (n === 1 ? 'is' : 'are') + ' outside the ' + CFG.papersDir + ' folder, so not in the library. To add them, move them into ' +
+    CFG.papersDir + '/ and press Rescan folder.';
+}
 function setupHeader() {
   const bar = $('appbuttons');
   if (APP) {
@@ -9,9 +19,10 @@ function setupHeader() {
         title: 'Look for PDFs you added, moved or deleted in the papers folder'}, 'Rescan folder'),
       ' ', el('button', {onclick: openSettings, title: 'Settings'}, 'Settings'),
       ' ', el('button', {onclick: quit, title: 'Stop the library app'}, 'Quit'));
+    showOutside();
   } else {
     const b = $('banner'); b.hidden = false;
-    b.textContent = 'Read-only copy (generated ' + CFG.generated + '). To star, tag, add notes or add papers, open the app: double-click "Open library".';
+    b.textContent = 'Read-only copy (generated ' + CFG.generated + '). To star, tag, add notes or add papers, open the app: ' + CFG.startHint + '.';
     $('field').querySelector('[value=fulltext]').disabled = true;
   }
   const q = $('q'), field = $('field');

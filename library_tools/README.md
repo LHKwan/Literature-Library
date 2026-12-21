@@ -26,10 +26,27 @@ the tab.
 `library.html` is a read-only copy of the same page that opens without the app, e.g. to
 look something up quickly.
 
+The app tries the same address every day (`http://127.0.0.1:8765/`, or the port it used
+last time when 8765 is taken), so a bookmark keeps working. If no browser window opens,
+copy the address shown in the black window into your browser.
+
+**First start with a folder you already have.** Give the app your folder once (drag it onto
+`Open library.bat`, or `./open-library.sh ~/Papers --remember`). If it has no `papers/`
+folder yet, the app lists what it will move (loose PDFs, and sub-folders that hold PDFs,
+which become projects) and what stays (sub-folders without PDFs), and asks before moving
+anything. Its first scan shows the new file names and asks once before renaming. PDFs in
+other folders beside `papers/` are not part of the library: the page and the terminal say
+which, so you can move them into `papers/`. While a scan runs, the page shows how far it
+is ("12 of 40").
+
 **Settings** (the button next to *Quit*) holds, in this order:
 
 - **Library name**: the heading of the page and the name on the browser tab (the folder's
   name when empty). Kept in `library.json`, so every computer and browser shows it.
+- **Journal names**: abbreviated (*Phys. Rev. B*) or full, in BibTeX and the list.
+- **File names**: how rescans name the PDFs of identified papers: *Author2024_Title.pdf,
+  but keep names I give a PDF myself* (the default: rename a PDF in your file manager and
+  the app leaves that name alone), *for every PDF*, or *Keep all file names as they are*.
 - **Save highlights, comments and drawings automatically**, **Open each PDF where I last
   left it** and **Guess links in PDFs that have none** (all on; kept in this browser; see
   *Reading a paper*).

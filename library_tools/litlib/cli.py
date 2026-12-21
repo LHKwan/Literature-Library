@@ -6,6 +6,7 @@ import os
 import sys
 from pathlib import Path
 
+from .firststart import ask_rename, is_library, offer_library
 from .library import Library
 from .server import serve
 from .settings import (
@@ -13,7 +14,6 @@ from .settings import (
     DB_NAME,
     HTML_NAME,
     LOCATION_FILE,
-    PAPERS_DIR,
     PORT,
     PROGRAM_DIR,
     TOOLS_DIR,
@@ -145,6 +145,9 @@ def main(argv=None):
     parser.add_argument("--dry-run", action="store_true", help="change nothing on disk")
     parser.add_argument("--no-rename", action="store_true", help="keep file names as they are")
     parser.add_argument("--offline", action="store_true", help="no network access")
+    parser.add_argument("--yes", action="store_true",
+                        help="answer yes to the questions of a first start (make a plain folder "
+                             "a library, rename its PDFs)")
     parser.add_argument("--refresh", action="store_true",
                         help="re-fetch metadata of all unlocked papers")
     parser.add_argument("--summarize", action="store_true",
@@ -166,17 +169,17 @@ def main(argv=None):
         else:
             say(f"Not a folder: {root}")
         return 1
+    if args.remember and not args.library:
+        say("--remember needs a library folder, e.g.  build_library.py \"D:\\Papers\" "
+            "--remember")
+        return 1
+    if root != script_dir.parent and not is_library(root):
+        # a plain folder of PDFs: offer to make it a library (says what moves, then asks)
+        if not offer_library(root, assume_yes=args.yes, dry_run=args.dry_run):
+            return 1
+        if args.dry_run:
+            return 0
     if args.remember:
-        if not args.library:
-            say("--remember needs a library folder, e.g.  build_library.py \"D:\\Papers\" "
-                "--remember")
-            return 1
-        if root != script_dir.parent and not ((root / PAPERS_DIR).is_dir()
-                                              or (root / TOOLS_DIR / DB_NAME).is_file()):
-            say(f"{root} does not look like a library (it has no {PAPERS_DIR} folder), so it "
-                f"was not remembered. Give the folder that contains {PAPERS_DIR}; for a new "
-                f"library, create an empty {PAPERS_DIR} folder in it first.")
-            return 1
         if args.dry_run:
             say(f"Dry run: {root} would be remembered as the default library.")
         else:
@@ -194,6 +197,7 @@ def main(argv=None):
     if warning:
         say(warning)
     lib = Library(root, tools)
+    lib.ask_rename = lambda lines: ask_rename(lines, assume_yes=args.yes)
 
     if args.forget:
         lib.forget(lib.find(args.forget)["id"])

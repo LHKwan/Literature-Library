@@ -155,6 +155,21 @@ def say(message=""):
         log.append(message)
 
 
+def progress(done, total, what):
+    """Report how far a long step of the running app task is (shown as "12 of 40").
+
+    Parameters
+    ----------
+    done, total : int
+        Items done (counting the current one) and in all.
+    what : str
+        The step, e.g. "identifying new PDFs".
+    """
+    job = getattr(_job_local, "job", None)
+    if job is not None:
+        job["progress"] = {"done": done, "total": total, "what": what}
+
+
 def today():
     """Today's date as ``YYYY-MM-DD``."""
     return _dt.date.today().isoformat()

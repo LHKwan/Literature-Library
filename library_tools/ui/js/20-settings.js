@@ -34,6 +34,16 @@ function openSettings() {
   });
   const journalRow = APP ? el('div', {class: 'setting'}, el('div', {}, 'Journal names'), el('div', {class: 'row'}, journals),
     el('div', {class: 'small muted'}, 'In BibTeX entries, library.bib and the Journal column.')) : null;
+  // file names: kept in library.json (the app renames on every scan)
+  const naming2 = el('select', {}, el('option', {value: 'keep_mine'}, 'Author2024_Title.pdf, but keep names I give a PDF myself'),
+    el('option', {value: 'all'}, 'Author2024_Title.pdf for every PDF'), el('option', {value: 'off'}, 'Keep all file names as they are'));
+  naming2.value = CFG.renaming || 'keep_mine';
+  naming2.addEventListener('change', async () => {
+    const j = await act('/api/set_renaming', {policy: naming2.value}, 'Saved');
+    if (j) CFG.renaming = j.renaming;
+  });
+  const renameRow = APP ? el('div', {class: 'setting'}, el('div', {}, 'File names'), el('div', {class: 'row'}, naming2),
+    el('div', {class: 'small muted'}, 'How rescans name the PDFs of identified papers. A name you give a PDF in your file manager counts as yours.')) : null;
   const rows = SETTINGS.map(s => {
     const box = el('input', {type: 'checkbox'});
     box.checked = setting(s);
@@ -41,6 +51,6 @@ function openSettings() {
     return el('label', {class: 'setting'}, box, el('span', {}, s.label, el('div', {class: 'small muted'}, s.note)));
   });
   // which AI answers questions and writes summaries: kept by the app, not in this browser
-  openModal('Settings', [naming, journalRow, rows, APP ? colourSettings() : null, APP ? aiSettings() : null, el('p', {class: 'small muted'},
+  openModal('Settings', [naming, journalRow, renameRow, rows, APP ? colourSettings() : null, APP ? aiSettings() : null, el('p', {class: 'small muted'},
     'In the reader, Alt+\u2190 or Backspace goes back to where you were before following a link.')]);
 }

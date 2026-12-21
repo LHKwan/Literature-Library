@@ -84,7 +84,7 @@ def demo_library(tmp_path):
     """A copy of examples/demo (six fictional papers, identified offline)."""
     root = tmp_path / "demo"
     shutil.copytree(DEMO, root, ignore=shutil.ignore_patterns("cache", "backups", "trash",
-                                                              ".app_port"))
+                                                              ".app_port", ".last_port"))
     return root
 
 

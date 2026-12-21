@@ -5,7 +5,9 @@ import json
 import os
 import re
 import secrets
+import shutil
 import socketserver
+import subprocess
 import sys
 import threading
 import time
@@ -66,12 +68,13 @@ class Jobs:
                 raise BusyError(f"busy with: {self.jobs[self.current]['label']}")
             jid = secrets.token_hex(4)
             job = {"id": jid, "label": label, "state": "running", "log": [],
-                   "result": None, "error": ""}
+                   "result": None, "error": "", "progress": None}
             self.jobs[jid] = job
             self.current = jid
 
         def run():
             _job_local.log = job["log"]
+            _job_local.job = job
             try:
                 job["result"] = fn(*args, **kwargs)
                 job["state"] = "done"
@@ -82,7 +85,7 @@ class Jobs:
                 if not isinstance(err, ValueError):  # ValueError: a reason meant for the user
                     traceback.print_exc()
             finally:
-                _job_local.log = None
+                _job_local.log = _job_local.job = None
 
         threading.Thread(target=run, daemon=True).start()
         return jid
@@ -379,6 +382,8 @@ class AppHandler(BaseHTTPRequestHandler):
                                                                        data.get("color", ""))})
             if path == "/api/edit_meta":
                 return self._json({"ok": True, **lib.edit_meta(data["id"], data.get("fields", {}))})
+            if path == "/api/set_renaming":
+                return self._json({"ok": True, "renaming": lib.set_renaming(data.get("policy", ""))})
             if path == "/api/set_journal_names":
                 return self._json({"ok": True, "full": lib.set_journal_names(data.get("style", ""))})
             if path == "/api/set_title":
@@ -477,7 +482,6 @@ def open_with_default_app(path):
     if sys.platform.startswith("win"):
         os.startfile(str(path))  # noqa: S606 (opening the user's own file)
     else:
-        import subprocess
         subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(path)])
 
 
@@ -509,6 +513,34 @@ def reader_extra(kind):
     return m.group(1) if m else ""
 
 
+def open_in_browser(url):
+    """Open the page in the default browser, with ``xdg-open`` as a second try on Linux.
+
+    Parameters
+    ----------
+    url : str
+        The page.
+
+    Returns
+    -------
+    bool
+        False if no browser could be started (the terminal then says what to do).
+    """
+    try:
+        ok = webbrowser.open(url)
+    except Exception:  # noqa: BLE001 - any failure: try the next way
+        ok = False
+    if not ok and sys.platform.startswith("linux") and shutil.which("xdg-open"):
+        try:
+            subprocess.Popen(["xdg-open", url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            ok = True
+        except OSError:
+            ok = False
+    if not ok:
+        say(f"Could not open a browser by itself: open {url} in your browser.")
+    return ok
+
+
 def serve(lib, port=PORT, open_browser=True):
     """Start the app and (by default) open it in the browser.
 
@@ -529,12 +561,21 @@ def serve(lib, port=PORT, open_browser=True):
                 url = f"http://127.0.0.1:{old_port}/"
                 say(f"The library app is already running at {url}; opening it.")
                 if open_browser:
-                    webbrowser.open(url)
+                    open_in_browser(url)
                 return
     except (OSError, ValueError):
         pass
     server = None
-    for p in range(port, port + 20):
+    last = lib.tools / ".last_port"  # the port of the last run, tried first: bookmarks keep working
+    try:
+        before = int(last.read_text().strip())
+    except (OSError, ValueError):
+        before = None
+    tries = list(range(port, port + 20))
+    if before and before in tries:
+        tries.remove(before)
+        tries.insert(0, before)
+    for p in tries:
         try:
             server = AppServer(p, lib)
             break
@@ -546,15 +587,17 @@ def serve(lib, port=PORT, open_browser=True):
     lib.serving = True
     lib.warm_up()
     url = f"http://127.0.0.1:{server.server_address[1]}/"
-    say(f"\nLibrary app running at {url}")
+    say(f"\nLibrary app running at {url}   (if no browser window opens, copy this address "
+        "into your browser)")
     say("Keep this window open while you use the library. It closes by itself when you "
         "close the library page in your browser (or press Quit, or Ctrl+C here).")
-    try:
-        marker.write_text(str(server.server_address[1]))
-    except OSError:
-        pass
+    for path in (marker, last):
+        try:
+            path.write_text(str(server.server_address[1]))
+        except OSError:
+            pass
     if open_browser:
-        threading.Timer(0.5, lambda: webbrowser.open(url)).start()
+        threading.Timer(0.5, lambda: open_in_browser(url)).start()
     threading.Thread(target=server.watch_pages, daemon=True).start()
     try:
         server.serve_forever()
