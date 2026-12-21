@@ -99,7 +99,7 @@ const readerChannel = 'BroadcastChannel' in window ? new BroadcastChannel('libra
 if (readerChannel) readerChannel.onmessage = async ({data}) => {
   if (!reader || !data || reader.p.id !== data.id || data.from === TAB_ID) return;
   if (data.type === 'open') {
-    if (pdfDirty()) { readerChannel.postMessage({type: 'busy', id: data.id, from: TAB_ID}); return; }
+    if (pdfDirty() && !(await savePdfNow())) { readerChannel.postMessage({type: 'busy', id: data.id, from: TAB_ID}); return; }
     await closeReader(true);
     toast('This paper was opened in another tab');
   } else if (data.type === 'busy') {
@@ -107,6 +107,14 @@ if (readerChannel) readerChannel.onmessage = async ({data}) => {
   }
 };
 const TAB_ID = Math.random().toString(36).slice(2);
+// Save the open PDF's highlights now (automatic saving on): true when nothing is left unsaved.
+async function savePdfNow() {
+  try {
+    const w = reader && reader.frame && reader.frame.contentWindow;
+    if (!w || !w.readerSaveNow || !w.readerAutoSave || !w.readerAutoSave()) return false;
+    return await w.readerSaveNow();
+  } catch (e) { return false; }
+}
 function pdfDirty() {
   try { return !!(reader && reader.frame && reader.frame.contentWindow.readerIsDirty && reader.frame.contentWindow.readerIsDirty()); }
   catch (e) { return false; }
@@ -114,7 +122,8 @@ function pdfDirty() {
 // force: close without asking about unsaved highlights (the person was asked already)
 async function closeReader(force) {
   if (!reader) return true;
-  if (force !== true && pdfDirty() && !confirm('Your highlights or drawings in this PDF are not saved yet. Close without saving them?')) return false;
+  if (force !== true && pdfDirty() && !(await savePdfNow()) &&
+      !confirm('Your highlights or drawings in this PDF are not saved yet. Close without saving them?')) return false;
   await reader.notes.flush();
   reader = null;
   $('reader').classList.remove('on'); put($('reader')); document.body.style.overflow = '';
@@ -146,7 +155,10 @@ document.addEventListener('keydown', e => {
 document.addEventListener('mousedown', e => { if (reader && e.button === 3) e.preventDefault(); });
 document.addEventListener('mouseup', e => { if (reader && e.button === 3) { e.preventDefault(); readerBack(); } });
 window.addEventListener('beforeunload', e => {
-  if (reader && reader.frame && reader.frame.contentWindow && reader.frame.contentWindow.readerIsDirty && reader.frame.contentWindow.readerIsDirty()) { e.preventDefault(); e.returnValue = ''; }
+  if (pdfDirty()) {
+    savePdfNow();   // saved if the page stays (or lives long enough); the browser asks meanwhile
+    e.preventDefault(); e.returnValue = '';
+  }
 });
 
 function folderSelect(value) {

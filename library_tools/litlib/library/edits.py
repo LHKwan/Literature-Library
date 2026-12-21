@@ -384,6 +384,45 @@ class EditMixin:
                              "and open the paper again.")
         return f
 
+    def _relocate(self, f):
+        """Find a file renamed or moved outside the app, by its size and content hash.
+
+        Parameters
+        ----------
+        f : dict
+            Its file entry; ``folder`` and ``name`` are updated when it is found.
+
+        Returns
+        -------
+        Path
+            Where it is now.
+
+        Raises
+        ------
+        ValueError
+            If it is no longer anywhere in ``papers/``.
+        """
+        for dirpath, dirnames, filenames in os.walk(self.papers):
+            dirnames[:] = [d for d in dirnames if not d.startswith(".")]
+            for name in filenames:
+                path = Path(dirpath) / name
+                if not name.lower().endswith(".pdf"):
+                    continue
+                try:
+                    if f.get("size") and path.stat().st_size != f["size"]:
+                        continue
+                    if file_sha1(path) != f["sha1"]:
+                        continue
+                except OSError:
+                    continue
+                rel = path.parent.relative_to(self.papers).as_posix()
+                say(f"  {f['name']} was moved or renamed: now {rel}/{name}")
+                f["folder"], f["name"] = ("" if rel == "." else rel), name
+                return path
+        raise ValueError("The PDF was moved, renamed or deleted outside the app and is no longer "
+                         "in the papers folder. Your highlights are still on the page: put the "
+                         "file back (or press Rescan folder) and save again.")
+
     def save_pdf(self, rid, sha1, folder, data):
         """Replace a PDF with an edited version (e.g. with highlights added in the reader).
 
@@ -411,8 +450,14 @@ class EditMixin:
         check_pdf(data, "The edited PDF", active=False)
         with self.lock:
             rec = self.find(rid)
-            f = self._find_file(rec, sha1, folder)
-            path = self.papers / folder / f["name"]
+            # the same file, also if a rescan meanwhile found it in another folder
+            f = next((g for g in rec["files"] if g["sha1"] == sha1 and g["folder"] == folder), None) \
+                or next((g for g in rec["files"] if g["sha1"] == sha1), None) \
+                or self._find_file(rec, sha1, folder)   # none: says the PDF has changed
+            path = self.papers / f["folder"] / f["name"]
+            if not path.is_file():  # renamed or moved outside the app while it was open
+                path = self._relocate(f)
+            folder = f["folder"]
 
             def starts_with(o):
                 return bool(o) and len(data) >= o["size"] and \

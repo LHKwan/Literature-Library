@@ -297,7 +297,8 @@ class AppHandler(BaseHTTPRequestHandler):
                     return self._json({"ok": True, **lib.attach_pdf(
                         q.get("id", ""), q.get("kind", ""), q.get("name", ""), body)})
                 new = lib.save_pdf(q.get("id", ""), q.get("sha1", ""), q.get("folder", ""), body)
-                return self._json({"ok": True, "sha1": new})
+                where = next((f["folder"] for f in lib.find(q.get("id", ""))["files"] if f["sha1"] == new), None)
+                return self._json({"ok": True, "sha1": new, **({"folder": where} if where is not None else {})})
             except (ValueError, OSError) as err:
                 return self._json({"error": str(err)}, 400)
             except Exception as err:

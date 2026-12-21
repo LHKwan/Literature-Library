@@ -64,7 +64,7 @@ The repository folder is itself an empty library: put PDFs into `papers/` and pr
 | To… | Do this |
 |---|---|
 | Add a paper | Put the PDF in `papers/` (a sub-folder is a project) and press *Rescan folder*, or use *+ Add paper* with an arXiv link or DOI. |
-| Read and annotate | Click a title. Highlight, comment or draw, then *Save to library* (Ctrl+S). |
+| Read and annotate | Click a title. Highlight, comment or draw: each is saved into the PDF automatically (or press Ctrl+S). |
 | Ask a question | In the reader, open the *Ask* tab (first time: paste a free Gemini key there, or choose Claude or *None* in *Settings*; see the FAQ). |
 | Write a summary | *Details → Summarize with Gemini* (or *with Claude*, whichever AI *Settings* uses; with none, *with claude.ai*). |
 | Get the newest version | A paper labelled *newer arXiv v3* has a newer version on arXiv: *Details → Get v3* downloads it next to yours. |

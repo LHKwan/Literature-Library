@@ -1,6 +1,9 @@
 // ---------- settings (kept in this browser, except the library's name and the AI) ----------
 // One place for choices about how the app behaves; each takes effect at once.
 const SETTINGS = [
+  {key: 'autoSave', label: 'Save highlights, comments and drawings automatically',
+   note: 'Each finished one is written into the PDF a moment later, so leaving the reader, ' +
+         'reloading or closing the tab never loses it. Off: only Save to library (Ctrl+S) saves.', dflt: true},
   {key: 'reopenLast', label: 'Open each PDF where I last left it',
    note: 'Off: PDFs always open at the first page.', dflt: true},
   {key: 'guessLinks', label: 'Guess links in PDFs that have none',

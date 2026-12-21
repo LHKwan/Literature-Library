@@ -30,8 +30,9 @@ look something up quickly.
 
 - **Library name**: the heading of the page and the name on the browser tab (the folder's
   name when empty). Kept in `library.json`, so every computer and browser shows it.
-- **Open each PDF where I last left it** and **Guess links in PDFs that have none** (both
-  on; kept in this browser; see *Reading a paper*).
+- **Save highlights, comments and drawings automatically**, **Open each PDF where I last
+  left it** and **Guess links in PDFs that have none** (all on; kept in this browser; see
+  *Reading a paper*).
 - **Colours of reading statuses, projects and topics** (see *Shapes and colours*).
 - **AI for the reader's Ask tab and for summaries**: *None*, Gemini or Claude, with its key
   (see *Ask about the paper*). Kept by the app on this computer, not in the browser.
@@ -62,9 +63,14 @@ The reader is Firefox's PDF viewer (pdf.js), with its search, page thumbnails an
 (left button). Its toolbar can **highlight** text, add **text** boxes, **draw** and add
 images. To **comment**, highlight some text (or select a drawing or text box) and press
 the speech-bubble button that appears next to it; the speech-bubble button in the toolbar
-lists all comments of the paper. *Save to library* (or Ctrl+S) writes everything into the
-PDF file itself, as standard PDF annotations, so Acrobat, Foxit and other readers show the
-highlights and comments too. If you leave with unsaved annotations, the app asks first.
+lists all comments of the paper. Each finished highlight, comment or drawing is written
+into the PDF file itself a moment later ("Saved automatically ✓"), as standard PDF
+annotations, so Acrobat, Foxit and other readers show them too; closing the reader, reloading
+or closing the tab never loses them. *Save to library* (or Ctrl+S) saves at once. If a save
+fails, the toolbar says "Not saved" with the reason and keeps *Save to library* active. The
+PDF may be renamed or moved in your file manager while it is open: the app finds it again.
+With **Settings → Save highlights… automatically** off, only *Save to library* saves, and the
+app asks before you leave with unsaved annotations. Esc closes a tool's colour menu.
 
 **Ask about the paper.** The reader's *Ask* tab (next to Notes and Details) answers
 questions about the open PDF. Choose who answers under **Settings → AI for the reader's Ask

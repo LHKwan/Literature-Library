@@ -28,6 +28,12 @@
   const params = new URLSearchParams(location.search);
   const state = {id: params.get('id'), sha1: params.get('sha1'), folder: params.get('folder') || ''};
   let app = null, saving = false, statusTimer = null, savedHash = '', touched = false;
+  // Automatic saving (Settings, on by default): a finished highlight, comment or drawing is
+  // written into the PDF a moment after the last change, so leaving can never lose it.
+  let autoSave = true;
+  try { autoSave = localStorage.getItem('library:autoSave') !== '0'; } catch (e) {}
+  const AUTO_DELAY = 2000, RETRY_DELAY = 15000;
+  let seenHash = '', seenAt = 0, failedAt = 0, failed = '';
   const $ = id => document.getElementById(id);
   // What saving would write, as a hash ('' = nothing). Merely opening the comments or an
   // editing tool makes pdf.js flag the document as modified, without anything to write.
@@ -35,8 +41,10 @@
   // A drawing, or text being typed into a box, becomes part of the document only when it is
   // finished: note such activity, and finish it (as pdf.js's own Save does) before deciding.
   const commit = () => { try { app.pdfViewer._layerProperties.annotationEditorUIManager?.endCurrentEditing(); } catch (e) {} };
-  const dirty = () => !!(app && app.pdfDocument &&
-    ((app._annotationStorageModified && pending() !== savedHash) || touched));
+  // pdf.js forgets that anything was modified once it has produced the bytes to save, even
+  // if sending them failed: a failed save keeps the changes counted as unsaved.
+  const changed = () => pending() !== savedHash && !!(app._annotationStorageModified || failed);
+  const dirty = () => !!(app && app.pdfDocument && (changed() || touched));
   const reallyDirty = () => { if (!app || !app.pdfDocument) return false; commit(); touched = false; return dirty(); };
   window.readerIsDirty = reallyDirty;   // asked by the library page before closing the reader
   document.addEventListener('pointerup', e => {
@@ -166,15 +174,23 @@
     const b = $('librarySave'); if (!b) return;
     const d = dirty();
     b.disabled = !d || saving;
-    if (!saving && !statusTimer) status(d ? 'Unsaved changes' : '', true);
+    if (!saving && !statusTimer) status(d ? (failed ? 'Not saved: ' + failed : 'Unsaved changes') : '', true);
     try { parent.libraryReaderDirty?.(d); } catch (e) {}
+    if (autoSave && !saving && app && app.pdfDocument) {
+      // only finished changes (pdf.js has them in its storage): never interrupt a drawing or typing
+      const h = changed() ? pending() : savedHash;
+      if (h !== seenHash) { seenHash = h; seenAt = Date.now(); }
+      else if (h !== savedHash && Date.now() - seenAt >= AUTO_DELAY &&
+               (!failed || Date.now() - failedAt >= RETRY_DELAY)) save({auto: true});
+    }
   }
 
   // Write highlights, comments, text and drawings into the PDF in the library.
-  async function save() {
-    if (!app || !app.pdfDocument || saving) return;
-    if (!reallyDirty()) { status('Nothing to save'); return; }
-    saving = true; refresh(); status('Saving…', true);
+  async function save(opts) {
+    const auto = !!(opts && opts.auto);
+    if (!app || !app.pdfDocument || saving) return false;
+    if (auto ? !changed() : !reallyDirty()) { if (!auto) status('Nothing to save'); return true; }
+    saving = true; refresh(); status(auto ? 'Saving automatically…' : 'Saving…', true);
     try {
       const hash = pending();
       const data = await app.pdfDocument.saveDocument();
@@ -183,16 +199,48 @@
         headers: {'X-Token': parent.LIBRARY_TOKEN || '', 'Content-Type': 'application/pdf'}});
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || 'Saving failed (' + r.status + ')');
-      state.sha1 = j.sha1; savedHash = hash;
-      app.pdfDocument.annotationStorage.resetModified();
-      statusTimer = null; status('Saved ✓');
+      state.sha1 = j.sha1; savedHash = hash; failed = '';
+      if (j.folder !== undefined) state.folder = j.folder;   // the file had been moved meanwhile
+      if (pending() === hash) app.pdfDocument.annotationStorage.resetModified();
+      statusTimer = null; status(auto ? 'Saved automatically ✓' : 'Saved ✓');
       try { parent.libraryPdfSaved?.(state.id, j.sha1); } catch (e) {}
+      return true;
     } catch (e) {
-      statusTimer = null; status('', true); alert(e.message);
+      // not saved: say so where Save is, and keep Save active (never look saved)
+      failed = String(e.message || e).replace(/^Error:\s*/, '').slice(0, 160); failedAt = Date.now();
+      statusTimer = null; status('Not saved: ' + failed, true);
+      if (!auto) alert('Your highlights could not be saved: ' + failed + '\n\nThey are still on the page; try Save to library again.');
+      return false;
     } finally {
       saving = false; refresh();
     }
   }
+  // asked by the library page before it closes the reader: save first (true = nothing is lost)
+  window.readerSaveNow = async () => {
+    if (!app || !app.pdfDocument) return true;
+    commit(); touched = false;
+    if (!dirty()) return true;
+    for (let i = 0; saving && i < 100; i++) await new Promise(r => setTimeout(r, 100));
+    return (await save()) && !dirty();
+  };
+  window.readerAutoSave = () => autoSave;
+  // leaving the tab (switching away, closing it, reloading): save what is finished right away
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden' && autoSave && !saving && app && app.pdfDocument &&
+        changed()) save({auto: true});
+  });
+  // Esc closes an open tool menu (colour, thickness) without closing the reader
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    const open = [...document.querySelectorAll('.editorParamsToolbar')].filter(t => !t.classList.contains('hidden'));
+    if (!open.length) return;
+    for (const t of open) {
+      t.classList.add('hidden');
+      const b = document.getElementById(t.id.replace('ParamsToolbar', 'Button'));
+      if (b) b.setAttribute('aria-expanded', 'false');
+    }
+    e.preventDefault(); e.stopPropagation();
+  }, true);
 
   // pdf.js announces itself on the page around this frame (if it can), else on this one.
   let host = document;

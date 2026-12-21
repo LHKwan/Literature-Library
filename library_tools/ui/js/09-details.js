@@ -50,12 +50,13 @@ function editBox(p, field, label, hint, rows) {
     });
     ta.addEventListener('keydown', e => {
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save.click(); }
-      if (e.key === 'Escape') { e.stopPropagation(); cancel.click(); }
+      // Esc closes the editor as in Notes: text typed is kept (saved), nothing typed = cancel
+      if (e.key === 'Escape') { e.stopPropagation(); (ta.value !== value ? save : cancel).click(); }
     });
     save.addEventListener('click', () => update(p, {[field]: ta.value}, 'Saved'));
     cancel.addEventListener('click', () => { editor.remove(); editBtn.hidden = false; show(shown); });
     const editor = el('div', {}, ta, el('div', {class: 'row', style: 'margin:6px 0'}, save, cancel,
-      el('span', {class: 'hint'}, 'Ctrl+Enter saves, Esc cancels. Preview below.')));
+      el('span', {class: 'hint'}, 'Ctrl+Enter or Esc saves, Cancel throws the text away. Preview below.')));
     editBtn.hidden = true;
     box.insertBefore(editor, rendered);
     ta.focus();

@@ -235,3 +235,15 @@ def test_notes_typed_during_a_rescan_are_kept(ui):
         page.wait_for_timeout(200)
     assert "Typed while the app was busy" in note.read_text(encoding="utf-8")
     assert not ui.errors
+
+
+def test_escape_in_write_a_summary_keeps_the_text(ui):
+    """Found by a test user: Esc threw a typed summary away, while Esc in Notes keeps notes."""
+    page = ui.page
+    title = "A second look at classical trajectories"
+    row(page, title).click()
+    page.locator("tr.details button", has_text="Write a summary").click()
+    page.locator("tr.details textarea").fill("My own summary with $x^2$.")
+    page.keyboard.press("Escape")
+    wait_saved(ui, lambda rec: rec.get("summary") == "My own summary with $x^2$.")
+    assert not ui.errors
