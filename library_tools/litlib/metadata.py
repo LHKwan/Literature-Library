@@ -10,6 +10,7 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 
+from .cleanup import clean_meta
 from .pdfs import pretty_doi
 from .records import authors_text
 from .settings import (
@@ -326,6 +327,7 @@ def from_crossref(msg):
         "year": year,
         "type": kind,
         "abstract": abstract,
+        "url": ((msg.get("resource") or {}).get("primary") or {}).get("URL", ""),
     }
 
 
@@ -462,7 +464,7 @@ def fetch_metadata(ids, info):
         return None
 
     use_cr_title = cr and cr["title"] and not cr["title_has_math"]
-    return {
+    meta = {
         "title": cr["title"] if use_cr_title else (ax or cr)["title"],
         "authors": (cr["authors"] if cr and cr["authors"] else ax["authors"]),
         "editors_only": bool(cr and cr.get("editors_only")),
@@ -482,6 +484,9 @@ def fetch_metadata(ids, info):
         "abstract": (ax["abstract"] if ax and ax["abstract"] else (cr or {}).get("abstract", "")),
         "published": bool(cr),
     }
+    return clean_meta(meta, cr["authors"] if cr else None, ax["authors"] if ax else None,
+                      text=info.get("text", ""), url=cr.get("url", "") if cr else "",
+                      known_dois=(ids.get("doi", ""), ax["doi"] if ax else "", info.get("doi", "")))
 
 
 class UnsafePDF(ValueError):

@@ -64,7 +64,24 @@ you use as your library does not commit your papers.
 - Published papers give `@article` (author, title, journal, volume, pages, year, DOI); books
   `@book`; preprints arXiv's `@misc` with `eprint`.
 - Journals often register a DOI before the paper is in an issue; such papers are labelled
-  *volume pending* and checked weekly until the volume and page appear.
+  *volume pending* and checked weekly until the volume and page appear. DOIs under
+  `NO_VOLUME_DOI_PREFIXES` (SciPost Lecture Notes, Codebases) never are.
+- `litlib/cleanup.py` repairs fetched metadata (`clean_meta`, called at the end of
+  `fetch_metadata`): authors appended after arXiv's authors are dropped (proceedings that
+  deposit their editors as authors), initials are split from surnames, accents are taken
+  from arXiv or the PDF's first page, spacing in titles and journal abbreviations is
+  tidied, journals without a Crossref abbreviation get one from `JOURNAL_ABBREVIATIONS`,
+  TeX in abstracts becomes text outside `$...$`, a missing volume is read from AIP's URL or
+  arXiv's journal reference, and the DOI keeps the capitals of the PDF or arXiv. Records
+  carry `meta_v`; those below `CLEANUP_VERSION` (unlocked, with a DOI or arXiv ID) are
+  fetched once more by the next scan (`_retry`), whether or not that succeeds.
+- arXiv overlay journals (`OVERLAY_DOI_PREFIXES`, e.g. Quantum): a PDF marked "Accepted in
+  Quantum" is the published version, and an arXiv PDF of the newest version is not labelled
+  *arXiv PDF*.
+- Hand corrections (`litlib/library/handedits.py`, `/api/edit_meta`) set `locked`, which
+  every automatic update respects. A new key retires the old one for this paper
+  (`retired_keys`) and moves the notes file. `not_paper` marks an unidentified PDF that
+  needs no identification; an unidentified PDF given a title becomes `ok` with a key.
 
 ## Command line
 
@@ -95,6 +112,7 @@ python library_tools/build_library.py [FOLDER] [options]
 | Setting | Kept in |
 |---|---|
 | Library name (heading and browser tab) | `library.json` (`title`) |
+| Journal names: abbreviated (default) or full, in BibTeX, `library.bib` and the list | `library.json` (`journal_names`: `"full"`) |
 | *Open each PDF where I last left it* (on by default) | this browser |
 | *Guess links in PDFs that have none* (on) | this browser |
 | Colours of reading statuses, projects and topics | `library.json` (`colors`, e.g. `"topic:quantum": "#2e7d32"`) |
@@ -254,6 +272,7 @@ Built in December 2026, one pull request per feature:
 | [#22](https://github.com/LHKwan/Literature-Library/pull/22) | Documentation brought up to date with #18 to #21 |
 | [#23](https://github.com/LHKwan/Literature-Library/pull/23) | Fixes from the test-user study: the list no longer goes blank with a *My notes* or *Other* attachment; rescans never lose one of two identical copies; a busy arXiv or Crossref no longer turns a scan offline; notes typed during a rescan are kept; *+ Add paper* doesn't download a paper you already have; *Look it up* with both boxes empty is refused |
 | [#24](https://github.com/LHKwan/Literature-Library/pull/24) | Highlights never lost: saved automatically (Settings switch), saved before the reader closes, found again after the PDF was renamed outside the app; a failed save says so; Esc keeps a typed summary and closes tool menus |
+| [#25](https://github.com/LHKwan/Literature-Library/pull/25) | Correct BibTeX: Crossref's mistakes repaired (editors as authors, "A J Daley", lost accents, spacing, TeX in abstracts, AIP volumes, DOI capitals); Quantum PDFs count as published; no *volume pending* for SciPost Lecture Notes; *Correct details…* by hand (locks the entry, key included); titles or *not a paper* for your own PDFs; Settings: full or abbreviated journal names |
 
 ## Limitations
 

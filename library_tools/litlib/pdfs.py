@@ -28,6 +28,7 @@ from .settings import (
     pypdf,
     say,
 )
+from .cleanup import OVERLAY_MARK_RE
 from .text import clean_ws, join_hyphens
 
 
@@ -283,7 +284,8 @@ def is_arxiv_doi(doi):
 
 
 def pretty_doi(doi):
-    """Restore the usual capitalisation of APS DOIs, which Crossref returns in lower case.
+    """Restore the usual capitalisation of DOIs that Crossref returns in lower case (APS,
+    J. Stat. Mech., Springer's ``BF`` numbers).
 
     Parameters
     ----------
@@ -293,8 +295,15 @@ def pretty_doi(doi):
     Returns
     -------
     str
-        E.g. ``10.1103/PhysRevB.102.014303`` for ``10.1103/physrevb.102.014303``.
+        E.g. ``10.1103/PhysRevB.102.014303`` for ``10.1103/physrevb.102.014303``,
+        ``10.1088/1742-5468/2004/04/P04005``, ``10.1007/BF01608499``.
     """
+    m = re.match(r"(10\.1088/1742-5468/\d{4}/\d{2}/)([lpr])(\d+)$", doi, re.I)  # J. Stat. Mech.
+    if m:
+        return m.group(1) + m.group(2).upper() + m.group(3)
+    m = re.match(r"(10\.1007/)(bf)(\d+)$", doi, re.I)  # Springer's old articles
+    if m:
+        return m.group(1) + "BF" + m.group(3)
     m = re.match(r"(10\.1103/)(physrev(?:lett|research|applied|materials|fluids|[a-ex])"
                  r"|prxquantum|revmodphys)(\..*)$", doi, re.I)
     if not m:
@@ -361,7 +370,9 @@ def find_ids(filename, info):
                 ids["doi"] = _clean_doi(m.group(1))
                 break
 
-    if ids["arxiv"] and not ids["doi_trusted"]:
+    if ids["arxiv"] and OVERLAY_MARK_RE.search(info["text"]):
+        ids["version"] = "published"  # an arXiv overlay journal (Quantum) publishes this PDF
+    elif ids["arxiv"] and not ids["doi_trusted"]:
         ids["version"] = "arxiv"
     elif ids["doi"]:
         ids["version"] = "published"

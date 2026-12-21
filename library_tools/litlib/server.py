@@ -377,6 +377,10 @@ class AppHandler(BaseHTTPRequestHandler):
             if path == "/api/set_color":
                 return self._json({"ok": True, "colors": lib.set_color(data.get("kind"), data.get("name"),
                                                                        data.get("color", ""))})
+            if path == "/api/edit_meta":
+                return self._json({"ok": True, **lib.edit_meta(data["id"], data.get("fields", {}))})
+            if path == "/api/set_journal_names":
+                return self._json({"ok": True, "full": lib.set_journal_names(data.get("style", ""))})
             if path == "/api/set_title":
                 return self._json({"ok": True, "title": lib.set_title(data.get("title", ""))})
             if path == "/api/update_many":

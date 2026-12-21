@@ -24,6 +24,16 @@ function openSettings() {
   });
   const naming = el('div', {class: 'setting first'}, el('div', {}, 'Library name'),
     el('div', {class: 'row'}, name), el('div', {class: 'small muted'}, 'Shown at the top of the page and on the browser tab. Leave empty for the folder\u2019s name.'));
+  // journal names: kept in library.json, since library.bib is written by the app
+  const journals = el('select', {}, el('option', {value: 'abbreviated'}, 'Abbreviated (Phys. Rev. B)'),
+    el('option', {value: 'full'}, 'Full (Physical Review B)'));
+  journals.value = CFG.fullJournal ? 'full' : 'abbreviated';
+  journals.addEventListener('change', async () => {
+    const j = await act('/api/set_journal_names', {style: journals.value}, 'Saved');
+    if (j) { CFG.fullJournal = j.full; await reload(); }
+  });
+  const journalRow = APP ? el('div', {class: 'setting'}, el('div', {}, 'Journal names'), el('div', {class: 'row'}, journals),
+    el('div', {class: 'small muted'}, 'In BibTeX entries, library.bib and the Journal column.')) : null;
   const rows = SETTINGS.map(s => {
     const box = el('input', {type: 'checkbox'});
     box.checked = setting(s);
@@ -31,6 +41,6 @@ function openSettings() {
     return el('label', {class: 'setting'}, box, el('span', {}, s.label, el('div', {class: 'small muted'}, s.note)));
   });
   // which AI answers questions and writes summaries: kept by the app, not in this browser
-  openModal('Settings', [naming, rows, APP ? colourSettings() : null, APP ? aiSettings() : null, el('p', {class: 'small muted'},
+  openModal('Settings', [naming, journalRow, rows, APP ? colourSettings() : null, APP ? aiSettings() : null, el('p', {class: 'small muted'},
     'In the reader, Alt+\u2190 or Backspace goes back to where you were before following a link.')]);
 }

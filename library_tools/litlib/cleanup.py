@@ -1,0 +1,394 @@
+"""Tidy the metadata that Crossref and arXiv return before it reaches the library.
+
+Crossref passes on whatever each publisher deposited, and some deposits are wrong in ways
+that end up in a BibTeX file: conference editors listed as authors, initials glued to the
+surname ("A J Daley"), names without their accents, "Commun.Math. Phys.", a space before
+a colon. arXiv abstracts keep the author's TeX (``{\\it ...}``, ``--``). The functions
+here repair what can be repaired safely; anything else can be corrected by hand in the
+paper's Details (the record is then locked, so rescans leave it alone).
+"""
+from __future__ import annotations
+
+import re
+import unicodedata
+
+from .text import ascii_fold, clean_ws, fix_accents
+
+# Raised when the repairs below change: papers identified before are fetched once more.
+CLEANUP_VERSION = 2
+
+# Journals that publish the arXiv preprint itself (arXiv "overlay" journals): a PDF of the
+# newest arXiv version is the published paper. Quantum, Episciences journals, Discrete
+# Analysis.
+OVERLAY_DOI_PREFIXES = ("10.22331/", "10.46298/", "10.19086/")
+# Lines printed on the PDFs of overlay journals.
+OVERLAY_MARK_RE = re.compile(r"(Accepted|Published) in\s+Quantum\b|quantum-journal\.org/papers/")
+# Series whose papers have an article number but no volume: never "volume pending".
+NO_VOLUME_DOI_PREFIXES = ("10.21468/scipostphyslectnotes.", "10.21468/scipostphyscodeb.")
+
+# Usual abbreviations of journals for which Crossref often has none (lower-case keys).
+JOURNAL_ABBREVIATIONS = {
+    "aip conference proceedings": "AIP Conf. Proc.",
+    "advances in physics": "Adv. Phys.",
+    "annals of physics": "Ann. Phys.",
+    "annales henri poincaré": "Ann. Henri Poincaré",
+    "annual review of condensed matter physics": "Annu. Rev. Condens. Matter Phys.",
+    "communications in mathematical physics": "Commun. Math. Phys.",
+    "communications physics": "Commun. Phys.",
+    "europhysics letters": "EPL",
+    "journal of high energy physics": "J. High Energy Phys.",
+    "journal of mathematical physics": "J. Math. Phys.",
+    "journal of physics a: mathematical and theoretical": "J. Phys. A",
+    "journal of physics a: mathematical and general": "J. Phys. A",
+    "journal of physics: condensed matter": "J. Phys.: Condens. Matter",
+    "journal of statistical mechanics: theory and experiment": "J. Stat. Mech.",
+    "journal of statistical physics": "J. Stat. Phys.",
+    "nature": "Nature",
+    "nature communications": "Nat. Commun.",
+    "nature physics": "Nat. Phys.",
+    "nature reviews physics": "Nat. Rev. Phys.",
+    "new journal of physics": "New J. Phys.",
+    "npj quantum information": "npj Quantum Inf.",
+    "nuclear physics b": "Nucl. Phys. B",
+    "physical review": "Phys. Rev.",
+    "physical review a": "Phys. Rev. A",
+    "physical review b": "Phys. Rev. B",
+    "physical review d": "Phys. Rev. D",
+    "physical review e": "Phys. Rev. E",
+    "physical review letters": "Phys. Rev. Lett.",
+    "physical review research": "Phys. Rev. Res.",
+    "physical review x": "Phys. Rev. X",
+    "physics reports": "Phys. Rep.",
+    "proceedings of the national academy of sciences": "Proc. Natl. Acad. Sci. USA",
+    "prx quantum": "PRX Quantum",
+    "quantum": "Quantum",
+    "reports on progress in physics": "Rep. Prog. Phys.",
+    "reviews of modern physics": "Rev. Mod. Phys.",
+    "science": "Science",
+    "scipost physics": "SciPost Phys.",
+    "scipost physics codebases": "SciPost Phys. Codebases",
+    "scipost physics core": "SciPost Phys. Core",
+    "scipost physics lecture notes": "SciPost Phys. Lect. Notes",
+}
+
+_INITIAL_RE = re.compile(r"[A-Z]\.?(-[A-Z]\.?)?$")   # "A", "A.", "J-P", "J.-P."
+_MATH_RE = re.compile(r"(\$\$?)(?:\\.|[^\\$])+?\1")   # $...$ and $$...$$
+
+
+def _outside_math(text, func):
+    """Apply ``func`` to the parts of ``text`` that are not inside ``$...$``."""
+    out, last = [], 0
+    for m in _MATH_RE.finditer(text):
+        out += [func(text[last:m.start()]), m.group()]
+        last = m.end()
+    out.append(func(text[last:]))
+    return "".join(out)
+
+
+def split_initials(person):
+    """Separate initials that a publisher put into the surname (``A J Daley``).
+
+    Parameters
+    ----------
+    person : dict
+        ``{"given": ..., "family": ...}``.
+
+    Returns
+    -------
+    dict
+        ``{"given": "A. J.", "family": "Daley"}`` for ``{"given": "", "family": "A J Daley"}``;
+        any other name unchanged.
+    """
+    given, family = clean_ws(person.get("given", "")), clean_ws(person.get("family", ""))
+    words = family.split(" ")
+    if given or len(words) < 2:
+        return {"given": given, "family": family}
+    n = 0
+    while n < len(words) - 1 and _INITIAL_RE.match(words[n]):
+        n += 1
+    if not n:
+        return {"given": given, "family": family}
+    initials = [w if w.endswith(".") else w + "." for w in words[:n]]
+    return {"given": " ".join(initials), "family": " ".join(words[n:])}
+
+
+def _name_key(name):
+    """Compare names regardless of accents, case and German-style ``oe`` spellings."""
+    key = ascii_fold(fix_accents(name)).lower()
+    key = key.replace("oe", "o").replace("ue", "u").replace("ae", "a")
+    return re.sub(r"[^a-z]", "", key)
+
+
+def _has_accents(text):
+    return any(ord(c) > 127 for c in text)
+
+
+def merge_authors(crossref, arxiv):
+    """Authors for the library from Crossref's and arXiv's lists.
+
+    Crossref's list is used (it has the published names), with two repairs taken from
+    arXiv's list of the same paper:
+
+    * people appended after arXiv's authors are dropped: some proceedings deposit the
+      volume's editors as authors (Kitaev's "Periodic table" lists Lebedev and
+      Feigel'man);
+    * a name Crossref gives without accents takes arXiv's spelling when arXiv has them.
+
+    Parameters
+    ----------
+    crossref : list of dict
+        Crossref's authors (may be empty).
+    arxiv : list of dict
+        arXiv's authors (may be empty).
+
+    Returns
+    -------
+    list of dict
+        The authors to keep.
+    """
+    crossref = [split_initials(a) for a in crossref or []]
+    arxiv = list(arxiv or [])
+    if not crossref:
+        return arxiv
+    if not arxiv:
+        return crossref
+    cr_keys = [_name_key(a["family"]) for a in crossref]
+    ax_keys = [_name_key(a.get("family", "")) for a in arxiv]
+    if len(ax_keys) < len(cr_keys) and cr_keys[:len(ax_keys)] == ax_keys:
+        crossref = crossref[:len(ax_keys)]
+    out = []
+    for a in crossref:
+        twin = next((b for b in arxiv if _name_key(b.get("family", "")) == _name_key(a["family"])), None)
+        if twin and _has_accents(twin.get("family", "") + twin.get("given", "")) \
+                and not _has_accents(a["family"] + a["given"]) \
+                and ascii_fold(twin.get("family", "")) == a["family"]:
+            given = twin.get("given", "") if ascii_fold(twin.get("given", "")) == a["given"] else a["given"]
+            a = {"given": given, "family": twin["family"]}
+        out.append(a)
+    return out
+
+
+_WORD_RE = re.compile(r"[^\W\d_]+(?:[-’'][^\W\d_]+)*")
+
+
+def accents_from_text(authors, text):
+    """Give names their accents back from the first page of the PDF.
+
+    Crossref and arXiv sometimes store ``Navascues`` where the paper prints
+    ``Navascués``; a word on the first page that differs from a name only by its accents
+    is taken to be the right spelling.
+
+    Parameters
+    ----------
+    authors : list of dict
+        Authors (changed copies are returned, the input is left alone).
+    text : str
+        Text of the first page(s), as read from the PDF.
+
+    Returns
+    -------
+    list of dict
+        The authors, with accents where the PDF has them.
+    """
+    if not text or not authors:
+        return authors
+    spelled = {}
+    for word in _WORD_RE.findall(fix_accents(text[:6000])):
+        if _has_accents(word):
+            spelled.setdefault(ascii_fold(word), word)
+    if not spelled:
+        return authors
+
+    def fix(name):
+        return " ".join(spelled.get(w, w) if len(w) > 2 and not _has_accents(w) else w
+                        for w in name.split(" "))
+
+    return [{"given": fix(a.get("given", "")), "family": fix(a.get("family", ""))} for a in authors]
+
+
+def tidy_title(title):
+    """Remove the space a publisher put before punctuation (``Colloquium : ...``).
+
+    Parameters
+    ----------
+    title : str
+        Title (inline maths is left alone).
+
+    Returns
+    -------
+    str
+        The tidied title.
+    """
+    return clean_ws(_outside_math(title or "", lambda s: re.sub(r"\s+([:;,.?!])", r"\1", s)))
+
+
+def tidy_journal(name):
+    """Add the missing space in abbreviations such as ``Commun.Math. Phys.``.
+
+    Parameters
+    ----------
+    name : str
+        Journal name or abbreviation.
+
+    Returns
+    -------
+    str
+        E.g. ``Commun. Math. Phys.``.
+    """
+    return clean_ws(re.sub(r"(?<=[A-Za-z]{2})\.(?=[A-Z])", ". ", name or ""))
+
+
+def abbreviate(journal, abbr=""):
+    """Abbreviated journal name.
+
+    Parameters
+    ----------
+    journal : str
+        Full name.
+    abbr : str
+        Crossref's abbreviation, if it has one.
+
+    Returns
+    -------
+    str
+        The abbreviation, or "" if none is known.
+    """
+    if abbr:
+        return tidy_journal(abbr)
+    return JOURNAL_ABBREVIATIONS.get(clean_ws(journal).lower(), "")
+
+
+_TEX_ACCENTS = {"'": "\u0301", "`": "\u0300", '"': "\u0308", "^": "\u0302", "~": "\u0303",
+                "=": "\u0304", ".": "\u0307", "c": "\u0327", "v": "\u030c", "u": "\u0306",
+                "H": "\u030b", "r": "\u030a"}
+_TEX_STYLE = r"(?:it|em|bf|sl|rm|sc|tt|sf|textit|textbf|emph|textrm|texttt|textsc|textsl|textsf|mathrm)"
+
+
+def _plain(text):
+    # accents: \'e, \'{e}, {\'e}, \c{c}, \v s
+    def accent(m):
+        return unicodedata.normalize("NFC", m.group(2) + _TEX_ACCENTS[m.group(1)])
+    text = re.sub(r"\{\\([\'`\"^~=.])\s*\{?([A-Za-z])\}?\}", accent, text)
+    text = re.sub(r"\\([\'`\"^~=.])\s*\{?([A-Za-z])\}?", accent, text)
+    text = re.sub(r"\\([cvuHr])(?:\{([A-Za-z])\}|\s+([A-Za-z]))",
+                  lambda m: unicodedata.normalize("NFC", (m.group(2) or m.group(3)) + _TEX_ACCENTS[m.group(1)]),
+                  text)
+    for _ in range(3):  # nested styles
+        text = re.sub(r"\{\\" + _TEX_STYLE + r"\s+([^{}]*)\}", r"\1", text)
+        text = re.sub(r"\\" + _TEX_STYLE + r"\{([^{}]*)\}", r"\1", text)
+    text = text.replace("---", "\u2014").replace("--", "\u2013")
+    text = text.replace("``", "\u201c").replace("''", "\u201d")
+    text = re.sub(r"\\([%&#_$])", r"\1", text)
+    text = re.sub(r"(?<!\\)~", " ", text)
+    return text
+
+
+def tex_to_text(text):
+    """Turn the TeX markup of an arXiv abstract into plain text, keeping ``$...$`` maths.
+
+    Parameters
+    ----------
+    text : str
+        Abstract.
+
+    Returns
+    -------
+    str
+        E.g. ``the {\\it XXZ} chain -- exactly`` becomes ``the XXZ chain – exactly``.
+    """
+    return clean_ws(_outside_math(text or "", _plain))
+
+
+def keep_doi_case(doi, *others):
+    """The DOI in the capitals it was given by the PDF or arXiv, not Crossref's lower case.
+
+    Parameters
+    ----------
+    doi : str
+        The DOI from Crossref.
+    *others : str
+        The same DOI as found elsewhere (in the PDF, on arXiv, typed by the user).
+
+    Returns
+    -------
+    str
+        The first of ``others`` equal to ``doi`` ignoring case and with more capitals,
+        else ``doi``.
+    """
+    caps = lambda text: sum(c.isupper() for c in text)  # noqa: E731
+    for other in others:
+        if other and other.lower() == (doi or "").lower() and caps(other) > caps(doi):
+            return other
+    return doi
+
+
+_JREF_RE = re.compile(r"(\d+)\s*(?:\(\d{4}\))?\s*[,:]\s*([A-Za-z]?\d+)")
+_AIP_URL_RE = re.compile(r"pubs\.aip\.org/[^/]+/[^/]+/article/(\d+)/")
+
+
+def find_volume(pages, journal_ref="", url=""):
+    """Volume of a paper for which Crossref has none (AIP Conference Proceedings).
+
+    Parameters
+    ----------
+    pages : str
+        Pages from Crossref (``22-30``).
+    journal_ref : str
+        arXiv's journal reference, e.g. ``AIP Conf. Proc. 1134, 22 (2009)``.
+    url : str
+        The paper's page at the publisher; AIP's addresses hold the volume.
+
+    Returns
+    -------
+    str
+        The volume, or "".
+    """
+    m = _AIP_URL_RE.search(url or "")
+    if m:
+        return m.group(1)
+    first = re.split(r"[-–]", pages or "")[0].strip()
+    for m in _JREF_RE.finditer(journal_ref or ""):
+        if first and m.group(2).lower() == first.lower():
+            return m.group(1)
+    return ""
+
+
+def doi_starts(doi, prefixes):
+    """Whether a DOI begins with one of ``prefixes`` (ignoring case)."""
+    return (doi or "").lower().startswith(prefixes)
+
+
+def clean_meta(meta, cr_authors=None, ax_authors=None, text="", known_dois=(), url=""):
+    """Apply every repair to merged metadata (see :func:`litlib.metadata.fetch_metadata`).
+
+    Parameters
+    ----------
+    meta : dict
+        Merged metadata, changed in place.
+    cr_authors, ax_authors : list of dict or None
+        The two services' author lists.
+    text : str
+        First-page text of the PDF, if any.
+    known_dois : iterable of str
+        The DOI as the PDF, arXiv or the user wrote it.
+    url : str
+        Publisher's page for the paper (from Crossref).
+
+    Returns
+    -------
+    dict
+        ``meta``.
+    """
+    if cr_authors is not None or ax_authors is not None:
+        meta["authors"] = merge_authors(cr_authors or [], ax_authors or [])
+    meta["authors"] = accents_from_text([split_initials(a) for a in meta.get("authors", [])], text)
+    meta["title"] = tidy_title(meta.get("title", ""))
+    meta["journal"] = tidy_journal(meta.get("journal", ""))
+    if meta.get("published"):
+        meta["journal_abbr"] = abbreviate(meta["journal"], meta.get("journal_abbr", ""))
+        if not meta.get("volume"):
+            meta["volume"] = find_volume(meta.get("pages", ""), meta.get("journal_ref", ""), url)
+    meta["abstract"] = tex_to_text(meta.get("abstract", ""))
+    if meta.get("doi"):
+        meta["doi"] = keep_doi_case(meta["doi"], *known_dois)
+    return meta
