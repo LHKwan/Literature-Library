@@ -72,9 +72,9 @@ def test_comment_save_reopen_and_undo(ui):
     dialog.wait_for(state="visible")
     frame.locator("#commentManagerTextInput").fill("Key claim: check against $S(k,\\omega)$.")
     frame.locator("#commentManagerSaveButton").click()
-    page.wait_for_timeout(800)
-    assert not dialog.is_visible()
-    assert not frame.locator("#librarySave").is_disabled(), "unsaved changes enable Save"
+    # unsaved changes enable Save, until the app saves by itself 0.8 s later
+    frame.locator("#librarySave:not([disabled])").wait_for(timeout=5000)
+    dialog.wait_for(state="hidden")
 
     page.keyboard.press("Control+s")
     page.wait_for_timeout(2500)

@@ -23,6 +23,7 @@ function backupSettings() {
 async function restoreBackup(b, when) {
   if (!confirm('Go back to the library as it was on ' + when + ' (' + b.papers + ' papers)?\n\n' +
     'Topics, summaries and corrections made since then are undone. PDFs and notes are not touched, and the present state is kept as a backup.')) return;
+  if (!(await saveAllText('Go back'))) return;
   if (!(await act('/api/restore_backup', {name: b.name}))) return;
   closeModal();
   // PDFs added since then are found again; then the page starts afresh (name, colours, macros)

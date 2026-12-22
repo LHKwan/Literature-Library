@@ -13,8 +13,10 @@ if (APP) {
   };
   alive(); setInterval(alive, 10000);
   window.addEventListener('pageshow', e => { if (e.persisted) alive(); });
+  // notes changed elsewhere cannot be saved while the page closes: the browser asks first
+  window.addEventListener('beforeunload', e => { if (unsavedNotes().some(nb => nb.inConflict())) { e.preventDefault(); e.returnValue = ''; } });
   window.addEventListener('pagehide', () => {
-    for (const nb of noteBoxes) if (nb.node.isConnected) nb.lastChance();
+    for (const nb of unsavedNotes()) nb.lastChance();
     try { fetch('/api/bye', {method: 'POST', keepalive: true, headers: {'X-Token': CFG.token, 'Content-Type': 'application/json'},
       body: JSON.stringify({page: pageId})}); } catch (e) {}
   });

@@ -13,7 +13,7 @@ async function saveAI(fields, msg) {
   try {
     const j = await api('/api/ai', fields, {keepalive: true});
     CFG.ai = j.ai; if (msg) toast(msg);
-    keepNoteDrafts(); rowCache.clear(); renderAll();                       // the Summarize buttons follow the choice
+    rowCache.clear(); renderAll();                       // the Summarize buttons follow the choice
     window.dispatchEvent(new Event('ai-changed'));       // and so does an open Ask tab
     return true;
   }

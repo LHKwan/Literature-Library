@@ -382,7 +382,9 @@ so write below them.
 A paper has one notes file however many PDFs it has: an arXiv and a journal copy, or the
 same PDF in two project folders, share their notes. If the file changes in VS Code while
 you are typing in the app, the app shows both and lets you choose (*Load that version* or
-*Keep mine*); nothing is overwritten silently. Notes are searchable (*Summary, notes &
+*Keep mine*); nothing is overwritten silently. Until you choose, your text waits in the app, also
+when you hide the details or close the reader, and *Quit* tells you about it. Otherwise *Quit* saves
+what you just typed, and you can keep typing while *Rescan folder* runs. Notes are searchable (*Summary, notes &
 comments*).
 
 **Images.** While you write notes, paste an image with Ctrl+V, for example a figure cut out of

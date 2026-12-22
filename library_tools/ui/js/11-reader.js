@@ -144,9 +144,9 @@ if (readerChannel) readerChannel.onmessage = async ({data}) => {
 };
 async function parkReader() {
   const {p, fileIndex, wide, page} = reader;
-  await Promise.all([leavePlace(), reader.notes.flush()]);
+  await Promise.all([leavePlace(), leaveNotes(reader.notes)]);
   // no PDF and no notes to save here any more, but still this paper's page
-  reader = {p, frame: null, notes: {flush: async () => {}}, fileIndex, tab: '', showTab: () => {}, wide, page, parked: true};
+  reader = {p, frame: null, notes: {flush: async () => true, isDirty: () => false}, fileIndex, tab: '', showTab: () => {}, wide, page, parked: true};
   put($('reader'),
     el('div', {class: 'rhead'}, el('button', {onclick: () => closeReader()}, '← Library'), el('span', {class: 'rtitle'}, p.title)),
     el('div', {class: 'rparked'},
@@ -191,7 +191,7 @@ async function closeNow(force, stay) {
   if (!reader) return true;
   if (force !== true && pdfDirty() && !(await savePdfNow()) &&
       !confirm('Your highlights or drawings in this PDF are not saved yet. Close without saving them?')) return false;
-  await Promise.all([leavePlace(), reader.notes.flush()]);
+  await Promise.all([leavePlace(), leaveNotes(reader.notes)]);
   reader = null;
   clearTimeout(pageTimer);
   $('reader').classList.remove('on'); put($('reader')); document.body.style.overflow = '';

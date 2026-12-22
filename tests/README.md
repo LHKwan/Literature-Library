@@ -75,6 +75,7 @@ tests on Windows, macOS and Linux for every push and pull request
 | `test_ui_select.py` | ticking papers: Shift+click ranges, tick all with filters, ticks kept across filters and tabs, Esc, bulk Copy BibTeX, topics, status, star, read-only page |
 | `test_ui_summaries.py` | summaries in the page: claude.ai copy/paste (one, all, from the reader), API summaries, Gemini summaries with a free key, *volume pending* badge |
 | `test_note_images.py` | images in notes: file types told by content, one file per image, only images inside `notes/` served; in the browser: Ctrl+V at the cursor, text wins over a picture, undo, dropping with the editor closed, *Add image…*, links that are not shown as images, the read-only page |
+| `test_ui_keeptext.py` | typed text is never lost: a conflict outlives hidden details and a closed reader, *Quit* saves first and names what it cannot save, typing goes on while a rescan finishes, a half-written summary survives a redraw |
 | `test_ui_lifetime.py` | notes saved when the page closes, the "app has stopped" banner; closing stops the app and 3000-paper speed (slow) |
 
 `helpers.py` makes synthetic PDFs (with real text, without extra packages) and holds the

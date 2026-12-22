@@ -2,6 +2,7 @@
 const NOTES_HINT = 'Markdown with LaTeX: $E = mc^2$ inline, $$\\int f\\,dx$$ displayed, # heading, - list, **bold**, \\$ for a dollar sign. Saved automatically.';
 function notesBox(p, compact) {
   let body = p.notes || '', version = p.notes_version || '', dirty = false, timer = null, ta = null;
+  let sent = null;   // the text last sent to the app
   const box = el('div', {class: 'field notes'});
   const rendered = el('div', {class: 'rendered'});
   const status = el('span', {class: 'hint'});
@@ -18,21 +19,30 @@ function notesBox(p, compact) {
   async function save(force) {
     if (!ta || (!dirty && !force)) return true;
     clearTimeout(timer); status.textContent = 'Saving…';
-    const text = ta.value;
+    const text = ta.value, before = sent; sent = text;
     try {
       const j = await api('/api/update', {id: p.id, fields: {notes: text, notes_version: version}});
+      conflict.hidden = true;
       version = j.notes_version || ''; body = text; p.notes = text; p.notes_version = version; prepareOne(p);
-      if (ta && ta.value === text) dirty = false;
+      if (ta && ta.value === text) {
+        dirty = false;
+        if ((noteDrafts.get(p.id) || {}).from === api_) noteDrafts.delete(p.id);
+      }
+      for (const nb of noteBoxes) if (nb !== api_ && nb.id === p.id) nb.refresh();   // the same notes in the reader or in Details
       status.textContent = 'Saved ✓'; return true;
     } catch (e) {
       if (e.status === 409 && !(e.data && e.data.conflict)) {
+        sent = before;
         // the app is busy (e.g. rescanning): keep the text and try again shortly
         status.textContent = 'Waiting for the app to finish its task… your text is kept';
         clearTimeout(timer); timer = setTimeout(() => save(true), 3000);
         return false;
       }
       if (e.data && e.data.conflict) {
-        status.textContent = '';
+        // the "other program" may be this page: a save under way while the page was drawn again
+        const there = before === null ? null : await api('/api/note?id=' + encodeURIComponent(p.id)).catch(() => null);
+        if (there && ta && there.version !== version && noteText(there.body) === noteText(before)) { version = there.version; return save(true); }
+        sent = before; status.textContent = '';
         conflict.hidden = false;
         put(conflict, 'This note was changed in another program (e.g. VS Code). ',
           el('button', {class: 'link', onclick: () => reloadNote(true)}, 'Load that version'), ' · ',
@@ -51,7 +61,7 @@ function notesBox(p, compact) {
     show(body); label();
   }
   function openEditor() {
-    ta = el('textarea', {placeholder: NOTES_HINT, rows: compact ? 8 : 18}); ta.value = body;
+    ta = el('textarea', {placeholder: NOTES_HINT, rows: compact ? 8 : 18, 'data-keep': 'notes:' + p.id}); ta.value = body;
     ta.addEventListener('input', () => {
       dirty = true; status.textContent = 'Editing…';
       clearTimeout(timer); timer = setTimeout(() => { show(ta.value); save(); }, 900);
@@ -90,10 +100,11 @@ function notesBox(p, compact) {
     el('span', {class: 'row'}, status, APP ? imageBtn : null, APP ? editBtn : null, codeBtn)), conflict, rendered);
   label(); show(body);
   const draft = noteDrafts.get(p.id);
-  if (APP && draft !== undefined) {  // unsaved text from before the page was redrawn
-    noteDrafts.delete(p.id);
-    openEditor(); ta.value = draft; dirty = true; show(draft);
-    timer = setTimeout(() => save(true), 300);
+  if (APP && draft !== undefined) {  // the editor was open before the page was redrawn, or its text is not saved yet
+    noteDrafts.delete(p.id); draft.from.drop(); noteBoxes.delete(draft.from);
+    version = draft.version; sent = draft.sent;   // a change made elsewhere meanwhile is still noticed
+    openEditor(); ta.value = draft.text; dirty = draft.dirty; show(draft.text);
+    if (dirty) timer = setTimeout(() => save(true), 300);
   }
   // While the page is closing, a normal request may be cancelled: send unsaved text with keepalive.
   const lastChance = () => {
@@ -128,18 +139,14 @@ function notesBox(p, compact) {
     clearTimeout(timer); show(ta.value); save();
   }
   if (APP) dropImages(box, addImages);
-  const api_ = {node: box, id: p.id, compact, text: () => (ta ? ta.value : body), refresh: () => reloadNote(false),
+  const api_ = {node: box, id: p.id, title: p.title, compact, editing: () => !!ta, inConflict: () => !conflict.hidden,
+    draft: () => ({text: ta.value, version, sent, dirty, from: api_}), text: () => (ta ? ta.value : body), refresh: () => reloadNote(false),
     redraw: () => show(ta ? ta.value : body),
     flush: () => save(), isDirty: () => dirty, drop: () => { clearTimeout(timer); dirty = false; ta = null; }, lastChance, add};
   noteBoxes.add(api_);
   return api_;
 }
 const noteBoxes = new Set();
-const noteDrafts = new Map();  // paper id -> notes text not saved yet when the page is redrawn
-function keepNoteDrafts() {
-  // only the notes in the list's Details are drawn again; the reader's notes stay as they are
-  for (const nb of noteBoxes) if (nb.compact && nb.node.isConnected && nb.isDirty()) {
-    noteDrafts.set(nb.id, nb.text()); nb.drop(); noteBoxes.delete(nb);
-  }
-}
+const noteDrafts = new Map();  // paper id -> an open editor's text, version and box, while no box shows it (29-keeptext.js)
+const noteText = text => String(text).replace(/\r\n/g, '\n').replace(/^\n+|\n+$/g, '');   // as the app keeps notes
 window.addEventListener('focus', () => { for (const nb of noteBoxes) if (nb.node.isConnected) nb.refresh(); else noteBoxes.delete(nb); });

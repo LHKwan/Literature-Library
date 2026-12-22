@@ -5,7 +5,7 @@ import re
 
 from .settings import PROGRAM_DIR
 
-VERSION = "2026.12.22"  # the day of the last change; set it anew in every pull request
+VERSION = "2026.12.23"  # the day of the last change; set it anew in every pull request
 
 
 def commit():
@@ -34,6 +34,6 @@ def commit():
 
 
 def program_version():
-    """Version and, in a clone, commit: ``"2026.12.22 (9fc4d74)"``."""
+    """Version and, in a clone, commit: ``"2026.12.23 (9fc4d74)"``."""
     sha = commit()
     return VERSION + (f" ({sha})" if sha else "")

@@ -122,9 +122,11 @@ function renderAll() {
   // Redrawing empties parts of the page for a moment, and the browser then scrolls up: keep the
   // place (opening details, starring, saving), unless the caller scrolled on purpose first.
   const y = window.scrollY;
-  renderFilters(); renderTabs();
-  if (listTab()) renderLibrary();
-  else if (S.tab === 'removed') renderRemoved();
-  else renderDups();
+  keepNotes(() => {
+    renderFilters(); renderTabs();
+    if (listTab()) renderLibrary();
+    else if (S.tab === 'removed') renderRemoved();
+    else renderDups();
+  });
   if (window.scrollY !== y) window.scrollTo(0, y);
 }
