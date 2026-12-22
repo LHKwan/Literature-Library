@@ -21,7 +21,7 @@ Everything is plain files in one folder, so it syncs with OneDrive or Dropbox.
   summaries written by Gemini (free) or Claude.
 - **Cite.** Copy BibTeX for one paper or for every paper you tick. Keys are stable (`Family2024`).
 - **Organise.** Folders are projects, topics are tags; filter by reading status and stars;
-  search titles, notes and the full text of every PDF. New papers wait in a *New* tab.
+  search titles, notes, the comments in your PDFs and their full text. New papers wait in a *New* tab.
   Statuses, projects and topics each have their own shape, and any of them can have a colour
   of your choice.
 - **Up to date.** The version printed on an arXiv PDF is read and checked against arXiv, so
@@ -88,6 +88,7 @@ port if that one is busy), so a bookmark keeps working.
 | To… | Do this |
 |---|---|
 | Add a paper | Put the PDF in `papers/` (a sub-folder is a project) and press *Rescan folder*, or use *+ Add paper* with an arXiv link or DOI. |
+| Add many papers at once | *Import list*: paste links, DOIs or arXiv IDs, one per line; headings become topics (format in the [user guide](library_tools/README.md#adding-papers)). |
 | Read and annotate | Click a title. Highlight, comment or draw: each is saved into the PDF automatically (or press Ctrl+S). |
 | Go back to the list | *← Library*, or the browser's Back button. F5 keeps the paper open at its page, and you can bookmark it. |
 | See where a link in a PDF leads | Hold the mouse over it for a preview of the reference, equation or figure caption. Click to go there, *↩* to come back. |
@@ -95,9 +96,10 @@ port if that one is busy), so a bookmark keeps working.
 | Write a summary | *Details → Summarize with Gemini* (or *with Claude*, whichever AI *Settings* uses; with none, *with claude.ai*). |
 | Get the newest version | A paper labelled *newer arXiv v3* has a newer version on arXiv: *Details → Get v3* downloads it next to yours; tick the box beside it to put the old version in the trash. |
 | Sort out copies | The *Duplicates* tab shows each copy's version, size and date, and which one has your annotations. Move the ones you don't need to the trash. |
+| Rename a project | Choose it in the *All projects* menu and press *Rename project…*; its folder is renamed too. |
 | Rename the library, colour labels | *Settings → Library name*, and *Settings → Colours of reading statuses, projects and topics*. |
 | Cite | Press *BibTeX* on a row, or tick several papers and copy all their entries. |
-| Find a paper | Type in the search box; choose *Inside the PDFs* to search their full text. |
+| Find a paper | Type in the search box, with quotes for an exact phrase (`"skin effect"`); choose *Inside the PDFs* to search their full text. |
 
 The [user guide](library_tools/README.md) explains every feature step by step.
 

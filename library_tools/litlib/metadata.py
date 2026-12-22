@@ -21,6 +21,7 @@ from .settings import (
     BOOK_TYPES,
     CONTACT_EMAIL,
     CROSSREF_API,
+    LARGE_PDF_MB,
     MATCH_THRESHOLD,
     STOPWORDS,
     SUMMARY_CHARS,
@@ -28,7 +29,9 @@ from .settings import (
     NetworkError,
     ServiceBusyError,
     State,
+    progress,
     pypdf,
+    say,
 )
 from .text import (
     ascii_fold,
@@ -55,6 +58,44 @@ def _retry_after(err):
     """Seconds asked for in a ``Retry-After`` header (None if absent or a date)."""
     value = (err.headers.get("Retry-After") if getattr(err, "headers", None) else None) or ""
     return min(int(value), MAX_RETRY_AFTER) if value.strip().isdigit() else None
+
+
+def _read_body(response, max_bytes=None):
+    """Read a download piece by piece, telling the page how far a large one is.
+
+    Parameters
+    ----------
+    response : http.client.HTTPResponse
+        The open response.
+    max_bytes : int, optional
+        Stop just past this size.
+
+    Returns
+    -------
+    bytes
+        The body.
+    """
+    megabyte = 1_000_000
+    try:
+        total = int(response.headers.get("Content-Length") or 0)
+    except (AttributeError, ValueError):
+        total = 0
+    if total > LARGE_PDF_MB * megabyte:
+        say(f"  this PDF is large ({total / megabyte:.0f} MB): it can take a few minutes")
+    parts, size = [], 0
+    while not max_bytes or size <= max_bytes:
+        part = response.read(megabyte)
+        if not part:
+            break
+        parts.append(part)
+        size += len(part)
+        if total > LARGE_PDF_MB * megabyte:
+            progress(size // megabyte, total // megabyte, "MB downloaded")
+    if total > LARGE_PDF_MB * megabyte:
+        progress(0, 0, "")
+    if total and size < total and not (max_bytes and size > max_bytes):
+        raise OSError("the download was cut off")
+    return b"".join(parts)
 
 
 def http_get(url, host_gap=0.0, retries=3, binary=False, max_bytes=None, hosts=None):
@@ -108,7 +149,8 @@ def http_get(url, host_gap=0.0, retries=3, binary=False, max_bytes=None, hosts=N
                 final = urllib.parse.urlparse(response.geturl()).hostname or ""
                 if hosts and not any(final == h or final.endswith("." + h) for h in hosts):
                     raise NetworkError(f"{url} was redirected to {final}, which is not trusted")
-                body = response.read(max_bytes + 1 if max_bytes else -1)
+                body = _read_body(response, max_bytes) if binary else \
+                    response.read(max_bytes + 1 if max_bytes else -1)
                 if max_bytes and len(body) > max_bytes:
                     raise NetworkError(f"{url} is larger than {max_bytes // 1_000_000} MB")
             _last_call[host] = time.time()

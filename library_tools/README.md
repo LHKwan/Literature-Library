@@ -176,6 +176,54 @@ If a paper has PDFs in several folders, only the one open in the reader changes;
 at the top of the reader shows which one it is and switches to another. Edited copies stay
 one entry with shared notes, also when edited in another program.
 
+## Adding papers
+
+**+ Add paper** takes a link, an arXiv ID or a DOI, and downloads the PDF if arXiv has one. A
+large PDF shows how much has arrived. Papers you download by hand go into `papers/` (a
+sub-folder is a project); then press *Rescan folder*.
+
+**Import list** adds many papers at once from a list you paste, such as a note in Obsidian or
+an e-mail:
+
+```
+# Quantum jumps
+Now
+- [Quantum trajectories](https://arxiv.org/abs/1405.6694)
+- 10.1063/1.522979
+Someday
+- arXiv:cond-mat/0407066, 10.1103/PhysRevLett.69.2863
+
+# Non-Hermitian
+- https://quantum-journal.org/papers/q-2017-09-19-29/
+```
+
+- **Papers.** Links (arXiv, doi.org, journal pages), DOIs with or without `doi:`, and arXiv
+  IDs with or without `arXiv:`, old ones such as `cond-mat/0403310` included. A line can name
+  several.
+- **Headings** become topics of the papers under them. A heading is a line starting with `#`,
+  a short line without a paper, or a bullet point with papers indented under it.
+- **Reading status.** A line *Now* (or *Next*, *Soon*) gives the status *next*; *Someday* (or
+  *Later*, *Maybe*), *Reading* and *Read* (or *Done*) work the same way. It holds up to the
+  next heading, unless that is a sub-heading (`##` under `# Now`). A list that starts with
+  *Now* and has its topics straight under it also works.
+
+A preview opens before anything is added. There you can untick papers, rename a topic, turn
+it into a project or drop it, and see which papers you already have (these only get the
+topics and status). *Lines not used* lists every line that gave nothing, with the reason. No
+PDFs are downloaded.
+
+## Finding papers
+
+Type in the search box (`/` jumps to it). All the words must appear, in any order;
+`"skin effect"` in quotes finds that exact phrase. Accents, capitals and the kind of
+apostrophe make no difference: `Diosi` finds *Diósi*. LaTeX in notes and abstracts can be
+typed as it is written (`\chi`, `W^{II}`) or without its commands (`WII`).
+
+The menu beside the box says where to look. *All fields* covers everything but the text of
+the PDFs, and includes the comments, sticky notes and text boxes in them. *Inside the PDFs*
+searches their text and those comments, and shows the place it found. *Clear filters* resets
+the box and all the menus.
+
 ## Folder layout
 
 ```
@@ -232,6 +280,9 @@ To file a paper under two projects, add a project tag rather than a second copy.
 tag, click the field in *Details* (or in *Add paper*): it lists the existing ones with how
 many papers use each; type to narrow the list, Enter or a click to pick, or type a new name
 to create one. Backspace in the empty field removes the last tag.
+To rename a project, choose it in the *All projects* menu above the list and press *Rename
+project…*: its folder, the papers tagged with it and its colour follow. (A project has its
+folder's name, spaces included; a topic is one word, so spaces in it become hyphens.)
 A convenient habit: put papers you want to read that belong to no project yet in a
 project called `to-learn` (their PDFs in `papers/to-learn/`).
 
@@ -318,7 +369,7 @@ A paper has one notes file however many PDFs it has: an arXiv and a journal copy
 same PDF in two project folders, share their notes. If the file changes in VS Code while
 you are typing in the app, the app shows both and lets you choose (*Load that version* or
 *Keep mine*); nothing is overwritten silently. Notes are searchable (*Summary, notes &
-abstract*).
+comments*).
 
 Notes and summaries accept LaTeX: `$...$` inline and `$$...$$` displayed. A blank line
 starts a new paragraph, lines starting with `- ` make a list, and `**bold**`, `*italic*`

@@ -6,10 +6,11 @@ import re
 from ..metadata import download_arxiv_pdf, fetch_metadata
 from ..pdfs import file_sha1, ids_from_text, title_hints
 from ..reading_lists import parse_reading_list
-from ..records import apply_meta, file_stem, new_record, same_paper
+from ..records import META_FIELDS, apply_meta, file_stem, new_record, same_paper
 from ..messages import plain_error
-from ..settings import NO_TAG_HEADINGS, PAPERS_DIR, STATUS_WORDS, STATUSES, NetworkError, State, notice, say
-from ..text import clean_tags, first_family, slug
+from ..settings import (NO_TAG_HEADINGS, PAPERS_DIR, STATUS_WORDS, STATUSES, NetworkError, State, notice,
+                        progress, say)
+from ..text import clean_projects, clean_tags, first_family, slug
 from .attachments import is_attachment, order_files
 from .copies import has_annotations
 
@@ -66,7 +67,7 @@ class AddMixin:
                     say("  it already has its PDF: nothing downloaded")
                     pdf = False
             rec["tags"] = clean_tags(rec["tags"] + list(tags))
-            rec["projects"] = clean_tags(rec["projects"] + list(projects))
+            rec["projects"] = clean_projects(rec["projects"] + list(projects))
             if status in STATUSES:
                 rec["reading_status"] = status
             self._finalise()
@@ -129,6 +130,11 @@ class AddMixin:
             self._rename(False)
             self.save()
 
+    def _known(self, ids):
+        """The paper of the library with these identifiers, if any (without asking online)."""
+        return next((r for r in self.records if r.get("state") in ("ok", "missing")
+                     and same_paper(r, ids)), None)
+
     def import_preview(self, text):
         """Look up every link of a pasted reading list (nothing is saved).
 
@@ -141,10 +147,11 @@ class AddMixin:
         -------
         dict
             ``items`` (one per paper, with metadata and the existing entry if any),
-            ``headings``, ``sections`` and ``skipped`` (topics without links).
+            ``headings``, ``sections`` and ``unused`` (the lines that give nothing, each
+            with the reason).
         """
-        raw, skipped = parse_reading_list(text)
-        say(f"Found {len(raw)} link(s); looking them up (arXiv asks for a few seconds "
+        raw, unused = parse_reading_list(text)
+        say(f"Found {len(raw)} paper(s); looking them up (arXiv asks for a few seconds "
             "between requests) ...")
         State.offline = State.offline_requested
         items = []
@@ -152,6 +159,12 @@ class AddMixin:
             ids = ids_from_text(item["url"], item["text"])
             label = item["text"] or item["url"]
             say(f"  {n}/{len(raw)}: {label[:80]}")
+            progress(n, len(raw), "papers")
+            known = self._known(ids)
+            if known:  # nothing to look up
+                say(f"    already in the library as {known.get('key')}")
+                items.append({**item, "meta": {k: known.get(k) for k in META_FIELDS}})
+                continue
             try:
                 meta = fetch_metadata(ids, {})
             except NetworkError as err:
@@ -165,6 +178,8 @@ class AddMixin:
         for item in items:
             meta = item["meta"]
             ident = ((meta.get("doi") or "").lower() or meta.get("arxiv")) if meta else item["url"]
+            if meta and ident not in index:  # listed before by its other ID?
+                ident = next((k for k, it in index.items() if it["meta"] and same_paper(it["meta"], meta)), ident)
             if ident in index:
                 other = index[ident]
                 other["headings"] = list(dict.fromkeys(other["headings"] + item["headings"]))
@@ -185,8 +200,8 @@ class AddMixin:
         headings = list(dict.fromkeys(h for it in merged for h in it["headings"]))
         sections = list(dict.fromkeys(it["section"] for it in merged if it["section"]))
         return {
-            "items": merged, "skipped": skipped,
-            "headings": [{"name": h, "tag": "" if h.lower() in NO_TAG_HEADINGS else slug(h),
+            "items": merged, "unused": unused,
+            "headings": [{"name": h, "tag": "" if h.lower() in NO_TAG_HEADINGS else slug(h), "slug": slug(h),
                           "kind": "topic"} for h in headings],
             "sections": [{"name": s, "status": STATUS_WORDS.get(s.lower(), "")} for s in sections],
         }
@@ -224,7 +239,7 @@ class AddMixin:
                 else:
                     updated += 1
                 rec["tags"] = clean_tags(rec["tags"] + list(item.get("tags", [])))
-                rec["projects"] = clean_tags(rec["projects"] + list(item.get("projects", [])))
+                rec["projects"] = clean_projects(rec["projects"] + list(item.get("projects", [])))
                 if item.get("status") in STATUSES:
                     rec["reading_status"] = item["status"]
             self._finalise()

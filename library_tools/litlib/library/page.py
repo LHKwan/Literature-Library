@@ -83,7 +83,7 @@ class PageMixin:
                 "summary_by_claude": rec.get("summary_source") in ("claude", "claude-api"),
                 "summary_by": {"claude": "Claude", "claude-api": "Claude", "gemini": "Gemini"}.get(
                     rec.get("summary_source", ""), ""),
-                "abstract": rec.get("abstract", ""), "notes": notes,
+                "abstract": rec.get("abstract", ""), "notes": notes, "comments": self.comments(rec),
                 "notes_version": notes_version,
                 "tags": rec.get("tags", []), "projects": rec.get("projects", []),
                 "folder_projects": folder_projects,

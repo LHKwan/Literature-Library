@@ -147,3 +147,21 @@ class FakeMetadata:
         """Replacement for ``build_library.find_ids``: the DOI is the Subject field."""
         return {"arxiv": "", "doi": info.get("subject", ""), "doi_trusted": True,
                 "version": "published", "titles": []}
+
+
+def add_comments(path, comments):
+    """Add sticky notes to a PDF, as another PDF program would.
+
+    Parameters
+    ----------
+    path : Path
+        The PDF, rewritten in place.
+    comments : dict
+        Page number (from 1) -> text of the note.
+    """
+    from pypdf.annotations import Text
+    writer = PdfWriter(clone_from=str(path))
+    for page, text in comments.items():
+        writer.add_annotation(page - 1, Text(rect=(50, 50, 70, 70), text=text))
+    with open(path, "wb") as fh:
+        writer.write(fh)

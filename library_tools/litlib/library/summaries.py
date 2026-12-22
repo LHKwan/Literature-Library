@@ -9,7 +9,7 @@ from .. import ask as gemini
 from ..metadata import SummaryError, make_summaries_prompt, make_summary_prompt
 from ..pdfs import full_text
 from ..settings import NO_KEY_MESSAGE, PASTE_CHARS, say
-from ..text import join_hyphens
+from ..text import tidy_pdf_text
 from .attachments import order_files
 
 GEMINI_WAIT = 65   # seconds to wait when the free Gemini limit per minute is used up
@@ -23,7 +23,7 @@ class SummaryMixin:
         for f in order_files(rec["files"]):  # the paper's own PDF, not its supplement
             cached = self.text_dir / f"{f['sha1']}.txt"
             if cached.exists():
-                return join_hyphens(cached.read_text(encoding="utf-8"))
+                return tidy_pdf_text(cached.read_text(encoding="utf-8"))
             path = self.papers / f["folder"] / f["name"]
             if path.exists():
                 return full_text(path)
@@ -49,7 +49,7 @@ class SummaryMixin:
             if sha1 and f["sha1"] == sha1:
                 cached = self.text_dir / f"{sha1}.txt"
                 if cached.exists():
-                    return rec, join_hyphens(cached.read_text(encoding="utf-8"))
+                    return rec, tidy_pdf_text(cached.read_text(encoding="utf-8"))
                 path = self.papers / f["folder"] / f["name"]
                 return rec, full_text(path) if path.exists() else ""
         return rec, self._paper_text(rec)

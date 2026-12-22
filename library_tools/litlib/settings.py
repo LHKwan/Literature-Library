@@ -58,6 +58,7 @@ NO_KEY_MESSAGE = ("Summaries need an AI with an API key: choose Gemini (free key
                   "(Anthropic API key) in Settings. See 'Summaries' in library_tools/README.md.")
 MATCH_THRESHOLD = 0.9             # title similarity needed to accept a search hit
 USER_AGENT = "build_library.py/2.0"
+LARGE_PDF_MB = 20                 # a download larger than this shows how far it is
 STATUSES = ("someday", "next", "reading", "read")
 RECHECK_DAYS = 30                 # preprints are checked for a published version this often
 PENDING_RECHECK_DAYS = 7          # published papers still without volume/pages, this often
@@ -88,8 +89,14 @@ STATUS_WORDS = {  # reading-list section names -> reading status
     "reading": "reading", "read": "read", "done": "read",
 }
 NO_TAG_HEADINGS = {"others", "other", "misc", "miscellaneous", "arxiv paper", "arxiv papers",
-                   "papers", "paper", "general"}
+                   "papers", "paper", "general", "reading list", "my reading list", "to read"}
 
+# arXiv's archives with IDs such as cond-mat/0403310 (before April 2007)
+OLD_ARCHIVES = ("acc-phys", "adap-org", "alg-geom", "ao-sci", "astro-ph", "atom-ph", "bayes-an",
+                "chao-dyn", "chem-ph", "cmp-lg", "comp-gas", "cond-mat", "cs", "dg-ga", "funct-an",
+                "gr-qc", "hep-ex", "hep-lat", "hep-ph", "hep-th", "math-ph", "math", "mtrl-th",
+                "nlin", "nucl-ex", "nucl-th", "patt-sol", "physics", "plasm-ph", "q-alg", "q-bio",
+                "quant-ph", "solv-int", "supr-con")
 _NEW_ID = r"\d{4}\.\d{4,5}"
 _OLD_ID = r"[a-z][a-z\-]+(?:\.[A-Z]{2})?/\d{7}"
 ARXIV_STAMP_RE = re.compile(r"arXiv:\s*(" + _OLD_ID + "|" + _NEW_ID + r")(v\d+)?", re.I)

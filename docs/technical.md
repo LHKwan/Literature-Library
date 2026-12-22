@@ -48,7 +48,8 @@ Literature/                     (any name)
     ├── library.json            the database: entries, tags, summaries, dates, the
     │                           library's name (title) and label colours (colors)
     ├── places.json             last page and zoom of each PDF
-    ├── cache/                  previews and search text (rebuilt if deleted)
+    ├── cache/                  previews, search text and the comments in PDFs
+    │                           (rebuilt if deleted)
     ├── backups/                hourly copies of library.json (up to 30)
     └── trash/                  removed PDFs, until you delete them for good
 ```
@@ -195,6 +196,19 @@ of blanking the list.
   thousands of papers stay fast: the page draws 150 rows at a time and searches prepared keys
   in the browser (about 0.1 s per keystroke with 3,000 papers); full-text search uses an
   index held by the server.
+- **Search** (`litlib/library/search.py`, `ui/js/25-search.js`). Both sides fold text the same
+  way: lower case, no accents, plain apostrophes, quotes and dashes. TeX prints an accent as a
+  character beside its letter, so PDFs give "Di´osi" or "Schr ̈odinger"; `text.join_accents`
+  puts it back for the search and for AI prompts, and leaves operators' hats alone. The page
+  keeps text with LaTeX twice, with and without its commands. Comments in PDFs are read once
+  per content of a file into `cache/comments/` (`litlib/library/comments.py`); files that are
+  only online (OneDrive) are not downloaded for this.
+- **Reading lists** (`litlib/reading_lists.py`). A bare old arXiv ID must start with a real
+  archive's name and a new one have a possible month, so that page and phone numbers are not
+  taken for papers. Papers already in the library are recognised by DOI or arXiv ID without
+  asking online. Pages of Quantum and SciPost give the DOI by their address.
+- **Renaming a project** (`litlib/library/projects.py`) renames the folder first; only if that
+  works do the file entries, trash, *keep both* choices, tags and colour change.
 - **The reader** is the pdf.js viewer with a small addition (`library_reader.html`) that
   enables comments and replaces *Download* by *Save to library*. With automatic saving on
   (Settings, `library:autoSave` in the browser), a change that pdf.js holds as finished is
@@ -291,6 +305,7 @@ Built in December 2026, one pull request per feature:
 | [#28](https://github.com/LHKwan/Literature-Library/pull/28) | A comment added to a highlight that was already saved automatically is now saved too, and a highlight deleted after its save stays deleted (the reader relied on pdf.js's *modified* flag, which stays off in both cases) |
 | [#29](https://github.com/LHKwan/Literature-Library/pull/29) | Copies and versions made clear (`litlib/library/copies.py`): the annotated copy, else the journal's, else the newest arXiv version opens first and has the plain name; `_v1`, `_arXiv`, `_Journal` for the others; *Duplicates* shows version, size, date and annotations (also from other programs); a warning before an annotated copy goes to the trash; *Get v3* can replace the old version; *damaged PDF* goes once the file is replaced; notice about shared computers |
 | [#30](https://github.com/LHKwan/Literature-Library/pull/30) | The reader is a page of its own: paper and page in the address (Back, F5, bookmarks); a second tab takes a paper over and the first says so; last page and zoom kept with the library (`places.json`); *Save* always visible and nothing in the toolbar moves; Esc closes the find bar or tool first; other programs' comments listed, without "January 1, 1970"; the highlighter follows the lines; previews of links; small citation numbers can be clicked |
+| [#31](https://github.com/LHKwan/Literature-Library/pull/31) | *Import list* takes bare DOIs and arXiv IDs, names every unused line with the reason, offers every heading as a topic, ends *Now*/*Someday* at the next heading and knows Quantum and SciPost pages; search: "exact phrases", either apostrophe, accents in LaTeX PDFs, LaTeX in notes, comments in PDFs; *Clear filters* resets the field menu; projects keep the spaces in their names and can be renamed; large downloads show their progress |
 
 ## Limitations
 

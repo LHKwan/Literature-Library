@@ -117,3 +117,37 @@ def test_scan_goes_on_when_one_paper_meets_a_busy_service(library, fake_meta, sc
     states = {r.get("doi"): r["state"] for r in lib.records}
     assert states["10.1/b"] == "ok", "the next paper was still looked up"
     assert not b.State.offline
+
+
+def _download(request, body, length):
+    r = _respond(request)
+    r.__init__(body)
+    r.headers = {"Content-Length": str(length)}
+    r.geturl = lambda: request.full_url
+    return r
+
+
+def test_large_download_says_how_far_it_is(net, monkeypatch):
+    install, _ = net
+    said, steps = [], []
+    monkeypatch.setattr(metadata, "say", said.append)
+    monkeypatch.setattr(metadata, "progress", lambda *a: steps.append(a))
+    body = b"%PDF" + b"x" * 24_999_996
+    install(lambda r, timeout=None: _download(r, body, len(body)))
+    assert metadata.http_get("https://arxiv.org/pdf/2004.09812", binary=True) == body
+    assert "25 MB" in said[0] and "few minutes" in said[0]
+    assert (12, 25, "MB downloaded") in steps and steps[-1] == (0, 0, "")
+    said.clear()
+    install(lambda r, timeout=None: _download(r, b"%PDF small", 10))
+    metadata.http_get("https://arxiv.org/pdf/2004.09812", binary=True)
+    assert not said, "nothing to say about an ordinary PDF"
+
+
+def test_download_cut_off_is_tried_again(net):
+    install, _ = net
+    answers = [(b"%PDF ha", 10), (b"%PDF whole", 10)]
+    install(lambda r, timeout=None: _download(r, *answers.pop(0)))
+    assert metadata.http_get("https://arxiv.org/pdf/2004.09812", binary=True) == b"%PDF whole"
+    with pytest.raises(NetworkError, match="larger than"):
+        answers.append((b"x" * 3_000_000, 3_000_000))
+        metadata.http_get("https://arxiv.org/pdf/2004.09812", binary=True, max_bytes=2_000_000)

@@ -398,6 +398,8 @@ class AppHandler(BaseHTTPRequestHandler):
                 return self._json({"ok": True, "renaming": lib.set_renaming(data.get("policy", ""))})
             if path == "/api/set_journal_names":
                 return self._json({"ok": True, "full": lib.set_journal_names(data.get("style", ""))})
+            if path == "/api/rename_project":
+                return self._json({"ok": True, "name": lib.rename_project(data.get("name", ""), data.get("to", ""))})
             if path == "/api/set_title":
                 return self._json({"ok": True, "title": lib.set_title(data.get("title", ""))})
             if path == "/api/update_many":
