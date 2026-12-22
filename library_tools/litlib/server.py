@@ -460,7 +460,7 @@ class AppHandler(BaseHTTPRequestHandler):
             elif path == "/api/undo_edits":
                 lib.undo_edits(data["id"], data["sha1"], data.get("folder", ""))
             elif path == "/api/restore":
-                lib.restore_trash(data["file"])
+                return self._json({"ok": True, "name": lib.restore_trash(data["file"])})
             elif path == "/api/purge":
                 names = data["files"] if isinstance(data.get("files"), list) else [data["file"]]
                 lib.purge_trash(*map(str, names))
@@ -472,7 +472,8 @@ class AppHandler(BaseHTTPRequestHandler):
             elif path == "/api/job":
                 kind = data.get("type")
                 if kind == "rescan":
-                    jid = jobs.start("rescan", lib.scan, refresh=bool(data.get("refresh")))
+                    jid = jobs.start("rescan", lib.scan, refresh=bool(data.get("refresh")),
+                                     rename=not data.get("keep_names"))
                 elif kind == "add":
                     jid = jobs.start("add", lib.add, data["text"], folder=data.get("folder", ""),
                                      pdf=bool(data.get("pdf")), tags=data.get("tags", []),

@@ -273,3 +273,17 @@ def test_escape_closes_the_tool_menu_not_the_reader(ui):
         page.wait_for_timeout(300)
         assert not menu.is_visible()
     assert page.locator("#reader.on").count() == 1
+
+
+def test_a_read_only_pdf_says_why_it_is_not_saved(ui):
+    page, path = ui.page, pdf_path(ui)
+    original = path.read_bytes()
+    path.chmod(0o444)
+    try:
+        frame = open_reader(page)
+        frame.locator("#editorHighlightButton").click()
+        highlight(page, frame, LINE)
+        frame.locator("#libraryStatus", has_text="is read-only").wait_for(timeout=10000)
+        assert path.read_bytes() == original
+    finally:
+        path.chmod(0o644)

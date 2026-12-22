@@ -35,7 +35,12 @@ function renderRemoved() {
   }
   put(main, ...parts);
 }
-async function restore(file) { if (await act('/api/restore', {file}, 'Restored')) reload(); }
+async function restore(file) {
+  const t = DATA.trash.find(x => x.file === file), j = await act('/api/restore', {file});
+  if (!j) return;
+  toast(t && j.name !== t.name ? 'Restored as ' + j.name + ': another PDF has its old name' : 'Restored');
+  reload();
+}
 async function purge(t) {
   if (!confirm('Delete "' + t.name + '" for good? This cannot be undone.')) return;
   if (await act('/api/purge', {file: t.file}, 'Deleted')) reload();

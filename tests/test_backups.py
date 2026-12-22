@@ -1,5 +1,6 @@
 """Backups restored from the app, PDFs filed under a project, the trash, and the version."""
 import json
+import os
 
 import pytest
 
@@ -27,6 +28,69 @@ def test_going_back_to_a_backup(library, scan, fake_meta):
     assert saved["papers"][0]["tags"] == ["before"]
     lib.scan()
     assert len(lib.records) == 2, "a PDF added since is found again"
+
+
+def names(library):
+    return sorted(p.name for p in (library / "papers").rglob("*.pdf"))
+
+
+def test_going_back_never_renames(library, scan, fake_meta):
+    """The backup is from before the paper was identified, so it knows no name given since."""
+    blank_pdf(library / "papers" / "one.pdf")
+    lib = scan()
+    lib._backup(lib.db_path.read_text(encoding="utf-8"), force=True)
+    name = lib.backups()[0]["name"]
+    fake_meta.papers["10.1000/one"] = ("Kitaev", 2003, "Anyons")
+    lib.update(lib.records[0]["id"], {"doi": "10.1000/one"})
+    lib.scan()
+    app_name = names(library)[0]
+    assert app_name.startswith("Kitaev")
+    (library / "papers" / app_name).rename(library / "papers" / "my own name.pdf")
+    lib.restore_backup(name)
+    assert lib.records[0]["state"] == "unidentified"
+    lib.update(lib.records[0]["id"], {"doi": "10.1000/one"})
+    lib.scan(rename=False)
+    assert names(library) == ["my own name.pdf"]
+    lib.scan()
+    assert names(library) == ["my own name.pdf"], "nor does a later scan"
+
+
+def test_a_read_only_pdf_is_left_as_it_is(library, scan):
+    path = library / "papers" / "one.pdf"
+    blank_pdf(path)
+    lib = scan()
+    path = next((library / "papers").glob("*.pdf"))
+    rec = lib.records[0]
+    data, sha1 = path.read_bytes(), rec["files"][0]["sha1"]
+    path.chmod(0o444)
+    try:
+        with pytest.raises(ValueError, match="read-only"):
+            lib.save_pdf(rec["id"], sha1, "", data + b"\n% more\n")
+        assert path.read_bytes() == data and not lib.db["trash"] and "original" not in rec["files"][0]
+        assert list((library / "papers").iterdir()) == [path], "no temporary file is left"
+    finally:
+        path.chmod(0o644)
+    lib.save_pdf(rec["id"], sha1, "", data + b"\n% more\n")
+    assert path.read_bytes() != data
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows has no such permissions")
+def test_a_saved_pdf_keeps_its_permissions(library, scan):
+    blank_pdf(library / "papers" / "one.pdf")
+    lib = scan()
+    path, rec = next((library / "papers").glob("*.pdf")), lib.records[0]
+    path.chmod(0o640)
+    lib.save_pdf(rec["id"], rec["files"][0]["sha1"], "", path.read_bytes() + b"\n% more\n")
+    assert path.stat().st_mode & 0o777 == 0o640
+
+
+def test_restoring_tells_a_new_name(library, scan):
+    blank_pdf(library / "papers" / "one.pdf")
+    lib = scan()
+    f = lib.records[0]["files"][0]
+    lib.trash_file(lib.records[0]["id"], f["sha1"], "")
+    blank_pdf(library / "papers" / f["name"], keywords="another")
+    assert lib.restore_trash(lib.db["trash"][0]["file"]) == f["name"].replace(".pdf", "_2.pdf")
 
 
 @pytest.mark.parametrize("name", ["../library.json", "library.json", "library_20200101-000000.json", ""])

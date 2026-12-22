@@ -40,7 +40,9 @@ class BackupMixin:
         """Go back to a backup of library.json; the present one is backed up first.
 
         PDFs and notes are files of their own and are not touched. PDFs added since the
-        backup are found again by the next scan.
+        backup are found again by the next scan. What the app knows about the PDFs' names
+        (which ones you chose yourself) is kept from the present state, so no later scan
+        takes them for names to replace.
 
         Parameters
         ----------
@@ -63,8 +65,16 @@ class BackupMixin:
                                  "Choose another one.") from None
             if self.db_path.exists():
                 self._backup(self.db_path.read_text(encoding="utf-8"), force=True)
+            self.quick_sync()   # names given outside the app since the last scan
+            names = {(f["sha1"], f["folder"], f["name"]): f for r in self.records for f in r["files"]}
             self.db = db
             self._fulltext = None
             say(f"  went back to {name}")
             self.quick_sync()
+            for f in (f for r in self.records for f in r["files"]):
+                now = names.get((f["sha1"], f["folder"], f["name"]))
+                for field in ("app_name", "own_name") if now else ():
+                    f.pop(field, None)
+                    if field in now:
+                        f[field] = now[field]
             self.save()
