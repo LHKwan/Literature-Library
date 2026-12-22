@@ -160,14 +160,59 @@ def test_highlight_saved_automatically(ui):
     highlight(page, frame, LINE)
     for _ in range(40):
         page.wait_for_timeout(250)
-        if "/Highlight" in [a.get("/Subtype") for a in annotations(path)]:
-            break
+        if "Saved automatically" in frame.locator("#libraryStatus").inner_text():
+            break                       # not just on disk: the page knows it too
     assert "/Highlight" in [a.get("/Subtype") for a in annotations(path)], "saved without Ctrl+S"
     assert path.read_bytes().startswith(original), "saved incrementally (undo still exact)"
-    assert "automatically" in frame.locator("#libraryStatus").inner_text()
+    assert "Saved automatically" in frame.locator("#libraryStatus").inner_text()
     page.reload()                       # F5: nothing to lose, no question asked
     page.wait_for_selector("tr.paper")
     assert not ui.dialogs
+    assert not ui.errors
+
+
+def saved_highlight(ui):
+    """Highlight a line and wait until it is in the PDF; returns the reader's frame."""
+    page, path = ui.page, pdf_path(ui)
+    frame = open_reader(page)
+    frame.locator("#editorHighlightButton").click()
+    highlight(page, frame, LINE)
+    for _ in range(40):
+        page.wait_for_timeout(250)
+        if "Saved automatically" in frame.locator("#libraryStatus").inner_text():
+            break
+    assert "/Highlight" in [a.get("/Subtype") for a in annotations(path)]
+    return frame
+
+
+def test_comment_added_after_the_highlight_was_saved(ui):
+    """Found by a test user: the highlight was saved automatically while they typed, and the
+    comment added to it afterwards was never written, though Save looked done."""
+    page, path = ui.page, pdf_path(ui)
+    frame = saved_highlight(ui)
+    frame.locator(".editToolbar button.comment, "
+                  ".editToolbar button[data-l10n-id*='comment']").first.click()
+    frame.locator("#commentManagerDialog").wait_for(state="visible")
+    frame.locator("#commentManagerTextInput").fill("Slide 3 of my talk")
+    frame.locator("#commentManagerSaveButton").click()
+    for _ in range(40):
+        page.wait_for_timeout(250)
+        if any("Slide 3" in str(a.get("/Contents") or "") for a in annotations(path)):
+            break
+    assert any("Slide 3" in str(a.get("/Contents") or "") for a in annotations(path))
+    assert not ui.errors
+
+
+def test_highlight_deleted_after_it_was_saved(ui):
+    """A highlight deleted after its automatic save must not come back."""
+    page, path = ui.page, pdf_path(ui)
+    frame = saved_highlight(ui)
+    frame.locator(".editToolbar button.delete, .editToolbar button.deleteButton").first.click()
+    for _ in range(40):
+        page.wait_for_timeout(250)
+        if "/Highlight" not in [a.get("/Subtype") for a in annotations(path)]:
+            break
+    assert "/Highlight" not in [a.get("/Subtype") for a in annotations(path)]
     assert not ui.errors
 
 

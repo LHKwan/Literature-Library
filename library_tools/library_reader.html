@@ -41,9 +41,10 @@
   // A drawing, or text being typed into a box, becomes part of the document only when it is
   // finished: note such activity, and finish it (as pdf.js's own Save does) before deciding.
   const commit = () => { try { app.pdfViewer._layerProperties.annotationEditorUIManager?.endCurrentEditing(); } catch (e) {} };
-  // pdf.js forgets that anything was modified once it has produced the bytes to save, even
-  // if sending them failed: a failed save keeps the changes counted as unsaved.
-  const changed = () => pending() !== savedHash && !!(app._annotationStorageModified || failed);
+  // Compare what saving would write with what was saved last. pdf.js's own "modified" flag is
+  // not enough: it stays off when a comment is added to, or removed from, a highlight that is
+  // already saved, when such a highlight is deleted, and after a failed save.
+  const changed = () => pending() !== savedHash;
   const dirty = () => !!(app && app.pdfDocument && (changed() || touched));
   const reallyDirty = () => { if (!app || !app.pdfDocument) return false; commit(); touched = false; return dirty(); };
   window.readerIsDirty = reallyDirty;   // asked by the library page before closing the reader
