@@ -142,9 +142,10 @@ def test_going_back_to_a_backup(ui):
     page.click("header button:has-text('Settings')")
     page.locator("#mbox summary", has_text="Backups").click()
     page.locator("#mbox .backup button").last.click()
+    page.locator("#toast", has_text="Back to ").wait_for(timeout=20000)
     page.wait_for_function("() => !document.body.innerText.includes('oops')", timeout=20000)
     assert ui.db()["Example2024"]["tags"] == before["Example2024"]
-    assert "Go back to the library" in ui.dialogs[-1] and not ui.errors
+    assert "settings" in ui.dialogs[-1] and not ui.errors
 
 
 def test_long_paper_says_which_pages_were_copied(library, start_app, open_page):

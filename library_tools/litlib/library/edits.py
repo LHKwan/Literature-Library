@@ -5,6 +5,7 @@ import hashlib
 import os
 import re
 import shutil
+import stat
 import time
 from pathlib import Path
 
@@ -257,6 +258,11 @@ class EditMixin:
         ----------
         name : str
             File name inside the trash folder.
+
+        Returns
+        -------
+        str
+            The PDF's name now: another one if its old name is taken.
         """
         with self.lock:
             t = next((t for t in self.db["trash"] if t["file"] == name), None)
@@ -272,6 +278,7 @@ class EditMixin:
             say(f"  restored {target.name}")
             self.quick_sync()
             self.save()
+            return target.name
 
     def purge_trash(self, *names):
         """Delete trashed PDFs for good.
@@ -358,10 +365,20 @@ class EditMixin:
             rec["keep_both"] = sorted(f"{f['sha1']}:{f['folder']}" for f in rec["files"])
             self.save()
 
+    @staticmethod
+    def _check_writable(path):
+        """Refuse to change a PDF that is marked read-only (replacing it would drop the mark)."""
+        if path.exists() and not path.stat().st_mode & stat.S_IWUSR:
+            raise ValueError(f"{path.name} is read-only, so the app leaves it as it is. To save changes "
+                             "in it, allow writing in the file's properties first.")
+
     def _write_pdf(self, path, data):
         """Replace a PDF's content safely (temporary file, then rename; retries while locked)."""
+        self._check_writable(path)
         tmp = path.with_name(path.name + ".part")
         tmp.write_bytes(data)
+        if path.exists():
+            shutil.copymode(path, tmp)
         for attempt in range(6):
             try:
                 os.replace(tmp, path)
@@ -369,7 +386,8 @@ class EditMixin:
             except PermissionError:
                 if attempt == 5:
                     tmp.unlink()
-                    raise ValueError("Could not save: the PDF is open in another program.")
+                    raise ValueError("Could not save: the PDF is open in another program, "
+                                     "or this computer does not allow changing it.")
                 time.sleep(0.5)
 
     def _file_changed(self, rec, f, folder, old_sha1):
@@ -465,6 +483,7 @@ class EditMixin:
             path = self.papers / f["folder"] / f["name"]
             if not path.is_file():  # renamed or moved outside the app while it was open
                 path = self._relocate(f)
+            self._check_writable(path)   # before anything is kept in the trash or recorded
             folder = f["folder"]
 
             def starts_with(o):

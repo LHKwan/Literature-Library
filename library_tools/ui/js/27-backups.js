@@ -4,7 +4,7 @@ function backupSettings() {
   const list = el('div', {class: 'backups'});
   const box = el('details', {class: 'setting colourset'}, el('summary', {}, 'Backups of the library'),
     el('div', {class: 'small muted'}, 'The app keeps a copy of its database (entries, topics, summaries, settings of this library) at most once an hour. ' +
-      'Going back to one leaves your PDFs and notes as they are, and backs up the present state first.'), list);
+      'Going back to one leaves your PDFs, their names and your notes as they are, and backs up the present state first.'), list);
   box.addEventListener('toggle', async () => {
     if (!box.open) return;
     put(list, el('span', {class: 'small muted'}, 'Reading…'));
@@ -22,10 +22,11 @@ function backupSettings() {
 }
 async function restoreBackup(b, when) {
   if (!confirm('Go back to the library as it was on ' + when + ' (' + b.papers + ' papers)?\n\n' +
-    'Topics, summaries and corrections made since then are undone. PDFs and notes are not touched, and the present state is kept as a backup.')) return;
+    'Topics, summaries and corrections made since then are undone, and so are changes to this library\u2019s settings (name, colours, LaTeX macros, citations). PDFs, their names and your notes are not touched, and the present state is kept as a backup.')) return;
   if (!(await saveAllText('Go back'))) return;
-  if (!(await act('/api/restore_backup', {name: b.name}))) return;
-  closeModal();
+  closeModal(); toast('Going back to ' + when + '\u2026', 60000);
+  if (!(await act('/api/restore_backup', {name: b.name}))) { toast('Nothing was changed'); return; }
+  toast('Back to ' + when); await reload();   // the entries of then, at once
   // PDFs added since then are found again; then the page starts afresh (name, colours, macros)
-  await startJob({type: 'rescan'}, 'Going back, and looking for newer PDFs', () => location.reload());
+  await startJob({type: 'rescan', keep_names: true}, 'Going back, and looking for newer PDFs', () => location.reload());
 }

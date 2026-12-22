@@ -548,8 +548,11 @@ hourly copies of `library.json` in `library_tools/backups/`; and a private Git r
 can hold the database and the notes (not the PDFs, which can be downloaded again).
 
 To go back, open *Settings → Backups of the library* and choose a date. Topics, summaries and
-corrections made since then are undone; PDFs and notes are not touched, PDFs added since are
-found again, and the present state is kept as a backup, so you can return to it.
+corrections made since then are undone, and so are this library's settings (name, colours, LaTeX
+macros, citations). PDFs, their names and your notes are not touched, PDFs added since are found again, and the present state is kept as a backup, so you can return to it.
+
+A PDF marked read-only in its file properties is never changed: the reader opens it, and says so
+when you try to save highlights in it.
 
 Deleting a paper's entry moves its notes file to
 `library_tools/trash/`.
