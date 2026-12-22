@@ -174,11 +174,14 @@ def test_details_keep_the_place_on_the_page(ui):
     page.set_viewport_size({"width": 1200, "height": 500})
     target = row(page, "Diffusive relaxation")
     target.scroll_into_view_if_needed()
-    page.evaluate("window.scrollBy(0, 120)")
+    # the row ends at 320 of 500 pixels, whatever the fonts: its details open in plain view
+    target.evaluate("r => window.scrollBy(0, r.getBoundingClientRect().bottom - 320)")
+    assert abs(target.evaluate("r => r.getBoundingClientRect().bottom") - 320) < 2
     y = page.evaluate("window.scrollY")
     assert y > 50, "the page must be scrolled for this test to mean anything"
     target.locator("text=Details, notes & tags").click()
     page.wait_for_selector("tr.details")
+    page.wait_for_timeout(700)                  # a smooth scroll would show by now
     assert abs(page.evaluate("window.scrollY") - y) < 5, "opening details keeps the place"
     page.locator("tr.paper", has_text="Diffusive relaxation").locator("text=Hide details").click()
     page.wait_for_function("() => !document.querySelector('tr.details')")
