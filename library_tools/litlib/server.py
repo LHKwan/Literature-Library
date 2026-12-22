@@ -23,6 +23,7 @@ from . import aiconfig
 from .ask import AskError, ask, copy_prompt
 from .messages import plain_error
 from .settings import (
+    MATHJAX_DIR,
     PAGE_TIMEOUT,
     PDFJS_DIR,
     PORT,
@@ -224,7 +225,9 @@ class AppHandler(BaseHTTPRequestHandler):
             return self._send(200, reader_extra(kind).encode("utf-8"),
                               "text/css; charset=utf-8" if kind == "css" else "text/javascript; charset=utf-8")
         if path.startswith("/pdfjs/"):
-            return self._pdfjs(path[len("/pdfjs/"):])
+            return self._program_file(PDFJS_DIR, path[len("/pdfjs/"):])
+        if path.startswith("/mathjax/"):
+            return self._program_file(MATHJAX_DIR, path[len("/mathjax/"):])
         if path in ("/", "/index.html"):
             with lib.lock:
                 page = lib.page("app", srv.token)
@@ -239,8 +242,9 @@ class AppHandler(BaseHTTPRequestHandler):
                 return self._json({"error": plain_error(err)}, 500)
         return self._file(path.lstrip("/"))
 
-    def _pdfjs(self, rel):
-        base = (PROGRAM_DIR / PDFJS_DIR).resolve()
+    def _program_file(self, folder, rel):
+        """Send a file of a library shipped with the program (pdf.js, MathJax), never one outside it."""
+        base = (PROGRAM_DIR / folder).resolve()
         try:
             target = (base / rel).resolve()
             inside = os.path.commonpath([str(target), str(base)]) == str(base)
@@ -249,7 +253,7 @@ class AppHandler(BaseHTTPRequestHandler):
         types = {".mjs": "text/javascript", ".js": "text/javascript", ".css": "text/css",
                  ".svg": "image/svg+xml", ".png": "image/png", ".gif": "image/gif",
                  ".wasm": "application/wasm", ".bcmap": "application/octet-stream",
-                 ".pfb": "application/octet-stream", ".ttf": "font/ttf", ".icc": "application/octet-stream",
+                 ".pfb": "application/octet-stream", ".ttf": "font/ttf", ".woff": "font/woff", ".icc": "application/octet-stream",
                  ".ftl": "text/plain; charset=utf-8", ".json": "application/json"}
         if not inside or not target.is_file() or target.suffix.lower() not in types:
             return self._send(404, b"Not found", "text/plain")
@@ -398,6 +402,8 @@ class AppHandler(BaseHTTPRequestHandler):
                 return self._json({"ok": True, "renaming": lib.set_renaming(data.get("policy", ""))})
             if path == "/api/set_bibtex_style":
                 return self._json({"ok": True, "bibtex": lib.set_bibtex_style(data.get("changes"))})
+            if path == "/api/set_macros":
+                return self._json({"ok": True, "macros": lib.set_macros(data.get("macros"))})
             if path == "/api/set_journal_names":
                 return self._json({"ok": True, "full": lib.set_journal_names(data.get("style", ""))})
             if path == "/api/rename_project":

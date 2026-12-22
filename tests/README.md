@@ -38,6 +38,7 @@ tests on Windows, macOS and Linux for every push and pull request
 | `test_bibtex.py` | names, abbreviations and DOIs of the second study's papers (real records); look-alikes left alone; arXiv number and LaTeX accents as settings; DOI by hand; the PDF's name follows a new key; older entries repaired once |
 | `test_handedits.py` | *Correct details…*: locked against rescans and re-fetches, bad values refused (nothing changed), a new key moves the notes and reserves the old one; a notes PDF given a title; *not a paper* |
 | `test_ui_editmeta.py` | in the browser: correcting details and the key, *Unlock*, a taken key refused with the form kept, *Give it a title* and *not a paper* for an unidentified PDF, *Settings → Journal names* |
+| `test_ui_maths.py` | in the browser: maths drawn without internet, commands of the physics package, the same note in *Details* and the reader, own macros and the message for a broken one, dollar signs that are no maths, the notice when MathJax is missing |
 | `test_firststart.py` | file names: the first scan of a new library asks once (no keeps names), an existing library is not asked, a name you give a PDF is kept, *all* and *off*; progress reported to the task; PDFs outside `papers/` listed; what making a plain folder a library moves |
 | `test_messages.py` | messages in plain words: busy and unreachable services named, moved files, files in use, unexpected errors; damaged PDFs (cut off, web pages) found and marked by a scan; junk PDF titles; *+ Add paper* notices (no arXiv version, failed download, paper kept); a new version saved under the old name not reported missing |
 | `test_ui_messages.py` | in the browser: the *damaged PDF* badge, a failed *+ Add paper* reopening the dialog with what was typed, the *Removed* count after trashing a paper's only PDF, the note when maths cannot be drawn offline |
@@ -83,5 +84,4 @@ which runs the app on a test library.
 `markdown`):
 
 - `python scripts/md2pdf.py README.md README.pdf` renders a README to PDF;
-- `python scripts/shots.py` regenerates `docs/screenshots` from the demo library (run it
-  online, so that MathJax typesets the maths).
+- `python scripts/shots.py` regenerates `docs/screenshots` from the demo library.

@@ -1,5 +1,5 @@
 // ---------- notes (stored as notes/<key>.md) ----------
-const NOTES_HINT = 'Markdown with LaTeX: $E = mc^2$ inline, $$\\int f\\,dx$$ displayed, # heading, - list, **bold**. Saved automatically.';
+const NOTES_HINT = 'Markdown with LaTeX: $E = mc^2$ inline, $$\\int f\\,dx$$ displayed, # heading, - list, **bold**, \\$ for a dollar sign. Saved automatically.';
 function notesBox(p, compact) {
   let body = p.notes || '', version = p.notes_version || '', dirty = false, timer = null, ta = null;
   const box = el('div', {class: 'field notes'});
@@ -107,6 +107,7 @@ function notesBox(p, compact) {
     } catch (e) { body = old; toast(e.data && e.data.conflict ? 'The note was changed elsewhere: open Notes and try again' : e.message); return false; }
   }
   const api_ = {node: box, id: p.id, compact, text: () => (ta ? ta.value : body), refresh: () => reloadNote(false),
+    redraw: () => show(ta ? ta.value : body),
     flush: () => save(), isDirty: () => dirty, drop: () => { clearTimeout(timer); dirty = false; ta = null; }, lastChance, add};
   noteBoxes.add(api_);
   return api_;

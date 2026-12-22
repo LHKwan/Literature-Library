@@ -37,13 +37,6 @@ def test_failed_add_reopens_the_dialog_with_what_was_typed(ui):
     assert not ui.errors
 
 
-def test_maths_offline_note(ui):
-    note = ui.page.locator("#mjnote")
-    note.wait_for(timeout=5000)
-    assert "typed LaTeX" in note.inner_text()
-    assert not ui.errors
-
-
 def test_removed_tab_counts_a_trashed_paper_once(ui):
     """Found by a test user: putting a paper's only PDF in the trash counted it twice."""
     page = ui.page

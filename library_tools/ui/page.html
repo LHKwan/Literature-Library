@@ -7,12 +7,28 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232b5f8e'/%3E%3Cpath d='M5 8.5c4.2-1.6 7.6-1.1 10.4 1.6V25.5c-2.8-2.4-6.2-2.9-10.4-1.6z' fill='%23fff'/%3E%3Cpath d='M27 8.5c-4.2-1.6-7.6-1.1-10.4 1.6V25.5c2.8-2.4 6.2-2.9 10.4-1.6z' fill='%23d4e3f2'/%3E%3C/svg%3E">
 <script>
 window.MathJax = {
-  tex: {inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']]},
+  // physics comes last ([name, priority]): it adds \Tr, \expval, \dv… but never changes a usual command
+  tex: {inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']],
+    packages: {'[+]': [['physics', 100], ['litlib', 1]]},
+    macros: {bm: ['\\boldsymbol{#1}', 1], mathbbm: ['\\mathbf{#1}', 1], mathds: ['\\mathbf{#1}', 1], slashed: ['\\not{#1}', 1]}},
   options: {ignoreHtmlClass: 'nomath'},
-  startup: {typeset: false, ready() { MathJax.startup.defaultReady(); window.dispatchEvent(new Event('mathjax-ready')); }}
+  startup: {typeset: false, ready() {
+    // \braket{a}{b} as in the physics package, next to \braket{a|b} of the braket package
+    const tex = MathJax._.input.tex, braket = tex.braket.BraketMethods.default;
+    new tex.SymbolMap.CommandMap('litlib', {braket: 'Braket'}, {Braket(parser, name) {
+      const start = parser.i, a = parser.GetArgument(name);
+      if (!a.includes('|') && parser.GetNext() === '{') {
+        const b = parser.GetArgument(name);
+        parser.string = '\\left\\langle{' + a + '}\\middle|{' + b + '}\\right\\rangle ' + parser.string.slice(parser.i);
+        parser.i = 0;
+      } else { parser.i = start; braket.Braket(parser, name, '\u27E8', '\u27E9', false, Infinity); }
+    }});
+    tex.Configuration.Configuration.create('litlib', {handler: {macro: ['litlib']}});
+    MathJax.startup.defaultReady(); window.dispatchEvent(new Event('mathjax-ready'));
+  }}
 };
 </script>
-<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js" onerror="window.mathjaxFailed = true; window.dispatchEvent(new Event('mathjax-failed'))"></script>
+<script async src="__MATHJAX__/tex-chtml-full.js" onerror="window.mathjaxFailed = true; window.dispatchEvent(new Event('mathjax-failed'))"></script>
 <style>
 /*__STYLE__*/
 </style>

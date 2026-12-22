@@ -106,7 +106,7 @@ def old_program_copy(root, script_dir):
     return (f"  Note: {other.parent} holds {'a copy' if same else 'an older or different copy'} "
             f"of the program, but the app runs from {script_dir}. Your data there "
             f"({DB_NAME}, cache/, backups/, trash/) is used; the program files (build_library.py, "
-            f"litlib/, ui/, library_ui.html, library_reader.html, pdfjs/, README files) and any "
+            f"litlib/, ui/, library_ui.html, library_reader.html, pdfjs/, mathjax/, README files) and any "
             f'"Open library.bat" in {root} are no longer needed. Delete them to avoid '
             "starting the old copy by mistake.")
 

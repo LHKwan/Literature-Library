@@ -5,10 +5,8 @@ Usage::
     python scripts/shots.py
 
 Runs the app on a temporary copy of examples/demo (the repository is not changed except
-for docs/screenshots). Needs ``python -m pip install playwright`` and a browser. MathJax
-is loaded from its CDN, so run it online for typeset maths, or set ``MATHJAX_DIR`` to an
-unpacked ``mathjax@3`` npm package (``npm pack mathjax@3``) to serve it locally. The Ask tab
-is shown with a stand-in for the Gemini API, so no key is needed.
+for docs/screenshots). Needs ``python -m pip install playwright`` and a browser.
+The Ask tab is shown with a stand-in for the Gemini API, so no key is needed.
 """
 from __future__ import annotations
 
@@ -65,18 +63,6 @@ def fake_gemini():
     return f"http://127.0.0.1:{server.server_address[1]}/v1beta"
 
 
-def local_mathjax(ctx):
-    """Serve MathJax from MATHJAX_DIR instead of its CDN, if set."""
-    folder = os.environ.get("MATHJAX_DIR")
-    if not folder:
-        return
-    def serve(route):
-        rel = route.request.url.split("/npm/mathjax@3/", 1)[1].split("?")[0]
-        path = Path(folder) / rel
-        route.fulfill(path=str(path)) if path.exists() else route.abort()
-    ctx.route("https://cdn.jsdelivr.net/npm/mathjax@3/**", serve)
-
-
 def main():
     """Take every screenshot used by README.md."""
     os.environ.pop("ANTHROPIC_API_KEY", None)  # show the claude.ai flow
@@ -97,7 +83,6 @@ def take():
         browser = launch(p)
         ctx = browser.new_context(viewport={"width": W, "height": H}, device_scale_factor=1.5)
         ctx.grant_permissions(["clipboard-read", "clipboard-write"], origin=base)
-        local_mathjax(ctx)
         page = ctx.new_page()
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
