@@ -95,8 +95,7 @@ def read_pdf(path, pages=2):
                                                       for i in range(min(pages, len(doc)))))
             finally:
                 doc.close()
-    except Exception as err:
-        say(f"    ! could not read {Path(path).name}: {err}")
+    except Exception:  # the caller tells the user, with what to do
         info["damaged"] = info["damaged"] or "it cannot be read"
     return info
 
@@ -225,26 +224,42 @@ def full_text(path):
     str
         Text with normalised characters and white space ("" if none can be read).
     """
-    text = ""
+    return clean_ws(" ".join(page_texts(path)))
+
+
+def page_texts(path):
+    """The text of a PDF, page by page.
+
+    Parameters
+    ----------
+    path : Path
+        PDF file.
+
+    Returns
+    -------
+    list of str
+        One text per page, with normalised characters and white space ("" for a page that
+        cannot be read); empty if the PDF cannot be read at all.
+    """
+    pages = []
     try:
         if pdfium is not None:
             doc = pdfium.PdfDocument(str(path))
             try:
-                text = " ".join(doc[i].get_textpage().get_text_range() for i in range(len(doc)))
+                pages = [doc[i].get_textpage().get_text_range() for i in range(len(doc))]
             finally:
                 doc.close()
         elif pypdf is not None:
-            reader = pypdf.PdfReader(str(path))
-            parts = []
-            for page in reader.pages:
+            for page in pypdf.PdfReader(str(path)).pages:
                 try:
-                    parts.append(page.extract_text() or "")
+                    pages.append(page.extract_text() or "")
                 except Exception:
-                    pass
-            text = " ".join(parts)
-    except Exception as err:
-        say(f"    ! could not extract text from {Path(path).name}: {err}")
-    return clean_ws(unicodedata.normalize("NFKC", join_hyphens(text)))
+                    pages.append("")
+    except Exception:
+        if not damage(path):  # a damaged PDF was named already, with what to do
+            say(f"    ! no text could be read from {Path(path).name}: a search inside PDFs will not find it")
+        return []
+    return [clean_ws(unicodedata.normalize("NFKC", join_hyphens(t))) for t in pages]
 
 
 def _text_block(page, width, height):
@@ -378,8 +393,9 @@ def make_thumbnail(path, out):
         tmp.write_bytes(png_gray4(w, h, rows))
         os.replace(tmp, out)
         return True
-    except Exception as err:
-        say(f"    ! could not make a preview of {Path(path).name}: {err}")
+    except Exception:
+        if not damage(path):
+            say(f"    ! no preview could be made of {Path(path).name}")
         return False
 
 

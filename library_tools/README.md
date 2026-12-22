@@ -54,8 +54,12 @@ is ("12 of 40").
   left it** and **Guess links in PDFs that have none** (all on; kept in this browser; see
   *Reading a paper*).
 - **Colours of reading statuses, projects and topics** (see *Shapes and colours*).
-- **AI for the reader's Ask tab and for summaries**: *None*, Gemini or Claude, with its key
-  (see *Ask about the paper*). Kept by the app on this computer, not in the browser.
+- **Backups of the library**: goes back to an earlier copy of `library.json` (see *Backups*).
+- **AI for the reader's Ask tab and for summaries**: *None* (the default), *claude.ai, by copy
+  and paste*, Gemini or Claude, with its key (see *Ask about the paper*). Kept by the app on
+  this computer, not in the browser.
+- At the bottom, the list of **keyboard shortcuts** (also: press `?`) and the program's
+  **version**, to name when you report a problem.
 
 Every change takes effect at once.
 
@@ -129,12 +133,15 @@ tab and for summaries**:
 
 - **Gemini (Google): free.** Open [aistudio.google.com/apikey](https://aistudio.google.com/apikey),
   sign in with a Google account, press **Create API key** and copy it (no payment needed).
-  Paste it into Settings, or into the Ask tab the first time you open it.
+  Paste it into Settings, or into the Ask tab once Gemini is chosen.
 - **Claude (Anthropic): paid per use.** Create a key in the
   [Claude Console](https://platform.claude.com/keys/api-keys) (an API account with credit,
   separate from a claude.ai subscription) and paste it into Settings. With the default
   model (Claude Haiku 5.5) a question about a paper costs well under one US cent.
-- **None.** No AI is asked; the tab still makes a prompt (below) for any AI chat.
+- **None** (until you choose another). No AI is asked and no button offers one; the tab still
+  makes a prompt (below) for any AI chat.
+- **claude.ai, by copy and paste.** The same, and *Details* offers *Summarize with claude.ai*
+  (see *Notes and summaries*).
 
 **Your key is kept safe.** The app stores it on this computer in your own user settings
 (`%APPDATA%\LiteratureLibrary` on Windows, where it is also encrypted for your Windows
@@ -156,7 +163,9 @@ drafts. Anthropic does not train on what is sent through its API.
 If the AI cannot answer (a key no longer accepted, the free limit or the credit used up, no
 free model left), the tab says why. Press **Generate prompt** (always under the question
 box): it copies your question with the paper's text, ready to paste (Ctrl+V) into ChatGPT,
-Gemini, Claude or any other AI chat, whose free plans need no key. **Settings** can also
+Gemini, Claude or any other AI chat, whose free plans need no key. A paper too long for these
+(more than about 120 000 characters) goes in parts: the tab says which pages the prompt holds,
+and *Start from page … Copy again* copies later ones. **Settings** can also
 name a particular model (for Gemini instead of "auto").
 
 Some PDFs have no clickable equation, reference or figure numbers (the authors did not
@@ -283,7 +292,8 @@ PDF at all). A *topic* says what it is about (`thermalization`, `tensor-networks
 To file a paper under two projects, add a project tag rather than a second copy. To add a
 tag, click the field in *Details* (or in *Add paper*): it lists the existing ones with how
 many papers use each; type to narrow the list, Enter or a click to pick, or type a new name
-to create one. Backspace in the empty field removes the last tag.
+to create one. Backspace in the empty field removes the last tag. When you add a project to a
+paper whose PDF is in no project folder, *Move it into papers/…/* files the PDF there.
 To rename a project, choose it in the *All projects* menu above the list and press *Rename
 project…*: its folder, the papers tagged with it and its colour follow. (A project has its
 folder's name, spaces included; a topic is one word, so spaces in it become hyphens.)
@@ -320,8 +330,8 @@ attaches to the entry automatically.
 
 **Nothing is deleted behind your back.** If a PDF disappears from `papers/`, its entry
 (with notes, tags and summary) waits in the *Removed* tab until you choose: restore it,
-keep the entry without a PDF, or delete it. PDFs you remove in the app go to
-`library_tools/trash/` first. Papers with more than one PDF (identical copies, or arXiv
+keep the entry without a PDF (it keeps its project), or delete it. PDFs you remove in the app
+go to `library_tools/trash/` first; *Empty trash* deletes all those listed for good. Papers with more than one PDF (identical copies, or arXiv
 and journal versions) are listed in the *Duplicates* tab.
 
 **Which copy is which.** For each copy, *Duplicates* shows its version (*arXiv v2*, *journal
@@ -396,13 +406,16 @@ it (labelled *by Gemini* or *by Claude*):
   button reads *Summarize with Gemini* or *Summarize with Claude* and the app asks it
   itself. *Summarize all ...* does every placeholder in turn; when the limit per minute is
   reached it waits a minute and goes on. Gemini's free limit per day is a few hundred papers.
-- **With claude.ai** (no extra cost: it uses your plan), when Settings says *None* or no
-  key is saved. Press *Summarize with claude.ai* in *Details*. The app copies a prompt with
+- **With claude.ai** (no extra cost: it uses your plan). Choose *claude.ai, by copy and
+  paste* in Settings, then press *Summarize with claude.ai* in *Details*. The app copies a prompt with
   the paper's details and text to the clipboard; paste it into a new chat on claude.ai, then
   copy Claude's reply and paste it back into the app. *Summarize all ... in one claude.ai
   chat* (under a placeholder) puts every paper that still has a placeholder into a single
   prompt; Claude's reply has a line `=== Key` before each summary, and the app files each
   one under its paper.
+
+In *Write a summary*, Ctrl+Enter saves. Esc closes without saving, but keeps what you typed:
+opening the editor again brings it back (until the page is reloaded).
 
 The environment variables `GEMINI_API_KEY` and `ANTHROPIC_API_KEY` still work as keys when
 none is saved in Settings.
@@ -521,7 +534,13 @@ reader are checked to be complete PDFs. The reader itself runs no scripts in PDF
 `library.json` (tags, summaries, dates) and `notes/` hold everything that cannot be
 recreated. A cloud folder keeps the version history of both; the app also keeps up to 30
 hourly copies of `library.json` in `library_tools/backups/`; and a private Git repository
-can hold the database and the notes (not the PDFs, which can be downloaded again). Deleting a paper's entry moves its notes file to
+can hold the database and the notes (not the PDFs, which can be downloaded again).
+
+To go back, open *Settings → Backups of the library* and choose a date. Topics, summaries and
+corrections made since then are undone; PDFs and notes are not touched, PDFs added since are
+found again, and the present state is kept as a backup, so you can return to it.
+
+Deleting a paper's entry moves its notes file to
 `library_tools/trash/`.
 
 ## Command line (optional)

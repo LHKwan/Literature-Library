@@ -215,7 +215,9 @@ def main(argv=None):
         return 0
     shown = lib.shown()
     removed = [r for r in lib.records if r.get("state") == "missing"]
-    unidentified = [r for r in shown if r.get("state") == "unidentified"]
+    unidentified = [r for r in shown if r.get("state") == "unidentified" and not r.get("not_paper")]
+    damaged = [r for r in unidentified if any(f.get("damaged") for f in r["files"])]
+    unidentified = [r for r in unidentified if r not in damaged]
     auto = [r for r in shown if r.get("state") == "ok" and r.get("summary_source") == "auto"]
     say(f"\n{len(shown)} papers -> {HTML_NAME}, {BIB_NAME}, "
         f"{os.path.relpath(lib.db_path, root)}")
@@ -223,6 +225,8 @@ def main(argv=None):
         say(f"{len(removed)} removed (PDF gone): confirm or keep them in the app's Removed tab.")
     if unidentified:
         say(f"{len(unidentified)} unidentified: add a DOI or arXiv ID in the app.")
+    if damaged:
+        say(f"{len(damaged)} damaged PDF(s), marked in the app: download them again.")
     if auto:
         say(f"{len(auto)} with placeholder summaries (see 'Summaries' in README.md).")
     if args.serve:

@@ -53,6 +53,7 @@ function setupHeader() {
       hidePop();
     }
     if (e.key === '/' && !typing) { e.preventDefault(); q.focus(); }
+    if (e.key === '?' && !typing && $('modal').hidden) { e.preventDefault(); openShortcuts(); }
   });
 }
 let ftTimer = null;
@@ -109,7 +110,7 @@ function renderTabs() {
   put($('tabs'), 
     tab('library', 'Library', live, false, 'All your papers'),
     fresh || S.tab === 'new' ? tab('new', 'New', fresh, false, 'Papers added since you last looked: they stay here until you give them a topic or press Done') : null,
-    tab('removed', 'Removed', removed, true, 'Papers whose PDF was deleted, and PDFs in the trash: confirm or undo here'),
+    tab('removed', 'Removed', removed, false, 'Papers whose PDF was deleted, and PDFs in the trash: confirm or undo here'),
     tab('dups', 'Duplicates', dups, true, 'Papers with more than one PDF: keep both or remove one'));
   $('filters').style.display = listTab() ? '' : 'none';
   syncSel();

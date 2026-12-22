@@ -132,7 +132,7 @@ python library_tools/build_library.py [FOLDER] [options]
 | *Open each PDF where I last left it* (on by default) | this browser |
 | *Guess links in PDFs that have none* (on) | this browser |
 | Colours of reading statuses, projects and topics | `library.json` (`colors`, e.g. `"topic:quantum": "#2e7d32"`) |
-| AI for the Ask tab and summaries: None, Gemini (free key) or Claude (Anthropic API key), its key and optionally a model | `ai.json` per user, by `litlib/aiconfig.py`, outside the library and the browser (see below) |
+| AI for the Ask tab and summaries: None (default), claude.ai by copy and paste (`"chat"`), Gemini (free key) or Claude (Anthropic API key), its key and optionally a model | `ai.json` per user, by `litlib/aiconfig.py`, outside the library and the browser (see below) |
 
 **In the program**, settings are constants in `library_tools/litlib/settings.py`, for example
 `LIBRARY_TITLE` (page heading when none is set under Settings → Library name; default: the folder name), `PORT`, `STATUSES` (reading
@@ -249,7 +249,8 @@ of blanking the list.
   (`ANTHROPIC_MODEL`, Claude Haiku 5.5 by default). With "auto", the app lists the
   free models and uses the newest "flash-lite", moving on to the next when one's free limit
   is used up, it is no longer free, or Google is overloaded. When Gemini can't answer,
-  *Generate prompt* copies the same question and text for any AI chat.
+  *Generate prompt* copies the same question and text for any AI chat; of a text longer than
+  `MAX_COPY_CHARS` it copies as many whole pages as fit, from the page you choose.
 - **Colours** (`ui/js/23-colours.js`). A label's text is white or near-black, whichever has
   the higher WCAG contrast with its colour. The kind of label is shown by its shape (status:
   solid pill; project: square corners; topic: outlined pill), so colours stay free to choose.
@@ -318,6 +319,7 @@ Built in December 2026, one pull request per feature:
 | [#31](https://github.com/LHKwan/Literature-Library/pull/31) | *Import list* takes bare DOIs and arXiv IDs, names every unused line with the reason, offers every heading as a topic, ends *Now*/*Someday* at the next heading and knows Quantum and SciPost pages; search: "exact phrases", either apostrophe, accents in LaTeX PDFs, LaTeX in notes, comments in PDFs; *Clear filters* resets the field menu; projects keep the spaces in their names and can be renamed; large downloads show their progress |
 | [#32](https://github.com/LHKwan/Literature-Library/pull/32) | BibTeX details: abbreviations without dots or in full repaired, initials dotted ("A. Yu."), given names moved out of surnames ("J. Ignacio" "Cirac"), middle initials from arXiv, SciPost DOI capitals, older entries repaired in batches; arXiv number for published papers and accents as LaTeX commands (Settings); *Correct details…* names the paper and has a DOI field; the PDF's name follows a changed key |
 | [#33](https://github.com/LHKwan/Literature-Library/pull/33) | Maths in notes: MathJax ships with the app (`library_tools/mathjax/`) and needs no internet; commands of the physics package, which never replace a usual one; own macros in *Settings*, kept with the library; the same drawing in *Details* and the reader; `\$` and prices are no maths |
+| [#34](https://github.com/LHKwan/Literature-Library/pull/34) | Small polish: AI is *None* until chosen, and then no button offers one; the claude.ai copy-and-paste summaries are a choice of their own; suggestion menus close after a choice and never cover a dialog's buttons; Esc in *Write a summary* keeps the text without saving; keyboard shortcuts (`?`); *Empty trash*; a project can file the PDF (`library/filing.py`) and stays with an entry kept without PDF; the list goes to a paper just added; *Settings* shows the version (`litlib/version.py`) and goes back to a backup (`library/backups.py`); long papers copied by pages; named colours; clearer terminal messages |
 
 ## Limitations
 

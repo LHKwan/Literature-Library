@@ -273,23 +273,26 @@ class EditMixin:
             self.quick_sync()
             self.save()
 
-    def purge_trash(self, name):
-        """Delete a trashed PDF for good.
+    def purge_trash(self, *names):
+        """Delete trashed PDFs for good.
 
         Parameters
         ----------
-        name : str
-            File name inside the trash folder.
+        *names : str
+            File names inside the trash folder: only these, never whatever else is there.
         """
         with self.lock:
-            t = next((t for t in self.db["trash"] if t["file"] == name), None)
-            if t is None:
+            found = [t for t in self.db["trash"] if t["file"] in names]
+            if not found:
                 raise ValueError("That file is no longer in the trash. Reload the page.")
-            path = self.trash_dir / name
-            if path.exists():
-                path.unlink()
-            self.db["trash"].remove(t)
-            self.save()
+            try:
+                for t in found:
+                    path = self.trash_dir / t["file"]
+                    if path.exists():
+                        path.unlink()
+                    self.db["trash"].remove(t)
+            finally:  # one that is open elsewhere stops it: the others are gone all the same
+                self.save()
 
     def forget(self, rid):
         """Delete a removed paper's entry (and any of its PDFs in the trash) for good.
@@ -332,6 +335,11 @@ class EditMixin:
         """
         with self.lock:
             rec = self.find(rid)
+            # its folder was its project: keep that as a tag, now that no PDF says so
+            folders = [f.get("folder", "") for f in rec.get("removed_files", [])] + \
+                [t.get("folder", "") for t in self.db["trash"] if t.get("record") == rid]
+            rec["projects"] = clean_projects(rec.get("projects", []) + [
+                f.split("/")[0] for f in folders if f])
             rec["link_only"] = True
             rec["state"] = "ok" if rec.get("key") else "unidentified"
             rec.pop("removed_on", None)

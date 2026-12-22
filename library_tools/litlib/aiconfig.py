@@ -1,6 +1,6 @@
 """Which AI answers questions and writes summaries, and its API key, kept safely.
 
-The choice ("none", "gemini" or "claude") and the keys are stored per user on this computer,
+The choice ("none", "chat" for a claude.ai chat by copy and paste, "gemini" or "claude") and the keys are stored per user on this computer,
 outside the library folder (so they are never synced to OneDrive or copied with the
 library) and outside the browser:
 
@@ -25,7 +25,7 @@ from pathlib import Path
 
 from .settings import ANTHROPIC_MODEL
 
-PROVIDERS = ("none", "gemini", "claude")
+PROVIDERS = ("none", "chat", "gemini", "claude")
 ENV_KEYS = {"gemini": "GEMINI_API_KEY", "claude": "ANTHROPIC_API_KEY"}
 MAX_KEY = 300
 _lock = threading.Lock()
@@ -195,7 +195,7 @@ def key(name, cfg=None):
 
 
 def provider(cfg=None):
-    """The AI in use: "gemini" or "claude", or "" for none.
+    """The AI in use: "gemini" or "claude", or "" for none (or a chat, by copy and paste).
 
     Returns
     -------
@@ -203,7 +203,7 @@ def provider(cfg=None):
         The chosen one; when none was ever chosen, the first with a key.
     """
     cfg = cfg or load()
-    if cfg["provider"] == "none":
+    if cfg["provider"] in ("none", "chat"):
         return ""
     if cfg["provider"]:
         return cfg["provider"]
@@ -222,7 +222,7 @@ def status():
     Returns
     -------
     dict
-        ``provider`` (as chosen: "", "none", "gemini" or "claude"), ``active`` (see
+        ``provider`` (as chosen: "", "none", "chat", "gemini" or "claude"), ``active`` (see
         :func:`provider`) and, for "gemini" and "claude": ``set``, ``end`` (last four
         characters), ``env`` (from an environment variable), ``model`` ("" for the default)
         and ``default``.

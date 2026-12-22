@@ -378,6 +378,39 @@ def copy_prompt(question, record, text):
     """
     paper = text or ""
     cut = len(paper) > MAX_COPY_CHARS
-    paper = paper[:MAX_COPY_CHARS]
+    return _to_copy(question, record, paper[:MAX_COPY_CHARS], " (shortened)" if cut else "")
+
+
+def _to_copy(question, record, paper, note):
     return (instructions(record) + "\n\nQuestion: " + (question.strip() or "(I will ask below.)") +
-            "\n\n--- The paper" + (" (shortened)" if cut else "") + " ---\n" + paper)
+            f"\n\n--- The paper{note} ---\n" + paper)
+
+
+def copy_pages(question, record, pages, first=1):
+    """:func:`copy_prompt` for a long paper: as many whole pages as fit, from a given one.
+
+    Parameters
+    ----------
+    question, record
+        See :func:`copy_prompt`.
+    pages : list of str
+        The text of each page.
+    first : int
+        The page to start from.
+
+    Returns
+    -------
+    dict
+        ``text`` (the prompt), ``first`` and ``last`` (the pages in it) and ``pages`` (how
+        many the PDF has).
+    """
+    first = min(max(first, 1), len(pages))
+    last, size = first, len(pages[first - 1])
+    while last < len(pages) and size + len(pages[last]) + 1 <= MAX_COPY_CHARS:
+        size += len(pages[last]) + 1
+        last += 1
+    paper = "\n".join(pages[first - 1:last])[:MAX_COPY_CHARS]
+    whole = first == 1 and last == len(pages)
+    note = "" if whole else f" (pages {first} to {last} of {len(pages)})"
+    return {"text": _to_copy(question, record, paper, note), "first": first, "last": last,
+            "pages": len(pages)}

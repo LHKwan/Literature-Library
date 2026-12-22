@@ -134,7 +134,6 @@ def test_ticks_do_not_cross_into_new_tab(ui):
     assert page.inner_text("#selbar").startswith("1 selected")
     page.click("#selbar button:has-text('Topics…')")
     page.keyboard.type("fresh")
-    page.keyboard.press("Escape")  # closes the suggestion menu, which covers Apply
     page.click("#modal button:has-text('Apply')")
     wait_db(ui, lambda db: db["Mock2022"]["tags"] == ["fresh"])
     assert "fresh" not in ui.db()["Dummy2025"]["tags"]

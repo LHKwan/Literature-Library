@@ -297,3 +297,16 @@ details.colourset .colours { margin-top: 6px; }
 #mjnote { position: fixed; left: 18px; bottom: 18px; z-index: 45; max-width: 380px; padding: 8px 12px;
           border-radius: 8px; background: var(--panel); border: 1px solid var(--line); color: var(--muted);
           font-size: 12.5px; line-height: 1.4; pointer-events: none; box-shadow: 0 4px 14px rgba(0,0,0,.12); }
+
+/* shortcuts, backups, a paper just added, long papers in the Ask tab */
+table.keys { border-collapse: collapse; margin: 4px 0 14px; font-size: 14px; }
+table.keys td { padding: 3px 0; vertical-align: top; }
+table.keys td:first-child { width: 190px; padding-right: 14px; }
+kbd { font: 12.5px ui-monospace, Consolas, Menlo, monospace; background: var(--chip); color: var(--chip-fg); border-radius: 4px; padding: 1px 5px; }
+.lbl { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.backups { max-height: 220px; overflow-y: auto; margin-top: 6px; }
+.backup { display: grid; grid-template-columns: 13em 7em 1fr; justify-items: start; padding: 2px 0; }
+tr.paper.added > td { background: var(--accent-bg); transition: background .4s; }
+.askpart { padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; margin-bottom: 6px; }
+.askpart input { width: 5em; }
+.forpaper { margin: 0 0 8px; }

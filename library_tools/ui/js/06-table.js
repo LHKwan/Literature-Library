@@ -181,6 +181,29 @@ function buildRow(p) {
 function toggleDetails(p) {
   if (S.open.has(p.id)) S.open.delete(p.id); else S.open.add(p.id);
   rowCache.delete(p.id); renderAll();
+  if (S.open.has(p.id)) showRow(p.id, true);
+}
+// Bring a paper's row into view: with its details when those would open below the window
+// (small screens), or marked for a moment when it was just added.
+function showRow(id, details) {
+  let pair = rowCache.get(id);
+  if (!details && (!pair || !pair[0].isConnected)) {
+    const at = shownIds.indexOf(id);
+    if (at < 0) return false;                   // the filters hide it
+    if (at >= S.limit) { S.limit = at + 20; renderLibrary(); }
+    pair = rowCache.get(id);
+  }
+  if (!pair || !pair[0].isConnected) return false;
+  const row = pair[0], head = document.querySelector('header').getBoundingClientRect().bottom;
+  const top = row.getBoundingClientRect().top;
+  if (details) {
+    const d = pair[1] && pair[1].getBoundingClientRect();
+    if (d && d.top > window.innerHeight - 200) window.scrollBy({top: Math.min(top - head - 8, d.top - 200), behavior: 'smooth'});
+    return true;
+  }
+  if (top < head || top > window.innerHeight - 120) window.scrollBy({top: top - head - 60, behavior: 'smooth'});
+  row.classList.add('added'); setTimeout(() => row.classList.remove('added'), 2500);
+  return true;
 }
 
 // "+ SI", "+ SI, notes": what is kept with the paper besides the paper itself

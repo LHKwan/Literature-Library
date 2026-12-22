@@ -70,6 +70,7 @@ def main():
     os.environ["GEMINI_BASE_URL"] = fake_gemini()
     config = tempfile.mkdtemp(prefix="litlib-shots-")  # never your own AI settings
     os.environ["LITLIB_CONFIG_DIR"] = config
+    aiconfig.update({"provider": "gemini"})  # chosen, its key still to be pasted
     try:
         take()
     finally:
@@ -130,7 +131,7 @@ def take():
         page.wait_for_timeout(1500)
         frame.locator("#editorHighlightButton").click()
         span = frame.locator(".page[data-page-number='1'] .textLayer span",
-                             has_text="Diffusive relaxation in a toy spin chain").first
+                             has_text="phase-space method we reach").first  # below the tool's menu
         bx = span.bounding_box()
         y = bx["y"] + bx["height"] / 2
         page.mouse.move(bx["x"] + 2, y)
@@ -162,7 +163,7 @@ def take():
         page.locator("#reader .rtabs button", has_text="Notes").click()
         page.locator("#reader >> text=← Library").click()
         page.wait_for_timeout(1000)
-        aiconfig.update({"provider": "none"})  # the claude.ai flow for summaries
+        aiconfig.update({"provider": "chat"})  # the claude.ai flow for summaries
         page.reload()
         page.wait_for_timeout(2000)
 

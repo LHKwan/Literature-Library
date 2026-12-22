@@ -20,7 +20,8 @@ function tagStyle(kind, name) {
   return c ? 'background:' + c + ';border-color:' + c + ';color:' + inkOn(c) : null;
 }
 function tagPalette() {
-  return ['#2b5f8e', '#1f8a8a', '#2e7d4f', '#7a8c1c', '#b26b00', '#b03a2e', '#c2185b', '#7b4fa0', '#5f6b7a', '#d9c36a', '#9fc5e8', '#f4b6c2'];
+  return {'#2b5f8e': 'Blue', '#1f8a8a': 'Teal', '#2e7d4f': 'Green', '#7a8c1c': 'Olive', '#b26b00': 'Orange', '#b03a2e': 'Red',
+    '#c2185b': 'Pink', '#7b4fa0': 'Purple', '#5f6b7a': 'Grey', '#d9c36a': 'Light yellow', '#9fc5e8': 'Light blue', '#f4b6c2': 'Light pink'};
 }
 // Settings: every status, project and topic with a row of colours to pick from.
 function colourSettings() {
@@ -34,16 +35,18 @@ function colourSettings() {
     const setTo = async color => {
       const j = await act('/api/set_color', {kind, name, color});
       if (!j) return;
-      DATA.colors = j.colors; rowCache.clear(); renderAll(); draw(); reset.hidden = !color;
+      DATA.colors = j.colors; rowCache.clear(); renderAll(); draw(); say(); reset.hidden = !color;
     };
     const custom = el('input', {type: 'color', title: 'Any colour', value: tagColor(kind, name) || '#2b5f8e'});
     custom.addEventListener('change', () => setTo(custom.value));
     const reset = el('button', {class: 'link small', title: 'Back to the default look', onclick: () => setTo('')}, 'Default');
     reset.hidden = !tagColor(kind, name);
-    draw();
+    const chosen = el('span', {class: 'small muted'});
+    const say = () => { const c = tagColor(kind, name); chosen.textContent = c ? tagPalette()[c] || 'Own colour' : ''; };
+    draw(); say();
     return el('div', {class: 'colourrow'}, el('span', {class: 'cname'}, preview),
-      el('span', {class: 'swatches'}, tagPalette().map(c => el('button', {class: 'swatch', style: 'background:' + c, title: c,
-        'aria-label': 'Colour ' + c, onclick: () => setTo(c)})), custom), reset);
+      el('span', {class: 'swatches'}, Object.entries(tagPalette()).map(([c, word]) => el('button', {class: 'swatch', style: 'background:' + c, title: word,
+        'aria-label': word, onclick: () => setTo(c)})), custom), chosen, reset);
   };
   const group = (title, items) => items.length ? [el('div', {class: 'tp-head'}, title), items] : null;
   put(list,

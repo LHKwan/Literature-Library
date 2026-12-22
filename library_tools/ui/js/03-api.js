@@ -1,6 +1,6 @@
 // ---------- talking to the app ----------
-async function api(path, body) {
-  const opts = {headers: {'X-Token': CFG.token}};
+async function api(path, body, more) {
+  const opts = {headers: {'X-Token': CFG.token}, ...more};
   if (body !== undefined) {
     opts.method = 'POST'; opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body);
   }

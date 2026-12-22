@@ -6,9 +6,17 @@
 function aiInfo() { return CFG.ai || {provider: '', active: '', gemini: {}, claude: {}}; }
 function aiLabel(name) { return name === 'claude' ? 'Claude' : 'Gemini'; }
 // the AI that can answer now ("gemini" or "claude"), or "" (none chosen, or no key yet)
+function aiChosen() { const a = aiInfo(); return a.provider || a.active || 'none'; }  // as Settings shows it
 function aiReady() { const a = aiInfo(); return a.active && a[a.active] && a[a.active].set ? a.active : ''; }
 async function saveAI(fields, msg) {
-  try { const j = await api('/api/ai', fields); CFG.ai = j.ai; if (msg) toast(msg); return true; }
+  // keepalive: a choice made just before the page is closed is still saved
+  try {
+    const j = await api('/api/ai', fields, {keepalive: true});
+    CFG.ai = j.ai; if (msg) toast(msg);
+    keepNoteDrafts(); rowCache.clear(); renderAll();                       // the Summarize buttons follow the choice
+    window.dispatchEvent(new Event('ai-changed'));       // and so does an open Ask tab
+    return true;
+  }
   catch (e) { alert(e.message); return false; }
 }
 function aiKeyPage(name) {
@@ -62,7 +70,7 @@ function aiKeyRow(name, onChange, replacing) {
 function aiSettings() {
   const node = el('div', {class: 'setting'});
   const draw = () => {
-    const a = aiInfo(), chosen = a.provider || a.active;
+    const a = aiInfo(), chosen = aiChosen();
     const model = name => {
       const info = a[name] || {};
       const input = el('input', {type: 'text', placeholder: info.default || '', style: 'width:14em'});
@@ -73,15 +81,16 @@ function aiSettings() {
     };
     const option = (value, label, note) => {
       const radio = el('input', {type: 'radio', name: 'aiprovider', value});
-      radio.checked = chosen === value || (value === 'none' && a.provider === 'none');
+      radio.checked = chosen === value;
       radio.addEventListener('change', async () => { if (await saveAI({provider: value}, 'Saved')) draw(); });
       const row = el('label', {class: 'setting'}, radio, el('span', {}, label, el('div', {class: 'small muted'}, note)));
-      return chosen === value && value !== 'none'
+      return chosen === value && a[value]
         ? [row, el('div', {class: 'aidetail'}, a[value].set ? null : aiKeySteps(value), aiKeyRow(value, draw), model(value))] : row;
     };
     put(node,
       el('div', {}, 'AI for the reader\u2019s ', el('b', {}, 'Ask'), ' tab and for summaries'),
-      option('none', 'None', 'No AI is asked. The Ask tab\u2019s \u201cGenerate prompt\u201d copies your question with the paper for any AI chat, and summaries are written in a claude.ai chat by copy and paste.'),
+      option('none', 'None', 'No AI is asked, and no button offers one. The Ask tab\u2019s \u201cGenerate prompt\u201d still copies your question with the paper for any AI chat.'),
+      option('chat', 'claude.ai, by copy and paste: free with your account', 'Adds \u201cSummarize with claude.ai\u201d: the app copies a prompt with the paper, you paste it into a chat and paste the reply back. No key needed.'),
       option('gemini', 'Gemini (Google): free', 'Needs a free key. Google may keep what you send and use it to improve its products: don\u2019t ask about confidential drafts.'),
       option('claude', 'Claude (Anthropic): paid per use', 'Needs an Anthropic API key with credit (a claude.ai subscription does not include it). Anthropic does not train on what you send through its API.'),
       el('div', {class: 'small muted'}, 'Keys stay on this computer, in your own user settings (encrypted on Windows), never in the library folder or the browser.'));
