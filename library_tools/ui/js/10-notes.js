@@ -7,12 +7,14 @@ function notesBox(p, compact) {
   const status = el('span', {class: 'hint'});
   const editBtn = el('button', {class: 'link small'});
   const codeBtn = APP ? el('button', {class: 'link small', title: 'Open this note as a Markdown file in VS Code (notes/' + (p.key || 'untitled') + '.md)'}, 'Open in VS Code') : null;
+  const imageBtn = el('button', {class: 'link small', hidden: true, title: 'Add an image from this computer; you can also paste one (Ctrl+V) or drop it here',
+    onclick: () => chooseImages(addImages)}, 'Add image…');
   const conflict = el('div', {class: 'conflict', hidden: true});
   const show = text => {
     rendered.innerHTML = text ? renderNotes(text) : '<span class="muted small">No notes yet.' + (APP ? ' Click <b>Add notes</b>' + (codeBtn ? ' or open the file in VS Code' : '') + '.' : '') + '</span>';
     typeset(rendered);
   };
-  const label = () => { editBtn.textContent = ta ? 'Done' : (body ? 'Edit notes' : 'Add notes'); };
+  const label = () => { imageBtn.hidden = !ta; editBtn.textContent = ta ? 'Done' : (body ? 'Edit notes' : 'Add notes'); };
   async function save(force) {
     if (!ta || (!dirty && !force)) return true;
     clearTimeout(timer); status.textContent = 'Saving…';
@@ -54,10 +56,14 @@ function notesBox(p, compact) {
       dirty = true; status.textContent = 'Editing…';
       clearTimeout(timer); timer = setTimeout(() => { show(ta.value); save(); }, 900);
     });
+    ta.addEventListener('paste', e => {
+      const images = pastedImages(e.clipboardData);
+      if (images.length) { e.preventDefault(); addImages(images); }
+    });
     ta.addEventListener('keydown', e => {
       if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); e.stopPropagation(); closeEditor(); }
     });
-    box.insertBefore(el('div', {class: 'editor'}, ta, el('div', {class: 'hint', style: 'margin:3px 0 6px'}, NOTES_HINT + ' Esc or Done closes the editor. Preview:')), rendered);
+    box.insertBefore(el('div', {class: 'editor'}, ta, el('div', {class: 'hint', style: 'margin:3px 0 6px'}, NOTES_HINT + ' Paste (Ctrl+V) or drop an image to add it. Esc or Done closes the editor. Preview:')), rendered);
     label(); ta.focus();
   }
   async function closeEditor() {
@@ -81,7 +87,7 @@ function notesBox(p, compact) {
     } catch (e) { alert(e.message); }
   });
   box.append(el('div', {class: 'row', style: 'justify-content:space-between'}, el('span', {class: 'lbl'}, 'Notes'),
-    el('span', {class: 'row'}, status, APP ? editBtn : null, codeBtn)), conflict, rendered);
+    el('span', {class: 'row'}, status, APP ? imageBtn : null, APP ? editBtn : null, codeBtn)), conflict, rendered);
   label(); show(body);
   const draft = noteDrafts.get(p.id);
   if (APP && draft !== undefined) {  // unsaved text from before the page was redrawn
@@ -106,6 +112,22 @@ function notesBox(p, compact) {
       show(body); label(); return true;
     } catch (e) { body = old; toast(e.data && e.data.conflict ? 'The note was changed elsewhere: open Notes and try again' : e.message); return false; }
   }
+  // Images are saved beside the notes and linked at the cursor, or at the end when the editor is closed.
+  async function addImages(files) {
+    status.textContent = 'Adding the image…';
+    const links = await saveNoteImages(p, files);
+    status.textContent = '';
+    if (!links.length) return;
+    const text = links.join('\n\n');
+    if (!ta) return add(text);
+    const before = ta.value.slice(0, ta.selectionStart), after = ta.value.slice(ta.selectionEnd);
+    const insert = (/(^|\n\n)$/.test(before) ? '' : before.endsWith('\n') ? '\n' : '\n\n') + text + (after.startsWith('\n\n') ? '' : after.startsWith('\n') ? '\n' : '\n\n');
+    ta.focus();
+    // as if typed, so that Ctrl+Z takes it out again
+    if (!document.execCommand('insertText', false, insert)) { ta.setRangeText(insert, ta.selectionStart, ta.selectionEnd, 'end'); ta.dispatchEvent(new Event('input')); }
+    clearTimeout(timer); show(ta.value); save();
+  }
+  if (APP) dropImages(box, addImages);
   const api_ = {node: box, id: p.id, compact, text: () => (ta ? ta.value : body), refresh: () => reloadNote(false),
     redraw: () => show(ta ? ta.value : body),
     flush: () => save(), isDirty: () => dirty, drop: () => { clearTimeout(timer); dirty = false; ta = null; }, lastChance, add};

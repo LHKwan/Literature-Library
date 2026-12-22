@@ -243,6 +243,8 @@ tr.excluded td { opacity: .45; }
 .rendered h1 { font-size: 18px; } .rendered h2 { font-size: 16px; } .rendered h3, .rendered h4 { font-size: 14.5px; }
 .rendered ol { margin: 0 0 6px; padding-left: 22px; }
 .rendered blockquote { margin: 0 0 6px; padding-left: 10px; border-left: 3px solid var(--line); color: var(--muted); }
+.noteimg { display: inline-block; max-width: 100%; }
+.noteimg img { display: block; max-width: 100%; max-height: 420px; border-radius: 4px; background: #fff; }
 .rendered pre { background: var(--pre); padding: 6px 9px; border-radius: 5px; overflow-x: auto; font-size: 12.5px; }
 .conflict { background: var(--warn-bg); border-radius: 7px; padding: 7px 10px; margin: 6px 0; font-size: 13.5px; }
 .stopped { position: fixed; inset: 0; background: var(--bg); z-index: 100; display: flex; align-items: center;

@@ -17,7 +17,8 @@ Everything is plain files in one folder, so it syncs with OneDrive or Dropbox.
   in PDFs that have none.
 - **Ask about the paper.** Ask questions about the open PDF and get answers with the maths
   typeset, by Gemini (free key) or Claude (API key). Or copy a ready-made prompt for any AI chat.
-- **Notes and summaries.** Markdown notes with LaTeX, one file per paper. Two- or three-sentence
+- **Notes and summaries.** Markdown notes with LaTeX and images (paste
+  a screenshot), one file per paper. Two- or three-sentence
   summaries written by Gemini (free) or Claude.
 - **Cite.** Copy BibTeX for one paper or for every paper you tick. Keys are stable (`Family2024`).
 - **Organise.** Folders are projects, topics are tags; filter by reading status and stars;

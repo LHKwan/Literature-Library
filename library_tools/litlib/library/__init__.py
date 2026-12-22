@@ -15,6 +15,7 @@ from .database import DatabaseMixin
 from .edits import EditMixin
 from .filing import FilingMixin
 from .handedits import HandEditMixin
+from .noteimages import NoteImagesMixin
 from .notes import NotesMixin
 from .page import PageMixin
 from .places import PlacesMixin
@@ -26,7 +27,7 @@ from .summaries import SummaryMixin
 from .versions import VersionMixin
 
 
-class Library(DatabaseMixin, NotesMixin, ScanMixin, SummaryMixin, PageMixin, EditMixin, AddMixin,
+class Library(DatabaseMixin, NotesMixin, NoteImagesMixin, ScanMixin, SummaryMixin, PageMixin, EditMixin, AddMixin,
               HandEditMixin, SearchMixin, AttachmentMixin, AttachingMixin, VersionMixin,
               CopiesMixin, PlacesMixin, CommentsMixin, ProjectsMixin, RepairMixin,
               BackupMixin, FilingMixin):
