@@ -37,13 +37,17 @@ Literature/                     (any name)
     │                           ask.py: the reader's Ask tab, Gemini and Claude;
     │                           aiconfig.py: which AI, keys kept safely)
     ├── ui/                     the page: page.html, style.css, js/ (one file per area);
-    │                           reader/links.js guesses links in PDFs that have none
+    │                           reader/: the reader's own scripts (links.js guesses links in
+    │                           PDFs that have none, preview.js shows where a link leads,
+    │                           oldnotes.js lists other programs' comments, highlighter.js,
+    │                           place.js: last page and zoom)
     ├── library_reader.html     additions to the PDF viewer (comments, saving)
     ├── pdfjs/                  Mozilla pdf.js 6.5 (the PDF viewer)
     ├── environment.yml         the conda environment
     ├── README.md               the user manual
     ├── library.json            the database: entries, tags, summaries, dates, the
     │                           library's name (title) and label colours (colors)
+    ├── places.json             last page and zoom of each PDF
     ├── cache/                  previews and search text (rebuilt if deleted)
     ├── backups/                hourly copies of library.json (up to 30)
     └── trash/                  removed PDFs, until you delete them for good
@@ -194,11 +198,17 @@ of blanking the list.
 - **The reader** is the pdf.js viewer with a small addition (`library_reader.html`) that
   enables comments and replaces *Download* by *Save to library*. With automatic saving on
   (Settings, `library:autoSave` in the browser), a change that pdf.js holds as finished is
-  saved 2 s after it stops changing, and again when the tab is hidden or the reader closes;
+  saved about 1 s after it stops changing, and again when the tab is hidden or the reader closes;
   a failed save stays counted as unsaved (pdf.js itself forgets that once it has produced
   the bytes) and is retried after 15 s. A save whose file was renamed or moved outside the
   app finds it by size and hash. pdf.js saves incrementally,
-  which is what makes *Remove my annotations* exact. For PDFs without links to their own
+  which is what makes *Remove my annotations* exact. The paper, file and page are in the
+  address (`#read=ID&file=1&page=5`, `ui/js/11-reader.js`): opening a paper adds one step to
+  the browser's history, *← Library* takes that step back, and the page number replaces the
+  address as you scroll. The last place is stored per record and PDF (by the PDF's own ID,
+  which saving annotations does not change) in `places.json`, 2.5 s after you stop scrolling
+  and when the reader closes; it is a file of its own so that reading does not rewrite
+  `library.json`. The scripts in `ui/reader/` are served as `/reader-NAME.js`. For PDFs without links to their own
   pages, `ui/reader/links.js` finds equation numbers (set apart at the right of a line), the
   numbered reference list (a run of consecutive "[n]" opening lines), captions, headings (short
   lines in capitals or their own font, with space above, not in the margins or the contents)
@@ -280,6 +290,7 @@ Built in December 2026, one pull request per feature:
 | [#27](https://github.com/LHKwan/Literature-Library/pull/27) | Messages in plain words (`litlib/messages.py`: busy or unreachable services by name, moved files, files in use; never a Python error alone); *+ Add paper* says when there was no PDF to download, or the download failed, and keeps the paper (`settings.notice`, shown until closed); a failed add reopens the dialog with what was typed; damaged PDFs (cut off, web pages) marked in the list, Details and the reader; junk PDF titles ("Microsoft Word - ...") ignored; a quiet note when MathJax cannot load; *VS Code is not installed* offers the default editor; the *Removed* count matches its list; a replaced version is no longer reported missing |
 | [#28](https://github.com/LHKwan/Literature-Library/pull/28) | A comment added to a highlight that was already saved automatically is now saved too, and a highlight deleted after its save stays deleted (the reader relied on pdf.js's *modified* flag, which stays off in both cases) |
 | [#29](https://github.com/LHKwan/Literature-Library/pull/29) | Copies and versions made clear (`litlib/library/copies.py`): the annotated copy, else the journal's, else the newest arXiv version opens first and has the plain name; `_v1`, `_arXiv`, `_Journal` for the others; *Duplicates* shows version, size, date and annotations (also from other programs); a warning before an annotated copy goes to the trash; *Get v3* can replace the old version; *damaged PDF* goes once the file is replaced; notice about shared computers |
+| [#30](https://github.com/LHKwan/Literature-Library/pull/30) | The reader is a page of its own: paper and page in the address (Back, F5, bookmarks); a second tab takes a paper over and the first says so; last page and zoom kept with the library (`places.json`); *Save* always visible and nothing in the toolbar moves; Esc closes the find bar or tool first; other programs' comments listed, without "January 1, 1970"; the highlighter follows the lines; previews of links; small citation numbers can be clicked |
 
 ## Limitations
 

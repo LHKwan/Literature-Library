@@ -185,7 +185,8 @@ def test_one_reader_per_paper_across_tabs(ui):
     other.goto(ui.app.base + "/#read=" + paper_id(ui))
     other.wait_for_selector("#reader.on", timeout=30000)
     page.wait_for_timeout(1500)
-    assert page.locator("#reader.on").count() == 0, "the first tab's reader of this paper closed"
+    assert page.locator("#reader iframe").count() == 0, "the first tab's reader of this paper closed"
+    assert page.locator(".rparked").count() == 1, "and says why"
     assert other.locator("#reader.on").count() == 1
     other.close()
 

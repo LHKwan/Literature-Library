@@ -47,7 +47,7 @@ function setupHeader() {
     const typing = isTyping();
     if (e.key === 'Escape') {
       if (!$('modal').hidden) closeModal();
-      else if (reader && !typing) closeReader();
+      else if (reader && !typing) { if (!readerEscape()) closeReader(); }
       else if (S.sel.size && listTab() && !typing) clearSel();
       hidePop();
     }

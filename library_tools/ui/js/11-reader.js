@@ -5,15 +5,47 @@ async function reloadQuiet() {
   try { DATA = prepare(await api('/api/library')); } catch (e) { return; }
   rowCache.clear(); if (!reader) renderAll();
 }
-// The reader of a paper as its own page: a new browser tab opens the library at this address.
-const readerHref = (p, fileIndex) => '#read=' + encodeURIComponent(p.id) + (fileIndex ? '&file=' + fileIndex : '');
-function openFromAddress() {
-  const m = /^#read=([^&]+)(?:&file=(\d+))?$/.exec(location.hash);
-  const p = m && DATA.papers.find(x => x.id === decodeURIComponent(m[1]));
-  if (!APP || !p || !(p.files.length || p.arxiv)) return;
+// The reader is a page of its own: the paper, its file and the page shown are in the address
+// (#read=ID&file=1&page=5). The browser's Back returns to the list, F5 keeps the paper open,
+// and a bookmark or a new tab opens it.
+const readerHref = (p, fileIndex, page) => '#read=' + encodeURIComponent(p.id) + (fileIndex ? '&file=' + fileIndex : '') +
+  (page > 1 ? '&page=' + page : '');
+function readAddress() {
+  const m = /^#read=([^&]+)(?:&file=(\d+))?(?:&page=(\d+))?$/.exec(location.hash);
+  let p = null;
+  try { p = m && DATA.papers.find(x => x.id === decodeURIComponent(m[1])); } catch (e) {}
+  if (!APP || !p || !(p.files.length || p.arxiv)) return null;
   const i = Number(m[2]) || 0;
-  openReader(p, i < p.files.length ? i : 0, {wide: true});
+  return {p, file: i < p.files.length ? i : 0, page: Number(m[3]) || 0};
 }
+// history.state.reader: "list" when the list is the entry before this one (Back leads there),
+// "tab" for a reader opened by its address (it takes the full width).
+const readerState = () => (history.state && history.state.reader) || '';
+function openFromAddress() {
+  const a = readAddress();
+  if (a) openReader(a.p, a.file, {wide: readerState() !== 'list', page: a.page});
+}
+// Back, Forward or an edited address
+let leaving = null;   // set while the reader closes itself with history.back()
+window.addEventListener('popstate', async () => {
+  if (leaving) { leaving(); return; }
+  const a = readAddress();
+  if (reader && (!a || a.p.id !== reader.p.id || a.file !== reader.fileIndex)) {
+    const here = readerHref(reader.p, reader.fileIndex, reader.page), state = {reader: 'list'};
+    if (!(await closeReader(false, true))) { history.pushState(state, '', here); return; }
+  }
+  if (!reader) openFromAddress();
+});
+// The page shown, told by the PDF frame: into the address (browsers limit how often)
+let pageTimer = null;
+window.libraryReaderPage = (frame, page) => {
+  if (!reader || !reader.frame || reader.frame.contentWindow !== frame) return;
+  reader.page = page;
+  clearTimeout(pageTimer);
+  pageTimer = setTimeout(() => {
+    if (reader && !leaving) history.replaceState(history.state, '', readerHref(reader.p, reader.fileIndex, reader.page));
+  }, 400);
+};
 function openReader(p, fileIndex, opts) {
   hidePop();
   const root = $('reader'); root.classList.add('on'); document.body.style.overflow = 'hidden';
@@ -23,6 +55,7 @@ function openReader(p, fileIndex, opts) {
   let frame = null;
   if (f) {
     const q = new URLSearchParams({file: '/' + pdfHref(f), id: p.id, sha1: f.sha1, folder: f.folder});
+    if (opts && opts.page) q.set('page', opts.page);
     frame = el('iframe', {src: '/reader?' + q, title: 'PDF'});
     pdfPane.append(frame);
   } else {
@@ -61,10 +94,10 @@ function openReader(p, fileIndex, opts) {
   const fileSel = p.files.length > 1 ? el('select', {title: 'Which PDF to show'}, p.files.map((x, i) =>
     el('option', {value: i}, fileLabel(x)))) : null;
   const wide = !!(opts && opts.wide);  // a reader in its own tab stays one when it reopens
-  if (fileSel) { fileSel.value = String(fileIndex || 0); fileSel.addEventListener('change', async () => { if (await closeReader()) openReader(p, Number(fileSel.value), {wide}); }); }
+  if (fileSel) { fileSel.value = String(fileIndex || 0); fileSel.addEventListener('change', async () => { if (await closeReader(false, true)) openReader(p, Number(fileSel.value), {wide}); }); }
   put(root,
     el('div', {class: 'rhead'},
-      el('button', {onclick: closeReader, title: 'Back to the list (your notes are saved)'}, '← Library'),
+      el('button', {onclick: () => closeReader(), title: 'Back to the list (your notes are saved)'}, '← Library'),
       el('span', {class: 'rtitle', title: p.title}, p.title),
       fileSel,
       f ? el('a', {href: readerHref(p, fileIndex), target: '_blank', rel: 'noopener', class: 'small',
@@ -73,9 +106,11 @@ function openReader(p, fileIndex, opts) {
     body);
   put(body, pdfPane, divider, el('div', {class: 'rside'}, tabs, pane), strip);
   fold(opts && opts.wide ? true : store.get('folded') === '1');
-  if (wide) history.replaceState(null, '', readerHref(p, fileIndex));
+  const page = (opts && opts.page) || 0, address = readerHref(p, fileIndex, page);
+  if (/^#read=/.test(location.hash)) history.replaceState({reader: wide ? 'tab' : 'list'}, '', address);
+  else history.pushState({reader: 'list'}, '', address);
   typeset(root.querySelector('.rtitle'));
-  reader = {p, frame, notes, fileIndex: fileIndex || 0, tab: 'Notes', showTab, wide};
+  reader = {p, frame, notes, fileIndex: fileIndex || 0, tab: 'Notes', showTab, wide, page};
   if (readerChannel) readerChannel.postMessage({type: 'open', id: p.id, from: TAB_ID});
 }
 // Two readers of one PDF would save over each other: this one closes as the new tab opens,
@@ -85,6 +120,7 @@ async function moveToNewTab(e) {
   if (!reader || reader.moving) return;  // a second click while this one runs
   const href = e.currentTarget.href;
   if (pdfDirty() && !confirm('Your highlights or drawings in this PDF are not saved yet. Open it in a new tab anyway (they are lost)?')) return;
+  leavePlace();
   const saving = reader.notes.flush();  // sent now, before the new tab asks for the notes
   const tab = window.open(href, '_blank');  // at once, while the click still allows a new tab
   if (!tab) { toast('The browser blocked the new tab'); return; }
@@ -93,19 +129,38 @@ async function moveToNewTab(e) {
   await saving;
   await closeReader(true);
 }
-// One reader per paper across the browser's tabs: a reader opening a paper closes the same
-// paper's reader in other tabs (unless it has unsaved highlights; then the new one is told).
+// One reader per paper across the browser's tabs: a reader opening a paper takes over from the
+// same paper's reader in other tabs, which then says so (unless that one has unsaved
+// highlights; then the new one is told).
 const readerChannel = 'BroadcastChannel' in window ? new BroadcastChannel('library-reader') : null;
 if (readerChannel) readerChannel.onmessage = async ({data}) => {
   if (!reader || !data || reader.p.id !== data.id || data.from === TAB_ID) return;
   if (data.type === 'open') {
     if (pdfDirty() && !(await savePdfNow())) { readerChannel.postMessage({type: 'busy', id: data.id, from: TAB_ID}); return; }
-    await closeReader(true);
-    toast('This paper was opened in another tab');
+    await parkReader();
   } else if (data.type === 'busy') {
     toast('This paper is also open in another tab, with unsaved highlights: save them there first');
   }
 };
+async function parkReader() {
+  const {p, fileIndex, wide, page} = reader;
+  await Promise.all([leavePlace(), reader.notes.flush()]);
+  // no PDF and no notes to save here any more, but still this paper's page
+  reader = {p, frame: null, notes: {flush: async () => {}}, fileIndex, tab: '', showTab: () => {}, wide, page, parked: true};
+  put($('reader'),
+    el('div', {class: 'rhead'}, el('button', {onclick: () => closeReader()}, '← Library'), el('span', {class: 'rtitle'}, p.title)),
+    el('div', {class: 'rparked'},
+      el('p', {}, el('b', {}, 'This paper is now open in another tab.')),
+      el('p', {class: 'muted'}, 'A paper is open in one tab at a time, so that highlights and notes are not saved over each other. Everything you did here is saved.'),
+      el('p', {}, el('button', {class: 'primary', onclick: async () => {
+        await reload();   // the notes and highlights made in the other tab
+        const q = DATA.papers.find(x => x.id === p.id);
+        if (!q) { closeReader(); return; }
+        reader = null;
+        openReader(q, fileIndex < q.files.length ? fileIndex : 0, {wide});
+      }}, 'Read it here instead'))));
+  typeset($('reader').querySelector('.rtitle'));
+}
 const TAB_ID = Math.random().toString(36).slice(2);
 // Save the open PDF's highlights now (automatic saving on): true when nothing is left unsaved.
 async function savePdfNow() {
@@ -119,18 +174,39 @@ function pdfDirty() {
   try { return !!(reader && reader.frame && reader.frame.contentWindow.readerIsDirty && reader.frame.contentWindow.readerIsDirty()); }
   catch (e) { return false; }
 }
+// The PDF frame saves the page and zoom it is at; wait for it (not for long) before removing the frame.
+function leavePlace() {
+  let saving = null;
+  try { saving = reader.frame.contentWindow.readerLeaving(); } catch (e) {}
+  return Promise.race([saving, new Promise(done => setTimeout(done, 1500))]);
+}
 // force: close without asking about unsaved highlights (the person was asked already)
-async function closeReader(force) {
+// stay: leave the address alone (another reader follows, or Back has changed it already)
+let closing = null;   // a second click while it closes must not take a second step back
+function closeReader(force, stay) {
+  if (!closing) closing = closeNow(force, stay).finally(() => { closing = null; });
+  return closing;
+}
+async function closeNow(force, stay) {
   if (!reader) return true;
   if (force !== true && pdfDirty() && !(await savePdfNow()) &&
       !confirm('Your highlights or drawings in this PDF are not saved yet. Close without saving them?')) return false;
-  await reader.notes.flush();
+  await Promise.all([leavePlace(), reader.notes.flush()]);
   reader = null;
+  clearTimeout(pageTimer);
   $('reader').classList.remove('on'); put($('reader')); document.body.style.overflow = '';
-  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  if (stay !== true && readAddress()) {
+    // the list is one step back; a reader opened by its address becomes the list
+    if (readerState() === 'list') {
+      await new Promise(done => { leaving = done; setTimeout(done, 1000); history.back(); });
+      leaving = null;
+    } else history.replaceState(null, '', location.pathname + location.search);
+  }
   await reload();
   return true;
 }
+// Esc: first what is open in the PDF (find bar, tool), then the reader itself
+const readerEscape = () => { try { return reader.frame.contentWindow.readerEscape(); } catch (e) { return false; } };
 // Alt+Left and the mouse's back button: back to where a link in the PDF was followed from,
 // never away from the library page while the reader is open.
 const readerBack = () => { try { reader.frame.contentWindow.readerBack(); } catch (e) {} };

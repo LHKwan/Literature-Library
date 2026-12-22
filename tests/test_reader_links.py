@@ -207,11 +207,11 @@ def test_reader_follows_guessed_links_and_comes_back(library, start_app, open_pa
     assert sorted((x["kind"], x["label"]) for x in links) == [("eq", "2"), ("fig", "1"), ("ref", "2")]
     guessed = frame.locator(".page[data-page-number='1'] .annotationLayer .libraryGuessed a")
     assert guessed.count() == 3
-    assert "equation (2)" in guessed.first.get_attribute("title")
+    assert "equation (2)" in guessed.first.get_attribute("aria-label")
     start = iframe.evaluate(SCROLL)
     for i, (name, target, text) in enumerate((("equation (2)", 2, "(2)"), ("figure 1", 2, "FIG. 1."),
                                               ("reference 2", 3, "[2] B. Author"))):
-        guessed.and_(frame.locator(f"[title*='{name}']")).click()
+        guessed.and_(frame.locator(f"[aria-label*='{name}']")).click()
         ui.page.wait_for_timeout(500)
         assert iframe.evaluate(SCROLL) > start + 500
         assert iframe.evaluate(SHOWN, [target, text]), f"link {i} shows {text!r} on page {target}"

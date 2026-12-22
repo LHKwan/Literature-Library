@@ -3,24 +3,53 @@
 <style>
   #secondaryOpenFile, #viewBookmark, #viewBookmarkSeparator, #viewsManagerAddFileButton,
   #downloadButton, #secondaryDownload { display: none !important; }
-  #libraryTools { display: flex; align-items: center; gap: 6px; margin: 0 6px; }
+  /* Fixed places: nothing in the toolbar moves when Back appears or the status changes. */
+  #libraryTools { position: relative; display: flex; align-items: center; gap: 6px; margin: 0 6px; flex: none; }
   #librarySave { height: 26px; padding: 0 11px; border-radius: 6px; border: 1px solid #2b5f8e;
                  background: #2b5f8e; color: #fff; font: 600 12.5px/1 system-ui, "Segoe UI", sans-serif;
                  cursor: pointer; white-space: nowrap; }
   #librarySave:hover:not(:disabled) { filter: brightness(1.1); }
   #librarySave:disabled { background: transparent; color: inherit; border-color: currentColor; opacity: .45; cursor: default; }
-  #libraryStatus { font: 12px system-ui, "Segoe UI", sans-serif; opacity: .75; white-space: nowrap; }
+  #libraryStatus { font: 12px system-ui, "Segoe UI", sans-serif; opacity: .75; white-space: nowrap;
+                   width: 128px; overflow: hidden; text-overflow: ellipsis; text-align: right; }
   @media (prefers-color-scheme: dark) { #librarySave { background: #86b3df; border-color: #86b3df; color: #10161c; } }
   #libraryBack { height: 26px; padding: 0 9px; border-radius: 6px; border: 1px solid currentColor; background: transparent;
                  color: inherit; font: 600 12.5px/1 system-ui, "Segoe UI", sans-serif; cursor: pointer; white-space: nowrap; opacity: .8; }
   #libraryBack:hover { opacity: 1; }
-  #libraryBack[hidden] { display: none; }
+  #libraryBack[hidden] { display: block !important; visibility: hidden; }
+  /* Small windows (and zoomed pages): short labels, and the status hangs below the toolbar. */
+  @media (max-width: 1080px) {
+    #libraryStatus { position: absolute; top: calc(100% + 8px); right: 0; width: auto; max-width: min(420px, 90vw); z-index: 5;
+      padding: 5px 10px; border-radius: 6px; opacity: 1; background: #2b2f33; color: #fff; pointer-events: none; }
+    #libraryStatus:empty, #libraryStatus[data-quiet] { display: none; }
+  }
+  @media (max-width: 860px) {
+    #libraryTools .long { display: none; }
+    #libraryTools { gap: 4px; margin: 0 2px; } #libraryBack { padding: 0 7px; } #librarySave { padding: 0 9px; }
+    #printButton, #editorModeSeparator { display: none !important; }
+    #scaleSelectContainer { min-width: 0 !important; width: 118px !important; }
+    #scaleSelectContainer select { width: 118px !important; }
+  }
+  @media (max-width: 640px) { #scaleSelectContainer, #editorStamp { display: none !important; } }
+  @media (max-width: 520px) { #toolbarViewerMiddle, #editorFreeText { display: none !important; } }
   /* quiet scroll bars that follow the light or dark theme */
   :root { color-scheme: light dark; }
   #viewerContainer, #sidebarContent, #outlineView, #thumbnailView {
     scrollbar-width: thin; scrollbar-color: rgba(128, 128, 128, .45) transparent; }
   /* links guessed from the text (ui/reader/links.js) look and act like the PDF's own links */
   .annotationLayer section.libraryGuessed { position: absolute; }
+  /* a small raised citation number: its link in the PDF can be 1 pixel high, below the number */
+  .annotationLayer section.libraryThin > a { top: -9px !important; left: -2px !important;
+    width: calc(100% + 4px) !important; height: calc(100% + 11px) !important; }
+  /* where a link leads (ui/reader/preview.js) */
+  #libraryPreview { position: fixed; z-index: 100000; background: #fff; border: 1px solid rgba(0, 0, 0, .35); border-radius: 8px;
+    overflow: hidden; box-shadow: 0 6px 24px rgba(0, 0, 0, .28); pointer-events: none; }
+  #libraryPreview[hidden] { display: none; }
+  #libraryPreview canvas { display: block; width: 460px; height: 150px; }
+  .libraryPreviewHead { font: 12px system-ui, "Segoe UI", sans-serif; padding: 4px 10px; background: #eceff1; color: #333; }
+  /* comments made in other programs (ui/reader/oldnotes.js) */
+  .libraryOld { cursor: pointer; }
+  .libraryOldTop { font-size: 12px; opacity: .7; margin-bottom: 4px; }
 </style>
 <script>
 (() => {
@@ -32,7 +61,7 @@
   // written into the PDF a moment after the last change, so leaving can never lose it.
   let autoSave = true;
   try { autoSave = localStorage.getItem('library:autoSave') !== '0'; } catch (e) {}
-  const AUTO_DELAY = 2000, RETRY_DELAY = 15000;
+  const AUTO_DELAY = 800, RETRY_DELAY = 15000;
   let seenHash = '', seenAt = 0, failedAt = 0, failed = '';
   const $ = id => document.getElementById(id);
   // What saving would write, as a hash ('' = nothing). Merely opening the comments or an
@@ -81,6 +110,7 @@
   // PDFs without links of their own (no hyperref): links guessed from the text, see
   // ui/reader/links.js. Drawn into pdf.js's layer of links, so they look and behave the same.
   let guessed = null;                  // page number -> guessed links on it
+  const guessedLink = new WeakMap();   // <a> -> its guessed link
   const KIND_NAME = {eq: 'equation', ref: 'reference', fig: 'figure'};   // others: the kind itself
   async function guessLinks() {
     guessed = null;
@@ -120,11 +150,20 @@
                                 width: (100 * (x1 - x0) / w) + '%', height: (100 * (y1 - y0) / h) + '%'});
       const a = document.createElement('a');
       a.href = '#';
-      a.title = 'Go to ' + (KIND_NAME[link.kind] || link.kind) + ' ' + (link.kind === 'eq' ? '(' + link.label + ')' : link.label) +
-                ' (link guessed from the text)';
+      link.name = (KIND_NAME[link.kind] || link.kind) + ' ' + (link.kind === 'eq' ? '(' + link.label + ')' : link.label);
+      a.setAttribute('aria-label', 'Go to ' + link.name + ' (link guessed from the text)');
+      guessedLink.set(a, link);
       a.addEventListener('click', e => { e.preventDefault(); goGuessed(link); });
       box.append(a);
       layer.append(box);
+    }
+  }
+  // The PDF's own links around small raised numbers (PRB, PRL) are a line too thin to click.
+  function growThin(view) {
+    const layer = view && view.annotationLayer && view.annotationLayer.div;
+    if (!layer) return;
+    for (const s of layer.querySelectorAll('.linkAnnotation[data-internal-link]')) {
+      s.classList.toggle('libraryThin', s.getBoundingClientRect().height < 7);
     }
   }
   function goGuessed(link) {
@@ -168,7 +207,9 @@
 
   function status(text, keep) {
     const s = $('libraryStatus'); if (!s) return;
-    s.textContent = text; clearTimeout(statusTimer);
+    s.textContent = s.title = text; clearTimeout(statusTimer);
+    // in a small window, Save itself shows that there is something to save
+    s.toggleAttribute('data-quiet', text === 'Unsaved changes');
     if (text && !keep) statusTimer = setTimeout(() => { s.textContent = dirty() ? 'Unsaved changes' : ''; }, 2500);
   }
   function refresh() {
@@ -205,6 +246,7 @@
       if (pending() === hash) app.pdfDocument.annotationStorage.resetModified();
       statusTimer = null; status(auto ? 'Saved automatically ✓' : 'Saved ✓');
       try { parent.libraryPdfSaved?.(state.id, j.sha1); } catch (e) {}
+      if (!auto && !$('commentManagerDialog')?.open) toolOff();   // done highlighting; an automatic save leaves it on
       return true;
     } catch (e) {
       // not saved: say so where Save is, and keep Save active (never look saved)
@@ -215,6 +257,12 @@
     } finally {
       saving = false; refresh();
     }
+  }
+  function toolOff() {
+    const mode = app && app.pdfViewer ? app.pdfViewer.annotationEditorMode : 0;
+    if (mode <= 0) return false;
+    app.eventBus.dispatch('switchannotationeditormode', {source: window, mode: 0});
+    return true;
   }
   // asked by the library page before it closes the reader: save first (true = nothing is lost)
   window.readerSaveNow = async () => {
@@ -231,17 +279,28 @@
         changed()) save({auto: true});
   });
   // Esc closes an open tool menu (colour, thickness) without closing the reader
-  document.addEventListener('keydown', e => {
-    if (e.key !== 'Escape') return;
+  function closeMenus() {
     const open = [...document.querySelectorAll('.editorParamsToolbar')].filter(t => !t.classList.contains('hidden'));
-    if (!open.length) return;
     for (const t of open) {
       t.classList.add('hidden');
       const b = document.getElementById(t.id.replace('ParamsToolbar', 'Button'));
       if (b) b.setAttribute('aria-expanded', 'false');
     }
-    e.preventDefault(); e.stopPropagation();
+    return open.length > 0;
+  }
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && closeMenus()) { e.preventDefault(); e.stopPropagation(); }
   }, true);
+  // Esc pressed on the library page around this frame: close what is open here first (a menu,
+  // the find bar, an annotation tool). False when there was nothing to close.
+  window.readerEscape = () => {
+    if (!app || !app.pdfViewer) return false;
+    if (closeMenus()) return true;
+    for (const part of [app.secondaryToolbar, app.findBar]) {
+      if (part && (part.isOpen || part.opened)) { part.close(); return true; }
+    }
+    return toolOff();
+  };
 
   // pdf.js announces itself on the page around this frame (if it can), else on this one.
   let host = document;
@@ -259,7 +318,7 @@
       enableHighlightFloatingButton: true,
       enableScripting: false, enablePermissions: false,
       sidebarViewOnLoad: 0, defaultZoomValue: 'page-width',
-      viewOnLoad: reopen ? 0 : 1,          // 0: where pdf.js last left it, 1: the first page
+      viewOnLoad: 1,                       // the first page; ui/reader/place.js then goes to the last place
       localeProperties: {lang: 'en-US'}, defaultUrl: ''
     };
     for (const [k, v] of Object.entries(options)) O.set(k, v);
@@ -285,7 +344,13 @@
           'then press Rescan folder.' + (e && e.reason ? ' (The viewer says: ' + e.reason + ')' : '');
         (document.getElementById('viewerContainer') || document.body).appendChild(box);
       });
-      app.eventBus.on('annotationlayerrendered', e => drawGuessed(e.source));
+      app.eventBus.on('annotationlayerrendered', e => { drawGuessed(e.source); growThin(e.source); });
+      let token = '';
+      try { token = parent.LIBRARY_TOKEN || ''; } catch (e) {}
+      window.LibraryPlace.attach(app, {id: state.id, page: Number(params.get('page')) || 0, reopen, token});
+      window.LibraryHighlighter.attach(app);
+      window.LibraryOldNotes.attach(app);
+      window.LibraryPreview.attach(app, a => guessedLink.get(a));
     });
   };
   host.addEventListener('webviewerloaded', onLoaded);
@@ -294,10 +359,10 @@
   document.addEventListener('DOMContentLoaded', () => {
     const box = document.createElement('div');
     box.id = 'libraryTools';
-    box.innerHTML = '<button id="libraryBack" type="button" hidden title="Back to where you were before following a link (Alt+Left or Backspace)">↩ Back</button>' +
+    box.innerHTML = '<button id="libraryBack" type="button" hidden title="Back to where you were before following a link (Alt+Left or Backspace)">↩<span class="long"> Back</span></button>' +
       '<span id="libraryStatus"></span>' +
       '<button id="librarySave" type="button" disabled title="Write your highlights, comments, text and drawings into the PDF (Ctrl+S). ' +
-      'You can remove them all again later: Details, Remove my annotations.">Save to library</button>';
+      'You can remove them all again later: Details, Remove my annotations.">Save<span class="long"> to library</span></button>';
     const sep = $('editorModeSeparator');
     if (sep) sep.after(box); else ($('toolbarViewerRight') || document.body).prepend(box);
     $('librarySave').addEventListener('click', save);
