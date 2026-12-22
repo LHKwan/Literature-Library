@@ -319,6 +319,27 @@ def fix_accents(name):
     return unicodedata.normalize("NFC", name)
 
 
+_GROUP_RE = re.compile(r"\b(?:collaborations?|consortium|group|team)$", re.I)
+
+
+def is_group(name):
+    """Whether an author is a group of people (``LIGO Scientific Collaboration``).
+
+    Parameters
+    ----------
+    name : str
+        The whole name.
+
+    Returns
+    -------
+    bool
+        True for a name in braces (``{LIGO}``, as in BibTeX) or one that ends with
+        "Collaboration", "Consortium", "Group" or "Team".
+    """
+    name = clean_ws(name)
+    return bool(re.fullmatch(r"\{.+\}", name) or (" " in name and "," not in name and _GROUP_RE.search(name)))
+
+
 def split_name(full):
     """Split a full name into given and family names.
 
@@ -330,9 +351,12 @@ def split_name(full):
     Returns
     -------
     dict
-        ``{"given": ..., "family": ...}``; particles such as "van" go with the family name.
+        ``{"given": ..., "family": ...}``; particles such as "van" go with the family name,
+        and a group (see :func:`is_group`) is one family name.
     """
     full = clean_ws(full)
+    if is_group(full):
+        return {"given": "", "family": clean_ws(re.sub(r"^\{(.+)\}$", r"\1", full))}
     if "," in full:
         family, given = [clean_ws(p) for p in full.split(",", 1)]
         return {"given": given, "family": family}

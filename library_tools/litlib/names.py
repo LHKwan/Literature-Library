@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 
-from .text import ascii_fold, clean_ws
+from .text import ascii_fold, clean_ws, is_group
 
 # Initials written with two letters in names transliterated from Russian ("A. Yu. Kitaev")
 _PAIRS = {"Yu", "Ya", "Ye", "Zh", "Kh", "Ts", "Ch", "Sh"}
@@ -30,7 +30,7 @@ def dot_initials(given):
         The names; words that are not initials are unchanged. ``Yu`` and the like count as
         initials only among single letters without dots, since they are also whole names.
     """
-    words = clean_ws(given).split(" ")
+    words = re.sub(r"(?<=[A-Za-z]\.)(?=[A-Z][a-z]?\.)", " ", clean_ws(given)).split(" ")  # "A.Yu."
     bare = any(_ONE_RE.fullmatch(w) for w in words)
     pairs = bare and all(_INITIAL_RE.fullmatch(w) or w in _PAIRS for w in words)
     return " ".join(w.replace("-", ".-") + "." if _ONE_RE.fullmatch(w) or (pairs and w in _PAIRS) else w
@@ -52,6 +52,9 @@ def tidy_name(person):
         back from it (``J.`` + ``Ignacio Cirac``) and dots after initials.
     """
     given, family = clean_ws(person.get("given", "")), clean_ws(person.get("family", ""))
+    whole = clean_ws(f"{given} {family}")
+    if is_group(whole):  # also one that was once split into {"given": "{LIGO", "family": "Collaboration}"}
+        return {"given": "", "family": whole.strip("{}")}
     words = family.split(" ")
     if not given:
         n = 0

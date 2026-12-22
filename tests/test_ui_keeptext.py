@@ -118,7 +118,7 @@ def test_typing_goes_on_while_a_rescan_finishes(ui):
     box.click()
     text = "abcdefghijklmnopqrstuvwxyz " * 3
     page.keyboard.type(text, delay=50)
-    page.locator("#job", has_text="done").wait_for(state="attached")
+    page.locator("#job .spin").wait_for(state="detached")   # the rescan is done
     page.keyboard.type("END")
     assert page.locator("tr.details .notes textarea").input_value() == text + "END"
     saved(ui, text + "END")

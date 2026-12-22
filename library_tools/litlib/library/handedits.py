@@ -19,7 +19,8 @@ def parse_authors(value):
     Parameters
     ----------
     value : str or list
-        ``"Alexei Kitaev"``, ``"Daley, A. J."``... or a list of such strings or of
+        ``"Alexei Kitaev"``, ``"Daley, A. J."``, ``"LIGO Scientific Collaboration"``,
+        ``"{Any Name Kept Whole}"``... or a list of such strings or of
         ``{"given", "family"}`` dicts.
 
     Returns
@@ -28,7 +29,8 @@ def parse_authors(value):
         ``{"given": ..., "family": ...}`` per author.
     """
     if isinstance(value, str):
-        value = re.split(r"\n|;|\s+and\s+", value)
+        # "and" inside braces belongs to the name: {Fermi and LAT Collaboration}
+        value = re.split(r"\n|;|\s+and\s+(?![^{}\n]*\})", value)
     out = []
     for item in value or []:
         if isinstance(item, dict):

@@ -140,6 +140,8 @@ class App:
         self.root = Path(root)
         self.log = self.root.parent / f"app-{os.getpid()}-{time.monotonic_ns()}.log"
         port = _free_port()
+        # the page opens once the scan is done, however slow the computer
+        env = {"LITLIB_START_WAIT": "60", **(env or os.environ)}
         self.proc = subprocess.Popen(
             [sys.executable, str(TOOLS / "build_library.py"), str(self.root), "--serve",
              "--no-browser", "--offline", "--port", str(port)],

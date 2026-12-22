@@ -111,6 +111,32 @@ def old_program_copy(root, script_dir):
             "starting the old copy by mistake.")
 
 
+def report(lib):
+    """Say what the library holds and what needs attention, after a scan.
+
+    Parameters
+    ----------
+    lib : Library
+        The library.
+    """
+    shown = lib.shown()
+    removed = [r for r in lib.records if r.get("state") == "missing"]
+    unidentified = [r for r in shown if r.get("state") == "unidentified" and not r.get("not_paper")]
+    damaged = [r for r in unidentified if any(f.get("damaged") for f in r["files"])]
+    unidentified = [r for r in unidentified if r not in damaged]
+    auto = [r for r in shown if r.get("state") == "ok" and r.get("summary_source") == "auto"]
+    say(f"\n{len(shown)} papers -> {HTML_NAME}, {BIB_NAME}, "
+        f"{os.path.relpath(lib.db_path, lib.root)}")
+    if removed:
+        say(f"{len(removed)} removed (PDF gone): confirm or keep them in the app's Removed tab.")
+    if unidentified:
+        say(f"{len(unidentified)} unidentified: add a DOI or arXiv ID in the app.")
+    if damaged:
+        say(f"{len(damaged)} damaged PDF(s), marked in the app: download them again.")
+    if auto:
+        say(f"{len(auto)} with placeholder summaries (see 'Summaries' in README.md).")
+
+
 def main(argv=None):
     """Command-line entry point.
 
@@ -202,6 +228,14 @@ def main(argv=None):
     if args.forget:
         lib.forget(lib.find(args.forget)["id"])
         return 0
+    # A library that is only opened shows its page while papers are still looked up; the first
+    # scan of a new one asks in the terminal before it renames, so it is finished first.
+    if args.serve and lib.records and not (args.add or args.refresh or args.dry_run or args.summarize):
+        def first():
+            lib.scan(rename=not args.no_rename)
+            report(lib)
+        serve(lib, args.port, open_browser=not args.no_browser, first=first)
+        return 0
     lib.scan(refresh=args.refresh, rename=not args.no_rename, dry_run=args.dry_run,
              summarize=args.summarize)
     if args.add:
@@ -213,22 +247,7 @@ def main(argv=None):
     if args.dry_run:
         say("\nDry run: nothing written.")
         return 0
-    shown = lib.shown()
-    removed = [r for r in lib.records if r.get("state") == "missing"]
-    unidentified = [r for r in shown if r.get("state") == "unidentified" and not r.get("not_paper")]
-    damaged = [r for r in unidentified if any(f.get("damaged") for f in r["files"])]
-    unidentified = [r for r in unidentified if r not in damaged]
-    auto = [r for r in shown if r.get("state") == "ok" and r.get("summary_source") == "auto"]
-    say(f"\n{len(shown)} papers -> {HTML_NAME}, {BIB_NAME}, "
-        f"{os.path.relpath(lib.db_path, root)}")
-    if removed:
-        say(f"{len(removed)} removed (PDF gone): confirm or keep them in the app's Removed tab.")
-    if unidentified:
-        say(f"{len(unidentified)} unidentified: add a DOI or arXiv ID in the app.")
-    if damaged:
-        say(f"{len(damaged)} damaged PDF(s), marked in the app: download them again.")
-    if auto:
-        say(f"{len(auto)} with placeholder summaries (see 'Summaries' in README.md).")
+    report(lib)
     if args.serve:
         serve(lib, args.port, open_browser=not args.no_browser)
     return 0

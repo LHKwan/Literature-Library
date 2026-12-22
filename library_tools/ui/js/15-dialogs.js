@@ -19,6 +19,23 @@ function statusSelect(value) {
   const s = el('select', {}, el('option', {value: ''}, '—'), CFG.statuses.map(v => el('option', {value: v}, STATUS_LABEL[v])));
   s.value = value || ''; return s;
 }
+// A title alone finds the closest match, which can be another paper: ask before adding it.
+function confirmFound(found, typed) {
+  openModal('Is this the paper?', el('div', {},
+    el('p', {class: 'intro'}, 'You typed "' + typed.text + '". The closest match is:'),
+    el('div', {class: 'found'}, el('b', {}, found.title),
+      el('div', {class: 'small muted'}, [found.authors, found.year, found.venue].filter(Boolean).join(' · ')))),
+  [el('button', {onclick: () => openAdd(typed)}, 'No, back'),
+    el('button', {class: 'primary', onclick: async () => {
+      closeModal();
+      const {folderChoice, ...body} = typed;
+      await startJob({...body, text: found.text}, 'Adding the paper', async job => {
+        await reload();
+        if (job.state !== 'done' && $('modal').hidden) openAdd(typed);
+      });
+    }}, 'Yes, add it')]);
+  typeset($('mbox'));
+}
 function openAdd(before) {
   // before: what was typed last time, when adding did not work (the dialog comes back with it)
   const was = before || {};
@@ -38,13 +55,16 @@ function openAdd(before) {
     const f = folder.value === '__new__' ? '' : folder.value;
     const body = {type: 'add', text: text.value.trim(), pdf: pdf.checked, folder: pdf.checked ? f : '',
       projects: !pdf.checked && f ? [f.split('/')[0]] : [], tags: topics.value, status: status.value};
+    const again = {...body, folderChoice: folder.value};
     closeModal();
-    await startJob(body, 'Adding the paper', async job => {
+    const started = await startJob(body, 'Adding ' + body.text.slice(0, 60), async (job, card) => {
       await reload();
-      if (job.state !== 'done') { openAdd({...body, folderChoice: folder.value}); return; }
+      if (job.state !== 'done') { if ($('modal').hidden) openAdd(again); return; }
+      if (job.result && job.result.found) { card.remove(); confirmFound(job.result.found, again); return; }
       const p = DATA.papers.find(x => x.key && x.key === job.result);   // new, or in the library already
       if (p && listTab() && !showRow(p.id)) toast('Added ' + p.key + '. The filters hide it.');
     });
+    if (!started) openAdd(again);   // refused: keep what was typed
   };
   go.addEventListener('click', submit);
   text.addEventListener('keydown', e => { if (e.key === 'Enter') submit(); });

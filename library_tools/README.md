@@ -192,7 +192,9 @@ one entry with shared notes, also when edited in another program.
 
 **+ Add paper** takes a link, an arXiv ID or a DOI, and downloads the PDF if arXiv has one. A
 large PDF shows how much has arrived. Papers you download by hand go into `papers/` (a
-sub-folder is a project); then press *Rescan folder*.
+sub-folder is a project); then press *Rescan folder*. A title works too: the app shows the
+closest match and asks before it adds it. You can add the next paper while the last one is
+still being fetched; they wait in line.
 
 **Import list** adds many papers at once from a list you paste, such as a note in Obsidian or
 an e-mail:
@@ -222,7 +224,9 @@ Someday
 A preview opens before anything is added. There you can untick papers, rename a topic, turn
 it into a project or drop it, and see which papers you already have (these only get the
 topics and status). *Lines not used* lists every line that gave nothing, with the reason. No
-PDFs are downloaded.
+PDFs are downloaded. If arXiv or Crossref does not answer, the preview says how many papers
+could not be looked up; *Try again* asks for those only and keeps your choices. *Back to the
+list* returns to what you pasted, which stays until its papers are imported.
 
 ## Finding papers
 
@@ -494,7 +498,8 @@ abbreviations such as "Nat Commun". Papers already in your library are repaired 
 the next start or rescan, except those you corrected by hand.
 
 Anything else you correct by hand: Details → *Correct details…* (next to the BibTeX key)
-lets you change the title, authors (one per line, `Alexei Kitaev` or `Daley, A. J.`), year,
+lets you change the title, authors (one per line, `Alexei Kitaev` or `Daley, A. J.`; a
+collaboration in braces, `{LIGO Scientific Collaboration}`), year,
 journal and its abbreviation, volume, pages, DOI and key. A DOI typed here is only stored;
 to look the paper up by another DOI, use *Wrong paper?*. The entry is then **locked**: rescans
 and checks for a published version leave it as you typed it. *Unlock* (in Details) lets
@@ -591,7 +596,11 @@ done, or don't run the app. Protection against this is planned.
 - **"arXiv is busy just now (too many requests)"**: arXiv or Crossref asked the app to
   slow down, which happens when many papers are looked up at once. The app waits and tries
   again; papers still unidentified afterwards are looked up when you press *Rescan folder*
-  a few minutes later. Notes you type meanwhile are kept and saved once the app is free.
+  a few minutes later. If only one of the two is busy, the app uses what the other one knows
+  and completes the entry at a later scan.
+- **The page opens while the app is still looking for new papers**: looking papers up online
+  can take minutes, so the page opens after a few seconds and a card at the bottom right shows
+  how far it is. You can read and take notes meanwhile.
 - **"damaged PDF"**: the file is cut off or is a web page saved as `.pdf`. Download it
   again, put it in place of this one and press *Rescan folder*: the label goes. The reader says the same if it cannot open a PDF.
 - **"... is no longer where the app expected it"**: a file was moved or renamed outside

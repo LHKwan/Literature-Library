@@ -208,7 +208,8 @@ def usable_title(title):
     """
     title = clean_ws(re.sub(r"^Microsoft (Word|PowerPoint) - ", "", title or ""))
     title = re.sub(r"\.(docx?|pptx?|tex|dvi)$", "", title, flags=re.I)
-    return "" if _JUNK_TITLE_RE.match(title) else title
+    # one word with a digit, "-" or "_" is the name of a file ("gangfive-Sep15")
+    return "" if _JUNK_TITLE_RE.match(title) or re.fullmatch(r"(?=.*[\d_\-])\S+", title) else title
 
 
 def full_text(path):

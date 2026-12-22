@@ -2,8 +2,9 @@
 // Title, authors, year, journal, volume, pages, DOI and BibTeX key, when Crossref or arXiv has
 // them wrong. The entry is then locked: rescans keep what you typed.
 function authorLines(p) {
-  // a surname of several words is written first, so that it is read back as one
-  return (p.authors_list || []).map(a => a.given && a.family.includes(' ') ? a.family + ', ' + a.given
+  // a surname of several words is written first, so that it is read back as one; a group of
+  // people is in braces, as in BibTeX: {LIGO Scientific Collaboration}
+  return (p.authors_list || []).map(a => !a.given && a.family.includes(' ') ? '{' + a.family + '}' : a.given && a.family.includes(' ') ? a.family + ', ' + a.given
     : [a.given, a.family].filter(Boolean).join(' ')).join('\n');
 }
 function editMetaDialog(p) {
@@ -11,7 +12,7 @@ function editMetaDialog(p) {
   const box = (v, ph) => { const i = el('input', {type: 'text', placeholder: ph || ''}); i.value = v || ''; return i; };
   const title = box(named ? p.title : '', named ? '' : 'e.g. My notes on matrix product states');
   const authors = el('textarea', {rows: Math.min(8, Math.max(2, (p.authors_list || []).length + 1)),
-    placeholder: 'One author per line: Alexei Kitaev, or Daley, A. J.'});
+    placeholder: 'One author per line: Alexei Kitaev, or Daley, A. J. A group: {LIGO Scientific Collaboration}'});
   authors.value = named ? authorLines(p) : '';
   const year = box(p.year, 'e.g. 2009');
   const journal = box(p.journal, 'e.g. Physical Review B');
