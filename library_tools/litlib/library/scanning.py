@@ -39,6 +39,7 @@ from ..settings import (
 )
 from ..text import auto_summary, first_family, name_token
 from .attachments import KINDS, file_kind, is_attachment, order_files
+from .copies import copy_suffix
 
 
 def _own_name(f):
@@ -185,7 +186,9 @@ class ScanMixin:
                     by_sha[loc["sha1"]].remove(loc)
                     if not by_sha[loc["sha1"]]:
                         del by_sha[loc["sha1"]]
-                    files.append({**{k: v for k, v in e.items() if k != "removed_on"}, **loc})
+                    changed = {**{k: v for k, v in e.items() if k != "removed_on"}, **loc}
+                    self._reread(rec, changed)
+                    files.append(changed)
                     where = f"{e['folder']}/" if e["folder"] else ""
                     say(f"  ~ {where}{e['name']} has changed (edited in another program?)")
                     continue
@@ -209,6 +212,26 @@ class ScanMixin:
                 rec["state"] = "missing"
                 rec["removed_on"] = today()
         return list(by_sha.values())
+
+    def _reread(self, rec, f):
+        """Update what is known about a file whose content changed outside the app.
+
+        A damaged PDF replaced by a good one loses its label, and an unidentified paper
+        gets the identifiers of the new PDF, to be looked up in the same scan.
+        """
+        f.pop("arxiv_v", None)  # read again from the new text
+        if not f.get("damaged"):
+            return
+        info = read_pdf(self.papers / f["folder"] / f["name"])
+        if info.get("damaged"):
+            f["damaged"] = info["damaged"]
+            return
+        del f["damaged"]
+        ids = find_ids(f["name"], info)
+        f["version"] = ids["version"]
+        if rec.get("state") == "unidentified" and not (rec.get("doi") or rec.get("arxiv")):
+            rec["arxiv"] = ids["arxiv"]
+            rec["doi"] = ids["doi"] if ids.get("doi_trusted") else ""
 
     def _identify(self, groups):
         """Identify new PDFs and file them under new or existing records.
@@ -496,17 +519,17 @@ class ScanMixin:
             for f in rec["files"]:
                 if rec.get("state") != "ok" or kept(f):
                     take(f["folder"], f["name"])
-        rank = {"published": 0, "unknown": 1, "arxiv": 2}
         for rec in self.records:
             if rec.get("state") != "ok" or not rec["files"]:
                 continue
             stem = file_stem(rec)
-            order = {id(f): i for i, f in enumerate(rec["files"])}
-            # attachments keep their numbers: a new one comes after those there already
-            files = sorted(rec["files"], key=lambda f: (1, 0, order[id(f)]) if is_attachment(f) else (
-                0, rank.get(f.get("version"), 1) if rec.get("published") else 0, f["name"]))
+            # best copy first (see litlib/library/copies.py); attachments keep their numbers
+            copies = {}
+            for f in rec["files"]:
+                if not is_attachment(f) and not kept(f):
+                    copies.setdefault(f["folder"], []).append(f)
             count = {}
-            for f in files:
+            for f in order_files(rec["files"]):
                 if kept(f):
                     continue
                 kind = file_kind(f)
@@ -517,8 +540,8 @@ class ScanMixin:
                 else:
                     i = count.get(f["folder"], 0)
                     count[f["folder"]] = i + 1
-                    suffix = "" if i == 0 else ("_arXiv" if f.get("version") == "arxiv"
-                                                and rec.get("published") else f"_{i + 1}")
+                    here = copies[f["folder"]]
+                    suffix = "" if i == 0 else copy_suffix(f, here[0], here, i + 1)
                 name, n = f"{stem}{suffix}.pdf", 2
                 while name.lower() in used.get(f["folder"], set()):
                     name, n = f"{stem}{suffix}_{n}.pdf", n + 1
@@ -608,6 +631,7 @@ class ScanMixin:
             if summarize and not dry_run:
                 self.summarize("placeholders")
             self._find_supplements()
+            self._order_copies()
             if rename:
                 self._rename(dry_run)
             if not dry_run:
@@ -625,3 +649,4 @@ class ScanMixin:
             if new:
                 say(f"  {len(new)} new PDF(s) found: press Rescan to add them")
             self._finalise()
+            self._order_copies()

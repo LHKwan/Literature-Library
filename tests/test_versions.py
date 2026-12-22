@@ -123,6 +123,10 @@ def test_badges_and_notes(demo_library, start_app, open_page):
     assert "your PDF is v1" in details.inner_text()
     assert details.locator(".badge", has_text="arXiv v1 (older)").count() == 1
     assert details.locator("button", has_text="Get v3").count() == 1
+    details.locator("label", has_text="and move v1 to the trash").locator("input").check()
+    with page.expect_request("**/api/job") as sent:
+        details.locator("button", has_text="Get v3").click()
+    assert sent.value.post_data_json["replaces"] == old["files"][0]["sha1"]
     other = page.locator("tr.paper", has_text=kept["title"][:30])
     assert other.locator(".badge", has_text="arXiv PDF").count() == 1
     assert other.locator(".badge", has_text="newer arXiv").count() == 0

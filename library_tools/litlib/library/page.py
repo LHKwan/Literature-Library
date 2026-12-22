@@ -11,6 +11,7 @@ from ..records import authors_text, bibtex, venue_text, volume_pending
 from ..settings import CACHE_DIR, PAPERS_DIR, PROGRAM_DIR, STATUSES, UI_DIR, pdfium
 from ..text import first_family
 from .attachments import file_kind, is_attachment
+from .copies import annotation_count
 
 
 def ui_template():
@@ -58,7 +59,8 @@ class PageMixin:
             # the paper's own PDFs first, then its supplementary material
             files = [{"folder": f["folder"], "name": f["name"], "sha1": f["sha1"],
                       "version": f.get("version", ""), "arxiv_v": f.get("arxiv_v") or 0,
-                      "edited": bool(f.get("original")), "damaged": f.get("damaged", ""),
+                      "edited": bool(f.get("original")), "marks": annotation_count(f),
+                      "size": f.get("size") or 0, "mtime": f.get("mtime") or 0, "damaged": f.get("damaged", ""),
                       "role": file_kind(f), "same_as": self._same_as(rec, f)}
                      for f in sorted(rec["files"], key=is_attachment)]
             folder_projects = sorted({f["folder"].split("/")[0] for f in files if f["folder"]},

@@ -442,7 +442,8 @@ class AppHandler(BaseHTTPRequestHandler):
                                      projects=data.get("projects", []),
                                      status=data.get("status", ""))
                 elif kind == "get_pdf":
-                    jid = jobs.start("download", lib.get_pdf, data["id"], data.get("folder", ""))
+                    jid = jobs.start("download", lib.get_pdf, data["id"], data.get("folder", ""),
+                                     replaces=str(data.get("replaces") or ""))
                 elif kind == "import_preview":
                     jid = jobs.start("import", lib.import_preview, data["text"])
                 elif kind == "import_commit":

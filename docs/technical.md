@@ -132,7 +132,9 @@ Crossref asks for and rewards with faster service), `THUMB_WIDTH`
 
 - **Local only.** The app is a small web server bound to `127.0.0.1`, reachable only from
   your computer. Requests naming another host are refused, and every request that reads or
-  changes the library needs a random token issued when the app starts.
+  changes the library needs a random token issued when the app starts. The page itself carries
+  that token, so **another user of the same computer can open the page** and use the library
+  while the app runs (planned: a secret in the address the launcher opens).
 - **Plain files.** `library.json` is readable JSON; notes are Markdown. The browser keeps
   only the Settings switches.
 - **API keys** are kept per user in `ai.json` in `%APPDATA%\LiteratureLibrary` (Windows;
@@ -277,9 +279,12 @@ Built in December 2026, one pull request per feature:
 | [#26](https://github.com/LHKwan/Literature-Library/pull/26) | First start with a folder you have: a plain folder of PDFs becomes a library after saying what moves (sub-folders included) and asking; the first scan shows new file names and asks before renaming; names you give PDFs are kept (Settings → File names); PDFs outside `papers/` are reported; progress "12 of 40"; the browser opens on Linux (or the terminal says so); the same port each day; start instructions per system |
 | [#27](https://github.com/LHKwan/Literature-Library/pull/27) | Messages in plain words (`litlib/messages.py`: busy or unreachable services by name, moved files, files in use; never a Python error alone); *+ Add paper* says when there was no PDF to download, or the download failed, and keeps the paper (`settings.notice`, shown until closed); a failed add reopens the dialog with what was typed; damaged PDFs (cut off, web pages) marked in the list, Details and the reader; junk PDF titles ("Microsoft Word - ...") ignored; a quiet note when MathJax cannot load; *VS Code is not installed* offers the default editor; the *Removed* count matches its list; a replaced version is no longer reported missing |
 | [#28](https://github.com/LHKwan/Literature-Library/pull/28) | A comment added to a highlight that was already saved automatically is now saved too, and a highlight deleted after its save stays deleted (the reader relied on pdf.js's *modified* flag, which stays off in both cases) |
+| [#29](https://github.com/LHKwan/Literature-Library/pull/29) | Copies and versions made clear (`litlib/library/copies.py`): the annotated copy, else the journal's, else the newest arXiv version opens first and has the plain name; `_v1`, `_arXiv`, `_Journal` for the others; *Duplicates* shows version, size, date and annotations (also from other programs); a warning before an annotated copy goes to the trash; *Get v3* can replace the old version; *damaged PDF* goes once the file is replaced; notice about shared computers |
 
 ## Limitations
 
+- Not protected from other users logged in to the same computer (see *Data, network access and
+  privacy*).
 - One user at a time: do not run the app on two computers on the same synced folder at once.
 - Identification needs an arXiv ID or DOI somewhere in the PDF; scanned papers without one
   must be identified by hand.

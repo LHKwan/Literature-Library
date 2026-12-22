@@ -237,6 +237,15 @@ keep the entry without a PDF, or delete it. PDFs you remove in the app go to
 `library_tools/trash/` first. Papers with more than one PDF (identical copies, or arXiv
 and journal versions) are listed in the *Duplicates* tab.
 
+**Which copy is which.** For each copy, *Duplicates* shows its version (*arXiv v2*, *journal
+version*), size, date, whether it is identical to another copy, and *has annotations* with their
+number, including those made in other PDF programs. The first copy is the one that opens when
+you click the paper, and it has the plain file name: the copy with annotations, else the journal
+version, else the newest arXiv version. The others are named `..._v1.pdf` (an older arXiv
+version), `..._arXiv.pdf` or `..._Journal.pdf`, or are numbered. The order is worked out again
+at each *Rescan folder*. Names you gave files yourself are kept. Before a copy with annotations
+goes to the trash, the app tells you so.
+
 **Supplementary material stays with its paper.** A PDF is taken as supplementary
 material (SI) when its first pages say so (a heading such as "Supplemental Material for
 ...", "Supplementary Information" or "Supporting Information", a publisher line such as
@@ -335,7 +344,8 @@ project) and copy them all.
   file (*arXiv v2*). About once a month it asks arXiv for the newest version (many papers
   in one request). When arXiv has a newer one, the paper is labelled *newer arXiv v3* and
   Details offers *Get v3*: the new PDF is saved next to yours, which stays, with any
-  highlights and notes, until you move it to the trash. A published paper whose only PDF is
+  highlights and notes, until you move it to the trash. Tick *and move v2 to the trash* to
+  do both at once (a PDF with annotations always stays). A published paper whose only PDF is
   the arXiv version is labelled *arXiv PDF*, and Details links to the published version
   (journals' PDFs must be downloaded by hand).
 - Journals often register a paper (its DOI) as soon as it is online, before it is in an
@@ -426,6 +436,13 @@ From the library folder, `python library_tools/build_library.py` with:
 | `--offline` | Use no network. |
 | `--summarize` | Write summaries with the AI chosen in Settings (or the one whose key is set). |
 
+## On a shared computer
+
+The app can only be reached from the computer it runs on. If several people are logged in to that
+computer at the same time (a shared workstation or server), any of them can open your library in
+their browser while the app is running, and read or change it. There, press *Quit* when you are
+done, or don't run the app. Protection against this is planned.
+
 ## Troubleshooting
 
 - **"unidentified"**: the PDF has no arXiv ID or DOI the app can read (a scan, a thesis).
@@ -439,7 +456,7 @@ From the library folder, `python library_tools/build_library.py` with:
   again; papers still unidentified afterwards are looked up when you press *Rescan folder*
   a few minutes later. Notes you type meanwhile are kept and saved once the app is free.
 - **"damaged PDF"**: the file is cut off or is a web page saved as `.pdf`. Download it
-  again and put it in place of this one. The reader says the same if it cannot open a PDF.
+  again, put it in place of this one and press *Rescan folder*: the label goes. The reader says the same if it cannot open a PDF.
 - **"... is no longer where the app expected it"**: a file was moved or renamed outside
   the app while the page was open. Press *Rescan folder*, then try again.
 - **"+ Add paper" says there was no PDF to download**: only arXiv papers can be

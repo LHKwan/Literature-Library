@@ -8,6 +8,7 @@ from ..settings import BACKUP_DIR, CACHE_DIR, DB_NAME, NOTES_DIR, PAPERS_DIR, TR
 from .adding import AddMixin
 from .attaching import AttachingMixin
 from .attachments import AttachmentMixin
+from .copies import CopiesMixin
 from .database import DatabaseMixin
 from .edits import EditMixin
 from .handedits import HandEditMixin
@@ -20,7 +21,8 @@ from .versions import VersionMixin
 
 
 class Library(DatabaseMixin, NotesMixin, ScanMixin, SummaryMixin, PageMixin, EditMixin, AddMixin,
-              HandEditMixin, SearchMixin, AttachmentMixin, AttachingMixin, VersionMixin):
+              HandEditMixin, SearchMixin, AttachmentMixin, AttachingMixin, VersionMixin,
+              CopiesMixin):
     """One library folder: its PDFs, database, caches and outputs.
 
     Parameters
