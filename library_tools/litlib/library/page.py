@@ -7,7 +7,7 @@ import json
 import os
 
 from .. import aiconfig
-from ..records import authors_text, bibtex, venue_text, volume_pending
+from ..records import authors_text, venue_text, volume_pending
 from ..settings import CACHE_DIR, PAPERS_DIR, PROGRAM_DIR, STATUSES, UI_DIR, pdfium
 from ..text import first_family
 from .attachments import file_kind, is_attachment
@@ -96,7 +96,7 @@ class PageMixin:
                 "duplicate": len(main_ids) > 1 and not main_ids <= set(rec.get("keep_both") or []),
                 "volume_pending": volume_pending(rec),
                 "versions": self.version_info(rec),
-                "bibtex": bibtex(rec, full_journal) if rec.get("state") == "ok" else "",
+                "bibtex": self.bibtex(rec) if rec.get("state") == "ok" else "",
                 "first_author": first_family(rec),
                 "journal_abbr": rec.get("journal_abbr", ""),
                 "authors_list": [{"given": a.get("given", ""), "family": a.get("family", "")}
@@ -135,7 +135,7 @@ class PageMixin:
             "generated": _dt.datetime.now().strftime("%Y-%m-%d %H:%M"),
             "statuses": list(STATUSES), "previews": pdfium is not None,
             "ai": aiconfig.status() if mode == "app" else None,
-            "fullJournal": self.full_journal(),
+            "fullJournal": self.full_journal(), "bibtex": self.bibtex_style(),
             "renaming": self.db.get("renaming", "keep_mine"),
             "startHint": ('double-click "Open library" in the program folder' if os.name == "nt"
                           else "run ./open-library.sh in the program folder"),

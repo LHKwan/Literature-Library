@@ -77,15 +77,22 @@ you use as your library does not commit your papers.
   from arXiv or the PDF's first page, spacing in titles and journal abbreviations is
   tidied, journals without a Crossref abbreviation get one from `JOURNAL_ABBREVIATIONS`,
   TeX in abstracts becomes text outside `$...$`, a missing volume is read from AIP's URL or
-  arXiv's journal reference, and the DOI keeps the capitals of the PDF or arXiv. Records
-  carry `meta_v`; those below `CLEANUP_VERSION` (unlocked, with a DOI or arXiv ID) are
-  fetched once more by the next scan (`_retry`), whether or not that succeeds.
+  arXiv's journal reference, and the DOI keeps the capitals of the PDF or arXiv. Names are
+  repaired in `litlib/names.py`: a given name is moved out of the surname only if it is on a
+  short list of names that are not surnames ("J." + "García Ripoll" stays), and "Yu" counts
+  as an initial only among undotted single letters. Records carry `meta_v`; those below
+  `CLEANUP_VERSION` (unlocked) are repaired once by the next scan (`library/repairs.py`,
+  asking arXiv for 50 author lists at a time), and those below `REFETCH_VERSION` are fetched
+  once more (`_retry`), whether or not that succeeds.
+- `litlib/bibtex.py` writes the entries. With `latex` on, letters and dashes outside `$...$`
+  become commands, except in `doi`, `url` and `eprint`.
 - arXiv overlay journals (`OVERLAY_DOI_PREFIXES`, e.g. Quantum): a PDF marked "Accepted in
   Quantum" is the published version, and an arXiv PDF of the newest version is not labelled
   *arXiv PDF*.
 - Hand corrections (`litlib/library/handedits.py`, `/api/edit_meta`) set `locked`, which
   every automatic update respects. A new key retires the old one for this paper
-  (`retired_keys`) and moves the notes file. `not_paper` marks an unidentified PDF that
+  (`retired_keys`), moves the notes file and marks the entry `own_key`: its PDFs are then
+  named after the key instead of `FamilyYear`. `not_paper` marks an unidentified PDF that
   needs no identification; an unidentified PDF given a title becomes `ok` with a key.
 
 ## Command line
@@ -118,6 +125,7 @@ python library_tools/build_library.py [FOLDER] [options]
 |---|---|
 | Library name (heading and browser tab) | `library.json` (`title`) |
 | Journal names: abbreviated (default) or full, in BibTeX, `library.bib` and the list | `library.json` (`journal_names`: `"full"`) |
+| BibTeX: arXiv number for published papers (on), accents as LaTeX commands (off) | `library.json` (`bibtex`: `{"eprint": true, "latex": false}`) |
 | File names: `keep_mine` (default), `all` or `off` | `library.json` (`renaming`; a new library's first scan asks in the terminal) |
 | *Open each PDF where I last left it* (on by default) | this browser |
 | *Guess links in PDFs that have none* (on) | this browser |
@@ -306,6 +314,7 @@ Built in December 2026, one pull request per feature:
 | [#29](https://github.com/LHKwan/Literature-Library/pull/29) | Copies and versions made clear (`litlib/library/copies.py`): the annotated copy, else the journal's, else the newest arXiv version opens first and has the plain name; `_v1`, `_arXiv`, `_Journal` for the others; *Duplicates* shows version, size, date and annotations (also from other programs); a warning before an annotated copy goes to the trash; *Get v3* can replace the old version; *damaged PDF* goes once the file is replaced; notice about shared computers |
 | [#30](https://github.com/LHKwan/Literature-Library/pull/30) | The reader is a page of its own: paper and page in the address (Back, F5, bookmarks); a second tab takes a paper over and the first says so; last page and zoom kept with the library (`places.json`); *Save* always visible and nothing in the toolbar moves; Esc closes the find bar or tool first; other programs' comments listed, without "January 1, 1970"; the highlighter follows the lines; previews of links; small citation numbers can be clicked |
 | [#31](https://github.com/LHKwan/Literature-Library/pull/31) | *Import list* takes bare DOIs and arXiv IDs, names every unused line with the reason, offers every heading as a topic, ends *Now*/*Someday* at the next heading and knows Quantum and SciPost pages; search: "exact phrases", either apostrophe, accents in LaTeX PDFs, LaTeX in notes, comments in PDFs; *Clear filters* resets the field menu; projects keep the spaces in their names and can be renamed; large downloads show their progress |
+| [#32](https://github.com/LHKwan/Literature-Library/pull/32) | BibTeX details: abbreviations without dots or in full repaired, initials dotted ("A. Yu."), given names moved out of surnames ("J. Ignacio" "Cirac"), middle initials from arXiv, SciPost DOI capitals, older entries repaired in batches; arXiv number for published papers and accents as LaTeX commands (Settings); *Correct details…* names the paper and has a DOI field; the PDF's name follows a changed key |
 
 ## Limitations
 

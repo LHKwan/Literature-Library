@@ -17,6 +17,7 @@ from .notes import NotesMixin
 from .page import PageMixin
 from .places import PlacesMixin
 from .projects import ProjectsMixin
+from .repairs import RepairMixin
 from .scanning import ScanMixin
 from .search import SearchMixin
 from .summaries import SummaryMixin
@@ -25,7 +26,7 @@ from .versions import VersionMixin
 
 class Library(DatabaseMixin, NotesMixin, ScanMixin, SummaryMixin, PageMixin, EditMixin, AddMixin,
               HandEditMixin, SearchMixin, AttachmentMixin, AttachingMixin, VersionMixin,
-              CopiesMixin, PlacesMixin, CommentsMixin, ProjectsMixin):
+              CopiesMixin, PlacesMixin, CommentsMixin, ProjectsMixin, RepairMixin):
     """One library folder: its PDFs, database, caches and outputs.
 
     Parameters

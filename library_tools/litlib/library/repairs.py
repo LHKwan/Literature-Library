@@ -1,0 +1,61 @@
+"""Repairs of details already in the library, without looking every paper up again."""
+from __future__ import annotations
+
+from ..cleanup import CLEANUP_VERSION, REFETCH_VERSION, abbreviate, merge_authors
+from ..metadata import arxiv_entries
+from ..pdfs import pretty_doi
+from ..settings import NetworkError, State, say
+from .versions import BATCH
+
+
+def repair_record(rec, ax_authors=()):
+    """Apply the repairs that need no new look-up to an entry of the library (in place).
+
+    Parameters
+    ----------
+    rec : dict
+        Identified record.
+    ax_authors : list of dict
+        arXiv's authors, if the paper is there.
+
+    Returns
+    -------
+    bool
+        Whether anything changed.
+    """
+    authors = merge_authors(rec.get("authors"), ax_authors if rec.get("published") else [])
+    new = {"authors": authors, "doi": pretty_doi(rec.get("doi") or "")}
+    if rec.get("published"):
+        new["journal_abbr"] = abbreviate(rec.get("journal", ""), rec.get("journal_abbr", ""))
+    changed = any(rec.get(k) != v and (rec.get(k) or v) for k, v in new.items())
+    rec.update(new)
+    rec["meta_v"] = CLEANUP_VERSION
+    return changed
+
+
+class RepairMixin:
+    """Part of :class:`Library`: newer repairs of :mod:`litlib.cleanup` for older entries."""
+
+    def _repair_details(self):
+        """Repair names, journal abbreviations and DOIs once per entry, unless it is locked.
+
+        arXiv's author lists (for middle initials) are asked for many papers at once.
+        Offline, the entries wait for the next scan.
+        """
+        todo = [r for r in self.records if r.get("state") == "ok" and not r.get("locked")
+                and REFETCH_VERSION <= (r.get("meta_v") or 1) < CLEANUP_VERSION]
+        asked = [r for r in todo if r.get("arxiv") and r.get("published")]
+        if State.offline and asked:
+            return
+        known = {}
+        for start in range(0, len(asked), BATCH):
+            chunk = asked[start:start + BATCH]
+            try:
+                known.update((e["arxiv"].lower(), e["authors"]) for e in arxiv_entries(
+                    {"id_list": ",".join(r["arxiv"] for r in chunk), "max_results": len(chunk)}))
+            except NetworkError as err:
+                say(f"  ! arXiv could not be reached ({err}); details are checked again next time")
+                return
+        for rec in todo:
+            if repair_record(rec, known.get((rec.get("arxiv") or "").lower(), [])):
+                say(f"  ~ corrected details of {rec.get('key')}")

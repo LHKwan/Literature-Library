@@ -396,6 +396,8 @@ class AppHandler(BaseHTTPRequestHandler):
                 return self._json({"ok": True, **lib.edit_meta(data["id"], data.get("fields", {}))})
             if path == "/api/set_renaming":
                 return self._json({"ok": True, "renaming": lib.set_renaming(data.get("policy", ""))})
+            if path == "/api/set_bibtex_style":
+                return self._json({"ok": True, "bibtex": lib.set_bibtex_style(data.get("changes"))})
             if path == "/api/set_journal_names":
                 return self._json({"ok": True, "full": lib.set_journal_names(data.get("style", ""))})
             if path == "/api/rename_project":

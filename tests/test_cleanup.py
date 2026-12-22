@@ -14,7 +14,8 @@ import build_library as b
 from helpers import blank_pdf
 from litlib import cleanup, metadata
 from litlib.pdfs import find_ids
-from litlib.records import bibtex, make_key, new_record, venue_text, volume_pending
+from litlib.bibtex import bibtex
+from litlib.records import make_key, new_record, venue_text, volume_pending
 
 DATA = json.loads((Path(__file__).parent / "data" / "problem_papers.json").read_text(encoding="utf-8"))
 FEED = ('<?xml version="1.0" encoding="UTF-8"?><feed xmlns="http://www.w3.org/2005/Atom" '
@@ -111,7 +112,7 @@ def test_hasan_kane_colloquium_title(services):
     ("", "Kitaev", ("", "Kitaev")),
 ])
 def test_split_initials(given, family, expected):
-    out = cleanup.split_initials({"given": given, "family": family})
+    out = cleanup.tidy_name({"given": given, "family": family})
     assert (out["given"], out["family"]) == expected
 
 

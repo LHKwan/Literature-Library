@@ -98,7 +98,8 @@ port if that one is busy), so a bookmark keeps working.
 | Sort out copies | The *Duplicates* tab shows each copy's version, size and date, and which one has your annotations. Move the ones you don't need to the trash. |
 | Rename a project | Choose it in the *All projects* menu and press *Rename project…*; its folder is renamed too. |
 | Rename the library, colour labels | *Settings → Library name*, and *Settings → Colours of reading statuses, projects and topics*. |
-| Cite | Press *BibTeX* on a row, or tick several papers and copy all their entries. |
+| Cite | Press *BibTeX* on a row, or tick several papers and copy all their entries. *Settings* chooses full or short journal names, arXiv numbers for published papers, and accents as LaTeX commands. |
+| Correct an entry | *Details → Correct details…*: title, authors, journal, DOI, key and so on. Rescans keep what you type. |
 | Find a paper | Type in the search box, with quotes for an exact phrase (`"skin effect"`); choose *Inside the PDFs* to search their full text. |
 
 The [user guide](library_tools/README.md) explains every feature step by step.

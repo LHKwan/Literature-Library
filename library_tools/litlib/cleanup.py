@@ -12,10 +12,13 @@ from __future__ import annotations
 import re
 import unicodedata
 
+from .names import fuller_given, tidy_name
 from .text import ascii_fold, clean_ws, fix_accents
 
-# Raised when the repairs below change: papers identified before are fetched once more.
-CLEANUP_VERSION = 2
+# Raised when the repairs below change: entries made before are repaired once more
+# (library/repairs.py). Those older than REFETCH_VERSION are looked up again instead.
+CLEANUP_VERSION = 3
+REFETCH_VERSION = 2
 
 # Journals that publish the arXiv preprint itself (arXiv "overlay" journals): a PDF of the
 # newest arXiv version is the published paper. Quantum, Episciences journals, Discrete
@@ -71,7 +74,6 @@ JOURNAL_ABBREVIATIONS = {
     "scipost physics lecture notes": "SciPost Phys. Lect. Notes",
 }
 
-_INITIAL_RE = re.compile(r"[A-Z]\.?(-[A-Z]\.?)?$")   # "A", "A.", "J-P", "J.-P."
 _MATH_RE = re.compile(r"(\$\$?)(?:\\.|[^\\$])+?\1")   # $...$ and $$...$$
 
 
@@ -83,33 +85,6 @@ def _outside_math(text, func):
         last = m.end()
     out.append(func(text[last:]))
     return "".join(out)
-
-
-def split_initials(person):
-    """Separate initials that a publisher put into the surname (``A J Daley``).
-
-    Parameters
-    ----------
-    person : dict
-        ``{"given": ..., "family": ...}``.
-
-    Returns
-    -------
-    dict
-        ``{"given": "A. J.", "family": "Daley"}`` for ``{"given": "", "family": "A J Daley"}``;
-        any other name unchanged.
-    """
-    given, family = clean_ws(person.get("given", "")), clean_ws(person.get("family", ""))
-    words = family.split(" ")
-    if given or len(words) < 2:
-        return {"given": given, "family": family}
-    n = 0
-    while n < len(words) - 1 and _INITIAL_RE.match(words[n]):
-        n += 1
-    if not n:
-        return {"given": given, "family": family}
-    initials = [w if w.endswith(".") else w + "." for w in words[:n]]
-    return {"given": " ".join(initials), "family": " ".join(words[n:])}
 
 
 def _name_key(name):
@@ -132,7 +107,8 @@ def merge_authors(crossref, arxiv):
     * people appended after arXiv's authors are dropped: some proceedings deposit the
       volume's editors as authors (Kitaev's "Periodic table" lists Lebedev and
       Feigel'man);
-    * a name Crossref gives without accents takes arXiv's spelling when arXiv has them.
+    * a name Crossref gives without accents takes arXiv's spelling when arXiv has them,
+      and given names that arXiv has more of ("Steven R." for "Steven") are completed.
 
     Parameters
     ----------
@@ -146,8 +122,8 @@ def merge_authors(crossref, arxiv):
     list of dict
         The authors to keep.
     """
-    crossref = [split_initials(a) for a in crossref or []]
-    arxiv = list(arxiv or [])
+    crossref = [tidy_name(a) for a in crossref or []]
+    arxiv = [tidy_name(a) for a in arxiv or []]
     if not crossref:
         return arxiv
     if not arxiv:
@@ -155,15 +131,20 @@ def merge_authors(crossref, arxiv):
     cr_keys = [_name_key(a["family"]) for a in crossref]
     ax_keys = [_name_key(a.get("family", "")) for a in arxiv]
     if len(ax_keys) < len(cr_keys) and cr_keys[:len(ax_keys)] == ax_keys:
-        crossref = crossref[:len(ax_keys)]
+        crossref, cr_keys = crossref[:len(ax_keys)], ax_keys
     out = []
-    for a in crossref:
-        twin = next((b for b in arxiv if _name_key(b.get("family", "")) == _name_key(a["family"])), None)
+    for i, a in enumerate(crossref):
+        key = _name_key(a["family"])
+        same = [b for b in arxiv if _name_key(b["family"]) == key]
+        # the same place in the same list of names, else the only author of that name
+        twin = arxiv[i] if cr_keys == ax_keys else same[0] if len(same) == 1 else None
         if twin and _has_accents(twin.get("family", "") + twin.get("given", "")) \
                 and not _has_accents(a["family"] + a["given"]) \
                 and ascii_fold(twin.get("family", "")) == a["family"]:
             given = twin.get("given", "") if ascii_fold(twin.get("given", "")) == a["given"] else a["given"]
             a = {"given": given, "family": twin["family"]}
+        if twin:
+            a = {"given": fuller_given(a["given"], twin["given"]), "family": a["family"]}
         out.append(a)
     return out
 
@@ -253,9 +234,25 @@ def abbreviate(journal, abbr=""):
     str
         The abbreviation, or "" if none is known.
     """
-    if abbr:
-        return tidy_journal(abbr)
-    return JOURNAL_ABBREVIATIONS.get(clean_ws(journal).lower(), "")
+    journal, abbr = clean_ws(journal), tidy_journal(abbr)
+    usual = JOURNAL_ABBREVIATIONS.get(journal.lower(), "")
+    if not abbr or abbr == journal:  # none, or the full name again
+        return usual or abbr
+    if "." in abbr:
+        return abbr
+    return usual or _dot_words(abbr, journal)
+
+
+def _dot_words(abbr, journal):
+    """Put the dots into an abbreviation such as ``Sci Rep``, given the full name."""
+    full = [w.lower() for w in re.findall(r"\w+", journal)]
+
+    def dot(m):
+        word = m.group().lower()
+        short = word not in full and any(w[0] == word[0] and len(w) > len(word) for w in full)
+        return m.group() + ("." if short and len(word) > 1 else "")
+
+    return re.sub(r"\w+", dot, abbr)
 
 
 _TEX_ACCENTS = {"'": "\u0301", "`": "\u0300", '"': "\u0308", "^": "\u0302", "~": "\u0303",
@@ -381,7 +378,7 @@ def clean_meta(meta, cr_authors=None, ax_authors=None, text="", known_dois=(), u
     """
     if cr_authors is not None or ax_authors is not None:
         meta["authors"] = merge_authors(cr_authors or [], ax_authors or [])
-    meta["authors"] = accents_from_text([split_initials(a) for a in meta.get("authors", [])], text)
+    meta["authors"] = accents_from_text([tidy_name(a) for a in meta.get("authors", [])], text)
     meta["title"] = tidy_title(meta.get("title", ""))
     meta["journal"] = tidy_journal(meta.get("journal", ""))
     if meta.get("published"):

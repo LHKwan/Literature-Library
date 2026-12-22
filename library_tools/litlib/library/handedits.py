@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import re
 
+from ..bibtex import bibtex
 from ..cleanup import abbreviate
+from ..settings import DOI_RE
 from ..text import clean_ws, split_name
 
 KEY_RE = re.compile(r"[A-Za-z][A-Za-z0-9_:.+\-]*")
@@ -74,6 +76,44 @@ class HandEditMixin:
             self.save()
         return self.full_journal()
 
+    def bibtex_style(self):
+        """How BibTeX entries are written (Settings choices).
+
+        Returns
+        -------
+        dict
+            ``eprint``: published papers carry their arXiv number (default True);
+            ``latex``: accents are LaTeX commands (default False).
+        """
+        saved = self.db.get("bibtex") or {}
+        return {"eprint": saved.get("eprint", True), "latex": saved.get("latex", False)}
+
+    def set_bibtex_style(self, changes):
+        """Change how BibTeX entries are written.
+
+        Parameters
+        ----------
+        changes : dict
+            ``eprint`` and/or ``latex``, true or false (see :meth:`bibtex_style`).
+
+        Returns
+        -------
+        dict
+            The new :meth:`bibtex_style`.
+        """
+        style = self.bibtex_style()
+        if not isinstance(changes, dict) or not all(k in style and isinstance(v, bool)
+                                                    for k, v in changes.items()):
+            raise ValueError("unknown choice for BibTeX entries")
+        with self.lock:
+            self.db["bibtex"] = {**style, **changes}
+            self.save()
+        return self.bibtex_style()
+
+    def bibtex(self, rec):
+        """A paper's BibTeX entry in the style chosen in Settings."""
+        return bibtex(rec, self.full_journal(), **self.bibtex_style())
+
     def set_renaming(self, policy):
         """Choose how PDFs are named.
 
@@ -109,7 +149,7 @@ class HandEditMixin:
             Record id.
         fields : dict
             Any of ``title``, ``authors`` (see :func:`parse_authors`), ``year``,
-            ``journal``, ``journal_abbr``, ``volume``, ``pages``, ``key``, ``not_paper``.
+            ``journal``, ``journal_abbr``, ``volume``, ``pages``, ``doi``, ``key``, ``not_paper``.
 
         Returns
         -------
@@ -136,6 +176,8 @@ class HandEditMixin:
                 if year and not (year.isdigit() and 1000 <= int(year) <= 2999):
                     raise ValueError(f"“{year}” is not a year.")
                 new["year"] = int(year) if year else 0
+            if "doi" in fields:
+                new["doi"] = self._typed_doi(rec, fields["doi"])
             key = None
             if "key" in fields:
                 key = clean_ws(str(fields["key"] or ""))
@@ -167,12 +209,26 @@ class HandEditMixin:
                     del retired[k]
                 if old:
                     self._retire_key(old, rec)  # a key you may have cited is never given to another paper
-                rec["key"] = key
+                rec["key"], rec["own_key"] = key, True
                 if old:
                     self._move_note(rec, old)
             self._finalise()
+            if key is not None:
+                self._rename(False)  # the PDF's name starts with the key
             self.save()
             return {"key": rec.get("key", "")}
+
+    def _typed_doi(self, rec, value):
+        """A DOI typed by hand, without "https://doi.org/"; refused if it cannot be one or
+        belongs to another paper."""
+        doi = re.sub(r"^(https?://(dx\.)?doi\.org/|doi:\s*)", "", clean_ws(str(value or "")), flags=re.I)
+        if doi and not DOI_RE.fullmatch(doi):
+            raise ValueError(f"“{doi}” is not a DOI: it should look like 10.1103/PhysRevB.102.014303.")
+        twin = next((r for r in self.records if doi and r is not rec
+                     and (r.get("doi") or "").lower() == doi.lower()), None)
+        if twin:
+            raise ValueError(f"{twin.get('key') or 'Another paper'} already has this DOI.")
+        return doi
 
     def _check_key(self, rec, key):
         """Refuse a key that is malformed or belongs (or belonged) to another paper."""
