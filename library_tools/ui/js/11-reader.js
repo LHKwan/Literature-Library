@@ -144,8 +144,7 @@ if (readerChannel) readerChannel.onmessage = async ({data}) => {
 };
 async function parkReader() {
   const {p, fileIndex, wide, page} = reader;
-  leavePlace();
-  await reader.notes.flush();
+  await Promise.all([leavePlace(), reader.notes.flush()]);
   // no PDF and no notes to save here any more, but still this paper's page
   reader = {p, frame: null, notes: {flush: async () => {}}, fileIndex, tab: '', showTab: () => {}, wide, page, parked: true};
   put($('reader'),
@@ -175,16 +174,24 @@ function pdfDirty() {
   try { return !!(reader && reader.frame && reader.frame.contentWindow.readerIsDirty && reader.frame.contentWindow.readerIsDirty()); }
   catch (e) { return false; }
 }
-// The PDF frame saves the page and zoom it is at.
-function leavePlace() { try { reader.frame.contentWindow.readerLeaving(); } catch (e) {} }
+// The PDF frame saves the page and zoom it is at; wait for it (not for long) before removing the frame.
+function leavePlace() {
+  let saving = null;
+  try { saving = reader.frame.contentWindow.readerLeaving(); } catch (e) {}
+  return Promise.race([saving, new Promise(done => setTimeout(done, 1500))]);
+}
 // force: close without asking about unsaved highlights (the person was asked already)
 // stay: leave the address alone (another reader follows, or Back has changed it already)
-async function closeReader(force, stay) {
+let closing = null;   // a second click while it closes must not take a second step back
+function closeReader(force, stay) {
+  if (!closing) closing = closeNow(force, stay).finally(() => { closing = null; });
+  return closing;
+}
+async function closeNow(force, stay) {
   if (!reader) return true;
   if (force !== true && pdfDirty() && !(await savePdfNow()) &&
       !confirm('Your highlights or drawings in this PDF are not saved yet. Close without saving them?')) return false;
-  leavePlace();
-  await reader.notes.flush();
+  await Promise.all([leavePlace(), reader.notes.flush()]);
   reader = null;
   clearTimeout(pageTimer);
   $('reader').classList.remove('on'); put($('reader')); document.body.style.overflow = '';

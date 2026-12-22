@@ -15,7 +15,7 @@
 
   // ask = {id: record id, page: page in the address or 0, reopen: Settings, token}
   function attach(app, ask) {
-    let pdf = '', now = null, saved = '', ready = false, timer = null, told = 0;
+    let pdf = '', now = null, saved = '', ready = false, timer = null, told = 0, sending = null;
     const headers = {'X-Token': ask.token, 'Content-Type': 'application/json'};
 
     app.eventBus.on('documentinit', async () => {
@@ -52,13 +52,16 @@
       clearTimeout(timer); timer = setTimeout(save, SAVE_AFTER);
     });
 
+    // Returns a promise: the library page waits for it, as removing this frame cancels the request.
     function save() {
       clearTimeout(timer);
-      if (!ready || !now || !pdf) return;
+      if (!ready || !now || !pdf) return sending;
       const body = JSON.stringify({id: ask.id, pdf, place: now});
-      if (body === saved) return;
+      if (body === saved) return sending;
       saved = body;
-      try { fetch('/api/place', {method: 'POST', keepalive: true, headers, body}).catch(() => { saved = ''; }); } catch (e) {}
+      sending = fetch('/api/place', {method: 'POST', keepalive: true, headers, body})
+        .then(r => r.text()).catch(() => { saved = ''; });
+      return sending;
     }
     window.readerLeaving = save;          // the library page is about to close this reader
     window.addEventListener('pagehide', save);

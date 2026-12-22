@@ -65,6 +65,16 @@ def test_closing_leaves_no_extra_steps_in_the_history(ui):
     assert not ui.errors
 
 
+def test_double_click_on_library_stays_in_the_app(ui):
+    page = ui.page
+    open_reader(page)
+    page.locator("#reader >> text=← Library").dblclick()
+    page.wait_for_selector("#reader.on", state="hidden")
+    page.wait_for_timeout(800)
+    assert page.url.startswith(ui.app.base) and page.locator("tr.paper").count() == 6
+    assert not ui.errors
+
+
 def test_reload_keeps_paper_page_and_panel(long_paper):
     page = long_paper.page
     fr = open_first(page)
@@ -94,13 +104,15 @@ def test_bookmark_opens_its_page(long_paper):
 
 
 def test_place_and_zoom_are_kept_with_the_library(long_paper, open_page):
-    page = long_paper.page
+    page, cancelled = long_paper.page, []
+    page.on("requestfailed", lambda r: cancelled.append(r.url) if "/api/place" in r.url else None)
     fr = open_first(page)
     fr.evaluate("PDFViewerApplication.pdfViewer.currentScaleValue = '1.5'")
     fr.evaluate(PAGE_NOW + " = 3")
     page.wait_for_timeout(800)
     page.go_back()
     page.wait_for_timeout(1200)
+    assert not cancelled, "closing waits until the place is saved (macOS lost it)"
     places = json.loads((long_paper.app.root / "library_tools" / "places.json").read_text())
     (place,), = [list(v.values()) for v in places.values()]
     assert place["page"] == 3 and place["scale"] == "1.5"
