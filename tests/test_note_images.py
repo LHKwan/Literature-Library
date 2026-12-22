@@ -144,7 +144,7 @@ def test_add_image_button_and_the_read_only_page(ui):
     chooser.value.set_files([{"name": "a.png", "mimeType": "image/png", "buffer": picture()},
                              {"name": "b.png", "mimeType": "image/png", "buffer": picture((0, 90, 0))}])
     shown(page, 2)
-    page.locator("tr.details button", has_text="Done").click()
+    page.locator("tr.details button", has_text="Hide typing box").click()
     shown(page, 2)
     assert note(ui).count("![](images/") == 2
     ui.app.stop()

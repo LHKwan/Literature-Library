@@ -28,7 +28,7 @@ def draw_note(ui, text):
         page.locator("tr.paper", has_text=TITLE).first.click()
     page.locator("tr.details .notes button", has_text="notes").first.click()
     page.locator("tr.details .notes textarea").fill(text)
-    page.locator("tr.details .notes button", has_text="Done").click()
+    page.locator("tr.details .notes button", has_text="Hide typing box").click()
     note = page.locator("tr.details .notes .rendered")
     note.locator("mjx-container").first.wait_for()
     page.wait_for_timeout(300)

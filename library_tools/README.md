@@ -395,14 +395,39 @@ comments*).
 the PDF with the screenshot tool (Windows key+Shift+S), or press *Add image…*. You can also drop
 an image file on the notes at any time. It appears under the text; click it to see it in full
 size. PNG, JPEG, GIF and WebP images up to 30 MB work. In the text an image is a line like
-`![](images/Wurtz2020-1a2b3c4d5e.png)`: write a description between the square brackets if you
-like, move the line to move the image, or delete it to take the image out. The files are in
+`![](images/Wurtz2020-1a2b3c4d5e.png)`: write a caption between the square brackets if you
+like (maths works), move the line to move the image, or delete it to take the image out. The files are in
 `notes/images/` and stay there when you delete the line; delete the file yourself if you no
 longer want it. Images also show in VS Code's Markdown preview.
 
-Notes and summaries accept LaTeX: `$...$` inline and `$$...$$` displayed. A blank line
-starts a new paragraph, lines starting with `- ` make a list, and `**bold**`, `*italic*`
-and `` `code` `` work too. For a dollar sign type `\$`; prices such as "$5 and $6" stay as they are.
+**The typing box.** *Edit notes* opens it, beside the formatted notes where there is room and
+above them otherwise; it grows with the text. *Hide typing box* (or Esc) leaves only the
+formatted notes.
+
+**Formatting.** Notes and summaries accept LaTeX: `$...$` inline and `$$...$$` displayed.
+Numbered equations can have a `\label` and be cited with `\eqref`; every note has its own
+numbers. A blank line starts a new paragraph, and this Markdown works:
+
+| You type | You get |
+|---|---|
+| `# Heading`, `## Smaller` | headings |
+| `**bold**`, `*italic*`, `~~struck~~`, `` `code` `` | styles |
+| `- item` or `1. item`; indent by two or more spaces for a list inside a list | lists |
+| `- [ ] to do`, `- [x] done` | tick boxes (change them in the text) |
+| a line of cells with a bar between them, then a line of dashes and bars, then more cells | a table |
+| `https://...` or `[words](https://...)` | links |
+| `![caption](images/x.png)` | an image with its caption |
+| `> quote`, `---` | a quotation, a line across |
+
+A table looks like this:
+
+```
+| Model | $T_c / J$ |
+|---|---|
+| Ising, square | 2.269 |
+```
+
+For a dollar sign type `\$`; prices such as "$5 and $6" stay as they are.
 
 Maths is drawn with MathJax, which comes with the app and needs no internet. Besides the usual
 commands it knows those of the `physics` package (`\ket`, `\braket`, `\Tr`, `\expval`, `\comm`,

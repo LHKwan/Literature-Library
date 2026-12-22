@@ -240,14 +240,29 @@ tr.excluded td { opacity: .45; }
 .rbody.folded .rstrip { display: flex; }
 .rpane { flex: 1; overflow: auto; padding: 4px 16px 16px; }
 .rpane .dgrid { grid-template-columns: 1fr; gap: 0; }
-.notes textarea { min-height: 160px; }
+.notes { container-type: inline-size; }
+/* the typing box grows with the text; it can still be pulled taller */
+.notes textarea { min-height: 220px; max-height: 70vh; field-sizing: content; }
 .rpane .notes textarea { min-height: 38vh; }
+/* typing box and result side by side where there is room */
+@container (min-width: 600px) {
+  .notesview:has(.editor) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+  .notesview .rendered { max-height: 70vh; overflow-y: auto; }
+}
 .rendered h1, .rendered h2, .rendered h3, .rendered h4 { margin: 8px 0 4px; line-height: 1.25; }
 .rendered h1 { font-size: 18px; } .rendered h2 { font-size: 16px; } .rendered h3, .rendered h4 { font-size: 14.5px; }
 .rendered ol { margin: 0 0 6px; padding-left: 22px; }
 .rendered blockquote { margin: 0 0 6px; padding-left: 10px; border-left: 3px solid var(--line); color: var(--muted); }
 .noteimg { display: inline-block; max-width: 100%; }
 .noteimg img { display: block; max-width: 100%; max-height: 420px; border-radius: 4px; background: #fff; }
+.caption { display: block; margin: 3px 0 6px; font-size: 12.5px; color: var(--muted); }
+.rendered li > ul, .rendered li > ol { margin-bottom: 0; }
+.rendered hr { border: none; border-top: 1px solid var(--line); margin: 10px 0; }
+.tablebox { overflow-x: auto; margin: 0 0 8px; }
+.rendered table { border-collapse: collapse; width: auto; }
+.rendered table th, .rendered table td { border: 1px solid var(--line); padding: 3px 9px; text-align: left; font-size: inherit;
+                             text-transform: none; letter-spacing: 0; color: inherit; position: static; background: none; cursor: default; }
+.rendered table th { font-weight: 600; background: var(--pre); }
 .rendered pre { background: var(--pre); padding: 6px 9px; border-radius: 5px; overflow-x: auto; font-size: 12.5px; }
 .conflict { background: var(--warn-bg); border-radius: 7px; padding: 7px 10px; margin: 6px 0; font-size: 13.5px; }
 .stopped { position: fixed; inset: 0; background: var(--bg); z-index: 100; display: flex; align-items: center;

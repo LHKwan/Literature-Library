@@ -8,7 +8,7 @@
 <script>
 window.MathJax = {
   // physics comes last ([name, priority]): it adds \Tr, \expval, \dv… but never changes a usual command
-  tex: {inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']],
+  tex: {tags: 'ams', inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']],
     packages: {'[+]': [['physics', 100], ['litlib', 1]]},
     macros: {bm: ['\\boldsymbol{#1}', 1], mathbbm: ['\\mathbf{#1}', 1], mathds: ['\\mathbf{#1}', 1], slashed: ['\\not{#1}', 1]}},
   options: {ignoreHtmlClass: 'nomath'},

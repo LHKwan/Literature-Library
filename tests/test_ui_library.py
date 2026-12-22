@@ -57,7 +57,7 @@ def test_star_status_topic_and_notes_persist(ui):
     page.locator("tr.details button", has_text="Add notes").click()
     page.locator("tr.details textarea").fill("List note with $x^2$ and <script>alert(1)</script>")
     page.wait_for_timeout(1600)
-    page.locator("tr.details button", has_text="Done").click()
+    page.locator("tr.details button", has_text="Hide typing box").click()
     page.wait_for_timeout(600)
     note = ui.app.root / "notes" / "Example2024b.md"
     assert note.exists() and "List note" in note.read_text(encoding="utf-8")

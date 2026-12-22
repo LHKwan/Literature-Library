@@ -1,10 +1,11 @@
 // ---------- notes (stored as notes/<key>.md) ----------
-const NOTES_HINT = 'Markdown with LaTeX: $E = mc^2$ inline, $$\\int f\\,dx$$ displayed, # heading, - list, **bold**, \\$ for a dollar sign. Saved automatically.';
+const NOTES_HINT = 'Markdown with LaTeX: $E = mc^2$ inline, $$\\int f\\,dx$$ displayed, # heading, - list, **bold**, | table |, \\$ for a dollar sign. Saved automatically.';
 function notesBox(p, compact) {
   let body = p.notes || '', version = p.notes_version || '', dirty = false, timer = null, ta = null;
   let sent = null;   // the text last sent to the app
   const box = el('div', {class: 'field notes'});
   const rendered = el('div', {class: 'rendered'});
+  const view = el('div', {class: 'notesview'}, rendered);   // the typing box goes beside the result where there is room
   const status = el('span', {class: 'hint'});
   const editBtn = el('button', {class: 'link small'});
   const codeBtn = APP ? el('button', {class: 'link small', title: 'Open this note as a Markdown file in VS Code (notes/' + (p.key || 'untitled') + '.md)'}, 'Open in VS Code') : null;
@@ -15,7 +16,10 @@ function notesBox(p, compact) {
     rendered.innerHTML = text ? renderNotes(text) : '<span class="muted small">No notes yet.' + (APP ? ' Click <b>Add notes</b>' + (codeBtn ? ' or open the file in VS Code' : '') + '.' : '') + '</span>';
     typeset(rendered);
   };
-  const label = () => { imageBtn.hidden = !ta; editBtn.textContent = ta ? 'Done' : (body ? 'Edit notes' : 'Add notes'); };
+  const label = () => {
+    imageBtn.hidden = !ta; editBtn.title = ta ? 'Show only the formatted notes (Esc)' : 'Type notes, with the result beside or below';
+    editBtn.textContent = ta ? 'Hide typing box' : (body ? 'Edit notes' : 'Add notes');
+  };
   async function save(force) {
     if (!ta || (!dirty && !force)) return true;
     clearTimeout(timer); status.textContent = 'Saving…';
@@ -73,7 +77,7 @@ function notesBox(p, compact) {
     ta.addEventListener('keydown', e => {
       if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); e.stopPropagation(); closeEditor(); }
     });
-    box.insertBefore(el('div', {class: 'editor'}, ta, el('div', {class: 'hint', style: 'margin:3px 0 6px'}, NOTES_HINT + ' Paste (Ctrl+V) or drop an image to add it. Esc or Done closes the editor. Preview:')), rendered);
+    view.insertBefore(el('div', {class: 'editor'}, ta, el('div', {class: 'hint', style: 'margin:3px 0 6px'}, NOTES_HINT + ' Paste (Ctrl+V) or drop an image to add it. Esc hides this box.')), rendered);
     label(); ta.focus();
   }
   async function closeEditor() {
@@ -97,7 +101,7 @@ function notesBox(p, compact) {
     } catch (e) { alert(e.message); }
   });
   box.append(el('div', {class: 'row', style: 'justify-content:space-between'}, el('span', {class: 'lbl'}, 'Notes'),
-    el('span', {class: 'row'}, status, APP ? imageBtn : null, APP ? editBtn : null, codeBtn)), conflict, rendered);
+    el('span', {class: 'row'}, status, APP ? imageBtn : null, APP ? editBtn : null, codeBtn)), conflict, view);
   label(); show(body);
   const draft = noteDrafts.get(p.id);
   if (APP && draft !== undefined) {  // the editor was open before the page was redrawn, or its text is not saved yet
