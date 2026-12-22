@@ -1,23 +1,41 @@
 // ---------- import ----------
+let importText = '';   // the pasted list, kept until its papers are imported
+async function lookUpList(known, then) {
+  const j = await act('/api/job', {type: 'import_preview', text: importText, ...(known ? {known} : {})});
+  if (!j) return false;
+  closeModal();
+  watchJob(j.job, 'Looking up the papers', (job, card) => {
+    if (job.state === 'done') { card.remove(); showImportPreview(job.result, then); }
+    else if ($('modal').hidden) openImport();
+  });
+  return true;
+}
 function openImport() {
   const ta = el('textarea', {rows: 14, placeholder: 'Paste your reading list here, for example:\n\n# Quantum jumps\nNow\n- [Paper title](https://arxiv.org/abs/2004.09812)\n- 10.1103/PhysRevB.102.014303\nSomeday\n- arXiv:cond-mat/0403310\n\n# Another topic\n- 1405.6694'});
+  ta.value = importText;
+  ta.addEventListener('input', () => { importText = ta.value; });
   const go = el('button', {class: 'primary'}, 'Look up the papers');
-  go.addEventListener('click', async () => {
-    if (!ta.value.trim()) { ta.focus(); return; }
-    const j = await act('/api/job', {type: 'import_preview', text: ta.value});
-    if (!j) return;
-    closeModal();
-    watchJob(j.job, 'Looking up the papers', job => { if (job.state === 'done') { $('job').style.display = 'none'; showImportPreview(job.result); } });
-  });
+  go.addEventListener('click', () => { if (ta.value.trim()) lookUpList(); else ta.focus(); });
   openModal('Import a reading list', el('div', {},
     el('p', {class: 'intro', style: 'margin-bottom:10px'}, 'Paste a list of papers: links, DOIs or arXiv IDs, one or more per line. Headings become topics; a line "Now" or "Someday" sets the reading status of the papers under it, up to the next heading. You will see a preview before anything is added; no PDFs are downloaded.'),
     ta), [go], true);
   ta.focus();
 }
-function showImportPreview(res) {
+// before: the choices made in an earlier preview of the same list ("Try again" keeps them)
+function showImportPreview(res, before) {
   const map = res.headings.map(h => ({...h}));  // {name, slug, tag, kind}
   const secs = res.sections.map(s => ({...s}));
-  const items = res.items.map(it => ({...it, include: true, edited: false, tags: [], projects: [], status: ''}));
+  const items = res.items.map(it => ({...it, include: !it.unknown, edited: false, tags: [], projects: [], status: ''}));
+  if (before) {
+    for (const [now, was, key] of [[map, before.map, 'name'], [secs, before.secs, 'name'], [items, before.items, 'url']]) {
+      for (const x of now) {
+        const old = was.find(y => y[key] === x[key]);
+        if (!old) continue;
+        if (key === 'url') { x.include = old.include; if (old.edited) Object.assign(x, {edited: true, tags: old.tags, projects: old.projects, status: old.status}); }
+        else Object.assign(x, old);
+      }
+    }
+  }
   const derive = it => {
     if (it.edited) return;
     const t = [], pr = [];
@@ -34,6 +52,10 @@ function showImportPreview(res) {
     const known = items.filter(i => i.existing).length;
     const parts = [el('p', {class: 'intro'}, items.length + (items.length === 1 ? ' paper found' : ' papers found') + (known ? ', ' + known + ' already in your library (they only get the tags and status)' : '') + '. ' +
       (items.length ? 'Untick anything you do not want.' : ''))];
+    const failed = items.filter(i => i.failed);
+    if (failed.length) parts.push(el('div', {class: 'jnotice', id: 'lookupfailed'},
+      (failed.length === 1 ? '1 paper' : failed.length + ' papers') + ' could not be looked up. ' + failed[0].failed + ' ',
+      el('button', {onclick: () => lookUpList(Object.fromEntries(items.filter(i => i.meta).flatMap(i => i.urls.map(u => [u, i.meta]))), {map, secs, items})}, 'Try again')));
     if (res.unused.length) parts.push(el('div', {class: 'section-title'}, 'Lines not used'),
       el('table', {class: 'plain', id: 'unused'}, el('tbody', {}, res.unused.map(u =>
         el('tr', {}, el('td', {style: 'width:40%'}, u.text), el('td', {class: 'muted'}, u.reason))))));
@@ -71,7 +93,8 @@ function showImportPreview(res) {
           const who = m ? [(m.authors[0] || {}).family, m.year, m.journal_abbr || m.journal || (m.arxiv ? 'arXiv:' + m.arxiv : '')].filter(Boolean).join(' · ') : '';
           return el('tr', {class: it.include ? '' : 'excluded'}, el('td', {}, cb),
             el('td', {}, el('div', {style: 'font-weight:600'}, m ? m.title : (it.text || it.url)),
-              el('div', {class: 'small muted'}, m ? who : 'Not identified: will be added from its title and link',
+              el('div', {class: 'small muted'}, m ? who : it.failed ? 'Not looked up yet: if you import it now, the next rescan fills in its details'
+                : it.unknown ? 'No paper has this number: check it for a typing mistake' : 'Not identified: will be added from its title and link',
                 it.existing ? el('span', {class: 'badge', style: 'margin-left:6px'}, 'in library: ' + it.existing.key) : null,
                 it.urls.length > 1 ? el('span', {class: 'badge', style: 'margin-left:6px'}, 'listed ' + it.urls.length + '×') : null)),
             el('td', {}, tg), el('td', {}, pj), el('td', {}, st));
@@ -80,11 +103,12 @@ function showImportPreview(res) {
   };
   commit.addEventListener('click', async () => {
     const payload = items.filter(i => i.include).map(i => ({include: true, meta: i.meta, url: i.url, text: i.text,
-      existing: i.existing, tags: i.tags, projects: i.projects, status: i.status}));
-    closeModal(); await startJob({type: 'import_commit', items: payload}, 'Importing');
+      existing: i.existing, failed: i.failed, tags: i.tags, projects: i.projects, status: i.status}));
+    closeModal();
+    if (await startJob({type: 'import_commit', items: payload}, 'Importing')) importText = '';
   });
   draw();
-  openModal('Import preview', body, [el('button', {onclick: closeModal}, 'Cancel'), commit], true);
+  openModal('Import preview', body, [el('button', {onclick: openImport}, 'Back to the list'), commit], true);
 }
 
 async function quit() {

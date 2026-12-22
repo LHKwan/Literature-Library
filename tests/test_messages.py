@@ -68,7 +68,8 @@ def test_damage(tmp_path):
 
 
 def test_usable_title():
-    assert usable_title("Microsoft Word - draft_v3.docx") == "draft_v3"
+    assert usable_title("Microsoft Word - draft_v3.docx") == "", "a file name: the PDF's own says as much"
+    assert usable_title("gangfive-Sep15") == "" and usable_title("Superconductivity") == "Superconductivity"
     assert usable_title("untitled") == ""
     assert usable_title("x") == ""
     assert usable_title("Spin liquids in frustrated magnets") == "Spin liquids in frustrated magnets"

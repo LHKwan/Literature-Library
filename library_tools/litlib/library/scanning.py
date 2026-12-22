@@ -4,12 +4,13 @@ from __future__ import annotations
 import datetime as _dt
 import os
 import shutil
+from contextlib import contextmanager
 from pathlib import Path
 
 from ..cleanup import CLEANUP_VERSION, REFETCH_VERSION
 from ..firststart import outside_pdfs
 from ..messages import plain_error
-from ..metadata import fetch_metadata
+from ..metadata import fetch_metadata, is_match, same_authors
 from ..pdfs import file_sha1, find_ids, full_text, make_thumbnail, read_pdf, usable_title
 from ..supplements import looks_like_supplement
 from ..records import (
@@ -321,12 +322,27 @@ class ScanMixin:
                 f"{DB_NAME}) and run again")
         self.records.append(rec)
 
+    @contextmanager
+    def unlocked(self):
+        """Let the page read and change the library while a service is asked, which can take
+        minutes. What was read before must be checked again afterwards."""
+        try:
+            self.lock.release()
+        except RuntimeError:  # not locked by this thread: nothing to hand over
+            yield
+            return
+        try:
+            yield
+        finally:
+            self.lock.acquire()
+
     def _try_fetch(self, ids, info, label):
         """:func:`fetch_metadata` that switches to offline mode if the network is down."""
         if State.offline:
             return None
         try:
-            return fetch_metadata(ids, info)
+            with self.unlocked():
+                return fetch_metadata(ids, info)
         except ServiceBusyError as err:
             # the network works: only this paper waits, the scan goes on
             say(f"    ! {err}. {label} stays unidentified for now; press Rescan folder "
@@ -352,7 +368,7 @@ class ScanMixin:
             # identified before the metadata repairs of litlib/cleanup.py: fetch once more
             tidy = (rec.get("state") == "ok" and not rec.get("locked") and (rec.get("doi") or rec.get("arxiv"))
                     and (rec.get("meta_v") or 1) < REFETCH_VERSION)
-            again = again or tidy
+            again = again or tidy or (rec.get("partial") and rec.get("state") == "ok" and not rec.get("locked"))
             try:
                 last = _dt.date.fromisoformat(rec.get("checked") or rec.get("added") or "2000-01-01")
             except ValueError:
@@ -378,6 +394,11 @@ class ScanMixin:
             own = [f for f in rec.get("files", []) if not is_attachment(f)]
             info = {"text": self._cached_text(own[0]) if own else ""}  # names with accents
             meta = self._try_fetch(ids, info, rec.get("key") or rec.get("title", ""))
+            if rec not in self.records or (rec.get("locked") and not retry) or \
+                    (ids["arxiv"], ids["doi"]) != (rec.get("arxiv", ""), rec.get("doi", "")):
+                continue  # changed by hand while the services were asked
+            if meta and meta.get("partial") and rec.get("state") == "ok":
+                continue  # what the library has is no worse; asked again at the next scan
             if not meta:
                 if stale and not State.offline:
                     rec["checked"] = today()
@@ -395,6 +416,7 @@ class ScanMixin:
                 continue
             was_published, was_pending = rec.get("published"), volume_pending(rec)
             was_newer = self.version_info(rec)["newer"]
+            self._keep_arxiv(rec, meta)
             apply_meta(rec, meta)
             rec["checked"] = today()
             note = "  (identified)" if retry else \
@@ -403,6 +425,23 @@ class ScanMixin:
                 f"  (arXiv has v{rec['arxiv_latest']})" if self.version_info(rec)["newer"] and not was_newer else ""
             if (retry or again or note) and not (tidy and not (retry or refresh or note)):
                 say(f"  ~ updated {rec.get('key') or rec['title'][:60]}{note}")
+
+    @staticmethod
+    def _keep_arxiv(rec, meta):
+        """Keep a preprint's arXiv number when its DOI was typed and no search links the two.
+
+        Titles often change on publication; the same authors within two years, or the same
+        title, say that the DOI is the preprint's and not another paper's.
+        """
+        arxiv = (rec.get("rekey") or {}).get("arxiv")
+        if arxiv and not meta.get("arxiv") and not rec.get("arxiv") and rec.get("title") and (
+                is_match({"title": rec["title"], "authors": rec.get("authors", [])},
+                         {"title": meta["title"], "authors": meta["authors"]})
+                or (same_authors(rec, meta) and abs((rec.get("year") or 0) - (meta.get("year") or 0)) <= 2)):
+            meta.update({"arxiv": arxiv, "arxiv_category": rec.get("arxiv_category", ""),
+                         "arxiv_latest": rec.get("arxiv_latest", 0)})
+            if not meta.get("abstract"):
+                meta["abstract"] = rec.get("abstract", "")
 
     def _retire_key(self, key, ids):
         """Keep a key that no longer belongs to any entry from being given to another paper.

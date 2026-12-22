@@ -17,7 +17,7 @@ from .text import ascii_fold, clean_ws, fix_accents
 
 # Raised when the repairs below change: entries made before are repaired once more
 # (library/repairs.py). Those older than REFETCH_VERSION are looked up again instead.
-CLEANUP_VERSION = 3
+CLEANUP_VERSION = 4
 REFETCH_VERSION = 2
 
 # Journals that publish the arXiv preprint itself (arXiv "overlay" journals): a PDF of the
@@ -238,8 +238,8 @@ def abbreviate(journal, abbr=""):
     usual = JOURNAL_ABBREVIATIONS.get(journal.lower(), "")
     if not abbr or abbr == journal:  # none, or the full name again
         return usual or abbr
-    if "." in abbr:
-        return abbr
+    if "." in abbr:  # "J Supercond. Nov. Magn."
+        return re.sub(r"^J (?=[A-Z])", "J. ", abbr) if journal.lower().startswith("journal") else abbr
     return usual or _dot_words(abbr, journal)
 
 

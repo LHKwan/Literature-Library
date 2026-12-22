@@ -17,7 +17,7 @@ FIELD_ORDER = ("id", "key", "state", "title", "authors", "year", "journal", "jou
                "publisher", "volume", "issue", "pages", "doi", "arxiv", "arxiv_category",
                "arxiv_latest", "journal_ref", "url", "type", "published", "projects", "tags",
                "reading_status", "starred", "summary", "summary_source", "notes", "abstract",
-               "link_only", "locked", "not_paper", "own_key", "meta_v", "added", "inbox", "checked",
+               "link_only", "locked", "not_paper", "own_key", "meta_v", "partial", "added", "inbox", "checked",
                "versions_checked", "removed_on", "keep_both", "files", "removed_files")
 
 
@@ -211,6 +211,10 @@ def apply_meta(record, meta):
     """
     for field in META_FIELDS:
         record[field] = meta.get(field, record.get(field))
+    if meta.get("partial"):  # arXiv or Crossref did not answer: the next scan asks again
+        record["partial"] = True
+    else:
+        record.pop("partial", None)
     record["state"] = "ok"
     record["meta_v"] = CLEANUP_VERSION
 

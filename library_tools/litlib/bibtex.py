@@ -6,6 +6,7 @@ import unicodedata
 
 from .records import journal_name
 from .settings import BOOK_TYPES
+from .text import is_group
 
 _MATH_RE = re.compile(r"(\$\$?)(?:\\.|[^\\$])+?\1")
 _ACCENTS = {"\u0300": "`", "\u0301": "'", "\u0302": "^", "\u0303": "~", "\u0304": "=", "\u0306": "u",
@@ -14,7 +15,10 @@ _ACCENTS = {"\u0300": "`", "\u0301": "'", "\u0302": "^", "\u0303": "~", "\u0304"
 _LETTERS = {"ß": r"{\ss}", "ø": r"{\o}", "Ø": r"{\O}", "ł": r"{\l}", "Ł": r"{\L}", "æ": r"{\ae}",
             "Æ": r"{\AE}", "œ": r"{\oe}", "Œ": r"{\OE}", "å": r"{\aa}", "Å": r"{\AA}", "ı": r"{\i}",
             "\u2010": "-", "\u2011": "-", "\u2013": "--", "\u2014": "---", "\u2212": "$-$",
-            "\u2018": "`", "\u2019": "'", "\u201c": "``", "\u201d": "''", "\u00a0": "~", "\u2026": r"{\ldots}"}
+            "\u2018": "`", "\u2019": "'", "\u201c": "``", "\u201d": "''", "\u00a0": "~", "\u2026": r"{\ldots}",
+            "\u221e": r"$\infty$", "\u00b1": r"$\pm$", "\u00d7": r"$\times$", "\u2192": r"$\to$",
+            "\u2264": r"$\leq$", "\u2265": r"$\geq$", "\u2248": r"$\approx$", "\u223c": r"$\sim$",
+            "\u00b7": r"$\cdot$", "\u00b0": r"$^\circ$", "\u210f": r"$\hbar$"}
 
 
 def _latex_char(ch):
@@ -64,6 +68,16 @@ def _bib_text(text):
     return re.sub(r"(?<!\\)([&%#])", r"\\\1", text)
 
 
+def _balanced(name):
+    """A name without its braces if they do not match: one too many breaks the whole file."""
+    depth = 0
+    for ch in name:
+        depth += (ch == "{") - (ch == "}")
+        if depth < 0:
+            break
+    return re.sub(r"[{}]", "", name) if depth else name
+
+
 def bibtex(record, full_journal=False, eprint=True, latex=False):
     """BibTeX entry with the essential fields only.
 
@@ -89,7 +103,10 @@ def bibtex(record, full_journal=False, eprint=True, latex=False):
     """
     names = []
     for a in record.get("authors", []):
-        family, given = a.get("family", ""), a.get("given", "")
+        family, given = _balanced(a.get("family", "")), _balanced(a.get("given", ""))
+        whole = f"{a.get('given', '')} {a.get('family', '')}".strip()
+        if is_group(whole):
+            family, given = whole.strip("{}"), ""
         names.append(f"{family}, {given}" if given else "{" + family + "}")
     people = "editor" if record.get("editors_only") else "author"
     fields = [(people, " and ".join(names)),

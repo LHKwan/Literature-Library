@@ -6,10 +6,11 @@ import re
 from ..metadata import download_arxiv_pdf, fetch_metadata
 from ..pdfs import file_sha1, ids_from_text, title_hints
 from ..reading_lists import parse_reading_list
-from ..records import META_FIELDS, apply_meta, file_stem, new_record, same_paper
+from ..records import (META_FIELDS, apply_meta, authors_text, file_stem, new_record, same_paper,
+                       venue_text)
 from ..messages import plain_error
-from ..settings import (NO_TAG_HEADINGS, PAPERS_DIR, STATUS_WORDS, STATUSES, NetworkError, State, notice,
-                        progress, say)
+from ..settings import (NO_TAG_HEADINGS, PAPERS_DIR, STATUS_WORDS, STATUSES, NetworkError,
+                        ServiceBusyError, State, notice, progress, say)
 from ..text import clean_projects, clean_tags, first_family, slug
 from .attachments import is_attachment, order_files
 from .copies import has_annotations
@@ -26,7 +27,7 @@ class AddMixin:
             apply_meta(rec, meta)
         return rec
 
-    def add(self, text, folder="", pdf=False, tags=(), projects=(), status=""):
+    def add(self, text, folder="", pdf=False, tags=(), projects=(), status="", ask=False):
         """Add a paper from a link, arXiv ID or DOI.
 
         Parameters
@@ -41,11 +42,14 @@ class AddMixin:
             Topic and project tags.
         status : str
             Reading status.
+        ask : bool
+            With only a title to go by, add nothing: return the paper found, to be confirmed.
 
         Returns
         -------
-        str
-            Key of the new or existing entry.
+        str or dict
+            Key of the new or existing entry; or, to be confirmed, ``{"found": ...}`` with
+            the ``title``, ``authors``, ``year``, ``venue`` and ``text`` (DOI or arXiv ID).
         """
         ids = ids_from_text(text)
         say(f"Looking up {text} ...")
@@ -53,6 +57,10 @@ class AddMixin:
         meta = fetch_metadata(ids, {})
         if not meta:
             raise ValueError("Could not identify that paper: check the link, arXiv ID or DOI.")
+        if ask and not (ids.get("arxiv") or ids.get("doi")):
+            say(f"  found {first_family(meta)} {meta['year']}: {meta['title'][:70]}")
+            return {"found": {"title": meta["title"], "authors": authors_text(meta)[0], "year": meta["year"],
+                              "venue": venue_text(meta), "text": meta.get("doi") or meta.get("arxiv")}}
         with self.lock:
             rec = next((r for r in self.records if r.get("state") in ("ok", "missing")
                         and same_paper(r, meta)), None)
@@ -135,18 +143,22 @@ class AddMixin:
         return next((r for r in self.records if r.get("state") in ("ok", "missing")
                      and same_paper(r, ids)), None)
 
-    def import_preview(self, text):
+    def import_preview(self, text, known=None):
         """Look up every link of a pasted reading list (nothing is saved).
 
         Parameters
         ----------
         text : str
             The reading list.
+        known : dict, optional
+            Address -> metadata of papers found in an earlier preview of the list, which are
+            not looked up again.
 
         Returns
         -------
         dict
-            ``items`` (one per paper, with metadata and the existing entry if any),
+            ``items`` (one per paper, with metadata and the existing entry if any; ``failed``
+            says why a look-up did not work, ``unknown`` that no paper has the number given),
             ``headings``, ``sections`` and ``unused`` (the lines that give nothing, each
             with the reason).
         """
@@ -160,19 +172,24 @@ class AddMixin:
             label = item["text"] or item["url"]
             say(f"  {n}/{len(raw)}: {label[:80]}")
             progress(n, len(raw), "papers")
-            known = self._known(ids)
-            if known:  # nothing to look up
-                say(f"    already in the library as {known.get('key')}")
-                items.append({**item, "meta": {k: known.get(k) for k in META_FIELDS}})
+            here = self._known(ids)
+            if here:  # nothing to look up
+                say(f"    already in the library as {here.get('key')}")
+                items.append({**item, "meta": {k: here.get(k) for k in META_FIELDS}})
                 continue
-            try:
-                meta = fetch_metadata(ids, {})
-            except NetworkError as err:
-                say(f"    ! network problem: {err}")
-                meta = None
+            meta, failed = (known or {}).get(item["url"]), ""
             if not meta:
+                try:
+                    meta = fetch_metadata(ids, {})
+                except NetworkError as err:
+                    failed = plain_error(err)
+                    say(f"    ! {failed}")
+                    if not isinstance(err, ServiceBusyError):
+                        State.offline = True  # no waiting for every other paper of the list
+            if not meta and not failed:
                 say("    not identified (it will be added from its title and link)")
-            items.append({**item, "meta": meta})
+            items.append({**item, "meta": meta, "failed": failed,
+                          "unknown": bool(not meta and not failed and (ids.get("arxiv") or ids.get("doi")))})
         merged, index = [], {}
         rank = {"next": 0, "reading": 1, "someday": 2, "read": 3}
         for item in items:
@@ -234,6 +251,9 @@ class AddMixin:
                 if rec is None:
                     title = (title_hints(item.get("text", "")) or [item["url"]])[0]
                     rec = self._new_entry(meta, url=item["url"], title=title)
+                    if not meta and item.get("failed"):  # the next scan looks it up
+                        ids = ids_from_text(item["url"], item.get("text", ""))
+                        rec.update({"arxiv": ids["arxiv"], "doi": ids["doi"]})
                     self.records.append(rec)
                     added += 1
                 else:

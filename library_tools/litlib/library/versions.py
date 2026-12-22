@@ -75,8 +75,9 @@ class VersionMixin:
         for start in range(0, len(todo), BATCH):
             chunk = todo[start:start + BATCH]
             try:
-                found = {e["arxiv"].lower(): e for e in
-                         arxiv_entries({"id_list": ",".join(r["arxiv"] for r in chunk), "max_results": len(chunk)})}
+                asked = {"id_list": ",".join(r["arxiv"] for r in chunk), "max_results": len(chunk)}
+                with self.unlocked():
+                    found = {e["arxiv"].lower(): e for e in arxiv_entries(asked)}
             except NetworkError as err:
                 say(f"  ! arXiv could not be reached ({err}); checking again next time")
                 return

@@ -82,7 +82,8 @@ you use as your library does not commit your papers.
   arXiv's journal reference, and the DOI keeps the capitals of the PDF or arXiv. Names are
   repaired in `litlib/names.py`: a given name is moved out of the surname only if it is on a
   short list of names that are not surnames ("J." + "García Ripoll" stays), and "Yu" counts
-  as an initial only among undotted single letters. Records carry `meta_v`; those below
+  as an initial only among undotted single letters. A name in braces, or one that ends with
+  "Collaboration", "Consortium", "Group" or "Team", is one family name (`text.is_group`). Records carry `meta_v`; those below
   `CLEANUP_VERSION` (unlocked) are repaired once by the next scan (`library/repairs.py`,
   asking arXiv for 50 author lists at a time), and those below `REFETCH_VERSION` are fetched
   once more (`_retry`), whether or not that succeeds.
@@ -142,7 +143,7 @@ statuses), `RECHECK_DAYS` (how often preprints are checked for a published versi
 Crossref asks for and rewards with faster service), `THUMB_WIDTH`
 (preview resolution) and `ANTHROPIC_MODEL`.
 
-**Environment variables** (optional): `GEMINI_API_KEY` and `ANTHROPIC_API_KEY` are used as keys when none is saved in Settings; `LITLIB_CONFIG_DIR` moves the folder of the AI settings (the tests use it).
+**Environment variables** (optional): `GEMINI_API_KEY` and `ANTHROPIC_API_KEY` are used as keys when none is saved in Settings; `LITLIB_CONFIG_DIR` moves the folder of the AI settings (the tests use it); `LITLIB_START_WAIT` is how many seconds the page waits for the scan of the start (5).
 
 ## Data, network access and privacy
 
@@ -197,7 +198,15 @@ of blanking the list.
   A service that answers "too many requests" (HTTP 429 or 503) is asked again after the wait
   it names (`Retry-After`, else 5, 20 and 45 s), then left alone for five minutes: the papers
   that needed it stay unidentified until the next *Rescan folder*, and the scan goes on
-  online. Only a network that cannot be reached at all switches a scan to offline.
+  online. Only a network that cannot be reached at all switches a scan to offline. When one of
+  the two services answers and the other does not, the record gets what is known and `partial`,
+  and the next scan asks again; it never replaces details the library already has.
+- **Tasks** (`server.Jobs`) run one at a time; additions, downloads and imports wait in line, a
+  second rescan is refused. A scan hands over the library's lock while it waits for a service
+  (`ScanMixin.unlocked`), so the page can be used; entries changed meanwhile are left alone.
+- **arXiv versions** of a published paper are searched by title and first author, then by the
+  first two authors, then by title alone, where the DOI, or a shared author or a collaboration
+  with the same title, must confirm the hit.
 - **Versions** (`litlib/library/versions.py`). Each arXiv PDF keeps the version stamped on
   its first page (`arxiv_v` in its file entry, read from the cached text); each paper keeps
   the newest version on arXiv (`arxiv_latest`). Preprints get it when they are checked for a
@@ -324,6 +333,7 @@ Built in December 2026, one pull request per feature:
 | [#35](https://github.com/LHKwan/Literature-Library/pull/35) | Images in notes: pasted, dropped or picked, kept in `notes/images/` (`library/noteimages.py`, `ui/js/28-noteimages.js`) and linked in the Markdown, so other editors show them too; only image files inside `notes/` are served |
 | [#36](https://github.com/LHKwan/Literature-Library/pull/36) | Typed text is never lost (`ui/js/29-keeptext.js`): notes in conflict with another program's version survive hidden details and a closed reader; *Quit* and going back to a backup save first and name what cannot be saved; the editor and the cursor stay when a rescan redraws the page; half-written summaries too |
 | [#37](https://github.com/LHKwan/Literature-Library/pull/37) | Files stay as you left them: going back to a backup keeps every PDF's name (also at later scans), shows the entries of then at once and says that settings go back too; read-only PDFs are never rewritten, and a saved PDF keeps its permissions; restoring from the trash tells a new name |
+| [#38](https://github.com/LHKwan/Literature-Library/pull/38) | BibTeX and importing: collaborations are one author in braces, and braces always match; `<sub>` in titles becomes LaTeX; a busy Crossref or arXiv no longer hides what the other knows (`partial`); the import preview names failed look-ups with *Try again* and keeps the pasted list; additions wait in line; a title alone asks first; more arXiv versions found; the page opens while the first scan still asks online |
 
 ## Limitations
 

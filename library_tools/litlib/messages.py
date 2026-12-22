@@ -8,7 +8,7 @@ from __future__ import annotations
 import errno
 from pathlib import Path
 
-from .settings import NetworkError, ServiceBusyError, service_name
+from .settings import NetworkError, ServiceBusyError, State, service_name
 
 
 def _name(filename):
@@ -33,6 +33,9 @@ def plain_error(err):
                 "try again in a minute.")
     if isinstance(err, NetworkError):
         text = str(err)
+        if text == "offline" and State.offline_requested:
+            return ("The app was started offline (--offline), so nothing is looked up online. "
+                    "Start it without --offline to do this.")
         if text == "offline":
             return ("The app is working offline (the internet could not be reached earlier). "
                     "Check the connection, then try again.")

@@ -3,3 +3,4 @@ prepare(DATA);
 setupHeader();
 renderAll();
 openFromAddress();
+if (APP) watchCurrent();

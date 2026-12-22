@@ -19,6 +19,11 @@ _CHECKBOX_RE = re.compile(r"^\[[ xX\-]\]\s+")
 _PROSE_CHARS = 80   # a longer plain line is a remark, not a heading
 
 NO_PAPER = "no link, DOI or arXiv ID found in it"
+A_REMARK = "a remark, not a paper"
+# "TODO: check the units", "Title: ..." copied from a listing: neither a paper nor a topic
+_LABEL_RE = re.compile(r"(?:to-?do|title|authors?|abstract|comments?|journal(?:-ref)?|notes?|subjects?|"
+                       r"categories|date|year|doi|url|links?|report-no|msc-class)\s*:", re.I)
+
 EMPTY_HEADING = "a heading with no paper under it"
 
 
@@ -98,6 +103,9 @@ def parse_reading_list(text):
             continue
         papers = papers_in_line(line)
         bullet = BULLET_RE.match(line)
+        if not papers and _LABEL_RE.match(_CHECKBOX_RE.sub("", bullet.group(2)) if bullet else line):
+            topic(clean_ws(line).lstrip("-*+ "), A_REMARK)
+            continue
         if bullet:
             indent = len(bullet.group(1).expandtabs(4))
             while bullets and bullets[-1]["indent"] >= indent:

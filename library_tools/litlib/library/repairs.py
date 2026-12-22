@@ -51,11 +51,12 @@ class RepairMixin:
         for start in range(0, len(asked), BATCH):
             chunk = asked[start:start + BATCH]
             try:
-                known.update((e["arxiv"].lower(), e["authors"]) for e in arxiv_entries(
-                    {"id_list": ",".join(r["arxiv"] for r in chunk), "max_results": len(chunk)}))
+                asked_for = {"id_list": ",".join(r["arxiv"] for r in chunk), "max_results": len(chunk)}
+                with self.unlocked():
+                    known.update((e["arxiv"].lower(), e["authors"]) for e in arxiv_entries(asked_for))
             except NetworkError as err:
                 say(f"  ! arXiv could not be reached ({err}); details are checked again next time")
                 return
-        for rec in todo:
+        for rec in (r for r in todo if not r.get("locked")):  # corrected by hand meanwhile
             if repair_record(rec, known.get((rec.get("arxiv") or "").lower(), [])):
                 say(f"  ~ corrected details of {rec.get('key')}")

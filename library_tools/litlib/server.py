@@ -39,16 +39,31 @@ from .settings import (
 )
 
 
+START_WAIT = float(os.environ.get("LITLIB_START_WAIT") or 5)
+
+
 class Jobs:
     """Long tasks run one at a time in the background, with a log the page can show."""
 
     def __init__(self):
         self.jobs = {}
         self.lock = threading.Lock()
-        self.current = None
+        self.current = None   # id of the task that is running, if any
+        self.waiting = []     # ids of the tasks that run after it, in order
+        self.calls = {}       # id -> (function, args, kwargs) of tasks not finished
+
+    def busy(self):
+        """What the app is doing (the label of the running task), or ``""``."""
+        with self.lock:
+            return self.jobs[self.current]["label"] if self.current else ""
+
+    def running(self):
+        """The running task (``id``, ``label``...), or an empty dict."""
+        with self.lock:
+            return self.jobs[self.current] if self.current else {}
 
     def start(self, label, fn, *args, **kwargs):
-        """Run ``fn(*args, **kwargs)`` in a thread.
+        """Run ``fn(*args, **kwargs)`` in a thread, unless another task is running.
 
         Parameters
         ----------
@@ -67,32 +82,58 @@ class Jobs:
         BusyError
             If another task is still running.
         """
+        return self._add(False, label, fn, args, kwargs)
+
+    def enqueue(self, label, fn, *args, **kwargs):
+        """Like :meth:`start`, but wait for the tasks before it instead of refusing.
+
+        Raises
+        ------
+        BusyError
+            If the very same task is already running or waiting (a second click).
+        """
+        return self._add(True, label, fn, args, kwargs)
+
+    def _add(self, wait, label, fn, args, kwargs):
         with self.lock:
-            if self.current and self.jobs[self.current]["state"] == "running":
+            if self.current and not wait:
                 raise BusyError(f"busy with: {self.jobs[self.current]['label']}")
+            if (fn, args, kwargs) in self.calls.values():
+                raise BusyError(f"already doing this: {label}")
             jid = secrets.token_hex(4)
-            job = {"id": jid, "label": label, "state": "running", "log": [],
-                   "result": None, "error": "", "progress": None, "notice": ""}
-            self.jobs[jid] = job
-            self.current = jid
-
-        def run():
-            _job_local.log = job["log"]
-            _job_local.job = job
-            try:
-                job["result"] = fn(*args, **kwargs)
-                job["state"] = "done"
-            except Exception as err:  # reported to the page
-                job["error"] = plain_error(err)
-                job["state"] = "error"
-                say(f"  ! {job['error']}")
-                if not isinstance(err, ValueError):  # ValueError: a reason meant for the user
-                    traceback.print_exc()
-            finally:
-                _job_local.log = _job_local.job = None
-
-        threading.Thread(target=run, daemon=True).start()
+            self.jobs[jid] = {"id": jid, "label": label, "state": "waiting", "log": [],
+                              "result": None, "error": "", "progress": None, "notice": ""}
+            self.calls[jid] = (fn, args, kwargs)
+            self.waiting.append(jid)
+            if not self.current:
+                self._next()
         return jid
+
+    def _next(self):
+        """Start the first waiting task, if any (with the lock held)."""
+        self.current = self.waiting.pop(0) if self.waiting else None
+        if self.current:
+            self.jobs[self.current]["state"] = "running"
+            threading.Thread(target=self._run, args=(self.current,), daemon=True).start()
+
+    def _run(self, jid):
+        job, (fn, args, kwargs), state = self.jobs[jid], self.calls[jid], "done"
+        _job_local.log = job["log"]
+        _job_local.job = job
+        try:
+            job["result"] = fn(*args, **kwargs)
+        except Exception as err:  # reported to the page
+            job["error"] = plain_error(err)
+            state = "error"
+            say(f"  ! {job['error']}")
+            if not isinstance(err, (ValueError, NetworkError)):  # those are reasons meant for the user
+                traceback.print_exc()
+        finally:
+            _job_local.log = _job_local.job = None
+            with self.lock:
+                job["state"] = state
+                del self.calls[jid]
+                self._next()
 
 
 class AppServer(ThreadingHTTPServer):
@@ -145,8 +186,7 @@ class AppServer(ThreadingHTTPServer):
                     continue
                 if now - self.closed_at < QUIT_GRACE:
                     continue
-            cur = self.jobs.current
-            if cur and self.jobs.jobs[cur]["state"] == "running":
+            if self.jobs.busy():
                 continue  # finish the task first
             say("\nThe library page was closed, so the app has stopped.")
             self.shutdown()
@@ -279,6 +319,8 @@ class AppHandler(BaseHTTPRequestHandler):
                 return self._json(lib.rows())
         if path == "/api/backups":
             return self._json({"backups": lib.backups()})
+        if path == "/api/job/current":  # for a page opened while a task runs
+            return self._json(srv.jobs.running())
         if path.startswith("/api/job/"):
             job = srv.jobs.jobs.get(path.rsplit("/", 1)[-1])
             return self._json(job) if job else self._json({"error": "unknown job"}, 404)
@@ -357,7 +399,7 @@ class AppHandler(BaseHTTPRequestHandler):
         if path not in ("/api/job", "/api/quit"):
             if not lib.lock.acquire(timeout=5):
                 return self._json({"error": "Please wait: the app is busy with "
-                                   f"{jobs.jobs[jobs.current]['label'] if jobs.current else 'a task'}; "
+                                   f"{jobs.busy() or 'a task'}; "
                                    "try again when it has finished."}, 409)
             try:
                 return self._dispatch(path, data, lib, jobs)
@@ -403,7 +445,7 @@ class AppHandler(BaseHTTPRequestHandler):
             if path == "/api/update":
                 out = lib.update(data["id"], data.get("fields", {}))
                 if out.pop("needs_id"):
-                    out["job"] = jobs.start("identify", lib.scan, rename=True)
+                    out["job"] = jobs.enqueue("identify", lib.scan, rename=True)
                 return self._json({"ok": True, **out})
             if path == "/api/set_color":
                 return self._json({"ok": True, "colors": lib.set_color(data.get("kind"), data.get("name"),
@@ -468,6 +510,8 @@ class AppHandler(BaseHTTPRequestHandler):
                 return self._json({"ok": True, "path": lib.move_to_project(
                     data["id"], data["sha1"], data.get("folder", ""), data["project"])})
             elif path == "/api/restore_backup":
+                if jobs.busy():  # it would go on with the entries of before
+                    raise BusyError(f"busy with: {jobs.busy()}")
                 lib.restore_backup(data["name"])
             elif path == "/api/job":
                 kind = data.get("type")
@@ -475,17 +519,17 @@ class AppHandler(BaseHTTPRequestHandler):
                     jid = jobs.start("rescan", lib.scan, refresh=bool(data.get("refresh")),
                                      rename=not data.get("keep_names"))
                 elif kind == "add":
-                    jid = jobs.start("add", lib.add, data["text"], folder=data.get("folder", ""),
+                    jid = jobs.enqueue("add", lib.add, data["text"], folder=data.get("folder", ""), ask=True,
                                      pdf=bool(data.get("pdf")), tags=data.get("tags", []),
                                      projects=data.get("projects", []),
                                      status=data.get("status", ""))
                 elif kind == "get_pdf":
-                    jid = jobs.start("download", lib.get_pdf, data["id"], data.get("folder", ""),
+                    jid = jobs.enqueue("download", lib.get_pdf, data["id"], data.get("folder", ""),
                                      replaces=str(data.get("replaces") or ""))
                 elif kind == "import_preview":
-                    jid = jobs.start("import", lib.import_preview, data["text"])
+                    jid = jobs.enqueue("import", lib.import_preview, data["text"], data.get("known"))
                 elif kind == "import_commit":
-                    jid = jobs.start("import", lib.import_commit, data["items"])
+                    jid = jobs.enqueue("import", lib.import_commit, data["items"])
                 elif kind == "summarize":
                     ids = data.get("ids")
                     if ids != "placeholders" and not (isinstance(ids, list) and ids):
@@ -613,7 +657,18 @@ def open_in_browser(url):
     return ok
 
 
-def serve(lib, port=PORT, open_browser=True):
+def _first_task(server, task):
+    """Run the scan of the start; stop waiting for it after ``START_WAIT`` seconds."""
+    jid = server.jobs.start("rescan", task)
+    end = time.monotonic() + START_WAIT
+    while time.monotonic() < end and server.jobs.busy():
+        time.sleep(0.05)
+    if server.jobs.busy():
+        say("  (the page opens now; this goes on in the background)")
+    return jid
+
+
+def serve(lib, port=PORT, open_browser=True, first=None):
     """Start the app and (by default) open it in the browser.
 
     Parameters
@@ -624,6 +679,9 @@ def serve(lib, port=PORT, open_browser=True):
         First port to try; the next free one is used if it is taken.
     open_browser : bool
         Open the page in the default browser.
+    first : callable, optional
+        What to do before the page opens (the scan). If it takes longer than ``START_WAIT``
+        seconds, because papers are looked up online, the page opens and shows how far it is.
     """
     marker = lib.tools / ".app_port"
     try:  # already running for this library? Then just open it.
@@ -657,6 +715,8 @@ def serve(lib, port=PORT, open_browser=True):
         say(f"No free port between {port} and {port + 19}.")
         return
     lib.serving = True
+    if first:
+        _first_task(server, first)
     lib.warm_up()
     url = f"http://127.0.0.1:{server.server_address[1]}/"
     say(f"\nLibrary app running at {url}   (if no browser window opens, copy this address "

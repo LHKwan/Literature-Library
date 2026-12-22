@@ -32,6 +32,7 @@ from .settings import (
     progress,
     pypdf,
     say,
+    service_name,
 )
 from .text import (
     ascii_fold,
@@ -39,6 +40,7 @@ from .text import (
     first_family,
     fix_accents,
     fold_for_search,
+    is_group,
     latex_to_plain,
     norm_title,
     similarity,
@@ -290,6 +292,16 @@ def _surname(family):
     return parts[-1] if parts else ""
 
 
+def _same_by_title(entry, target):
+    """Whether an arXiv entry found by its title alone is the paper (many share a title)."""
+    if entry.get("doi") and target.get("doi"):  # arXiv knows another DOI for it
+        return entry["doi"].lower() == target["doi"].lower()
+    names = {fold_for_search(a.get("family", "")) for a in target.get("authors", [])}
+    shared = any(fold_for_search(a.get("family", "")) in names for a in entry.get("authors", []))
+    group = any(is_group(a.get("family", "")) for a in entry.get("authors", []))
+    return (shared or group) and similarity(entry["title"], target["title"]) >= 0.97
+
+
 def arxiv_search(target):
     """Find the arXiv version of a published paper.
 
@@ -307,18 +319,23 @@ def arxiv_search(target):
              if w not in STOPWORDS and len(w) > 2][:8]
     surnames = [_surname(a.get("family", "")) for a in target.get("authors", [])[:2]]
     surnames = [s for s in surnames if s]
-    queries = []
+    queries, by_title = [], ""
     if words:
         queries.append(" AND ".join([f"ti:{w}" for w in words] +
                                     [f"au:{s}" for s in surnames[:1]]))
     if len(surnames) == 2:
         queries.append(f"au:{surnames[0]} AND au:{surnames[1]}")
+    if len(words) >= 3:  # arXiv may list a collaboration where the journal lists its members
+        by_title = " AND ".join(f"ti:{w}" for w in words)
+        queries.append(by_title)
     for query in queries:
         best, best_score = None, 0.0
         for entry in arxiv_entries({"search_query": query, "max_results": 25}):
             if target.get("year") and entry["year"] > target["year"] + 1:
                 continue
             score = is_match(entry, target)
+            if query == by_title and score < 2 and not _same_by_title(entry, target):
+                continue
             if score > best_score:
                 best, best_score = entry, score
         if best:
@@ -354,7 +371,7 @@ def from_crossref(msg):
     abstract = re.sub(r"^\s*Abstract\s*", "", strip_tags(msg.get("abstract", "")))
     return {
         "doi": pretty_doi(msg.get("DOI", "")),
-        "title": strip_tags(raw_title),
+        "title": strip_tags(scripts_to_tex(raw_title)),
         "title_has_math": "<mml:" in raw_title or "<math" in raw_title,
         "authors": [{"given": fix_accents(clean_ws(a.get("given", ""))),
                      "family": fix_accents(clean_ws(a.get("family") or a.get("name", "")))}
@@ -371,6 +388,37 @@ def from_crossref(msg):
         "abstract": abstract,
         "url": ((msg.get("resource") or {}).get("primary") or {}).get("URL", ""),
     }
+
+
+def scripts_to_tex(title):
+    """Write a title's ``<sub>`` and ``<sup>`` as LaTeX.
+
+    Parameters
+    ----------
+    title : str
+        Title from Crossref, e.g. ``La<sub>2</sub>CuO<sub>4</sub>``.
+
+    Returns
+    -------
+    str
+        E.g. ``La$_2$CuO$_4$``. A title with MathML is left alone (arXiv's is used then).
+    """
+    if "<mml:" in title or "<math" in title:
+        return title
+
+    def tex(m):
+        inside = strip_tags(m.group(3))
+        if not inside:
+            return m.group(1) + m.group(4)
+        body = inside if len(inside) == 1 else "{" + inside + "}"
+        kind, before, after = m.group(2).lower(), m.group(1), m.group(4)
+        # white space with a line break only comes from the publisher's file; but a number
+        # raised before a letter is an isotope, a word of its own ("liquid 3He")
+        isotope = kind == "sup" and inside.isdigit() and title[m.end():m.end() + 1].isalpha()
+        before = " " if "\n" in before and isotope else "" if "\n" in before else before
+        return f"{before}${'_' if kind == 'sub' else '^'}{body}$" + ("" if "\n" in after else after)
+
+    return re.sub(r"(\s*)<(sub|sup)>(.*?)</\2>(\s*)", tex, title, flags=re.I | re.S)
 
 
 def crossref_work(doi):
@@ -460,14 +508,52 @@ def fetch_metadata(ids, info):
     Returns
     -------
     dict or None
-        Merged metadata, or None if the paper could not be identified.
+        Merged metadata, or None if the paper could not be identified. ``partial`` is True
+        when one of the two services could not be reached: what the other one knows is
+        used, and the next scan asks again.
 
     Raises
     ------
     NetworkError
-        If a service cannot be reached.
+        If the service that is needed cannot be reached.
     """
-    ax = arxiv_lookup(ids["arxiv"]) if ids.get("arxiv") else None
+    ax, cr, missed = None, None, None  # missed: the error of the service that did not answer
+    if ids.get("arxiv"):
+        try:
+            ax = arxiv_lookup(ids["arxiv"])
+        except NetworkError as err:
+            if not ids.get("doi") or State.offline:
+                raise
+            missed = err
+    try:
+        cr = _find_published(ids, info, ax)
+    except NetworkError as err:
+        if ax is None:
+            raise
+        say(f"    {plain_reason(err)}: using what arXiv knows for now")
+        missed = err
+    if cr and not ax and not missed and cr["type"] in ARTICLE_TYPES:
+        try:
+            ax = arxiv_search(cr)
+        except NetworkError as err:
+            say(f"    {plain_reason(err)}: its arXiv version is looked for at the next scan")
+            missed = err
+    if not ax and not cr:
+        if missed:
+            raise missed
+        return None
+    return _merged(ids, info, ax, cr, bool(missed))
+
+
+def plain_reason(err):
+    """Which service does not answer, in a few words."""
+    host = getattr(err, "host", "") or str(err).partition(":")[0]
+    return (f"{service_name(host)} is busy" if isinstance(err, ServiceBusyError)
+            else f"{service_name(host)} could not be reached")
+
+
+def _find_published(ids, info, ax):
+    """Crossref's record of a paper, given arXiv's (``ax``, or None); None if it has none."""
     cr = None
     candidates = []
     if ax and ax["doi"]:
@@ -488,8 +574,6 @@ def fetch_metadata(ids, info):
         break
     if ax and not cr:
         cr = crossref_search(ax, ax["year"] - 1)
-    if cr and not ax and cr["type"] in ARTICLE_TYPES:
-        ax = arxiv_search(cr)
     if not ax and not cr:
         guesses = list(ids.get("titles") or [])
         if info.get("title") and info["title"] not in guesses:
@@ -500,11 +584,16 @@ def fetch_metadata(ids, info):
                                      types=ARTICLE_TYPES | BOOK_TYPES)
                 if cr:
                     break
-        if cr and cr["type"] in ARTICLE_TYPES:
-            ax = arxiv_search(cr)
-    if not ax and not cr:
-        return None
+    return cr
 
+
+def _known_doi(ids, ax):
+    """The DOI to keep while Crossref cannot confirm it: arXiv's, or one that is surely this paper's."""
+    return ax["doi"] or (ids.get("doi", "") if ids.get("doi_trusted", True) else "")
+
+
+def _merged(ids, info, ax, cr, partial):
+    """One set of metadata from arXiv's and Crossref's (see :func:`fetch_metadata`)."""
     use_cr_title = cr and cr["title"] and not cr["title_has_math"]
     meta = {
         "title": cr["title"] if use_cr_title else (ax or cr)["title"],
@@ -517,14 +606,15 @@ def fetch_metadata(ids, info):
         "volume": cr["volume"] if cr else "",
         "issue": cr["issue"] if cr else "",
         "pages": cr["pages"] if cr else "",
-        "doi": cr["doi"] if cr else "",
+        "doi": cr["doi"] if cr else _known_doi(ids, ax) if partial else "",
         "type": cr["type"] if cr else "preprint",
-        "arxiv": ax["arxiv"] if ax else "",
+        "arxiv": ax["arxiv"] if ax else ids.get("arxiv", "") if partial else "",
         "arxiv_category": ax["arxiv_category"] if ax else "",
         "arxiv_latest": ax.get("arxiv_version", 0) if ax else 0,
         "journal_ref": ax["journal_ref"] if ax else "",
         "abstract": (ax["abstract"] if ax and ax["abstract"] else (cr or {}).get("abstract", "")),
         "published": bool(cr),
+        "partial": partial,
     }
     return clean_meta(meta, cr["authors"] if cr else None, ax["authors"] if ax else None,
                       text=info.get("text", ""), url=cr.get("url", "") if cr else "",
