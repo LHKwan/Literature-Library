@@ -14,6 +14,7 @@ function openShortcuts() {
     el('div', {class: 'lbl'}, 'Reader'),
     table([[[ctrl + '+S'], 'Save highlights and comments into the PDF'],
       [[ctrl + '+F'], 'Find in the PDF'],
+      [['Page Down', '↑ ↓'], 'Scroll the PDF'],
       [['Backspace', alt + '+←'], 'Back to where you followed a link'],
       [['Esc'], 'Close the find bar or the tool, then the reader']]),
     el('div', {class: 'lbl'}, 'Writing'),

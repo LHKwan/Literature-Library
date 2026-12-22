@@ -75,7 +75,13 @@ function aiSettings() {
       const info = a[name] || {};
       const input = el('input', {type: 'text', placeholder: info.default || '', style: 'width:14em'});
       input.value = info.model || '';
-      input.addEventListener('change', () => saveAI({[name + '_model']: input.value.trim()}, 'Saved'));
+      input.addEventListener('change', () => {
+        const typed = input.value.trim();
+        if (/^(AIza|AQ\.|sk-)/.test(typed)) {   // never shown or saved as a model's name
+          input.value = info.model || ''; toast('That is a key, not the name of a model: paste it into the box for the key.'); return;
+        }
+        saveAI({[name + '_model']: typed}, 'Saved');
+      });
       return el('div', {class: 'row small muted'}, 'Model: ', input,
         name === 'gemini' ? ' (auto: the newest free \u201cflash-lite\u201d, then \u201cflash\u201d)' : ' (empty: ' + info.default + ')');
     };

@@ -18,7 +18,7 @@ def row(page, text):
 
 def wait_job(page):
     page.wait_for_function(
-        "() => /done|failed/.test(document.querySelector('#job').innerText)", timeout=60000)
+        "() => /done|Rescanned|did not work/.test(document.querySelector('#job').innerText)", timeout=60000)
 
 
 def wait_saved(ui, check, key="Example2024b", timeout=10):

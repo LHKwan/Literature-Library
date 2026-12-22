@@ -70,11 +70,12 @@ def test_claude_ai_flow_all_placeholders(demo_library, start_app, open_page):
     prompt = ui.clipboard()
     keys = re.findall(r"^=== (\S+)\s*$", prompt, re.M)[1:]  # the first one is the example
     assert set(keys) == PLACEHOLDERS
-    reply = "\n\n".join(f"=== {k}\nSummary of {k} with $x^2$." for k in keys[:-1])
+    reply = "=== Nobody1900\nWho?\n\n" + "\n\n".join(f"=== {k}:\nSummary of {k} with $x^2$." for k in keys[:-1])
     page.locator("#mbox textarea").fill(reply)
     page.wait_for_timeout(400)
     info = page.locator("#mbox").inner_text()
     assert f"{len(keys) - 1} of {len(keys)} summaries found" in info and keys[-1] in info
+    assert "no paper here has this key: Nobody1900" in info
     page.locator("#mbox button.primary").click()
     page.wait_for_timeout(1200)
     db = ui.db()

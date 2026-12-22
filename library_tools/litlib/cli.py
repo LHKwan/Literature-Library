@@ -134,7 +134,7 @@ def report(lib):
     if damaged:
         say(f"{len(damaged)} damaged PDF(s), marked in the app: download them again.")
     if auto:
-        say(f"{len(auto)} with placeholder summaries (see 'Summaries' in README.md).")
+        say(f"{len(auto)} with placeholder summaries (see 'Notes and summaries' in library_tools/README.md).")
 
 
 def main(argv=None):

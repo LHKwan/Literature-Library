@@ -98,7 +98,8 @@ open it in a second tab, the first saves its work and says *This paper is now op
 tab*; **Read it here instead** brings it back.
 
 **Esc** closes what is open in the PDF first (a menu, the find bar, a highlight or drawing
-tool), and then the reader.
+tool, marked text), and then the reader. The PDF takes the keyboard when it opens: arrows, Page
+Down and Ctrl+F work at once.
 
 The reader is Firefox's PDF viewer (pdf.js), with its search, page thumbnails and outline
 (left button). Its toolbar can **highlight** text, add **text** boxes, **draw** and add
@@ -111,7 +112,8 @@ it draws a freehand band.)
 Each finished highlight, comment or drawing is written into the PDF file itself about a second
 later ("Saved automatically ✓"), as standard PDF annotations, so Acrobat, Foxit and other
 readers show them too. *Save to library* (or Ctrl+S) saves at once and switches the highlighter
-or drawing tool off; an automatic save leaves it on, so you can go on highlighting. What is
+or drawing tool off; an automatic save leaves it on, so you can go on highlighting. Pencil strokes form one
+drawing until you pause for five seconds; then it is saved. What is
 safe when you leave:
 
 | When you… | What happens |
@@ -233,7 +235,12 @@ list* returns to what you pasted, which stays until its papers are imported.
 Type in the search box (`/` jumps to it). All the words must appear, in any order;
 `"skin effect"` in quotes finds that exact phrase. Accents, capitals and the kind of
 apostrophe make no difference: `Diosi` finds *Diósi*. LaTeX in notes and abstracts can be
-typed as it is written (`\chi`, `W^{II}`) or without its commands (`WII`).
+typed as it is written (`\chi`, `W^{II}`) or without its commands (`WII`); `CuO2` finds
+CuO₂ however the abstract writes it.
+
+Numbers work too: an arXiv number (`1505.02290`), a DOI or part of it (`PhysRevB.37`), their
+web addresses, and for the journals of the American Physical Society the short form
+(`PRB 37, 3759`).
 
 The menu beside the box says where to look. *All fields* covers everything but the text of
 the PDFs, and includes the comments, sticky notes and text boxes in them. *Inside the PDFs*

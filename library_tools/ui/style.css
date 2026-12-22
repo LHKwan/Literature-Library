@@ -42,6 +42,7 @@ h1 { font-size: 20px; font-weight: 650; margin: 0; letter-spacing: -0.01em; }
 .banner { margin-top: 10px; padding: 7px 12px; background: var(--warn-bg); border-radius: 7px; font-size: 13.5px; }
 .filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
 #q { flex: 1 1 320px; min-width: 200px; }
+.filters select { max-width: 300px; }
 .toggle { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; color: var(--muted);
           cursor: pointer; user-select: none; }
 .tabrow { display: flex; align-items: flex-end; gap: 8px; margin-top: 10px; padding-bottom: 6px; }
@@ -90,7 +91,7 @@ tr.paper.sel > td { background: var(--accent-bg); }
 .meta { margin-top: 4px; display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
 .chip { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; padding: 0 8px;
         border-radius: 10px; line-height: 20px; border: 1px solid var(--line); color: var(--chip-fg);
-        background: none; cursor: pointer; white-space: nowrap; }
+        background: none; cursor: pointer; max-width: 100%; overflow-wrap: anywhere; }
 .chip:hover { border-color: var(--accent); }
 .chip.project { background: var(--accent-bg); border-color: transparent; color: var(--accent); font-weight: 600;
                 border-radius: 4px; }  /* projects: square corners; topics: outlined pills; statuses: solid pills */
