@@ -50,6 +50,7 @@ tests on Windows, macOS and Linux for every push and pull request
 | `test_reading_lists.py` | pasted lists: what counts as a paper (DOIs, old and new arXiv IDs, journal pages) and what does not, headings, nested bullets, where *Now* ends, a reason for each unused line, papers already here |
 | `test_search.py` | search inside PDFs: phrases, apostrophes, accents beside their letters, comments (read once per file), the snippet around the match |
 | `test_projects.py` | project names with spaces; renaming: folder, sub-folders, tags, colour, *keep both*; refused names change nothing |
+| `test_ui_small_points.py` | in the browser: search by number and formula, Esc and the keyboard in the PDF, *Remove my annotations* at once, pencil strokes saved after a pause, what a rescan found, long topics, a key in the *Model* box, a file dropped in the wrong place |
 | `test_ui_search.py` | in the browser: LaTeX, phrases and apostrophes in notes, comments in PDFs, marked snippets, *Clear filters*, *Rename project…*, the import preview |
 | `test_network.py` | progress of a large download, a download cut off; busy services: waits on HTTP 429 (and `Retry-After`), a busy host left alone for a while, server errors still give up, a scan goes on online when one paper meets a busy service |
 | `test_edits.py` | saving annotations, *Remove my annotations*, identical copies, PDFs changed by other programs, hand-entered DOIs, saving after the PDF was renamed or moved outside the app (or deleted) |

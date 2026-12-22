@@ -9,13 +9,40 @@ function showOutside() {
     ' ' + (n === 1 ? 'is' : 'are') + ' outside the ' + CFG.papersDir + ' folder, so not in the library. To add them, move them into ' +
     CFG.papersDir + '/ and press Rescan folder.';
 }
+// Rescan the folder, then say what changed.
+function rescan() {
+  const before = new Map(DATA.papers.map(p => [p.id, p.state]));
+  return startJob({type: 'rescan'}, 'Rescanning the papers folder', async (job, card) => {
+    await reload();
+    if (job.state !== 'done') return;
+    const now = new Map(DATA.papers.map(p => [p.id, p.state]));
+    const count = test => DATA.papers.filter(test).length, many = (n, what) => n ? n + ' ' + what : '';
+    const said = [many(count(p => !before.has(p.id) && p.state !== 'missing'), 'new'),
+      many(count(p => before.get(p.id) === 'unidentified' && p.state === 'ok'), 'identified'),
+      many(count(p => p.state === 'missing' && before.has(p.id) && before.get(p.id) !== 'missing'), 'without its PDF (see Removed)'),
+      many(count(p => before.get(p.id) === 'missing' && p.state !== 'missing'), 'back'),
+      many(Array.from(before.keys()).filter(id => !now.has(id)).length, 'joined with another entry')].filter(Boolean);
+    card.querySelector('.jhead span').textContent = '✓ Rescanned: ' + (said.length ? said.join(', ') : 'nothing new');
+  });
+}
+// A file dropped beside the places that take one would replace this page: say where it goes instead.
+function catchDrops() {
+  const files = e => Array.from((e.dataTransfer || {}).types || []).includes('Files');
+  document.addEventListener('dragover', e => { if (files(e) && !e.defaultPrevented) e.preventDefault(); });
+  document.addEventListener('drop', e => {
+    if (!files(e) || e.defaultPrevented) return;
+    e.preventDefault();
+    if (APP) toast('A file cannot be dropped here. Put new PDFs into the ' + CFG.papersDir + ' folder and press Rescan folder; to add a file to a paper, drop it on “Attach a PDF…” in its details.');
+  });
+}
 function setupHeader() {
+  catchDrops();
   const bar = $('appbuttons');
   if (APP) {
     bar.append(
       el('button', {class: 'primary', onclick: openAdd, title: 'Add a paper from an arXiv link or ID, a DOI or a journal link'}, '+ Add paper'),
       ' ', el('button', {onclick: openImport, title: 'Paste a reading list (e.g. from Obsidian) and add all its papers'}, 'Import list'),
-      ' ', el('button', {onclick: () => startJob({type: 'rescan'}, 'Rescanning the papers folder'),
+      ' ', el('button', {onclick: rescan,
         title: 'Look for PDFs you added, moved or deleted in the papers folder'}, 'Rescan folder'),
       ' ', el('button', {onclick: openSettings, title: 'Settings'}, 'Settings'),
       ' ', el('button', {onclick: quit, title: 'Stop the library app'}, 'Quit'));

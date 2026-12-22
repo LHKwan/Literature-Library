@@ -190,7 +190,7 @@ def damage(path):
     return ""
 
 
-_JUNK_TITLE_RE = re.compile(r"^(untitled|title|no title|document\d*|slide \d+|\W*|.{0,3})$", re.I)
+_JUNK_TITLE_RE = re.compile(r"^(untitled|title|no title|document\d*|slide \d+|\W*|.{0,3}|arxiv:\s*\S+(\s.*)?)$", re.I)
 
 
 def usable_title(title):
@@ -467,7 +467,7 @@ def find_ids(filename, info):
         rather than free text), ``version`` ("arxiv", "published" or "unknown") and
         ``arxiv_v`` (the arXiv version of this file, e.g. 2 for "v2"; 0 if unknown).
     """
-    stem = Path(filename).stem
+    stem = re.sub(r"\s*\(\d+\)$", "", Path(filename).stem)  # "1208.0928v2 (1)": downloaded twice
     ids = {"arxiv": "", "doi": "", "doi_trusted": False, "version": "unknown", "arxiv_v": 0}
 
     stamp = ARXIV_STAMP_RE.search(info["text"])

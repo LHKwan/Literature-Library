@@ -3,7 +3,11 @@ let reader = null;
 window.libraryPdfSaved = () => { reloadQuiet(); };
 async function reloadQuiet() {
   try { DATA = prepare(await api('/api/library')); } catch (e) { return; }
-  rowCache.clear(); if (!reader) renderAll();
+  rowCache.clear(); if (!reader) { renderAll(); return; }
+  const q = byId(reader.p.id), files = p => JSON.stringify(p.files);
+  if (!q || files(q) === files(reader.p)) return;
+  reader.p = q;   // e.g. "Remove my annotations" after the first highlight
+  if (reader.tab === 'Details') keepCursor(() => reader.showTab('Details'));
 }
 // The reader is a page of its own: the paper, its file and the page shown are in the address
 // (#read=ID&file=1&page=5). The browser's Back returns to the list, F5 keeps the paper open,
@@ -189,6 +193,7 @@ function closeReader(force, stay) {
 }
 async function closeNow(force, stay) {
   if (!reader) return true;
+  const id = reader.p.id;
   if (force !== true && pdfDirty() && !(await savePdfNow()) &&
       !confirm('Your highlights or drawings in this PDF are not saved yet. Close without saving them?')) return false;
   await Promise.all([leavePlace(), leaveNotes(reader.notes)]);
@@ -203,9 +208,17 @@ async function closeNow(force, stay) {
     } else history.replaceState(null, '', location.pathname + location.search);
   }
   await reload();
+  if (stay !== true) {   // the keyboard goes on from the paper just read
+    const box = Array.from(document.querySelectorAll('input.sel')).find(b => b.dataset.id === id), row = box && box.closest('tr');
+    if (row && (document.activeElement === document.body || !document.activeElement)) row.querySelector('a.title').focus({preventScroll: true});
+  }
   return true;
 }
 // Esc: first what is open in the PDF (find bar, tool), then the reader itself
+// Esc pressed in the PDF with nothing open there
+window.libraryReaderEscape = () => { if (reader && $('modal').hidden) closeReader(); };
+// The PDF takes the keys (arrows, Page Down, Ctrl+F) once it is open, unless something is being typed.
+window.libraryReaderReady = () => !!reader && $('modal').hidden && !inTextBox(document.activeElement);
 const readerEscape = () => { try { return reader.frame.contentWindow.readerEscape(); } catch (e) { return false; } };
 // Alt+Left and the mouse's back button: back to where a link in the PDF was followed from,
 // never away from the library page while the reader is open.

@@ -11,15 +11,30 @@ function searchKey(parts) {
     if (!s) continue;
     out.push(tidy(plain(s)));
     if (/[\\$^_{]/.test(s)) out.push(tidy(s));
+    // a formula is one word, however it was typed: ${\rm Cu O}_2$ is found as CuO2
+    if (/\$[^$]*\s[^$]*\$/.test(s)) out.push(tidy(plain(s.replace(/\$([^$]+)\$/g, (_, m) => plain(m).replace(/\s+/g, '')))));
   }
   return out.join('\n');
+}
+// "PRB 37, 3759" for a paper of the American Physical Society, read from its DOI.
+function apsShort(p) {
+  const m = /^10\.1103\/(PhysRev|RevModPhys|PRXQuantum)([A-Za-z]*)\.(\d+)\.(\w+)$/i.exec(p.doi || '');
+  if (!m) return '';
+  const name = /^rev/i.test(m[1]) ? 'RMP' : /^prx/i.test(m[1]) ? 'PRXQuantum' : 'PR' + ({lett: 'L', research: 'R'}[m[2].toLowerCase()] || m[2]);
+  return name + ' ' + m[3] + ', ' + m[4] + ' ' + name + '.' + m[3] + '.' + m[4];
+}
+// An address, "doi:" or a version number around a DOI or arXiv number typed in the box.
+function bareId(term) {
+  return term.replace(/^https?:\/\/(?:www\.|dx\.|export\.)?(?:doi\.org\/|arxiv\.org\/(?:abs|pdf|html)\/)(?=.)/, '').replace(/^doi:(?=.)/, '')
+    .replace(/^((?:arxiv:)?(?:\d{4}\.\d{4,5}|[a-z-]+(?:\.[a-z]{2})?\/\d{7}))(?:v\d+)?(?:\.pdf)?$/, '$1');
 }
 // The words and "quoted phrases" of a query, folded. Curly quotation marks count as straight
 // ones; a phrase whose second mark is still to be typed runs to the end.
 function searchTerms(query) {
   const terms = [];
   for (const m of fold(query).matchAll(/"([^"]*)"?|([^\s"]+)/g)) {
-    const t = (m[1] !== undefined ? m[1] : m[2]).replace(/\s+/g, ' ').trim();
+    // outside quotes, a comma after a word is not part of it: Anderson, P
+    const t = m[1] !== undefined ? m[1].replace(/\s+/g, ' ').trim() : bareId(m[2].replace(/(.)[,;]+$/, '$1'));
     if (t && !terms.includes(t)) terms.push(t);
   }
   return terms;

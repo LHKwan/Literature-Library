@@ -77,6 +77,14 @@
   const dirty = () => !!(app && app.pdfDocument && (changed() || touched));
   const reallyDirty = () => { if (!app || !app.pdfDocument) return false; commit(); touched = false; return dirty(); };
   window.readerIsDirty = reallyDirty;   // asked by the library page before closing the reader
+  // Pencil strokes are one drawing until it is finished: do so after a pause, so that it is saved too.
+  const DRAWING_PAUSE = 5000;
+  let strokeAt = 0, penDown = false;
+  document.addEventListener('pointerdown', () => { penDown = true; }, true);
+  for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, () => { penDown = false; strokeAt = Date.now(); }, true);
+  const finishDrawing = () => {
+    if (touched && !penDown && app.pdfViewer.annotationEditorMode === 15 && Date.now() - strokeAt > DRAWING_PAUSE) { commit(); touched = false; }
+  };
   document.addEventListener('pointerup', e => {
     if (app && app.pdfViewer && app.pdfViewer.annotationEditorMode === 15 && e.target.closest && e.target.closest('.page')) touched = true;
   }, true);
@@ -219,6 +227,7 @@
     if (!saving && !statusTimer) status(d ? (failed ? 'Not saved: ' + failed : 'Unsaved changes') : '', true);
     try { parent.libraryReaderDirty?.(d); } catch (e) {}
     if (autoSave && !saving && app && app.pdfDocument) {
+      finishDrawing();
       // only finished changes (pdf.js has them in its storage): never interrupt a drawing or typing
       const h = changed() ? pending() : savedHash;
       if (h !== seenHash) { seenHash = h; seenAt = Date.now(); }
@@ -301,6 +310,19 @@
     }
     return toolOff();
   };
+  // Esc pressed in the PDF itself: as above, then the reader closes. What pdf.js closes with Esc
+  // (a dialog, a comment, a selected drawing) and a text selection come first.
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || e.defaultPrevented || !app || !app.pdfViewer) return;
+    const t = e.target, typing = t && (t.tagName === 'TEXTAREA' || t.isContentEditable || t.tagName === 'SELECT' ||
+      (t.tagName === 'INPUT' && !/^(checkbox|radio|button)$/.test(t.type)));
+    if (typing || document.querySelector('dialog[open], .selectedEditor') ||
+        (t && t.closest && t.closest('#commentPopup, [role="menu"], [role="listbox"]'))) return;
+    const picked = getSelection();
+    if (picked && !picked.isCollapsed) { picked.removeAllRanges(); return; }
+    if (window.readerEscape()) { e.preventDefault(); e.stopPropagation(); return; }
+    try { if (parent !== window) { e.preventDefault(); parent.libraryReaderEscape?.(); } } catch (err) {}
+  }, true);
 
   // pdf.js announces itself on the page around this frame (if it can), else on this one.
   let host = document;
@@ -330,6 +352,9 @@
       const links = app.pdfLinkService, go = links.goToDestination.bind(links);
       links.goToDestination = async dest => { rememberPlace(); return go(dest); };
       app.eventBus.on('documentloaded', guessLinks);
+      app.eventBus.on('pagesinit', () => {
+        try { if (parent.libraryReaderReady?.()) { window.focus(); app.pdfViewer.container.focus({preventScroll: true}); } } catch (e) {}
+      });
       // a damaged or cut-off PDF: say so in words, instead of a grey page and "0 of 0"
       app.eventBus.on('documenterror', e => {
         if (document.getElementById('libraryBroken')) return;

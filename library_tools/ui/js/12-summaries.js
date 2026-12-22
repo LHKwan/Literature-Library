@@ -18,15 +18,19 @@ function claudeSummary(p, all) {
 // Split a reply for several papers ("=== key" before each summary) into summaries.
 function splitReply(text, papers) {
   const byKey = new Map(papers.map(x => [x.key.toLowerCase(), x.id]));
-  const found = new Map(); let id = null, lines = [];
+  const found = new Map(), unknown = []; let id = null, lines = [];
   const flush = () => { const t = lines.join('\n').trim(); if (id && t) found.set(id, bareSummary(t)); };
   for (const line of text.replace(/\r/g, '').split('\n')) {
     const m = line.match(/^\s*[#*_\s]*={3,}\s*[*_]*\s*([^\s=*_][^*_]*?)\s*[*_]*\s*$/);
-    if (m) { flush(); id = byKey.get(m[1].toLowerCase()) || null; lines = []; }
+    if (m) {
+      flush(); lines = [];
+      const key = m[1].replace(/\s*:$/, '');   // "=== Bloch2008:"
+      id = byKey.get(key.toLowerCase()) || null; if (!id) unknown.push(key);
+    }
     else if (!/^\s*```/.test(line)) lines.push(line);
   }
   flush();
-  return [...found].map(([pid, summary]) => ({id: pid, summary}));
+  return Object.assign([...found].map(([pid, summary]) => ({id: pid, summary})), {unknown});
 }
 // The reply without what a chat puts before the summary ("Sure! Here is the summary:", "**Summary:**").
 function bareSummary(text) {
@@ -60,7 +64,8 @@ async function chatSummary(p, all) {
         const got = new Set(found.map(x => x.id)), missing = j.papers.filter(x => !got.has(x.id)).map(x => x.key);
         save.textContent = 'Save ' + found.length + ' summar' + (found.length === 1 ? 'y' : 'ies');
         put(preview, ta.value.trim() ? found.length + ' of ' + j.papers.length + ' summaries found' +
-          (missing.length ? '; missing: ' + missing.slice(0, 8).join(', ') + (missing.length > 8 ? ', …' : '') + ' (ask Claude for these, then save again)' : '.') : '');
+          (missing.length ? '; missing: ' + missing.slice(0, 8).join(', ') + (missing.length > 8 ? ', …' : '') + ' (ask Claude for these, then save again)' : '.') +
+          ((found.unknown || []).length ? ' Left out, as no paper here has this key: ' + found.unknown.slice(0, 8).join(', ') + '.' : '') : '');
       } else { preview.innerHTML = renderNotes(bareSummary(ta.value)); typeset(preview); }
     }, 200);
   });

@@ -597,7 +597,8 @@ class ScanMixin:
         if not plan:
             return
         if self._fresh and "renaming" not in self.db and self.ask_rename and not dry_run:
-            answer = self.ask_rename([f"{f['folder'] + '/' if f['folder'] else ''}{f['name']}  ->  {name}"
+            answer = self.ask_rename([f"{f['folder'] + '/' if f['folder'] else ''}{f['name']}  ->  "
+                                      f"{f['folder'] + '/' if f['folder'] else ''}{name}"
                                       for f, name in plan])
             self.db["renaming"] = "off" if answer is False else "keep_mine"
             if answer is False:
