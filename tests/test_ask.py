@@ -168,7 +168,9 @@ def reader(library, start_app, open_page, gemini):
     # the whole environment (Windows needs SystemRoot to open sockets), minus any real key
     env = {k: v for k, v in os.environ.items() if k != "GEMINI_API_KEY"}
     env["GEMINI_BASE_URL"] = gemini.url
-    ui = open_page(start_app(library, env=env), viewport=(1400, 900))
+    app = start_app(library, env=env)
+    app.call("/api/ai", {"provider": "gemini"})  # chosen in Settings, without a key yet
+    ui = open_page(app, viewport=(1400, 900))
     ui.context.route("https://aistudio.google.com/**", lambda route: route.abort())
     ui.page.locator("tr.paper a.title").first.click()
     ui.page.locator(".rtabs button", has_text="Ask").click()

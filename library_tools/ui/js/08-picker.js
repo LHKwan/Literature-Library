@@ -27,7 +27,8 @@ function tagPicker({kind, value, fixed, onChange, placeholder, extra, autofocus}
     put(chips, locked.map(v => chip(v, kind, null, null, 'From the folder papers/' + v + ' (move the PDF to change it)')),
       tags.map(v => chip(v, kind, null, () => { tags = tags.filter(t => t !== v); draw(); onChange(tags); inp.focus(); })));
   }
-  function add(v) {
+  // picked: the choice was made with Enter or a click, so the menu closes (typing opens it again)
+  function add(v, picked) {
     inp.value = '';
     v = norm(v);
     if (v && !taken(v)) {
@@ -35,7 +36,7 @@ function tagPicker({kind, value, fixed, onChange, placeholder, extra, autofocus}
       const known = pool.find(x => x.name.toLowerCase() === v.toLowerCase()) || pool.find(x => same(x.name, v));
       tags = [...tags, known ? known.name : v]; draw(); onChange(tags);
     }
-    inp.value = ''; inp.focus(); refresh();
+    inp.value = ''; inp.focus(); if (picked) close(); else refresh();
   }
   function close() {
     if (menu) { menu.remove(); menu = null; }
@@ -46,8 +47,15 @@ function tagPicker({kind, value, fixed, onChange, placeholder, extra, autofocus}
     if (!menu || !box.isConnected) { close(); return; }
     const r = box.getBoundingClientRect();
     menu.style.left = Math.min(r.left, window.innerWidth - 270) + 'px'; menu.style.width = Math.max(r.width, 260) + 'px';
-    const below = window.innerHeight - r.bottom;
-    if (below < 200 && r.top > below) { menu.style.top = ''; menu.style.bottom = (window.innerHeight - r.top + 4) + 'px'; }
+    // in a dialog the menu ends above its buttons (Apply, Add): they stay in reach
+    // (the dialog grows once to make room, and stays so: a button never moves under a click)
+    const foot = box.closest('#mbox') && $('mbox').querySelector('.mfoot');
+    const lack = foot ? 190 - (foot.getBoundingClientRect().top - r.bottom) : 0;
+    if (lack > 0) { const b = $('mbox').querySelector('.mbody'); b.style.paddingBottom = parseFloat(getComputedStyle(b).paddingBottom) + lack + 'px'; }
+    const below = (foot ? Math.min(foot.getBoundingClientRect().top, window.innerHeight) : window.innerHeight) - r.bottom;
+    const up = below < (foot ? 120 : 200) && r.top > below;
+    menu.style.maxHeight = Math.min(288, Math.max(80, (up ? r.top : below) - 12)) + 'px';
+    if (up) { menu.style.top = ''; menu.style.bottom = (window.innerHeight - r.top + 4) + 'px'; }
     else { menu.style.bottom = ''; menu.style.top = (r.bottom + 4) + 'px'; }
   }
   function refresh() {
@@ -74,7 +82,7 @@ function tagPicker({kind, value, fixed, onChange, placeholder, extra, autofocus}
           ? 'background:' + tagColor(kind, it.name) + ';border-color:' + tagColor(kind, it.name) + ';opacity:1' : null}),
         el('span', {class: 'name'}, it.type === 'create' ? ['Create “', it.name, '”'] : hl(it.name)),
         it.type === 'pick' ? el('span', {class: 'cnt'}, it.n ? it.n + (it.n === 1 ? ' paper' : ' papers') : 'folder') : null);
-      row.addEventListener('mousedown', e => { e.preventDefault(); add(it.name); });
+      row.addEventListener('mousedown', e => { e.preventDefault(); add(it.name, true); });
       row.addEventListener('mousemove', () => { if (active !== i) { active = i; mark(); } });
       return row;
     });
@@ -100,13 +108,15 @@ function tagPicker({kind, value, fixed, onChange, placeholder, extra, autofocus}
       active = e.key === 'ArrowDown' ? (active + 1) % items.length : (active <= 0 ? items.length - 1 : active - 1); mark();
     } else if (e.key === 'Enter') {
       e.preventDefault(); e.stopPropagation();
-      if (active >= 0 && items[active]) add(items[active].name); else if (inp.value.trim()) add(inp.value);
+      if (active >= 0 && items[active]) add(items[active].name, true); else if (inp.value.trim()) add(inp.value, true);
+    } else if (e.key === '/' && !inp.value && $('modal').hidden && !reader) {
+      e.preventDefault(); e.stopPropagation(); $('q').focus();   // no topic starts with / : search, as elsewhere
     } else if (e.key === 'Escape' && menu) {
       e.stopPropagation(); close();
     } else if (e.key === 'Backspace' && !inp.value && tags.length) {
       tags = tags.slice(0, -1); draw(); onChange(tags); inp.focus(); refresh();
     } else if (e.key === 'Tab' && inp.value.trim()) {
-      if (active >= 0 && items[active]) { e.preventDefault(); add(items[active].name); }
+      if (active >= 0 && items[active]) { e.preventDefault(); add(items[active].name, true); }
     }
   });
   box.addEventListener('mousedown', e => { if (e.target === box) { e.preventDefault(); inp.focus(); } });

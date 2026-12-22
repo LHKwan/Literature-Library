@@ -12,33 +12,45 @@ function askPane(p, f, notes) {
   const box = el('textarea', {rows: 3, placeholder: 'Ask about this paper, e.g. "What is the main assumption behind Eq. (3)?"  (Ctrl+Enter)'});
   const sendBtn = el('button', {class: 'primary'}, 'Ask');
   const problem = el('div', {class: 'askproblem', hidden: true});
+  const part = el('div', {class: 'askpart small', hidden: true});   // which pages of a long paper were copied
   const setup = el('div', {class: 'asksetup'});
-  const node = el('div', {class: 'ask'}, setup, log, problem,
+  const node = el('div', {class: 'ask'}, setup, log, problem, part,
     el('div', {class: 'askform'}, box, el('div', {class: 'row'}, sendBtn, el('span', {class: 'spacer'}), copyRow())));
   let busy = false;
 
   // Without Gemini: one button copies the question with the paper's text, to paste into any AI chat.
   function copyRow() {
     return el('button', {class: 'link small askcopy', title: 'Copy your question with the paper\u2019s text, to paste into ChatGPT, Gemini, Claude or another AI chat',
-      onclick: generate}, 'Generate prompt');
+      onclick: () => generate()}, 'Generate prompt');
   }
-  async function generate() {
-    let text;
-    try { text = (await api('/api/ask_prompt', {id: p.id, sha1: f ? f.sha1 : '', question: box.value})).text; }
+  async function generate(first) {
+    let j;
+    try { j = await api('/api/ask_prompt', {id: p.id, sha1: f ? f.sha1 : '', question: box.value, first: first || 1}); }
     catch (e) { toast(e.message); return; }
-    toast(await copyText(text) ? 'Prompt copied: paste it into ChatGPT, Gemini or Claude (Ctrl+V)' : 'Copying was blocked by the browser');
+    const done = await copyText(j.text);
+    // a paper too long for the websites goes in parts: say which pages, and offer the others
+    part.hidden = !done || !j.pages || (j.first === 1 && j.last === j.pages);
+    if (!part.hidden) {
+      const from = el('input', {type: 'number', min: 1, max: j.pages, value: j.last < j.pages ? j.last + 1 : 1, 'aria-label': 'First page'});
+      const again = () => generate(Math.min(j.pages, Math.max(1, Math.round(Number(from.value)) || 1)));
+      from.addEventListener('keydown', e => { if (e.key === 'Enter') again(); });
+      put(part, el('div', {}, 'This paper is too long for one message: the prompt holds ', el('b', {}, 'pages ' + j.first + ' to ' + j.last), ' of ' + j.pages + '.'),
+        el('div', {class: 'row'}, 'Start from page ', from, el('button', {class: 'small', onclick: again}, 'Copy again')));
+    }
+    toast(done ? 'Prompt copied: paste it into ChatGPT, Gemini or Claude (Ctrl+V)' : 'Copying was blocked by the browser');
   }
   // What the tab needs first: nothing when an AI is ready; a key when one is chosen (or none
   // was ever chosen: Gemini is free); a short note when AI answers are turned off.
   function showSetup(replacing) {
     const a = aiInfo(), ready = aiReady();
-    sendBtn.hidden = a.provider === 'none';
+    const off = ['none', 'chat'].includes(aiChosen());
+    sendBtn.hidden = off;
     if (ready && !replacing) { put(setup); return; }
-    if (a.provider === 'none') {
-      put(setup, el('p', {class: 'small muted'}, 'AI answers are off (Settings). Type a question and press \u201cGenerate prompt\u201d to paste it, with the paper, into ChatGPT, Gemini or Claude.'));
+    if (off) {
+      put(setup, el('p', {class: 'small muted'}, 'AI answers are off (', el('button', {class: 'link', onclick: openSettings}, 'Settings'), '). Type a question and press \u201cGenerate prompt\u201d to paste it, with the paper, into ChatGPT, Gemini or Claude.'));
       return;
     }
-    const name = (a.provider !== 'none' && a.provider) || a.active || 'gemini';
+    const name = aiChosen();
     const done = () => { problem.hidden = true; showSetup(); box.focus(); };
     put(setup, el('div', {class: 'small'},
       replacing ? null : el('p', {}, name === 'claude' ? 'Answers here come from Claude, with an Anthropic API key of your own:'
@@ -64,7 +76,7 @@ function askPane(p, f, notes) {
   async function send() {
     const q = box.value.trim();
     if (!q || busy) return;
-    if (aiInfo().provider === 'none') { generate(); return; }
+    if (sendBtn.hidden) { generate(); return; }
     if (!aiReady()) { showProblem('No key yet: add one above, or press \u201cGenerate prompt\u201d to ask elsewhere.'); return; }
     busy = true; sendBtn.disabled = true; sendBtn.textContent = 'Thinking…'; problem.hidden = true;
     try {
@@ -86,6 +98,8 @@ function askPane(p, f, notes) {
   sendBtn.addEventListener('click', send);
   box.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } });
   showSetup();
+  const follow = () => { if (node.isConnected) showSetup(); };   // the AI was changed in Settings
+  window.addEventListener('ai-changed', follow);
   turns.forEach(addTurn);
-  return {node, focus: () => { showSetup(); if (aiReady() || aiInfo().provider === 'none') box.focus(); }};
+  return {node, focus: () => { showSetup(); if (aiReady() || sendBtn.hidden) box.focus(); }};
 }

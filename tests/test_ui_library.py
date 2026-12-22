@@ -174,11 +174,14 @@ def test_details_keep_the_place_on_the_page(ui):
     page.set_viewport_size({"width": 1200, "height": 500})
     target = row(page, "Diffusive relaxation")
     target.scroll_into_view_if_needed()
-    page.evaluate("window.scrollBy(0, 120)")
+    # the row ends at 320 of 500 pixels, whatever the fonts: its details open in plain view
+    target.evaluate("r => window.scrollBy(0, r.getBoundingClientRect().bottom - 320)")
+    assert abs(target.evaluate("r => r.getBoundingClientRect().bottom") - 320) < 2
     y = page.evaluate("window.scrollY")
     assert y > 50, "the page must be scrolled for this test to mean anything"
     target.locator("text=Details, notes & tags").click()
     page.wait_for_selector("tr.details")
+    page.wait_for_timeout(700)                  # a smooth scroll would show by now
     assert abs(page.evaluate("window.scrollY") - y) < 5, "opening details keeps the place"
     page.locator("tr.paper", has_text="Diffusive relaxation").locator("text=Hide details").click()
     page.wait_for_function("() => !document.querySelector('tr.details')")
@@ -237,13 +240,19 @@ def test_notes_typed_during_a_rescan_are_kept(ui):
     assert not ui.errors
 
 
-def test_escape_in_write_a_summary_keeps_the_text(ui):
-    """Found by a test user: Esc threw a typed summary away, while Esc in Notes keeps notes."""
+def test_escape_in_write_a_summary_neither_saves_nor_loses_the_text(ui):
+    """Found by test users: Esc threw a typed summary away; later it saved, which surprised."""
     page = ui.page
     title = "A second look at classical trajectories"
     row(page, title).click()
     page.locator("tr.details button", has_text="Write a summary").click()
     page.locator("tr.details textarea").fill("My own summary with $x^2$.")
     page.keyboard.press("Escape")
+    page.locator("#toast", has_text="Not saved").wait_for()
+    assert page.locator("tr.details .editor, tr.details textarea").count() == 0
+    assert not any(r.get("summary") == "My own summary with $x^2$." for r in ui.db().values())
+    page.locator("tr.details button", has_text="Write a summary").click()
+    assert page.locator("tr.details textarea").input_value() == "My own summary with $x^2$."
+    page.keyboard.press("Control+Enter")
     wait_saved(ui, lambda rec: rec.get("summary") == "My own summary with $x^2$.")
     assert not ui.errors

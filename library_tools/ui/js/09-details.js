@@ -9,8 +9,24 @@ function editableChips(p, field, kind, inList) {
     return wrap;
   }
   const keep = p[field].filter(v => fixed.includes(v));  // stored but shown as folder chips
-  return tagPicker({kind, value: p[field].filter(v => !fixed.includes(v)), fixed,
-    onChange: list => updateQuiet(p, {[field]: [...keep, ...list]})}).node;
+  const offer = el('div', {class: 'hint'});
+  const picker = tagPicker({kind, value: p[field].filter(v => !fixed.includes(v)), fixed,
+    onChange: async list => {
+      const before = p[field];
+      const added = list.filter(v => !before.includes(v));
+      if (await updateQuiet(p, {[field]: [...keep, ...list]}) && field === 'projects') offerMove(p, added[0], offer);
+    }});
+  return field === 'projects' ? el('div', {}, picker.node, offer) : picker.node;
+}
+// A project given to a paper whose PDF is in no project folder: offer to file the PDF there.
+function offerMove(p, project, where) {
+  put(where);
+  const f = p.files.find(x => !isAttachment(x));
+  if (!project || !f || reader || p.files.some(x => x.folder)) return;   // never while it is open in the reader
+  put(where, 'The PDF is still in papers/. ', el('button', {class: 'link', onclick: async () => {
+    for (const x of p.files) if (!(await act('/api/move_file', {id: p.id, sha1: x.sha1, folder: x.folder, project}))) break;
+    await reload(); toast('Moved into papers/' + project + '/');
+  }}, 'Move it into papers/' + project + '/'));
 }
 function editBox(p, field, label, hint, rows) {
   const box = el('div', {class: 'field'});
@@ -29,19 +45,22 @@ function editBox(p, field, label, hint, rows) {
   const editBtn = el('button', {class: 'link small'}, field === 'notes' ? (value ? 'Edit notes' : 'Add notes') : (value ? 'Edit summary' : 'Write a summary'));
   if (field === 'summary') {
     const who = summaryAI();
-    const claudeBtn = el('button', {class: 'link small', title: who === 'Gemini'
+    // with no AI chosen (Settings) nothing here offers one
+    const claudeBtn = !who && aiChosen() === 'none' ? null : el('button', {class: 'link small', title: who === 'Gemini'
         ? 'Gemini reads the paper and writes two or three sentences on what it does and finds (free, with your Gemini key)'
         : who ? 'Claude reads the paper and writes two or three sentences on what it does and finds (uses your Anthropic API key)'
         : 'Copies a prompt with the paper for a claude.ai chat; paste Claude’s reply back here',
       onclick: () => claudeSummary(p, false)}, who ? 'Summarize with ' + who : 'Summarize with claude.ai');
     head.append(el('span', {class: 'row', style: 'gap:12px'}, claudeBtn, editBtn));
     const waiting = DATA.papers.filter(q => q.state === 'ok' && q.summary_auto).length;
-    if (p.summary_auto && waiting > 1) box.append(el('div', {class: 'hint'},
+    if (claudeBtn && p.summary_auto && waiting > 1) box.append(el('div', {class: 'hint'},
       el('button', {class: 'link small', onclick: () => claudeSummary(p, true)},
         'Summarize all ' + waiting + ' papers with a summary “from abstract”' + (who ? '' : ' in one claude.ai chat'))));
   } else head.append(editBtn);
   editBtn.addEventListener('click', () => {
-    const ta = el('textarea', {rows: rows || 5, placeholder: hint}); ta.value = value;
+    const ta = el('textarea', {rows: rows || 5, placeholder: hint});
+    const draft = summaryDrafts.get(p.id);
+    ta.value = draft === undefined ? value : draft;
     const save = el('button', {class: 'primary'}, 'Save');
     const cancel = el('button', {}, 'Cancel');
     let timer = null;
@@ -50,19 +69,26 @@ function editBox(p, field, label, hint, rows) {
     });
     ta.addEventListener('keydown', e => {
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save.click(); }
-      // Esc closes the editor as in Notes: text typed is kept (saved), nothing typed = cancel
-      if (e.key === 'Escape') { e.stopPropagation(); (ta.value !== value ? save : cancel).click(); }
+      // Esc never saves and never loses text: what was typed is back when the editor is opened again
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        const typed = ta.value;
+        cancel.click();
+        if (typed !== value) { summaryDrafts.set(p.id, typed); toast('Not saved. “' + editBtn.textContent + '” brings your text back.'); }
+      }
     });
-    save.addEventListener('click', () => update(p, {[field]: ta.value}, 'Saved'));
-    cancel.addEventListener('click', () => { editor.remove(); editBtn.hidden = false; show(shown); });
+    save.addEventListener('click', async () => { if (await update(p, {[field]: ta.value}, 'Saved')) summaryDrafts.delete(p.id); });
+    cancel.addEventListener('click', () => { summaryDrafts.delete(p.id); editor.remove(); editBtn.hidden = false; show(shown); });
     const editor = el('div', {}, ta, el('div', {class: 'row', style: 'margin:6px 0'}, save, cancel,
-      el('span', {class: 'hint'}, 'Ctrl+Enter or Esc saves, Cancel throws the text away. Preview below.')));
+      el('span', {class: 'hint'}, (draft === undefined ? '' : 'Your text from before, not saved yet. ') + 'Ctrl+Enter saves. Esc closes without saving, and keeps your text for next time. Preview below.')));
     editBtn.hidden = true;
     box.insertBefore(editor, rendered);
     ta.focus();
+    if (draft !== undefined) show(draft || p.summary);
   });
   return box;
 }
+const summaryDrafts = new Map();  // paper id -> summary typed but left with Esc (while the page is open)
 function buildDetails(p) {
   const td = el('td', {colspan: 8}, detailsGrid(p, true));
   td.addEventListener('click', e => e.stopPropagation());
@@ -82,7 +108,9 @@ function detailsGrid(p, withNotes) {
   const seg = el('div', {class: 'seg'});
   for (const s of ['', ...CFG.statuses]) {
     const b = el('button', {class: p.reading_status === s ? 'on' : '', disabled: !APP && p.reading_status !== s}, s ? STATUS_LABEL[s] : '—');
-    if (APP) b.addEventListener('click', () => update(p, {reading_status: s}));
+    if (APP) b.addEventListener('click', async () => {
+      if (await update(p, {reading_status: s})) for (const x of seg.children) x.classList.toggle('on', x === b);  // the reader's Details stay
+    });
     seg.append(b);
   }
   right.append(el('div', {class: 'field'}, el('div', {class: 'lbl'}, 'Reading status'), seg));

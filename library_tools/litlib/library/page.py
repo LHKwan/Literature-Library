@@ -10,6 +10,7 @@ from .. import aiconfig
 from ..records import authors_text, venue_text, volume_pending
 from ..settings import CACHE_DIR, MATHJAX_WEB, PAPERS_DIR, PROGRAM_DIR, STATUSES, UI_DIR, pdfium
 from ..text import first_family
+from ..version import program_version
 from .attachments import file_kind, is_attachment
 from .copies import annotation_count
 
@@ -137,6 +138,7 @@ class PageMixin:
             "ai": aiconfig.status() if mode == "app" else None,
             "fullJournal": self.full_journal(), "bibtex": self.bibtex_style(),
             "renaming": self.db.get("renaming", "keep_mine"), "macros": self.db.get("macros", ""),
+            "version": program_version(),
             "startHint": ('double-click "Open library" in the program folder' if os.name == "nt"
                           else "run ./open-library.sh in the program folder"),
         }

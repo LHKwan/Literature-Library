@@ -15,19 +15,28 @@ class DatabaseMixin:
     # --- database --------------------------------------------------------------------
     def _load(self):
         """Read library.json (an empty library if it does not exist)."""
-        if self.db_path.exists():
-            try:
-                with open(self.db_path, encoding="utf-8-sig") as fh:
-                    db = json.load(fh)
-                if not isinstance(db, dict) or not isinstance(db.get("papers", []), list):
-                    raise ValueError("unexpected structure")
-            except ValueError as err:
-                raise SystemExit(
-                    f"\n{self.db_path} is damaged ({err}).\nNothing was changed. Fix the file "
-                    f"(e.g. a missing comma after a hand edit), or replace it with the newest "
-                    f"copy in {self.backup_dir}, then start again.")
-        else:
-            db = {}
+        text = self.db_path.read_text(encoding="utf-8-sig") if self.db_path.exists() else "{}"
+        try:
+            db = self._read_db(text)
+        except ValueError as err:
+            raise SystemExit(
+                f"\n{self.db_path} is damaged ({err}).\nNothing was changed. Fix the file "
+                f"(e.g. a missing comma after a hand edit), or replace it with the newest "
+                f"copy in {self.backup_dir}, then start again.")
+        conflicts = [p.name for p in self.tools.glob("library*.json")
+                     if p.name != DB_NAME and p.is_file()]
+        if conflicts:
+            say(f"  ! Found {', '.join(conflicts)} next to {DB_NAME}: probably a OneDrive "
+                "conflict copy (the library was used on two computers at once). Compare "
+                f"it with {DB_NAME}, keep the right one and delete the other.")
+        return db
+
+    @staticmethod
+    def _read_db(text):
+        """The database in the text of a library.json (ValueError if it is damaged)."""
+        db = json.loads(text)
+        if not isinstance(db, dict) or not isinstance(db.get("papers", []), list):
+            raise ValueError("unexpected structure")
         db.setdefault("papers", [])
         db.setdefault("trash", [])
         for rec in db["papers"]:
@@ -36,12 +45,6 @@ class DatabaseMixin:
             # Has a scan ever found PDFs nobody knew? Written from the first save on, so
             # a library.json without it predates the New tab: it has been scanned.
             db["scanned"] = bool(db["papers"])
-        conflicts = [p.name for p in self.tools.glob("library*.json")
-                     if p.name != DB_NAME and p.is_file()]
-        if conflicts:
-            say(f"  ! Found {', '.join(conflicts)} next to {DB_NAME}: probably a OneDrive "
-                "conflict copy (the library was used on two computers at once). Compare "
-                f"it with {DB_NAME}, keep the right one and delete the other.")
         return db
 
     @property
@@ -83,14 +86,17 @@ class DatabaseMixin:
                            if r.get("state") == "ok"]
                 save_text(self.root / BIB_NAME, "\n\n".join(entries) + "\n")
 
-    def _backup(self, old_text):
-        """Keep a dated copy of the previous library.json (at most one per hour)."""
+    def _backup(self, old_text, force=False):
+        """Keep a dated copy of the previous library.json (at most one per hour, or ``force``)."""
         self.backup_dir.mkdir(parents=True, exist_ok=True)
         backups = sorted(self.backup_dir.glob("library_*.json"))
-        if backups and time.time() - backups[-1].stat().st_mtime < BACKUP_EVERY:
+        if not force and backups and time.time() - backups[-1].stat().st_mtime < BACKUP_EVERY:
             return
         stamp = _dt.datetime.now().strftime("%Y%m%d-%H%M%S")
-        save_text(self.backup_dir / f"library_{stamp}.json", old_text)
+        path, n = self.backup_dir / f"library_{stamp}.json", 2
+        while path.exists():  # two restores in one second
+            path, n = self.backup_dir / f"library_{stamp}_{n}.json", n + 1
+        save_text(path, old_text)
         backups = sorted(self.backup_dir.glob("library_*.json"))
         for old in backups[:-KEEP_BACKUPS]:
             try:

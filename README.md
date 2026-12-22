@@ -92,8 +92,8 @@ port if that one is busy), so a bookmark keeps working.
 | Read and annotate | Click a title. Highlight, comment or draw: each is saved into the PDF automatically (or press Ctrl+S). |
 | Go back to the list | *← Library*, or the browser's Back button. F5 keeps the paper open at its page, and you can bookmark it. |
 | See where a link in a PDF leads | Hold the mouse over it for a preview of the reference, equation or figure caption. Click to go there, *↩* to come back. |
-| Ask a question | In the reader, open the *Ask* tab (first time: paste a free Gemini key there, or choose Claude or *None* in *Settings*; see the FAQ). |
-| Write a summary | *Details → Summarize with Gemini* (or *with Claude*, whichever AI *Settings* uses; with none, *with claude.ai*). |
+| Ask a question | In the reader, open the *Ask* tab (first choose an AI in *Settings*, e.g. Gemini with a free key; see the FAQ). |
+| Write a summary | *Details → Summarize with Gemini* (or *with Claude*, or *with claude.ai* by copy and paste: whichever you chose in *Settings*), or *Write a summary* yourself. |
 | Get the newest version | A paper labelled *newer arXiv v3* has a newer version on arXiv: *Details → Get v3* downloads it next to yours; tick the box beside it to put the old version in the trash. |
 | Sort out copies | The *Duplicates* tab shows each copy's version, size and date, and which one has your annotations. Move the ones you don't need to the trash. |
 | Rename a project | Choose it in the *All projects* menu and press *Rename project…*; its folder is renamed too. |
@@ -150,11 +150,12 @@ copies the same text for a chat on ChatGPT, Gemini or Claude instead.
 Yes. Choose *Claude* in *Settings* and paste an Anthropic API key from the
 [Claude Console](https://platform.claude.com/keys/api-keys) (paid per use, well under a cent per
 question or summary with the default model; a claude.ai subscription does not include API use).
-Without any key, *Summarize with claude.ai* copies a prompt to paste into a claude.ai chat; paste
-the reply back.
+Without any key, choose *claude.ai, by copy and paste* in *Settings*: *Summarize with claude.ai*
+then copies a prompt to paste into a claude.ai chat; paste the reply back.
 
 **How do I turn the AI features off?**
-Choose *None* in *Settings*. Nothing is then sent to any AI; the Ask tab's *Generate prompt*
+They are off until you choose an AI in *Settings*; *None* turns them off again. Nothing is then
+sent to any AI and no button offers one; the Ask tab's *Generate prompt*
 still copies your question with the paper for a chat of your choice.
 
 **How does it know whether I have the newest version?**
@@ -202,7 +203,10 @@ Protection against this is planned. On a computer only you use, this does not ma
 In `papers/` (the PDFs), `notes/` (your notes) and `library_tools/library.json` (everything
 else). Back up those three (the last page and zoom of each PDF are in
 `library_tools/places.json`); the app also keeps hourly copies of `library.json` in
-`library_tools/backups/`.
+`library_tools/backups/`. *Settings → Backups of the library* goes back to one of them.
+
+**Are there keyboard shortcuts?**
+Press `?` for the list.
 
 **It says "This paper is now open in another tab".**
 A paper is open in one tab at a time, so that two tabs cannot save over each other. What you

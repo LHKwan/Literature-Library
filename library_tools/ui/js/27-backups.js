@@ -1,0 +1,30 @@
+// ---------- Settings: the version, and going back to a backup ----------
+// Only functions here: the page is drawn before this file runs.
+function backupSettings() {
+  const list = el('div', {class: 'backups'});
+  const box = el('details', {class: 'setting colourset'}, el('summary', {}, 'Backups of the library'),
+    el('div', {class: 'small muted'}, 'The app keeps a copy of its database (entries, topics, summaries, settings of this library) at most once an hour. ' +
+      'Going back to one leaves your PDFs and notes as they are, and backs up the present state first.'), list);
+  box.addEventListener('toggle', async () => {
+    if (!box.open) return;
+    put(list, el('span', {class: 'small muted'}, 'Reading…'));
+    let found;
+    try { found = (await api('/api/backups')).backups; } catch (e) { put(list, e.message); return; }
+    if (!found.length) { put(list, el('span', {class: 'small muted'}, 'None yet: the first one is made when something changes.')); return; }
+    put(list, found.map(b => {
+      const when = new Date(b.date).toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'});
+      return el('div', {class: 'backup'}, el('span', {}, when),
+        el('span', {class: 'small muted'}, b.papers === null ? 'cannot be read' : b.papers + (b.papers === 1 ? ' paper' : ' papers')),
+        b.papers === null ? null : el('button', {class: 'link small', onclick: () => restoreBackup(b, when)}, 'Go back to this'));
+    }));
+  });
+  return box;
+}
+async function restoreBackup(b, when) {
+  if (!confirm('Go back to the library as it was on ' + when + ' (' + b.papers + ' papers)?\n\n' +
+    'Topics, summaries and corrections made since then are undone. PDFs and notes are not touched, and the present state is kept as a backup.')) return;
+  if (!(await act('/api/restore_backup', {name: b.name}))) return;
+  closeModal();
+  // PDFs added since then are found again; then the page starts afresh (name, colours, macros)
+  await startJob({type: 'rescan'}, 'Going back, and looking for newer PDFs', () => location.reload());
+}

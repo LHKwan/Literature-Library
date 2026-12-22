@@ -40,7 +40,7 @@ def test_keyboard_picking(ui):
     assert "tensor-networks" in tags(ui) and "ten" not in tags(ui)
     assert page.evaluate("document.activeElement.closest('tr.details .tp') !== null"), \
         "focus stays in the topic field"
-    assert page.locator(".tp-menu").count() == 1, "one menu, reopened"
+    assert page.locator(".tp-menu").count() == 0, "the menu closes after a choice"
 
     page.keyboard.type("Spin squeezing", delay=20)
     assert "Create" in page.locator(".tp-menu").inner_text()

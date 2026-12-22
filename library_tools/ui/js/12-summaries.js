@@ -4,8 +4,8 @@
 const summaryAI = () => aiReady() ? aiLabel(aiReady()) : '';
 function claudeSummary(p, all) {
   const who = summaryAI();
-  if (!all && p.summary && !p.summary_auto && !confirm('Replace this summary with one written by ' + (who || 'Claude') + '?')) return;
-  if (!who) { chatSummary(p, all); return; }
+  if (!who) { chatSummary(p, all); return; }   // nothing is replaced before Save is pressed there
+  if (!all && p.summary && !p.summary_auto && !confirm('Replace this summary with one written by ' + who + '?')) return;
   if (all) {
     const n = DATA.papers.filter(q => q.state === 'ok' && q.summary_auto).length;
     if (!confirm('Have ' + who + ' write the summaries of all ' + n + ' papers whose summary is the start of their abstract?\n\n' +
@@ -37,14 +37,16 @@ async function chatSummary(p, all) {
   const copy = async () => { status.textContent = (await copyText(j.prompt)) ? 'Copied ✓' : 'Could not copy: try again'; };
   const ta = el('textarea', {rows: many ? 12 : 6, placeholder: many
     ? 'Paste Claude’s whole reply here (a line “=== key” comes before each summary)' : 'Paste Claude’s reply here'});
-  const preview = el('div', {class: many ? 'small' : 'rendered', style: 'margin-top:8px'});
+  const preview = el('div', {class: many ? 'small' : 'rendered'});
+  // how the pasted summary will look: shown once there is one
+  const shown = el('div', {style: 'margin-top:8px', hidden: true}, many ? null : el('div', {class: 'lbl'}, 'Preview'), preview);
   const save = el('button', {class: 'primary', disabled: true}, many ? 'Save summaries' : 'Save summary');
   const parse = () => many ? splitReply(ta.value, j.papers) : (ta.value.trim() ? [{id: j.papers[0].id, summary: ta.value.trim()}] : []);
   let timer = null;
   ta.addEventListener('input', () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
-      const found = parse(); save.disabled = !found.length;
+      const found = parse(); save.disabled = !found.length; shown.hidden = !ta.value.trim();
       if (many) {
         const got = new Set(found.map(x => x.id)), missing = j.papers.filter(x => !got.has(x.id)).map(x => x.key);
         save.textContent = 'Save ' + found.length + ' summar' + (found.length === 1 ? 'y' : 'ies');
@@ -59,13 +61,14 @@ async function chatSummary(p, all) {
     if (r) { closeModal(); await reload(); }
   });
   openModal(many ? 'Summaries from claude.ai' : 'Summary from claude.ai', el('div', {},
+    many ? null : el('p', {class: 'forpaper'}, el('b', {}, p.title), el('span', {class: 'muted'}, ' (' + [p.authors, p.year].filter(Boolean).join(', ') + ')')),
     el('ol', {class: 'steps'},
       el('li', {}, 'The prompt ', many ? '(' + j.papers.length + ' papers, ' + size + ')' : '(' + size + ')',
         ' is on your clipboard. ', el('button', {class: 'link', onclick: copy}, 'Copy again'), ' ', status),
       el('li', {}, 'Paste it into a new chat on ', el('a', {href: 'https://claude.ai/new', target: '_blank', rel: 'noopener'}, 'claude.ai'), ' and send it.'),
       el('li', {}, 'Copy Claude’s reply (the copy button under it) and paste it below.')),
-    ta, preview,
-    el('p', {class: 'hint'}, 'With an Anthropic API key the app can do this in one click: see “Summaries” in library_tools/README.md.')),
+    ta, shown,
+    el('p', {class: 'hint'}, (!many && p.summary && !p.summary_auto ? 'Saving replaces the present summary. ' : '') + 'With a Gemini key (free) or an Anthropic API key the app does this in one click: see Settings.')),
     [el('button', {onclick: closeModal}, 'Cancel'), save], many);
   await copy();
   ta.focus();

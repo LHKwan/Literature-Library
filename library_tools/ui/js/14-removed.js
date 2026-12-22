@@ -20,13 +20,15 @@ function renderRemoved() {
         el('div', {class: 'hint'}, 'Open the app to restore, keep or delete it.')));
   }
   const loose = DATA.trash.filter(t => !gone.some(p => p.id === t.record));
-  parts.push(el('div', {class: 'section-title'}, 'PDFs in the trash (' + loose.length + ')'));
+  parts.push(el('div', {class: 'section-title row'}, 'PDFs in the trash (' + loose.length + ')', el('span', {class: 'spacer'}),
+    APP && loose.length > 1 ? el('button', {class: 'danger small', onclick: () => emptyTrash(loose),
+      title: 'Delete the ' + loose.length + ' PDFs of this list for good'}, 'Empty trash') : null));
   parts.push(el('p', {class: 'muted small', style: 'margin-top:-4px'}, 'Extra copies you removed, and earlier versions of PDFs you edited in the reader.'));
   if (!loose.length) parts.push(el('p', {class: 'muted small'}, 'None.'));
   for (const t of loose) {
     parts.push(el('div', {class: 'card'},
       el('div', {}, el('code', {class: 'nomath'}, 'papers/' + (t.folder ? t.folder + '/' : '') + t.name)),
-      el('div', {class: 'small muted'}, t.note ? t.note + ' of ' : 'from ', t.key || t.title, ' · ', t.note ? 'saved on ' : 'moved to the trash on ', t.date),
+      el('div', {class: 'small muted'}, t.note ? t.note + ' of ' : 'from ', (byId(t.record) || t).key || t.title, ' · ', t.note ? 'saved on ' : 'moved to the trash on ', t.date),
       APP ? el('div', {class: 'row', style: 'margin-top:9px'},
         el('button', {onclick: () => restore(t.file)}, 'Restore'),
         el('button', {class: 'danger', onclick: () => purge(t)}, 'Delete for good')) : null));
@@ -37,6 +39,12 @@ async function restore(file) { if (await act('/api/restore', {file}, 'Restored')
 async function purge(t) {
   if (!confirm('Delete "' + t.name + '" for good? This cannot be undone.')) return;
   if (await act('/api/purge', {file: t.file}, 'Deleted')) reload();
+}
+async function emptyTrash(list) {
+  const own = list.filter(t => t.note).length;
+  if (!confirm('Delete these ' + list.length + ' PDFs for good? This cannot be undone.' +
+    (own ? '\n\n' + own + ' of them ' + (own === 1 ? 'is an earlier version' : 'are earlier versions') + ' of a PDF you annotated: without it, “Remove my annotations” no longer works there.' : ''))) return;
+  if (await act('/api/purge', {files: list.map(t => t.file)}, 'Trash emptied')) reload();
 }
 async function forget(p) {
   if (!confirm('Delete the entry "' + p.title + '" for good?\n\nIts notes, tags and summary are deleted too' +

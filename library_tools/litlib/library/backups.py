@@ -1,0 +1,70 @@
+"""Going back to an earlier copy of library.json from the app."""
+from __future__ import annotations
+
+import datetime as _dt
+import json
+import re
+
+from ..settings import say
+
+_NAME = re.compile(r"library_(\d{8}-\d{6})(?:_\d+)?\.json")
+
+
+class BackupMixin:
+    """Part of :class:`Library`: the list of backups, and restoring one."""
+
+    def backups(self):
+        """The backups of library.json, newest first.
+
+        Returns
+        -------
+        list of dict
+            ``name``, ``date`` (ISO, local time) and ``papers`` (how many it holds; None if
+            the file cannot be read).
+        """
+        out = []
+        for path in sorted(self.backup_dir.glob("library_*.json"), reverse=True):
+            m = _NAME.fullmatch(path.name)
+            if not m:
+                continue
+            try:
+                papers = len([r for r in json.loads(path.read_text(encoding="utf-8"))["papers"]
+                              if r.get("state") != "missing"])
+            except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                papers = None
+            date = _dt.datetime.strptime(m.group(1), "%Y%m%d-%H%M%S")
+            out.append({"name": path.name, "date": date.isoformat(), "papers": papers})
+        return out
+
+    def restore_backup(self, name):
+        """Go back to a backup of library.json; the present one is backed up first.
+
+        PDFs and notes are files of their own and are not touched. PDFs added since the
+        backup are found again by the next scan.
+
+        Parameters
+        ----------
+        name : str
+            File name of the backup (see :meth:`backups`).
+
+        Raises
+        ------
+        ValueError
+            If there is no such backup or it is damaged (nothing is changed then).
+        """
+        path = self.backup_dir / str(name)
+        if not _NAME.fullmatch(str(name)) or not path.is_file():
+            raise ValueError("That backup is no longer there.")
+        with self.lock:
+            try:
+                db = self._read_db(path.read_text(encoding="utf-8"))
+            except (ValueError, AttributeError, TypeError) as err:
+                raise ValueError(f"That backup is damaged ({err}): nothing was changed. "
+                                 "Choose another one.") from None
+            if self.db_path.exists():
+                self._backup(self.db_path.read_text(encoding="utf-8"), force=True)
+            self.db = db
+            self._fulltext = None
+            say(f"  went back to {name}")
+            self.quick_sync()
+            self.save()

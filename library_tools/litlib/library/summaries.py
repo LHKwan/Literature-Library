@@ -7,7 +7,7 @@ from .. import aiconfig
 from .. import ask as gemini
 
 from ..metadata import SummaryError, make_summaries_prompt, make_summary_prompt
-from ..pdfs import full_text
+from ..pdfs import full_text, page_texts
 from ..settings import NO_KEY_MESSAGE, PASTE_CHARS, say
 from ..text import tidy_pdf_text
 from .attachments import order_files
@@ -53,6 +53,19 @@ class SummaryMixin:
                 path = self.papers / f["folder"] / f["name"]
                 return rec, full_text(path) if path.exists() else ""
         return rec, self._paper_text(rec)
+
+    def file_pages(self, rid, sha1=""):
+        """The text of one of a paper's PDFs, page by page (see :meth:`file_text`).
+
+        Returns
+        -------
+        list of str
+            One text per page; empty if the PDF is not there or cannot be read.
+        """
+        rec = self.find(rid)
+        files = [f for f in rec["files"] if f["sha1"] == sha1] or order_files(rec["files"])[:1]
+        path = self.papers / files[0]["folder"] / files[0]["name"] if files else None
+        return [tidy_pdf_text(t) for t in page_texts(path)] if path and path.exists() else []
 
     def _summary_targets(self, ids):
         """Records named by ids, or every paper whose summary is still a placeholder."""

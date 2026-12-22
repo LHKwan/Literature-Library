@@ -26,12 +26,19 @@ def pending_demo(demo_library):
     return demo_library
 
 
+def chat_app(start_app, folder):
+    """The app with "claude.ai, by copy and paste" chosen in Settings."""
+    app = start_app(folder)
+    app.call("/api/ai", {"provider": "chat"})
+    return app
+
+
 def row(page, text):
     return page.locator("tr.paper", has_text=text)
 
 
 def test_claude_ai_flow_one_paper(demo_library, start_app, open_page):
-    ui = open_page(start_app(demo_library))
+    ui = open_page(chat_app(start_app, demo_library))
     page = ui.page
     row(page, "Notes on discrete phase spaces").click()
     button = page.locator("tr.details button", has_text="Summarize with claude.ai")
@@ -40,7 +47,9 @@ def test_claude_ai_flow_one_paper(demo_library, start_app, open_page):
     page.wait_for_timeout(600)
     prompt = ui.clipboard()
     assert "Summarise this paper" in prompt and "Notes on discrete phase spaces" in prompt
-    assert "Summary from claude.ai" in page.locator("#mbox").inner_text()
+    dialog = page.locator("#mbox")
+    assert "Summary from claude.ai" in dialog.inner_text() and "Notes on discrete phase spaces" in dialog.inner_text()
+    assert dialog.locator(".rendered").is_hidden(), "no empty box before a reply is pasted"
     page.locator("#mbox textarea").fill("Discrete Wigner functions on $d \\times d$ grids.")
     page.wait_for_timeout(400)
     page.locator("#mbox button.primary").click()
@@ -52,7 +61,7 @@ def test_claude_ai_flow_one_paper(demo_library, start_app, open_page):
 
 
 def test_claude_ai_flow_all_placeholders(demo_library, start_app, open_page):
-    ui = open_page(start_app(demo_library))
+    ui = open_page(chat_app(start_app, demo_library))
     page = ui.page
     page.locator("tr.paper", has=page.locator(".auto", has_text="from abstract")).first.click()
     page.locator("tr.details button", has_text="in one claude.ai chat").click()
@@ -74,7 +83,7 @@ def test_claude_ai_flow_all_placeholders(demo_library, start_app, open_page):
 
 
 def test_claude_ai_flow_from_reader(demo_library, start_app, open_page):
-    ui = open_page(start_app(demo_library))
+    ui = open_page(chat_app(start_app, demo_library))
     page = ui.page
     page.locator("tr.paper a.title", has_text="Open quantum systems").click()
     page.locator("#reader .rtabs button", has_text="Details").click()

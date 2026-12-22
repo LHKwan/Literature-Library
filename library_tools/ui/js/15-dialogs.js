@@ -41,7 +41,9 @@ function openAdd(before) {
     closeModal();
     await startJob(body, 'Adding the paper', async job => {
       await reload();
-      if (job.state !== 'done') openAdd({...body, folderChoice: folder.value});
+      if (job.state !== 'done') { openAdd({...body, folderChoice: folder.value}); return; }
+      const p = DATA.papers.find(x => x.key && x.key === job.result);   // new, or in the library already
+      if (p && listTab() && !showRow(p.id)) toast('Added ' + p.key + '. The filters hide it.');
     });
   };
   go.addEventListener('click', submit);

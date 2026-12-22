@@ -36,12 +36,12 @@ def test_default_look_and_shapes(ui):
 def test_pick_colours_text_stays_readable(ui):
     page = ui.page
     open_colours(page)
-    row_of(page, "spin-dynamics").locator("button.swatch[title='#2b5f8e']").click()
+    row_of(page, "spin-dynamics").locator("button.swatch[title='Blue']").click()
     page.wait_for_timeout(500)
     chips = page.locator("tr.paper .chip.project", has_text="spin-dynamics")
     bg, ink, _ = style_of(chips.first)
     assert bg == "rgb(43, 95, 142)" and ink == "rgb(255, 255, 255)", "white on a dark colour"
-    row_of(page, "Next").locator("button.swatch[title='#d9c36a']").click()
+    row_of(page, "Next").locator("button.swatch[title='Light yellow']").click()
     page.wait_for_timeout(500)
     bg, ink, _ = style_of(page.locator("tr.paper .status.next").first)
     assert bg == "rgb(217, 195, 106)" and ink == "rgb(17, 20, 24)", "near-black on a light colour"

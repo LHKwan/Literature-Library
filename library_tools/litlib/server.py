@@ -20,7 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from . import aiconfig
-from .ask import AskError, ask, copy_prompt
+from .ask import MAX_COPY_CHARS, AskError, ask, copy_pages, copy_prompt
 from .messages import plain_error
 from .settings import (
     MATHJAX_DIR,
@@ -274,6 +274,8 @@ class AppHandler(BaseHTTPRequestHandler):
         if path == "/api/library":
             with lib.lock:
                 return self._json(lib.rows())
+        if path == "/api/backups":
+            return self._json({"backups": lib.backups()})
         if path.startswith("/api/job/"):
             job = srv.jobs.jobs.get(path.rsplit("/", 1)[-1])
             return self._json(job) if job else self._json({"error": "unknown job"}, 404)
@@ -373,6 +375,11 @@ class AppHandler(BaseHTTPRequestHandler):
             lib.lock.release()
         question = str(data.get("question", ""))[:4000]
         if path == "/api/ask_prompt":
+            first = data.get("first") if isinstance(data.get("first"), int) else 1
+            if len(text) > MAX_COPY_CHARS or first > 1:  # too long for the websites: some pages of it
+                pages = lib.file_pages(rec["id"], str(data.get("sha1", "")))
+                if pages:
+                    return self._json({"ok": True, **copy_pages(question, rec, pages, first)})
             return self._json({"ok": True, "text": copy_prompt(question, rec, text)})
         history = data.get("history") if isinstance(data.get("history"), list) else []
         cfg = aiconfig.load()
@@ -450,7 +457,13 @@ class AppHandler(BaseHTTPRequestHandler):
             elif path == "/api/restore":
                 lib.restore_trash(data["file"])
             elif path == "/api/purge":
-                lib.purge_trash(data["file"])
+                names = data["files"] if isinstance(data.get("files"), list) else [data["file"]]
+                lib.purge_trash(*map(str, names))
+            elif path == "/api/move_file":
+                return self._json({"ok": True, "path": lib.move_to_project(
+                    data["id"], data["sha1"], data.get("folder", ""), data["project"])})
+            elif path == "/api/restore_backup":
+                lib.restore_backup(data["name"])
             elif path == "/api/job":
                 kind = data.get("type")
                 if kind == "rescan":
