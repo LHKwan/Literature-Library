@@ -28,7 +28,7 @@ from .settings import (
     PORT,
     PROGRAM_DIR,
     QUIT_GRACE,
-    READER_LINKS,
+    READER_SCRIPTS,
     READER_TEMPLATE,
     BusyError,
     ConflictError,
@@ -217,8 +217,8 @@ class AppHandler(BaseHTTPRequestHandler):
             return self._json({"ok": True})
         if path == "/reader":
             return self._send(200, reader_page().encode("utf-8"), "text/html; charset=utf-8")
-        if path == "/reader-links.js":
-            return self._send(200, (PROGRAM_DIR / READER_LINKS).read_bytes(), "text/javascript; charset=utf-8")
+        if path in reader_scripts():
+            return self._send(200, reader_scripts()[path].read_bytes(), "text/javascript; charset=utf-8")
         if path in ("/reader-extra.css", "/reader-extra.js"):
             kind = path.rsplit(".", 1)[1]
             return self._send(200, reader_extra(kind).encode("utf-8"),
@@ -276,6 +276,9 @@ class AppHandler(BaseHTTPRequestHandler):
         if path == "/api/search":
             query = urllib.parse.parse_qs(url.query).get("q", [""])[0]
             return self._json(lib.search_fulltext(query))
+        if path == "/api/place":  # where a PDF was last left in the reader
+            q = {k: v[0] for k, v in urllib.parse.parse_qs(url.query).items()}
+            return self._json({"place": lib.place(q.get("id", ""), q.get("pdf", ""))})
         if path == "/api/note":
             rid = urllib.parse.parse_qs(url.query).get("id", [""])[0]
             with lib.lock:
@@ -323,6 +326,12 @@ class AppHandler(BaseHTTPRequestHandler):
         if path == "/api/bye":
             self.server.page_closed(str(data.get("page", ""))[:64])
             return self._json({"ok": True})
+        if path == "/api/place":
+            try:
+                lib.set_place(str(data.get("id", "")), str(data.get("pdf", "")), data.get("place"))
+                return self._json({"ok": True})
+            except (ValueError, OSError) as err:
+                return self._json({"error": plain_error(err)}, 400)
         if path in ("/api/ask", "/api/ask_prompt"):
             return self._ask(path, data, lib)
         if path == "/api/ai":  # which AI, whether its key is set (the key itself never goes back)
@@ -508,13 +517,24 @@ def open_with_default_app(path):
         subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(path)])
 
 
+def reader_scripts():
+    """The reader's scripts in ``ui/reader/``, by the address they are served at.
+
+    Returns
+    -------
+    dict of str to Path
+        For example ``{"/reader-links.js": .../ui/reader/links.js}``.
+    """
+    return {f"/reader-{p.stem}.js": p for p in sorted((PROGRAM_DIR / READER_SCRIPTS).glob("[a-z]*.js"))}
+
+
 def reader_page():
     """The PDF reader: pdf.js's viewer with the library's additions (comments, saving).
 
     The viewer only runs scripts and styles from files (its security policy forbids
     inline ones), so the additions in ``library_reader.html`` are linked as
     ``/reader-extra.css`` and ``/reader-extra.js`` (see :func:`reader_extra`), and
-    ``ui/reader/links.js`` (links guessed for PDFs without their own) as ``/reader-links.js``.
+    the scripts in ``ui/reader/`` before them (see :func:`reader_scripts`).
 
     Returns
     -------
@@ -523,8 +543,8 @@ def reader_page():
     """
     page = (PROGRAM_DIR / PDFJS_DIR / "web" / "viewer.html").read_text(encoding="utf-8")
     page = re.sub(r"<head>", '<head>\n<base href="/pdfjs/web/">', page, count=1)
-    links = ('<link rel="stylesheet" href="/reader-extra.css">\n<script src="/reader-links.js"></script>\n'
-             '<script src="/reader-extra.js"></script>\n')
+    links = '<link rel="stylesheet" href="/reader-extra.css">\n' + "".join(
+        f'<script src="{src}"></script>\n' for src in [*reader_scripts(), "/reader-extra.js"])
     return page.replace("</head>", links + "</head>", 1)
 
 

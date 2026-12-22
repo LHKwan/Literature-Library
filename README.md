@@ -89,6 +89,8 @@ port if that one is busy), so a bookmark keeps working.
 |---|---|
 | Add a paper | Put the PDF in `papers/` (a sub-folder is a project) and press *Rescan folder*, or use *+ Add paper* with an arXiv link or DOI. |
 | Read and annotate | Click a title. Highlight, comment or draw: each is saved into the PDF automatically (or press Ctrl+S). |
+| Go back to the list | *← Library*, or the browser's Back button. F5 keeps the paper open at its page, and you can bookmark it. |
+| See where a link in a PDF leads | Hold the mouse over it for a preview of the reference, equation or figure caption. Click to go there, *↩* to come back. |
 | Ask a question | In the reader, open the *Ask* tab (first time: paste a free Gemini key there, or choose Claude or *None* in *Settings*; see the FAQ). |
 | Write a summary | *Details → Summarize with Gemini* (or *with Claude*, whichever AI *Settings* uses; with none, *with claude.ai*). |
 | Get the newest version | A paper labelled *newer arXiv v3* has a newer version on arXiv: *Details → Get v3* downloads it next to yours; tick the box beside it to put the old version in the trash. |
@@ -194,15 +196,20 @@ Protection against this is planned. On a computer only you use, this does not ma
 
 **Where is my data, and how do I back it up?**
 In `papers/` (the PDFs), `notes/` (your notes) and `library_tools/library.json` (everything
-else). Back up those three; the app also keeps hourly copies of `library.json` in
+else). Back up those three (the last page and zoom of each PDF are in
+`library_tools/places.json`); the app also keeps hourly copies of `library.json` in
 `library_tools/backups/`.
+
+**It says "This paper is now open in another tab".**
+A paper is open in one tab at a time, so that two tabs cannot save over each other. What you
+did in the first tab is saved; *Read it here instead* brings the paper back there.
 
 **How do I update the program?**
 `git pull` in the program's folder (or download the ZIP again), then restart the app.
 
 **Equation or reference links don't work in a PDF.**
 Some PDFs have no internal links. The reader then guesses them from the text; it only links
-numbers it is sure of. *Settings → Guess links in PDFs that have none* turns this off.
+numbers it is sure of. In a long PDF they appear after a few seconds. *Settings → Guess links in PDFs that have none* turns this off.
 
 ## Documentation
 

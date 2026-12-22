@@ -62,6 +62,13 @@ Click a paper's title. The PDF opens on the left and its notes on the right (the
 tab there has its tags, status and files); drag the bar between them to resize, and press
 *← Library* to go back. The **›** button folds the notes panel away to a thin strip so the
 PDF takes the full width (click the strip to bring it back; the choice is remembered).
+
+The reader is a page of its own, with the paper and the page number in the address:
+
+- the browser's **Back** button returns to the list, and Forward to the paper;
+- **F5** keeps the paper open at the same page;
+- a **bookmark** opens the paper at the page you were on.
+
 Ctrl-click the title, or use *Open in new tab*, to open the reader in a browser tab of its
 own, full width; highlights, notes and *Save to library* work there as well. (*Open* under
 *PDF* in *Details* shows the file in the browser's own viewer, which does not save into the
@@ -72,22 +79,46 @@ toolbar, Alt+←, Backspace or (in Edge and Chrome) the mouse's back button retu
 you were. (Backspace is there for keyboards where Alt+← is remapped; it does nothing while
 you type, or while a highlight or drawing tool is on.)
 
-A PDF opens where you last left it. To have every PDF open at its first page instead,
-switch this off in **Settings** (kept in this browser).
-A paper is open in one reader at a time: opening it in another tab closes it here.
+**Hold the mouse over a link** to an equation, reference or figure to see the place it leads
+to in a small window, without leaving your page.
+
+A PDF opens at the page and zoom where you last left it, also in another browser or on another
+computer with the same library. To have every PDF open at its first page instead, switch this
+off in **Settings** (this switch is kept in the browser).
+
+A paper is open in one tab at a time, so that two tabs cannot save over each other. If you
+open it in a second tab, the first saves its work and says *This paper is now open in another
+tab*; **Read it here instead** brings it back.
+
+**Esc** closes what is open in the PDF first (a menu, the find bar, a highlight or drawing
+tool), and then the reader.
 
 The reader is Firefox's PDF viewer (pdf.js), with its search, page thumbnails and outline
 (left button). Its toolbar can **highlight** text, add **text** boxes, **draw** and add
 images. To **comment**, highlight some text (or select a drawing or text box) and press
 the speech-bubble button that appears next to it; the speech-bubble button in the toolbar
-lists all comments of the paper. Each finished highlight, comment or drawing is written
-into the PDF file itself a moment later ("Saved automatically ✓"), as standard PDF
-annotations, so Acrobat, Foxit and other readers show them too; closing the reader, reloading
-or closing the tab never loses them. *Save to library* (or Ctrl+S) saves at once. If a save
-fails, the toolbar says "Not saved" with the reason and keeps *Save to library* active. The
+lists all comments of the paper, also those made in other PDF programs. With the highlighter
+on, drag along a line of text; you may start just beside it. (Away from text, as on a figure,
+it draws a freehand band.)
+
+Each finished highlight, comment or drawing is written into the PDF file itself about a second
+later ("Saved automatically ✓"), as standard PDF annotations, so Acrobat, Foxit and other
+readers show them too. *Save to library* (or Ctrl+S) saves at once and switches the highlighter
+or drawing tool off; an automatic save leaves it on, so you can go on highlighting. What is
+safe when you leave:
+
+| When you… | What happens |
+|---|---|
+| go back to the list (*← Library*, Back, Esc) | Everything is saved first, also a drawing you have just made. |
+| see "Saved automatically ✓", then close or reload the tab | Nothing is lost. |
+| close or reload the tab within about a second of a change | The browser asks whether to leave. Stay for a moment and it is saved; leave, and that last change may be lost. |
+| close the tab with a comment box still open | The text in the box is lost: press *Add* first. |
+
+In a small window the button is called *Save*, and it is blue while something is not saved yet.
+If a save fails, the toolbar says "Not saved" with the reason and keeps *Save to library* active. The
 PDF may be renamed or moved in your file manager while it is open: the app finds it again.
 With **Settings → Save highlights… automatically** off, only *Save to library* saves, and the
-app asks before you leave with unsaved annotations. Esc closes a tool's colour menu.
+app asks before you leave with unsaved annotations.
 
 **Ask about the paper.** The reader's *Ask* tab (next to Notes and Details) answers
 questions about the open PDF. Choose who answers under **Settings → AI for the reader's Ask
@@ -130,7 +161,8 @@ use LaTeX's `hyperref` package; arXiv prints what they upload). For those, the r
 finds them in the text itself: "Eq. (3)", "expression (2.1)", "[4, 7-9]", "Fig. 2(b)",
 "Table II", "Sec. III", "Appendix B" and "Lemma 3.1" (also Theorem, Proposition, Corollary,
 Definition, Remark...) become links to the equation, the entry in the reference list, the
-caption, the heading or the statement, and *Back* returns. Hovering shows where a link goes. Only places it is sure of are linked,
+caption, the heading or the statement, and *Back* returns. Hovering shows the place, as for any link. They appear a moment after the PDF opens
+(in a long PDF, some seconds). Only places it is sure of are linked,
 so a few numbers stay plain (citations as superscripts or as "Author (2020)" are not
 recognised). PDFs with links of their own are left as they are. To turn this off:
 **Settings → Guess links in PDFs that have none**.
