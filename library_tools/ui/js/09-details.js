@@ -98,7 +98,7 @@ function detailsGrid(p, withNotes) {
       isAttachment(f) ? el('span', {class: 'badge', title: 'Kept with this paper; not the paper itself'}, KIND_BADGE[f.role]) : null,
       f.version === 'arxiv' && !isAttachment(f) ? arxivBadge(p, f) : null,
       f.same_as ? el('span', {class: 'badge warn', title: 'This paper already has ' + f.same_as + ', which looks the same. Move one to the trash if you do not need both.'}, 'same as ' + f.same_as.split('/').pop()) : null,
-      f.edited ? el('span', {class: 'badge', title: 'You saved highlights, notes or drawings in this PDF'}, 'annotated') : null,
+      annotated(f) ? el('span', {class: 'badge', title: 'Highlights, notes or drawings in this PDF'}, 'annotated') : null,
       f.damaged ? el('span', {class: 'badge warn', title: 'Download it again and put it in place of this one'}, 'damaged: ' + f.damaged) : null,
       APP && f.edited ? el('button', {class: 'link small', title: 'Restore the PDF exactly as it was before you annotated it',
         onclick: () => undoEdits(p, f)}, 'Remove my annotations') : null,
@@ -150,9 +150,13 @@ function versionNote(p) {
   const v = p.versions || {};
   if (v.newer) {
     const f = p.files.find(x => x.version === 'arxiv' && x.arxiv_v === v.have) || p.files[0];
+    // the old version can go in the same step, unless it holds annotations
+    const swap = APP && f && f.version === 'arxiv' && !annotated(f) ? el('input', {type: 'checkbox'}) : null;
     return el('div', {class: 'vnote small'}, 'arXiv has a newer version of this paper (v' + v.latest + '; your PDF is v' + v.have + '). ',
       APP ? el('button', {class: 'small', title: 'Saved next to your PDF, which stays (with any annotations) until you move it to the trash',
-        onclick: () => startJob({type: 'get_pdf', id: p.id, folder: f ? f.folder : ''}, 'Downloading arXiv v' + v.latest)}, 'Get v' + v.latest) : null,
+        onclick: () => startJob({type: 'get_pdf', id: p.id, folder: f ? f.folder : '',
+          replaces: swap && swap.checked ? f.sha1 : ''}, 'Downloading arXiv v' + v.latest)}, 'Get v' + v.latest) : null,
+      swap ? el('label', {style: 'margin-left:6px', title: 'You can restore it in the Removed tab'}, swap, ' and move v' + v.have + ' to the trash') : null,
       ' ', el('a', {href: 'https://arxiv.org/abs/' + p.arxiv, target: '_blank', rel: 'noopener'}, 'What changed (arXiv)'));
   }
   if (v.arxiv_only) {

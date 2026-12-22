@@ -91,7 +91,8 @@ port if that one is busy), so a bookmark keeps working.
 | Read and annotate | Click a title. Highlight, comment or draw: each is saved into the PDF automatically (or press Ctrl+S). |
 | Ask a question | In the reader, open the *Ask* tab (first time: paste a free Gemini key there, or choose Claude or *None* in *Settings*; see the FAQ). |
 | Write a summary | *Details → Summarize with Gemini* (or *with Claude*, whichever AI *Settings* uses; with none, *with claude.ai*). |
-| Get the newest version | A paper labelled *newer arXiv v3* has a newer version on arXiv: *Details → Get v3* downloads it next to yours. |
+| Get the newest version | A paper labelled *newer arXiv v3* has a newer version on arXiv: *Details → Get v3* downloads it next to yours; tick the box beside it to put the old version in the trash. |
+| Sort out copies | The *Duplicates* tab shows each copy's version, size and date, and which one has your annotations. Move the ones you don't need to the trash. |
 | Rename the library, colour labels | *Settings → Library name*, and *Settings → Colours of reading statuses, projects and topics*. |
 | Cite | Press *BibTeX* on a row, or tick several papers and copy all their entries. |
 | Find a paper | Type in the search box; choose *Inside the PDFs* to search their full text. |
@@ -158,6 +159,11 @@ arXiv prints the version in the margin of a PDF's first page ("arXiv:1801.00862v
 version, and *arXiv PDF* when it has been published but your only PDF is the arXiv one;
 *Details* then links to the journal version (journals' PDFs must be downloaded by hand).
 
+**I have two PDFs of one paper. Which one opens?**
+The copy with your annotations; if none has any, the journal version, then the newest arXiv
+version. That copy also gets the plain file name; the others are named for what they are
+(`..._v1.pdf`, `..._arXiv.pdf`, `..._Journal.pdf`). Names you gave files yourself are kept.
+
 **Can I choose the colours of the labels?**
 Yes, in *Settings → Colours of reading statuses, projects and topics*: click a colour for any
 status, project or topic (*Default* goes back). The text on a label turns white or black,
@@ -174,10 +180,17 @@ identified automatically.
 
 **A paper says *damaged PDF*.** The file is not a whole PDF: usually a download that was cut off,
 or a web page (a publisher's "are you human?" check) saved with a `.pdf` name. Download it again
-and put it in place of the damaged one; the next *Rescan folder* identifies it.
+and put it in place of the damaged one; the next *Rescan folder* identifies it and removes the label.
 
 **Maths in notes and summaries shows as `$...$`.** MathJax, which draws it, is loaded from the
 internet the first time; offline, the page shows the LaTeX as typed and says so once.
+
+**Can other people open my library?**
+Not from another computer. But **on a computer that several people use at the same time** (a
+shared workstation or server), another person logged in there can open your library while the app
+is running, by typing its address (`http://127.0.0.1:8765/`) into their browser, and can read and
+change it. On such a computer, press *Quit* when you are done, or don't run the app there.
+Protection against this is planned. On a computer only you use, this does not matter.
 
 **Where is my data, and how do I back it up?**
 In `papers/` (the PDFs), `notes/` (your notes) and `library_tools/library.json` (everything

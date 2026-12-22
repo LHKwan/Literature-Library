@@ -101,6 +101,37 @@ def read_pdf(path, pages=2):
     return info
 
 
+# Annotations people make (links, form fields and the pop-ups of comments are not)
+_MARKS = {"/Highlight", "/Underline", "/StrikeOut", "/Squiggly", "/Text", "/FreeText", "/Ink", "/Caret"}
+
+
+def count_annotations(path):
+    """Number of highlights, comments, text boxes and drawings in a PDF.
+
+    Parameters
+    ----------
+    path : Path
+        The file.
+
+    Returns
+    -------
+    int
+        The number; 0 if there are none, or the file cannot be read.
+    """
+    if pypdf is None:
+        return 0
+    n = 0
+    try:
+        for page in pypdf.PdfReader(str(path)).pages:
+            for ref in page.get("/Annots") or []:
+                a = ref.get_object()
+                # a reply ("/IRT") belongs to the comment it answers
+                n += a is not None and a.get("/Subtype") in _MARKS and "/IRT" not in a
+    except Exception:  # damaged or unusual file: treat it as one without annotations
+        pass
+    return n
+
+
 def damage(path):
     """Why a file cannot be a whole PDF, if it cannot: checked on its first and last bytes.
 

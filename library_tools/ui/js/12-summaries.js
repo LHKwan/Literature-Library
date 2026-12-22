@@ -72,6 +72,9 @@ async function chatSummary(p, all) {
 }
 
 async function trashFile(p, f) {
-  if (!confirm('Move "' + f.name + '" to the trash?\n\nNothing is deleted yet: you can restore it or delete it for good in the Removed tab.')) return;
+  const n = f.marks || 0;
+  const marked = !annotated(f) ? '' : 'This copy has ' + (n ? n + ' annotation' + (n === 1 ? '' : 's') : 'annotations') +
+    ' (highlights, comments or drawings). They go to the trash with it.\n\n';
+  if (!confirm('Move "papers/' + (f.folder ? f.folder + '/' : '') + f.name + '" to the trash?\n\n' + marked + 'Nothing is deleted yet: you can restore it or delete it for good in the Removed tab.')) return;
   if (await act('/api/trash', {id: p.id, sha1: f.sha1, folder: f.folder}, 'Moved to the trash')) reload();
 }

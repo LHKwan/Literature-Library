@@ -11,6 +11,7 @@ from ..messages import plain_error
 from ..settings import NO_TAG_HEADINGS, PAPERS_DIR, STATUS_WORDS, STATUSES, NetworkError, State, notice, say
 from ..text import clean_tags, first_family, slug
 from .attachments import is_attachment, order_files
+from .copies import has_annotations
 
 
 class AddMixin:
@@ -82,7 +83,7 @@ class AddMixin:
                        f"{plain_error(err)} Later, Details → Download PDF from arXiv tries again.")
         return rec.get("key", "")
 
-    def get_pdf(self, rid, folder=""):
+    def get_pdf(self, rid, folder="", replaces=""):
         """Download a paper's arXiv PDF into a project folder and attach it.
 
         Parameters
@@ -91,6 +92,9 @@ class AddMixin:
             Record id.
         folder : str
             Folder under ``papers/``.
+        replaces : str
+            Content hash of an older PDF of the paper to put in the trash once the new one
+            is there. It stays if it has annotations.
         """
         rec = self.find(rid)
         if not rec.get("arxiv"):
@@ -115,8 +119,14 @@ class AddMixin:
                 rec["state"] = "ok"
                 rec.pop("removed_on", None)
             say(f"  saved {PAPERS_DIR}/{folder + '/' if folder else ''}{dest.name}")
+            self._caches()        # reads the arXiv version printed on the PDF
+            self._order_copies()  # looks for annotations
+            old = next((f for f in rec["files"] if f["sha1"] == replaces), None) if replaces else None
+            if old is not None and has_annotations(old):
+                notice(f"{old['name']} has annotations, so it stays beside the new PDF.")
+            elif old is not None and old["sha1"] != file_sha1(dest):
+                self.trash_file(rid, old["sha1"], old["folder"])
             self._rename(False)
-            self._caches()
             self.save()
 
     def import_preview(self, text):
