@@ -17,7 +17,7 @@ FIELD_ORDER = ("id", "key", "state", "title", "authors", "year", "journal", "jou
                "publisher", "volume", "issue", "pages", "doi", "arxiv", "arxiv_category",
                "arxiv_latest", "journal_ref", "url", "type", "published", "projects", "tags",
                "reading_status", "starred", "summary", "summary_source", "notes", "abstract",
-               "link_only", "locked", "not_paper", "meta_v", "added", "inbox", "checked",
+               "link_only", "locked", "not_paper", "own_key", "meta_v", "added", "inbox", "checked",
                "versions_checked", "removed_on", "keep_both", "files", "removed_files")
 
 
@@ -106,7 +106,8 @@ def make_key(record, taken):
 
 
 def file_stem(record):
-    """Standard file-name stem ``FamilyYear_Short_Title``.
+    """Standard file-name stem ``FamilyYear_Short_Title``; a key typed by hand takes the
+    place of ``FamilyYear``.
 
     Parameters
     ----------
@@ -118,13 +119,10 @@ def file_stem(record):
     str
         The stem.
     """
-    return f"{name_token(first_family(record))}{record.get('year') or ''}_" \
-           f"{short_title(record.get('title', ''))}"
-
-
-def _bib_text(text):
-    """Escape characters that break BibTeX/LaTeX outside maths."""
-    return re.sub(r"(?<!\\)([&%#])", r"\\\1", text)
+    start = f"{name_token(first_family(record))}{record.get('year') or ''}"
+    if record.get("own_key") and record.get("key"):
+        start = re.sub(r"[^A-Za-z0-9_\-]+", "-", record["key"]).strip("-")
+    return f"{start}_{short_title(record.get('title', ''))}"
 
 
 def journal_name(record, full=False):
@@ -145,61 +143,6 @@ def journal_name(record, full=False):
     if full:
         return record.get("journal") or record.get("journal_abbr", "")
     return record.get("journal_abbr") or record.get("journal", "")
-
-
-def bibtex(record, full_journal=False):
-    """BibTeX entry with the essential fields only.
-
-    Published papers give ``@article`` (author, title, journal, volume, pages, year,
-    doi), books ``@book``, preprints arXiv's own ``@misc`` form with ``eprint``.
-
-    Parameters
-    ----------
-    record : dict
-        Identified record.
-    full_journal : bool
-        Write full journal names instead of abbreviations.
-
-    Returns
-    -------
-    str
-        The entry.
-    """
-    names = []
-    for a in record.get("authors", []):
-        family, given = a.get("family", ""), a.get("given", "")
-        names.append(f"{family}, {given}" if given else "{" + family + "}")
-    people = "editor" if record.get("editors_only") else "author"
-    fields = [(people, " and ".join(names)),
-              ("title", "{" + _bib_text(record.get("title", "")) + "}")]
-    kind_of = record.get("type", "")
-    if record.get("published") and kind_of in BOOK_TYPES:
-        kind = "book"
-        fields += [("publisher", _bib_text(record.get("publisher", ""))),
-                   ("year", str(record.get("year") or "")), ("doi", record.get("doi", ""))]
-    elif record.get("published") and (record.get("doi") or record.get("journal")):
-        kind = {"proceedings-article": "inproceedings",
-                "book-chapter": "incollection"}.get(kind_of, "article")
-        venue = journal_name(record, full_journal)
-        fields.append(("journal" if kind == "article" else "booktitle", _bib_text(venue)))
-        pages = record.get("pages", "")
-        if re.fullmatch(r"\w+-\w+", pages):
-            pages = pages.replace("-", "--")
-        fields += [("volume", record.get("volume", "")), ("pages", pages),
-                   ("year", str(record.get("year") or "")), ("doi", record.get("doi", ""))]
-    elif record.get("arxiv"):
-        kind = "misc"
-        fields += [("year", str(record.get("year") or "")), ("eprint", record["arxiv"]),
-                   ("archivePrefix", "arXiv"),
-                   ("primaryClass", record.get("arxiv_category", ""))]
-    else:
-        kind = "misc"
-        fields += [("year", str(record.get("year") or "")), ("doi", record.get("doi", "")),
-                   ("url", record.get("url", ""))]
-    fields = [(k, v) for k, v in fields if v]
-    width = max(len(k) for k, _ in fields)
-    body = ",\n".join(f"  {k.ljust(width)} = {{{v}}}" for k, v in fields)
-    return f"@{kind}{{{record['key']},\n{body}\n}}"
 
 
 def venue_text(record, full_journal=False):

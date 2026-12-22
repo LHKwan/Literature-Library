@@ -398,7 +398,7 @@ def is_arxiv_doi(doi):
 
 def pretty_doi(doi):
     """Restore the usual capitalisation of DOIs that Crossref returns in lower case (APS,
-    J. Stat. Mech., Springer's ``BF`` numbers).
+    J. Stat. Mech., SciPost, Springer's ``BF`` numbers).
 
     Parameters
     ----------
@@ -414,6 +414,10 @@ def pretty_doi(doi):
     m = re.match(r"(10\.1088/1742-5468/\d{4}/\d{2}/)([lpr])(\d+)$", doi, re.I)  # J. Stat. Mech.
     if m:
         return m.group(1) + m.group(2).upper() + m.group(3)
+    m = re.match(r"(10\.21468/)scipost([a-z]+)(\..*)$", doi, re.I)
+    if m:  # SciPostPhysLectNotes, SciPostPhysCodeb, SciPostChem...
+        parts = re.findall("phys|astro|chem|math|core|proc|lect|notes|codeb|comm|rep|[a-z]+?", m.group(2).lower())
+        return m.group(1) + "SciPost" + "".join(p.capitalize() if len(p) > 1 else p for p in parts) + m.group(3)
     m = re.match(r"(10\.1007/)(bf)(\d+)$", doi, re.I)  # Springer's old articles
     if m:
         return m.group(1) + "BF" + m.group(3)

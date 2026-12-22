@@ -6,7 +6,7 @@ import os
 import shutil
 from pathlib import Path
 
-from ..cleanup import CLEANUP_VERSION
+from ..cleanup import CLEANUP_VERSION, REFETCH_VERSION
 from ..firststart import outside_pdfs
 from ..messages import plain_error
 from ..metadata import fetch_metadata
@@ -343,6 +343,7 @@ class ScanMixin:
         version, check published papers still missing their volume or pages (journals
         often register a paper before it is in an issue), and with ``refresh`` re-fetch
         all metadata."""
+        self._repair_details()
         now = _dt.date.today()
         todo = []
         for rec in list(self.records):
@@ -350,7 +351,7 @@ class ScanMixin:
             again = refresh and rec.get("state") == "ok" and not rec.get("locked")
             # identified before the metadata repairs of litlib/cleanup.py: fetch once more
             tidy = (rec.get("state") == "ok" and not rec.get("locked") and (rec.get("doi") or rec.get("arxiv"))
-                    and (rec.get("meta_v") or 1) < CLEANUP_VERSION)
+                    and (rec.get("meta_v") or 1) < REFETCH_VERSION)
             again = again or tidy
             try:
                 last = _dt.date.fromisoformat(rec.get("checked") or rec.get("added") or "2000-01-01")

@@ -1,0 +1,124 @@
+"""BibTeX entries."""
+from __future__ import annotations
+
+import re
+import unicodedata
+
+from .records import journal_name
+from .settings import BOOK_TYPES
+
+_MATH_RE = re.compile(r"(\$\$?)(?:\\.|[^\\$])+?\1")
+_ACCENTS = {"\u0300": "`", "\u0301": "'", "\u0302": "^", "\u0303": "~", "\u0304": "=", "\u0306": "u",
+            "\u0307": ".", "\u0308": '"', "\u030a": "r", "\u030b": "H", "\u030c": "v", "\u0323": "d",
+            "\u0327": "c", "\u0328": "k"}
+_LETTERS = {"ß": r"{\ss}", "ø": r"{\o}", "Ø": r"{\O}", "ł": r"{\l}", "Ł": r"{\L}", "æ": r"{\ae}",
+            "Æ": r"{\AE}", "œ": r"{\oe}", "Œ": r"{\OE}", "å": r"{\aa}", "Å": r"{\AA}", "ı": r"{\i}",
+            "\u2010": "-", "\u2011": "-", "\u2013": "--", "\u2014": "---", "\u2212": "$-$",
+            "\u2018": "`", "\u2019": "'", "\u201c": "``", "\u201d": "''", "\u00a0": "~", "\u2026": r"{\ldots}"}
+
+
+def _latex_char(ch):
+    """One character that is not ASCII, as LaTeX (itself if there is no simple command)."""
+    if ch in _LETTERS:
+        return _LETTERS[ch]
+    base, *marks = unicodedata.normalize("NFD", ch)
+    if len(marks) == 1 and marks[0] in _ACCENTS and base.isascii():
+        command = _ACCENTS[marks[0]]
+        if base in "ij" and command not in "cdk":
+            base = "\\" + base
+        return "{\\" + command + (f"{{{base}}}" if command.isalpha() else base) + "}"
+    m = re.fullmatch(r"GREEK (SMALL|CAPITAL) LETTER ([A-Z]+)", unicodedata.name(ch, ""))
+    if m and m.group(2) not in ("OMICRON", "FINAL"):
+        name = {"LAMDA": "lambda"}.get(m.group(2), m.group(2).lower())
+        if m.group(1) == "SMALL":
+            return f"$\\{name}$"
+        if name in ("gamma", "delta", "theta", "lambda", "xi", "pi", "sigma", "upsilon", "phi", "psi", "omega"):
+            return f"$\\{name.capitalize()}$"
+    return ch
+
+
+def to_latex(text):
+    """Write accented letters, dashes and quotation marks as LaTeX commands.
+
+    Parameters
+    ----------
+    text : str
+        E.g. ``Schollwöck`` or ``bulk–boundary``.
+
+    Returns
+    -------
+    str
+        E.g. ``Schollw{\\"o}ck`` or ``bulk--boundary``. Maths in ``$...$`` is unchanged.
+    """
+    out, last = [], 0
+    convert = lambda s: "".join(c if c.isascii() else _latex_char(c)  # noqa: E731
+                                for c in unicodedata.normalize("NFC", s))
+    for m in _MATH_RE.finditer(text):
+        out += [convert(text[last:m.start()]), m.group()]
+        last = m.end()
+    return "".join(out) + convert(text[last:])
+
+
+def _bib_text(text):
+    """Escape characters that break BibTeX/LaTeX outside maths."""
+    return re.sub(r"(?<!\\)([&%#])", r"\\\1", text)
+
+
+def bibtex(record, full_journal=False, eprint=True, latex=False):
+    """BibTeX entry with the essential fields only.
+
+    Published papers give ``@article`` (author, title, journal, volume, pages, year,
+    doi), books ``@book``, preprints arXiv's own ``@misc`` form with ``eprint``.
+
+    Parameters
+    ----------
+    record : dict
+        Identified record.
+    full_journal : bool
+        Write full journal names instead of abbreviations.
+    eprint : bool
+        Give published papers their arXiv number too (``eprint``).
+    latex : bool
+        Write accents as LaTeX commands (see :func:`to_latex`), for BibTeX setups that
+        cannot read UTF-8.
+
+    Returns
+    -------
+    str
+        The entry.
+    """
+    names = []
+    for a in record.get("authors", []):
+        family, given = a.get("family", ""), a.get("given", "")
+        names.append(f"{family}, {given}" if given else "{" + family + "}")
+    people = "editor" if record.get("editors_only") else "author"
+    fields = [(people, " and ".join(names)),
+              ("title", "{" + _bib_text(record.get("title", "")) + "}")]
+    year, doi = ("year", str(record.get("year") or "")), ("doi", record.get("doi", ""))
+    arxiv = [("eprint", record["arxiv"]), ("archivePrefix", "arXiv"),
+             ("primaryClass", record.get("arxiv_category", ""))] if record.get("arxiv") else []
+    kind_of = record.get("type", "")
+    if record.get("published") and kind_of in BOOK_TYPES:
+        kind = "book"
+        fields += [("publisher", _bib_text(record.get("publisher", ""))), year, doi]
+        fields += arxiv if eprint else []
+    elif record.get("published") and (record.get("doi") or record.get("journal")):
+        kind = {"proceedings-article": "inproceedings",
+                "book-chapter": "incollection"}.get(kind_of, "article")
+        venue = journal_name(record, full_journal)
+        fields.append(("journal" if kind == "article" else "booktitle", _bib_text(venue)))
+        pages = record.get("pages", "")
+        if re.fullmatch(r"\w+-\w+", pages):
+            pages = pages.replace("-", "--")
+        fields += [("volume", record.get("volume", "")), ("pages", pages), year, doi]
+        fields += arxiv if eprint else []
+    elif arxiv:
+        kind = "misc"
+        fields += [year, *arxiv, doi]
+    else:
+        kind = "misc"
+        fields += [year, doi, ("url", record.get("url", ""))]
+    fields = [(k, to_latex(v) if latex and k not in ("doi", "url", "eprint") else v) for k, v in fields if v]
+    width = max(len(k) for k, _ in fields)
+    body = ",\n".join(f"  {k.ljust(width)} = {{{v}}}" for k, v in fields)
+    return f"@{kind}{{{record['key']},\n{body}\n}}"

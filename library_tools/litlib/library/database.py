@@ -5,7 +5,7 @@ import datetime as _dt
 import json
 import time
 
-from ..records import bibtex, normalise_record, ordered, save_text
+from ..records import normalise_record, ordered, save_text
 from ..settings import BACKUP_EVERY, BIB_NAME, DB_NAME, HTML_NAME, KEEP_BACKUPS, say
 
 
@@ -79,7 +79,7 @@ class DatabaseMixin:
                 save_text(self.db_path, text)
             if outputs:
                 save_text(self.root / HTML_NAME, self.page("static"))
-                entries = [bibtex(r, self.full_journal()) for r in sorted(self.shown(), key=lambda r: r.get("key", ""))
+                entries = [self.bibtex(r) for r in sorted(self.shown(), key=lambda r: r.get("key", ""))
                            if r.get("state") == "ok"]
                 save_text(self.root / BIB_NAME, "\n\n".join(entries) + "\n")
 

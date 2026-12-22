@@ -1,5 +1,5 @@
 {
- "_about": "Real Crossref and arXiv records (fetched 21 Dec 2026) of papers whose metadata the test users found wrong. Used by tests/test_cleanup.py.",
+ "_about": "Real Crossref and arXiv records (fetched 21 Dec 2026) of papers whose metadata the test users found wrong. The second study's papers were added on 22 Dec 2026. Used by tests/test_cleanup.py.",
  "crossref": {
   "10.1007/bf01608499": {
    "publisher": "Springer Science and Business Media LLC",
@@ -580,12 +580,284 @@
     ]
    },
    "article-number": "50"
+  },
+  "10.1038/nphys1342": {
+   "publisher": "Springer Science and Business Media LLC",
+   "issue": "9",
+   "short-container-title": [
+    "Nature Phys"
+   ],
+   "published-print": {
+    "date-parts": [
+     [
+      2009,
+      9
+     ]
+    ]
+   },
+   "published-online": {
+    "date-parts": [
+     [
+      2009,
+      7,
+      20
+     ]
+    ]
+   },
+   "issued": {
+    "date-parts": [
+     [
+      2009,
+      7,
+      20
+     ]
+    ]
+   },
+   "DOI": "10.1038/nphys1342",
+   "type": "journal-article",
+   "page": "633-636",
+   "title": [
+    "Quantum computation and quantum-state engineering driven by dissipation"
+   ],
+   "volume": "5",
+   "author": [
+    {
+     "given": "Frank",
+     "family": "Verstraete"
+    },
+    {
+     "given": "Michael M.",
+     "family": "Wolf"
+    },
+    {
+     "given": "J.",
+     "family": "Ignacio Cirac"
+    }
+   ],
+   "container-title": [
+    "Nature Physics"
+   ],
+   "resource": {
+    "primary": {
+     "URL": "https://www.nature.com/articles/nphys1342"
+    }
+   }
+  },
+  "10.1038/s41467-017-00133-2": {
+   "publisher": "Springer Science and Business Media LLC",
+   "issue": "1",
+   "short-container-title": [
+    "Nat Commun"
+   ],
+   "published-online": {
+    "date-parts": [
+     [
+      2017,
+      6,
+      30
+     ]
+    ]
+   },
+   "issued": {
+    "date-parts": [
+     [
+      2017,
+      6,
+      30
+     ]
+    ]
+   },
+   "DOI": "10.1038/s41467-017-00133-2",
+   "type": "journal-article",
+   "article-number": "50",
+   "title": [
+    "Symmetry-based indicators of band topology in the 230 space groups"
+   ],
+   "volume": "8",
+   "author": [
+    {
+     "given": "Hoi Chun",
+     "family": "Po"
+    },
+    {
+     "given": "Ashvin",
+     "family": "Vishwanath"
+    },
+    {
+     "given": "Haruki",
+     "family": "Watanabe"
+    }
+   ],
+   "container-title": [
+    "Nature Communications"
+   ],
+   "resource": {
+    "primary": {
+     "URL": "https://www.nature.com/articles/s41467-017-00133-2"
+    }
+   }
+  },
+  "10.1016/j.aop.2005.10.005": {
+   "publisher": "Elsevier BV",
+   "issue": "1",
+   "short-container-title": [
+    "Annals of Physics"
+   ],
+   "published-print": {
+    "date-parts": [
+     [
+      2006,
+      1
+     ]
+    ]
+   },
+   "issued": {
+    "date-parts": [
+     [
+      2006,
+      1
+     ]
+    ]
+   },
+   "DOI": "10.1016/j.aop.2005.10.005",
+   "type": "journal-article",
+   "page": "2-111",
+   "title": [
+    "Anyons in an exactly solved model and beyond"
+   ],
+   "volume": "321",
+   "author": [
+    {
+     "given": "Alexei",
+     "family": "Kitaev"
+    }
+   ],
+   "container-title": [
+    "Annals of Physics"
+   ],
+   "resource": {
+    "primary": {
+     "URL": "https://linkinghub.elsevier.com/retrieve/pii/S0003491605002381"
+    }
+   }
+  },
+  "10.1070/1063-7869/44/10s/s29": {
+   "publisher": "Uspekhi Fizicheskikh Nauk (UFN) Journal",
+   "issue": "10S",
+   "short-container-title": [
+    "Phys.-Usp."
+   ],
+   "published-print": {
+    "date-parts": [
+     [
+      2001,
+      10,
+      1
+     ]
+    ]
+   },
+   "published-online": {
+    "date-parts": [
+     [
+      2007,
+      10,
+      18
+     ]
+    ]
+   },
+   "issued": {
+    "date-parts": [
+     [
+      2001,
+      10,
+      1
+     ]
+    ]
+   },
+   "DOI": "10.1070/1063-7869/44/10s/s29",
+   "type": "journal-article",
+   "page": "131-136",
+   "title": [
+    "Unpaired Majorana fermions in quantum wires"
+   ],
+   "volume": "44",
+   "author": [
+    {
+     "given": "A Yu",
+     "family": "Kitaev"
+    }
+   ],
+   "container-title": [
+    "Physics-Uspekhi"
+   ],
+   "resource": {
+    "primary": {
+     "URL": "https://www.mathnet.ru/eng/ufn5648"
+    }
+   }
+  },
+  "10.21468/scipostphyscodeb.4": {
+   "publisher": "Stichting SciPost",
+   "short-container-title": [
+    "SciPost Phys. Codebases"
+   ],
+   "published-online": {
+    "date-parts": [
+     [
+      2022,
+      8,
+      23
+     ]
+    ]
+   },
+   "issued": {
+    "date-parts": [
+     [
+      2022,
+      8,
+      23
+     ]
+    ]
+   },
+   "DOI": "10.21468/scipostphyscodeb.4",
+   "type": "journal-article",
+   "article-number": "4",
+   "title": [
+    "The ITensor Software Library for Tensor Network Calculations"
+   ],
+   "author": [
+    {
+     "given": "Matthew",
+     "family": "Fishman"
+    },
+    {
+     "given": "Steven",
+     "family": "White"
+    },
+    {
+     "given": "E. Miles",
+     "family": "Stoudenmire"
+    }
+   ],
+   "container-title": [
+    "SciPost Physics Codebases"
+   ],
+   "resource": {
+    "primary": {
+     "URL": "https://scipost.org/10.21468/SciPostPhysCodeb.4"
+    }
+   }
   }
  },
  "arxiv": {
   "0901.2686": "<entry>\n    <id>http://arxiv.org/abs/0901.2686v2</id>\n    <title>Periodic table for topological insulators and superconductors</title>\n    <updated>2009-01-20T07:33:13Z</updated>\n    <link href=\"https://arxiv.org/abs/0901.2686v2\" rel=\"alternate\" type=\"text/html\"/>\n    <link href=\"https://arxiv.org/pdf/0901.2686v2\" rel=\"related\" type=\"application/pdf\" title=\"pdf\"/>\n    <summary>  Gapped phases of noninteracting fermions, with and without charge conservation and time-reversal symmetry, are classified using Bott periodicity. The symmetry and spatial dimension determines a general universality class, which corresponds to one of the 2 types of complex and 8 types of real Clifford algebras. The phases within a given class are further characterized by a topological invariant, an element of some Abelian group that can be 0, Z, or Z_2. The interface between two infinite phases with different topological numbers must carry some gapless mode. Topological properties of finite systems are described in terms of K-homology. This classification is robust with respect to disorder, provided electron states near the Fermi energy are absent or localized. In some cases (e.g., integer quantum Hall systems) the K-theoretic classification is stable to interactions, but a counterexample is also given.</summary>\n    <category term=\"cond-mat.mes-hall\" scheme=\"http://arxiv.org/schemas/atom\"/>\n    <category term=\"cond-mat.supr-con\" scheme=\"http://arxiv.org/schemas/atom\"/>\n    <category term=\"hep-th\" scheme=\"http://arxiv.org/schemas/atom\"/>\n    <category term=\"math-ph\" scheme=\"http://arxiv.org/schemas/atom\"/>\n    <published>2009-01-18T08:46:17Z</published>\n    <arxiv:comment>To appear in the Proceedings of the L.D.Landau Memorial Conference \"Advances in Theoretical Physics\", June 22-26, 2008, Chernogolovka, Moscow region, Russia (v2: arXiv hyperlinks fixed)</arxiv:comment>\n    <arxiv:primary_category term=\"cond-mat.mes-hall\"/>\n    <author>\n      <name>Alexei Kitaev</name>\n    </author>\n    <arxiv:doi>10.1063/1.3149495</arxiv:doi>\n    <link rel=\"related\" href=\"https://doi.org/10.1063/1.3149495\" title=\"doi\"/>\n  </entry>",
   "1002.3895": "<entry>\n    <id>http://arxiv.org/abs/1002.3895v2</id>\n    <title>Topological Insulators</title>\n    <updated>2010-11-09T19:40:21Z</updated>\n    <link href=\"https://arxiv.org/abs/1002.3895v2\" rel=\"alternate\" type=\"text/html\"/>\n    <link href=\"https://arxiv.org/pdf/1002.3895v2\" rel=\"related\" type=\"application/pdf\" title=\"pdf\"/>\n    <summary>Topological insulators are electronic materials that have a bulk band gap like an ordinary insulator, but have protected conducting states on their edge or surface. The 2D topological insulator is a quantum spin Hall insulator, which is a close cousin of the integer quantum Hall state. A 3D topological insulator supports novel spin polarized 2D Dirac fermions on its surface. In this Colloquium article we will review the theoretical foundation for these electronic states and describe recent experiments in which their signatures have been observed. We will describe transport experiments on HgCdTe quantum wells that demonstrate the existence of the edge states predicted for the quantum spin Hall insulator. We will then discuss experiments on Bi_{1-x}Sb_x, Bi_2 Se_3, Bi_2 Te_3 and Sb_2 Te_3 that establish these materials as 3D topological insulators and directly probe the topology of their surface states. We will then describe exotic states that can occur at the surface of a 3D topological insulator due to an induced energy gap. A magnetic gap leads to a novel quantum Hall state that gives rise to a topological magnetoelectric effect. A superconducting energy gap leads to a state that supports Majorana fermions, and may provide a new venue for realizing proposals for topological quantum computation. We will close by discussing prospects for observing these exotic states, a well as other potential device applications of topological insulators.</summary>\n    <category term=\"cond-mat.mes-hall\" scheme=\"http://arxiv.org/schemas/atom\"/>\n    <published>2010-02-20T14:23:36Z</published>\n    <arxiv:comment>23 pages, 20 figures, Published version</arxiv:comment>\n    <arxiv:primary_category term=\"cond-mat.mes-hall\"/>\n    <arxiv:journal_ref>Rev.Mod.Phys.82:3045,2010</arxiv:journal_ref>\n    <author>\n      <name>M. Z. Hasan</name>\n    </author>\n    <author>\n      <name>C. L. Kane</name>\n    </author>\n    <arxiv:doi>10.1103/RevModPhys.82.3045</arxiv:doi>\n    <link rel=\"related\" href=\"https://doi.org/10.1103/RevModPhys.82.3045\" title=\"doi\"/>\n  </entry>",
   "cond-mat/0403313": "<entry>\n    <id>http://arxiv.org/abs/cond-mat/0403313v2</id>\n    <title>Time-dependent density-matrix renormalization-group using adaptive effective Hilbert spaces</title>\n    <updated>2004-04-26T10:38:11Z</updated>\n    <link href=\"https://arxiv.org/abs/cond-mat/0403313v2\" rel=\"alternate\" type=\"text/html\"/>\n    <link href=\"https://arxiv.org/pdf/cond-mat/0403313v2\" rel=\"related\" type=\"application/pdf\" title=\"pdf\"/>\n    <summary>  An algorithm for the simulation of the evolution of slightly entangled quantum states has been recently proposed as a tool to study time-dependent phenomena in one-dimensional quantum systems. Its key feature is a time-evolving block-decimation (TEBD) procedure to identify and dynamically update the relevant, conveniently small subregion of the otherwise exponentially large Hilbert space. Potential applications of the TEBD algorithm are the simulation of time-dependent Hamiltonians, transport in quantum systems far from equilibrium and dissipative quantum mechanics. In this paper we translate the TEBD algorithm into the language of matrix product states in order to both highlight and exploit its resemblances to the widely used density-matrix renormalization-group (DMRG) algorithms. The TEBD algorithm being based on updating a matrix product state in time, it is very accessible to the DMRG community and it can be enhanced by using well-known DMRG techniques, for instance in the event of good quantum numbers. More importantly, we show how it can be simply incorporated into existing DMRG implementations to produce a remarkably effective and versatile ``adaptive time-dependent DMRG'' variant, that we also test and compare to previous proposals.</summary>\n    <category term=\"cond-mat.str-el\" scheme=\"http://arxiv.org/schemas/atom\"/>\n    <category term=\"quant-ph\" scheme=\"http://arxiv.org/schemas/atom\"/>\n    <published>2004-03-12T12:59:08Z</published>\n    <arxiv:comment>27 pages, 14 figures; changed to journal format, better readable figures, minor corrections, correct setup of second order Trotter decomposition, added journal reference</arxiv:comment>\n    <arxiv:primary_category term=\"cond-mat.str-el\"/>\n    <arxiv:journal_ref>J. Stat. Mech.: Theor. Exp. (2004) P04005</arxiv:journal_ref>\n    <author>\n      <name>A. J. Daley</name>\n    </author>\n    <author>\n      <name>C. Kollath</name>\n    </author>\n    <author>\n      <name>U. Schollwoeck</name>\n    </author>\n    <author>\n      <name>G. Vidal</name>\n    </author>\n    <arxiv:doi>10.1088/1742-5468/2004/04/P04005</arxiv:doi>\n    <link rel=\"related\" href=\"https://doi.org/10.1088/1742-5468/2004/04/P04005\" title=\"doi\"/>\n  </entry>",
-  "1509.04507": "<entry>\n    <id>http://arxiv.org/abs/1509.04507v6</id>\n    <title>Bond dimension witnesses and the structure of homogeneous matrix product states</title>\n    <updated>2018-01-29T14:21:58Z</updated>\n    <link href=\"https://arxiv.org/abs/1509.04507v6\" rel=\"alternate\" type=\"text/html\"/>\n    <link href=\"https://arxiv.org/pdf/1509.04507v6\" rel=\"related\" type=\"application/pdf\" title=\"pdf\"/>\n    <summary>For the past twenty years, Matrix Product States (MPS) have been widely used in solid state physics to approximate the ground state of one-dimensional spin chains. In this paper, we study homogeneous MPS (hMPS), or MPS constructed via site-independent tensors and a boundary condition. Exploiting a connection with the theory of matrix algebras, we derive two structural properties shared by all hMPS, namely: a) there exist local operators which annihilate all hMPS of a given bond dimension; and b) there exist local operators which, when applied over any hMPS of a given bond dimension, decouple (cut) the particles where they act from the spin chain while at the same time join (glue) the two loose ends back again into a hMPS. Armed with these tools, we show how to systematically derive `bond dimension witnesses', or 2-local operators whose expectation value allows us to lower bound the bond dimension of the underlying hMPS. We extend some of these results to the ansatz of Projected Entangled Pairs States (PEPS). As a bonus, we use our insight on the structure of hMPS to: a) derive some theoretical limitations on the use of hMPS and hPEPS for ground state energy computations; b) show how to decrease the complexity and boost the speed of convergence of the semidefinite programming hierarchies described in [Phys. Rev. Lett. 115, 020501 (2015)] for the characterization of finite-dimensional quantum correlations.</summary>\n    <category term=\"quant-ph\" scheme=\"http://arxiv.org/schemas/atom\"/>\n    <category term=\"cond-mat.str-el\" scheme=\"http://arxiv.org/schemas/atom\"/>\n    <published>2015-09-15T11:44:17Z</published>\n    <arxiv:comment>Accepted for publication in Quantum. We still do not acknowledge support from the European Research Council</arxiv:comment>\n    <arxiv:primary_category term=\"quant-ph\"/>\n    <arxiv:journal_ref>Quantum 2, 50 (2018)</arxiv:journal_ref>\n    <author>\n      <name>Miguel Navascues</name>\n    </author>\n    <author>\n      <name>Tamas Vertesi</name>\n    </author>\n  </entry>"
+  "1509.04507": "<entry>\n    <id>http://arxiv.org/abs/1509.04507v6</id>\n    <title>Bond dimension witnesses and the structure of homogeneous matrix product states</title>\n    <updated>2018-01-29T14:21:58Z</updated>\n    <link href=\"https://arxiv.org/abs/1509.04507v6\" rel=\"alternate\" type=\"text/html\"/>\n    <link href=\"https://arxiv.org/pdf/1509.04507v6\" rel=\"related\" type=\"application/pdf\" title=\"pdf\"/>\n    <summary>For the past twenty years, Matrix Product States (MPS) have been widely used in solid state physics to approximate the ground state of one-dimensional spin chains. In this paper, we study homogeneous MPS (hMPS), or MPS constructed via site-independent tensors and a boundary condition. Exploiting a connection with the theory of matrix algebras, we derive two structural properties shared by all hMPS, namely: a) there exist local operators which annihilate all hMPS of a given bond dimension; and b) there exist local operators which, when applied over any hMPS of a given bond dimension, decouple (cut) the particles where they act from the spin chain while at the same time join (glue) the two loose ends back again into a hMPS. Armed with these tools, we show how to systematically derive `bond dimension witnesses', or 2-local operators whose expectation value allows us to lower bound the bond dimension of the underlying hMPS. We extend some of these results to the ansatz of Projected Entangled Pairs States (PEPS). As a bonus, we use our insight on the structure of hMPS to: a) derive some theoretical limitations on the use of hMPS and hPEPS for ground state energy computations; b) show how to decrease the complexity and boost the speed of convergence of the semidefinite programming hierarchies described in [Phys. Rev. Lett. 115, 020501 (2015)] for the characterization of finite-dimensional quantum correlations.</summary>\n    <category term=\"quant-ph\" scheme=\"http://arxiv.org/schemas/atom\"/>\n    <category term=\"cond-mat.str-el\" scheme=\"http://arxiv.org/schemas/atom\"/>\n    <published>2015-09-15T11:44:17Z</published>\n    <arxiv:comment>Accepted for publication in Quantum. We still do not acknowledge support from the European Research Council</arxiv:comment>\n    <arxiv:primary_category term=\"quant-ph\"/>\n    <arxiv:journal_ref>Quantum 2, 50 (2018)</arxiv:journal_ref>\n    <author>\n      <name>Miguel Navascues</name>\n    </author>\n    <author>\n      <name>Tamas Vertesi</name>\n    </author>\n  </entry>",
+  "2007.14822": "<entry>\n    <id>http://arxiv.org/abs/2007.14822v2</id>\n    <title>The ITensor Software Library for Tensor Network Calculations</title>\n    <updated>2021-12-20T22:16:09Z</updated>\n    <link href=\"https://arxiv.org/abs/2007.14822v2\" rel=\"alternate\" type=\"text/html\"/>\n    <link href=\"https://arxiv.org/pdf/2007.14822v2\" rel=\"related\" type=\"application/pdf\" title=\"pdf\"/>\n    <summary>.</summary>\n    <category term=\"cs.MS\" scheme=\"http://arxiv.org/schemas/atom\"/>\n    <category term=\"cond-mat.str-el\" scheme=\"http://arxiv.org/schemas/atom\"/>\n    <category term=\"physics.comp-ph\" scheme=\"http://arxiv.org/schemas/atom\"/>\n    <published>2020-07-28T15:38:57Z</published>\n    <arxiv:comment>Submitted to SciPost Physics Codebases. Version 2 contains benchmarks of ITensor C++ and Julia versions, and link to external benchmarks including TeNPy software</arxiv:comment>\n    <arxiv:primary_category term=\"cs.MS\"/>\n    <author>\n      <name>Matthew Fishman</name>\n    </author>\n    <author>\n      <name>Steven R. White</name>\n    </author>\n    <author>\n      <name>E. Miles Stoudenmire</name>\n    </author>\n  </entry>",
+  "1703.00911": "<entry>\n    <id>http://arxiv.org/abs/1703.00911v2</id>\n    <title>Symmetry-based Indicators of Band Topology in the 230 Space Groups</title>\n    <updated>2017-06-05T09:32:44Z</updated>\n    <link href=\"https://arxiv.org/abs/1703.00911v2\" rel=\"alternate\" type=\"text/html\"/>\n    <link href=\"https://arxiv.org/pdf/1703.00911v2\" rel=\"related\" type=\"application/pdf\" title=\"pdf\"/>\n    <summary>.</summary>\n    <category term=\"cond-mat.str-el\" scheme=\"http://arxiv.org/schemas/atom\"/>\n    <category term=\"cond-mat.mtrl-sci\" scheme=\"http://arxiv.org/schemas/atom\"/>\n    <published>2017-03-02T19:00:02Z</published>\n    <arxiv:comment>9+21 pages; (2+1) figures, (4+20) tables; v2: references added; title changed; results for quasi-2D and 1D systems added</arxiv:comment>\n    <arxiv:primary_category term=\"cond-mat.str-el\"/>\n    <arxiv:journal_ref>Nat. Commun. 8, 50 (2017)</arxiv:journal_ref>\n    <author>\n      <name>Hoi Chun Po</name>\n    </author>\n    <author>\n      <name>Ashvin Vishwanath</name>\n    </author>\n    <author>\n      <name>Haruki Watanabe</name>\n    </author>\n    <arxiv:doi>10.1038/s41467-017-00133-2</arxiv:doi>\n    <link rel=\"related\" href=\"https://doi.org/10.1038/s41467-017-00133-2\" title=\"doi\"/>\n  </entry>",
+  "0803.1447": "<entry>\n    <id>http://arxiv.org/abs/0803.1447v2</id>\n    <title>Quantum computation, quantum state engineering, and quantum phase transitions driven by dissipation</title>\n    <updated>2008-03-12T12:20:35Z</updated>\n    <link href=\"https://arxiv.org/abs/0803.1447v2\" rel=\"alternate\" type=\"text/html\"/>\n    <link href=\"https://arxiv.org/pdf/0803.1447v2\" rel=\"related\" type=\"application/pdf\" title=\"pdf\"/>\n    <summary>.</summary>\n    <category term=\"quant-ph\" scheme=\"http://arxiv.org/schemas/atom\"/>\n    <published>2008-03-10T18:52:59Z</published>\n    <arxiv:comment>7 pages</arxiv:comment>\n    <arxiv:primary_category term=\"quant-ph\"/>\n    <arxiv:journal_ref>Nature Physics 5, 633 - 636 (2009)</arxiv:journal_ref>\n    <author>\n      <name>Frank Verstraete</name>\n    </author>\n    <author>\n      <name>Michael M. Wolf</name>\n    </author>\n    <author>\n      <name>J. Ignacio Cirac</name>\n    </author>\n  </entry>",
+  "cond-mat/0010440": "<entry>\n    <id>http://arxiv.org/abs/cond-mat/0010440v2</id>\n    <title>Unpaired Majorana fermions in quantum wires</title>\n    <updated>2000-10-30T00:01:44Z</updated>\n    <link href=\"https://arxiv.org/abs/cond-mat/0010440v2\" rel=\"alternate\" type=\"text/html\"/>\n    <link href=\"https://arxiv.org/pdf/cond-mat/0010440v2\" rel=\"related\" type=\"application/pdf\" title=\"pdf\"/>\n    <summary>.</summary>\n    <category term=\"cond-mat.mes-hall\" scheme=\"http://arxiv.org/schemas/atom\"/>\n    <category term=\"quant-ph\" scheme=\"http://arxiv.org/schemas/atom\"/>\n    <published>2000-10-27T08:59:57Z</published>\n    <arxiv:comment>16 pages, 5 figures, Latex and epsf, to be included in the proceedings of the Mesoscopic And Strongly Correlated Electron Systems conference (9-16 July 2000, Chernogolovka, Moscow Region, Russia), one reference added</arxiv:comment>\n    <arxiv:primary_category term=\"cond-mat.mes-hall\"/>\n    <author>\n      <name>Alexei Kitaev</name>\n      <arxiv:affiliation>Microsoft Research</arxiv:affiliation>\n    </author>\n    <arxiv:doi>10.1070/1063-7869/44/10S/S29</arxiv:doi>\n    <link rel=\"related\" href=\"https://doi.org/10.1070/1063-7869/44/10S/S29\" title=\"doi\"/>\n  </entry>",
+  "cond-mat/0506438": "<entry>\n    <id>http://arxiv.org/abs/cond-mat/0506438v3</id>\n    <title>Anyons in an exactly solved model and beyond</title>\n    <updated>2008-01-01T04:29:56Z</updated>\n    <link href=\"https://arxiv.org/abs/cond-mat/0506438v3\" rel=\"alternate\" type=\"text/html\"/>\n    <link href=\"https://arxiv.org/pdf/cond-mat/0506438v3\" rel=\"related\" type=\"application/pdf\" title=\"pdf\"/>\n    <summary>.</summary>\n    <category term=\"cond-mat.mes-hall\" scheme=\"http://arxiv.org/schemas/atom\"/>\n    <category term=\"quant-ph\" scheme=\"http://arxiv.org/schemas/atom\"/>\n    <published>2005-06-17T12:42:36Z</published>\n    <arxiv:comment>113 pages. LaTeX + 299 .eps files (see comments in hexagon.tex for known-good compilation environment). VERSION 3: some typos fixed, one reference added</arxiv:comment>\n    <arxiv:primary_category term=\"cond-mat.mes-hall\"/>\n    <arxiv:journal_ref>Annals of Physics 321 (2006) 2--111</arxiv:journal_ref>\n    <author>\n      <name>Alexei Kitaev</name>\n    </author>\n    <arxiv:doi>10.1016/j.aop.2005.10.005</arxiv:doi>\n    <link rel=\"related\" href=\"https://doi.org/10.1016/j.aop.2005.10.005\" title=\"doi\"/>\n  </entry>"
  }
 }

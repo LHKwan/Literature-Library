@@ -44,6 +44,8 @@ is ("12 of 40").
 - **Library name**: the heading of the page and the name on the browser tab (the folder's
   name when empty). Kept in `library.json`, so every computer and browser shows it.
 - **Journal names**: abbreviated (*Phys. Rev. B*) or full, in BibTeX and the list.
+- **BibTeX: add the arXiv number to published papers** (on) and **BibTeX: write accents as
+  LaTeX commands** (off; see *Citations*). Both are kept in `library.json`.
 - **File names**: how rescans name the PDFs of identified papers: *Author2024_Title.pdf,
   but keep names I give a PDF myself* (the default: rename a PDF in your file manager and
   the app leaves that name alone), *for every PDF*, or *Keep all file names as they are*.
@@ -419,6 +421,12 @@ project) and copy them all.
   (*Wrong paper?*), the paper gets a key for its real first author and year.
 - Published papers give `@article` (author, title, journal, volume, pages, year, DOI),
   books `@book`, preprints arXiv's `@misc` with `eprint`.
+- Published papers that are also on arXiv carry their arXiv number too (`eprint`,
+  `archivePrefix`, `primaryClass`). Styles such as REVTeX's and biblatex print it, others
+  leave it out. *Settings → BibTeX: add the arXiv number…* switches it off.
+- Accents are written as they are (`Schollwöck`), which biblatex/biber and current LaTeX
+  read. For an older BibTeX setup, *Settings → BibTeX: write accents as LaTeX commands*
+  gives `Schollw{\"o}ck`, and `--` for a dash.
 - Preprints get published over time. Each preprint is checked for a published version
   about once a month, when the app starts or you press *Rescan folder*; it then switches to
   the journal citation, keeping its key, tags and notes.
@@ -447,16 +455,20 @@ register wrong data. The app repairs the usual mistakes by itself: a conference'
 listed as authors (it keeps arXiv's authors), initials stuck to the surname ("A J Daley"),
 names without their accents (taken from arXiv or the PDF's first page), "Commun.Math.
 Phys.", "Colloquium : ...", TeX such as `{\it ...}` in abstracts, a missing volume for AIP
-Conference Proceedings, DOIs in lower case. Papers identified by an older version of the
-app are looked up once more, in the background, at the next start or rescan.
+Conference Proceedings, DOIs in lower case, initials without dots ("A Yu"), a given name
+filed under the surname ("Ignacio Cirac, J."), a middle initial that only arXiv has, and
+abbreviations such as "Nat Commun". Papers already in your library are repaired once, at
+the next start or rescan, except those you corrected by hand.
 
 Anything else you correct by hand: Details → *Correct details…* (next to the BibTeX key)
 lets you change the title, authors (one per line, `Alexei Kitaev` or `Daley, A. J.`), year,
-journal and its abbreviation, volume, pages and key. The entry is then **locked**: rescans
+journal and its abbreviation, volume, pages, DOI and key. A DOI typed here is only stored;
+to look the paper up by another DOI, use *Wrong paper?*. The entry is then **locked**: rescans
 and checks for a published version leave it as you typed it. *Unlock* (in Details) lets
 them update it again.
 
-A new key moves the paper's notes file with it. The old key stays reserved for this paper,
+A new key moves the paper's notes file with it, and the PDF's name then starts with the new
+key (unless you named the PDF yourself, or *Settings → File names* keeps all names). The old key stays reserved for this paper,
 so it never names another one (your `.tex` files may cite it); a key that another paper has
 or had is refused.
 

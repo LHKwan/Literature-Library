@@ -34,6 +34,18 @@ function openSettings() {
   });
   const journalRow = APP ? el('div', {class: 'setting'}, el('div', {}, 'Journal names'), el('div', {class: 'row'}, journals),
     el('div', {class: 'small muted'}, 'In BibTeX entries, library.bib and the Journal column.')) : null;
+  // how entries are written: also kept there
+  const bibBox = (key, label, note) => {
+    const box = el('input', {type: 'checkbox', checked: CFG.bibtex[key]});
+    box.addEventListener('change', async () => {
+      const j = await act('/api/set_bibtex_style', {changes: {[key]: box.checked}}, 'Saved');
+      if (j) { CFG.bibtex = j.bibtex; await reload(); } else box.checked = CFG.bibtex[key];
+    });
+    return el('label', {class: 'setting'}, box, el('span', {}, label, el('div', {class: 'small muted'}, note)));
+  };
+  const bibRows = APP ? [
+    bibBox('eprint', 'BibTeX: add the arXiv number to published papers', 'In the fields eprint, archivePrefix and primaryClass. Styles that do not know them leave them out.'),
+    bibBox('latex', 'BibTeX: write accents as LaTeX commands', 'Schollw{\\"o}ck instead of Schollwöck, for older BibTeX setups that cannot read UTF-8.')] : null;
   // file names: kept in library.json (the app renames on every scan)
   const naming2 = el('select', {}, el('option', {value: 'keep_mine'}, 'Author2024_Title.pdf, but keep names I give a PDF myself'),
     el('option', {value: 'all'}, 'Author2024_Title.pdf for every PDF'), el('option', {value: 'off'}, 'Keep all file names as they are'));
@@ -51,6 +63,6 @@ function openSettings() {
     return el('label', {class: 'setting'}, box, el('span', {}, s.label, el('div', {class: 'small muted'}, s.note)));
   });
   // which AI answers questions and writes summaries: kept by the app, not in this browser
-  openModal('Settings', [naming, journalRow, renameRow, rows, APP ? colourSettings() : null, APP ? aiSettings() : null, el('p', {class: 'small muted'},
+  openModal('Settings', [naming, journalRow, bibRows, renameRow, rows, APP ? colourSettings() : null, APP ? aiSettings() : null, el('p', {class: 'small muted'},
     'In the reader, Alt+\u2190 or Backspace goes back to where you were before following a link.')]);
 }

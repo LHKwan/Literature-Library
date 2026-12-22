@@ -88,3 +88,55 @@ def test_full_journal_names(ui):
     assert full in row(page, "discrete phase spaces").inner_text()
     assert "{" + full + "}" in (ui.app.root / "library.bib").read_text(encoding="utf-8")
     assert not ui.errors
+
+
+def test_doi_field_and_the_papers_name(ui):
+    page = ui.page
+    row(page, "Diffusive relaxation").click()
+    page.locator("tr.details button", has_text="Correct details").click()
+    form = page.locator("#mbox")
+    assert "Correct the details of Example20" in form.locator(".mhead").inner_text()
+    before = next(r["authors"] for r in saved(ui) if r["title"].startswith("Diffusive relaxation"))
+    form.locator("input[placeholder^='e.g. 10.1103']").fill("doi:10.1103/PhysRevB.1.2")
+    form.locator("button", has_text="Save").click()
+    page.wait_for_timeout(800)
+    rec = next(r for r in saved(ui) if r.get("doi") == "10.1103/PhysRevB.1.2")
+    assert rec["authors"] == before
+    assert not ui.errors
+
+
+def test_surname_of_two_words_survives(ui):
+    page = ui.page
+    rid = next(p["id"] for p in ui.app.call("/api/library")[1]["papers"] if p["title"].startswith("Diffusive relaxation"))
+    names = [{"given": "Juan José", "family": "García Ripoll"}, {"given": "", "family": "CMS Collaboration"}]
+    ui.app.call("/api/edit_meta", {"id": rid, "fields": {"authors": names}})
+    ui.open()
+    row(page, "Diffusive relaxation").click()
+    for change in ("volume", "authors"):
+        page.locator("tr.details button", has_text="Correct details").click()
+        form = page.locator("#mbox")
+        assert form.locator("textarea").input_value().startswith("García Ripoll, Juan José")
+        if change == "volume":
+            form.locator(".form-grid input").nth(4).fill("77")
+        else:
+            form.locator("textarea").fill("García Ripoll, Juan José\nAda Example")
+        form.locator("button", has_text="Save").click()
+        page.wait_for_timeout(800)
+        rec = next(r for r in saved(ui) if r["id"] == rid)
+        assert rec["authors"][0] == names[0]
+        assert rec["authors"][1] == (names[1] if change == "volume" else {"given": "Ada", "family": "Example"})
+    assert rec["volume"] == "77"
+
+
+def test_bibtex_switches(ui):
+    page = ui.page
+    page.click("header button:has-text('Settings')")
+    for label, key, value in (("add the arXiv number", "eprint", False), ("write accents as LaTeX", "latex", True)):
+        page.locator("#mbox label.setting", has_text=label).locator("input").click()
+        page.wait_for_timeout(500)
+        db = json.loads((ui.app.root / "library_tools" / "library.json").read_text(encoding="utf-8"))
+        assert db["bibtex"][key] is value
+    page.reload()
+    page.click("header button:has-text('Settings')")
+    assert page.locator("#mbox label.setting", has_text="write accents").locator("input").is_checked()
+    assert not ui.errors
