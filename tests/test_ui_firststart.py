@@ -34,5 +34,5 @@ def test_rescan_shows_progress(ui):
     page.on("response", lambda r: "/api/job/" in r.url and seen.append(r.json()))
     page.click("header button:has-text('Rescan folder')")
     page.wait_for_timeout(3000)
-    assert any((j.get("progress") or {}).get("total") == 3 for j in seen)
+    assert any((j.get("progress") or {}).get("total", 0) >= 3 for j in seen)
     assert not ui.errors

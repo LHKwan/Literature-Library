@@ -8,7 +8,7 @@ import time
 
 from .cleanup import CLEANUP_VERSION, NO_VOLUME_DOI_PREFIXES, doi_starts
 from .settings import BOOK_TYPES, today
-from .text import clean_tags, clean_ws, first_family, name_token, short_title
+from .text import clean_projects, clean_tags, clean_ws, first_family, name_token, short_title
 
 META_FIELDS = ("title", "authors", "editors_only", "year", "journal", "journal_abbr",
                "publisher", "volume", "issue", "pages", "doi", "type", "arxiv",
@@ -325,7 +325,7 @@ def merge_into(keep, other):
         Record merged into it (its PDFs, tags, notes, star and status are kept).
     """
     keep["files"] += other["files"]
-    keep["projects"] = clean_tags(keep["projects"] + other["projects"])
+    keep["projects"] = clean_projects(keep["projects"] + other["projects"])
     keep["tags"] = clean_tags(keep["tags"] + other["tags"])
     if other.get("summary_source", "auto") != "auto" and keep.get("summary_source", "auto") == "auto":
         keep["summary"], keep["summary_source"] = other["summary"], other["summary_source"]

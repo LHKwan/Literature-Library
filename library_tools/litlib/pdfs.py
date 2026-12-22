@@ -120,16 +120,47 @@ def count_annotations(path):
     """
     if pypdf is None:
         return 0
-    n = 0
+    # a reply ("/IRT") belongs to the comment it answers
+    return sum("/IRT" not in a for _, a in _annotations(path))
+
+
+def pdf_comments(path):
+    """What people wrote in a PDF: comments on highlights, sticky notes, text boxes, replies.
+
+    Parameters
+    ----------
+    path : Path
+        The file.
+
+    Returns
+    -------
+    str
+        One line per comment, e.g. ``"Comment on page 5: check the sign"``; "" if none.
+    """
+    if pypdf is None:
+        return ""
+    lines = []
+    for page, a in _annotations(path):
+        try:
+            text = clean_ws(str(a.get("/Contents") or ""))
+        except Exception:  # an unreadable comment
+            continue
+        if text:
+            lines.append(f"Comment on page {page}: {text}")
+    return "\n".join(lines)
+
+
+def _annotations(path):
+    """Yield ``(page number, annotation)`` for the annotations people made in a PDF; ends
+    early in a damaged or unusual file."""
     try:
-        for page in pypdf.PdfReader(str(path)).pages:
+        for number, page in enumerate(pypdf.PdfReader(str(path)).pages, 1):
             for ref in page.get("/Annots") or []:
                 a = ref.get_object()
-                # a reply ("/IRT") belongs to the comment it answers
-                n += a is not None and a.get("/Subtype") in _MARKS and "/IRT" not in a
-    except Exception:  # damaged or unusual file: treat it as one without annotations
-        pass
-    return n
+                if a is not None and a.get("/Subtype") in _MARKS:
+                    yield number, a
+    except Exception:  # treat it as a file without (more) annotations
+        return
 
 
 def damage(path):
@@ -533,6 +564,15 @@ def ids_from_text(text, link_text=""):
     m = re.search(r"nature\.com/articles/([A-Za-z0-9.\-]+)", text)
     if m:
         ids["doi"] = "10.1038/" + m.group(1)
+        return ids
+    # these journals' pages have the end of the DOI in their address
+    m = re.search(r"quantum-journal\.org/(?:papers|views)/(q[vt]?-\d{4}-\d{2}-\d{2}-\d+)", text, re.I)
+    if m:
+        ids["doi"] = "10.22331/" + m.group(1).lower()
+        return ids
+    m = re.search(r"scipost\.org/(SciPost[A-Za-z]+(?:\.\d+)+)", text)
+    if m:
+        ids["doi"] = "10.21468/" + m.group(1)
         return ids
     m = DOI_RE.search(where)
     if m and not is_arxiv_doi(m.group(1)):

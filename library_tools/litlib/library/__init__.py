@@ -8,6 +8,7 @@ from ..settings import BACKUP_DIR, CACHE_DIR, DB_NAME, NOTES_DIR, PAPERS_DIR, TR
 from .adding import AddMixin
 from .attaching import AttachingMixin
 from .attachments import AttachmentMixin
+from .comments import CommentsMixin
 from .copies import CopiesMixin
 from .database import DatabaseMixin
 from .edits import EditMixin
@@ -15,6 +16,7 @@ from .handedits import HandEditMixin
 from .notes import NotesMixin
 from .page import PageMixin
 from .places import PlacesMixin
+from .projects import ProjectsMixin
 from .scanning import ScanMixin
 from .search import SearchMixin
 from .summaries import SummaryMixin
@@ -23,7 +25,7 @@ from .versions import VersionMixin
 
 class Library(DatabaseMixin, NotesMixin, ScanMixin, SummaryMixin, PageMixin, EditMixin, AddMixin,
               HandEditMixin, SearchMixin, AttachmentMixin, AttachingMixin, VersionMixin,
-              CopiesMixin, PlacesMixin):
+              CopiesMixin, PlacesMixin, CommentsMixin, ProjectsMixin):
     """One library folder: its PDFs, database, caches and outputs.
 
     Parameters
@@ -41,6 +43,7 @@ class Library(DatabaseMixin, NotesMixin, ScanMixin, SummaryMixin, PageMixin, Edi
         self.db_path = self.tools / DB_NAME
         self.text_dir = self.tools / CACHE_DIR / "text"
         self.head_dir = self.tools / CACHE_DIR / "first-pages"  # opening text, line by line
+        self.comment_dir = self.tools / CACHE_DIR / "comments"  # comments typed into the PDFs
         self.thumb_dir = self.tools / CACHE_DIR / "previews-hd"
         self.trash_dir = self.tools / TRASH_DIR
         self.backup_dir = self.tools / BACKUP_DIR
@@ -49,5 +52,6 @@ class Library(DatabaseMixin, NotesMixin, ScanMixin, SummaryMixin, PageMixin, Edi
         self._fulltext = None
         self.serving = False
         self._note_cache = {}
+        self._comment_cache = {}
         self.db = self._load()
         self._migrate_notes()

@@ -70,7 +70,7 @@ def _fold_run(match):
     run = match.group()
     out = _FOLD_CACHE.get(run)
     if out is None:
-        out = "".join(ascii_fold(ch).lower() or ("" if unicodedata.combining(ch) else " ")
+        out = "".join(ascii_fold(plain_quotes(ch)).lower() or ("" if unicodedata.combining(ch) else " ")
                       for ch in run)
         if len(_FOLD_CACHE) < 100_000:
             _FOLD_CACHE[run] = out
@@ -100,6 +100,94 @@ def join_hyphens(text):
     if "\ufffe" not in text and "\u00ad" not in text and "\x02" not in text:
         return text
     return _PDF_HYPHEN_RE.sub(lambda m: "-" if text[m.end():m.end() + 1].isupper() else "", text)
+
+
+# Accents that TeX prints as a character of their own, before the letter ("Di\u00b4osi",
+# "Schr \u0308odinger"), as the combining accent that goes with the letter
+_PDF_ACCENTS = {"\u00b4": "\u0301", "\u02ca": "\u0301", "`": "\u0300", "\u02cb": "\u0300",
+                "\u00a8": "\u0308", "\u02c6": "\u0302", "\u02dc": "\u0303", "\u02c7": "\u030c",
+                "\u00b8": "\u0327", "\u02da": "\u030a", "\u02d8": "\u0306", "\u02dd": "\u030b"}
+_ANY_ACCENT_RE = re.compile("[\u00b4\u02ca`\u02cb\u00a8\u02c6\u02dc\u02c7\u00b8\u02da\u02d8\u02dd\u0300\u0301\u0308\u030a-\u030c\u0327]")
+
+
+def join_accents(text):
+    """Put accents that a PDF stores beside their letters back on them.
+
+    Parameters
+    ----------
+    text : str
+        Text extracted from a PDF, e.g. ``"Di\u00b4osi"`` or ``"Schr \u0308odinger"``.
+
+    Returns
+    -------
+    str
+        Text with accented letters (``"Di\u00f3si"``). A space before the accent goes too,
+        except before a capital letter, which starts a word.
+    """
+    out, done = [], 0
+    for m in _ANY_ACCENT_RE.finditer(text):
+        i, mark = m.start(), m.group()
+        j = i + 1
+        before = text[i - 1:i] if i else ""
+        inside = before.isalpha()
+        if inside:  # the accent is within a word
+            if unicodedata.combining(mark):
+                continue  # already right after its letter
+            if mark == "`" or mark in "\u02c6\u02dc":
+                # ` is also a quotation mark; a hat or tilde may be an operator's
+                if mark != "`" and not re.match("[a-z\u0131]{2}", text[j:j + 2]):
+                    continue
+            elif text[j:j + 1] == " ":
+                j += 1
+        elif mark in "`\u02c6\u02dc\u02d8":
+            continue
+        letter = text[j:j + 1]
+        if not letter.isalpha():
+            continue
+        # "Schr \u0308odinger": the space came with the accent, unless a capital starts a word
+        start = i - 1 if before == " " and letter.islower() else i
+        letter = {"\u0131": "i", "\u0237": "j"}.get(letter, letter)
+        out += (text[done:start], unicodedata.normalize("NFC", letter + _PDF_ACCENTS.get(mark, mark)))
+        done = j + 1
+    return "".join(out) + text[done:] if out else text
+
+
+def tidy_pdf_text(text):
+    """Text of a PDF as a reader sees it: hyphenated words and accented letters whole.
+
+    Parameters
+    ----------
+    text : str
+        Text extracted from a PDF.
+
+    Returns
+    -------
+    str
+        See :func:`join_hyphens` and :func:`join_accents`.
+    """
+    return join_accents(join_hyphens(text))
+
+
+# Every apostrophe, double quotation mark and dash as the one on the keyboard
+_QUOTES = str.maketrans({**dict.fromkeys("\u2018\u2019\u02bc\u2032\u00b4`", "'"),
+                         **dict.fromkeys("\u201c\u201d\u201e\u00ab\u00bb", '"'),
+                         **dict.fromkeys("\u2010\u2011\u2012\u2013\u2014\u2212", "-")})
+
+
+def plain_quotes(text):
+    """Replace typographic apostrophes, quotation marks and dashes by the keyboard's.
+
+    Parameters
+    ----------
+    text : str
+        Input text.
+
+    Returns
+    -------
+    str
+        Text of the same length.
+    """
+    return (text or "").translate(_QUOTES)
 
 
 def fast_fold(text):
@@ -152,7 +240,7 @@ def fold_for_search(text):
     str
         Folded text.
     """
-    return clean_ws(ascii_fold(latex_to_plain(strip_tags(text)))).lower()
+    return clean_ws(ascii_fold(plain_quotes(latex_to_plain(strip_tags(text))))).lower()
 
 
 def norm_title(text):
@@ -363,6 +451,29 @@ def clean_tags(tags):
             seen.add(tag.lower())
             out.append(tag)
     return out
+
+
+def clean_projects(names):
+    """Tidy a list of project names: like :func:`clean_tags`, but spaces stay, so that a name
+    is the same as its folder's.
+
+    Parameters
+    ----------
+    names : list of str or str
+        Names (a comma-separated string is accepted).
+
+    Returns
+    -------
+    list of str
+        Cleaned names.
+    """
+    if isinstance(names, str):
+        names = names.split(",")
+    out = {}
+    for name in map(clean_ws, map(str, names or [])):
+        if name:
+            out.setdefault(name.lower(), name)
+    return list(out.values())
 
 
 def auto_summary(abstract, max_chars=400):

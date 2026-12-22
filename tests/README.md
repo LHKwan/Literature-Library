@@ -42,7 +42,11 @@ tests on Windows, macOS and Linux for every push and pull request
 | `test_ui_messages.py` | in the browser: the *damaged PDF* badge, a failed *+ Add paper* reopening the dialog with what was typed, the *Removed* count after trashing a paper's only PDF, the note when maths cannot be drawn offline |
 | `test_copies.py` | several PDFs of one paper: annotations counted, best copy first with the plain name (annotated, journal, newest arXiv), names of the others, your own names kept; *Get v3* in place of an old version, never of an annotated one; *damaged* label gone after replacement; a PDF moved and renamed outside the app found again; in the browser, what *Duplicates* shows and the trash warning |
 | `test_places.py` | the last page and zoom of each PDF: kept, read back, dropped with the paper, damaged file, nonsense refused |
-| `test_network.py` | busy services: waits on HTTP 429 (and `Retry-After`), a busy host left alone for a while, server errors still give up, a scan goes on online when one paper meets a busy service |
+| `test_reading_lists.py` | pasted lists: what counts as a paper (DOIs, old and new arXiv IDs, journal pages) and what does not, headings, nested bullets, where *Now* ends, a reason for each unused line, papers already here |
+| `test_search.py` | search inside PDFs: phrases, apostrophes, accents beside their letters, comments (read once per file), the snippet around the match |
+| `test_projects.py` | project names with spaces; renaming: folder, sub-folders, tags, colour, *keep both*; refused names change nothing |
+| `test_ui_search.py` | in the browser: LaTeX, phrases and apostrophes in notes, comments in PDFs, marked snippets, *Clear filters*, *Rename project…*, the import preview |
+| `test_network.py` | progress of a large download, a download cut off; busy services: waits on HTTP 429 (and `Retry-After`), a busy host left alone for a while, server errors still give up, a scan goes on online when one paper meets a busy service |
 | `test_edits.py` | saving annotations, *Remove my annotations*, identical copies, PDFs changed by other programs, hand-entered DOIs, saving after the PDF was renamed or moved outside the app (or deleted) |
 | `test_pdf_safety.py` | `check_pdf` (web pages, truncated files, JavaScript, attachments, launch actions), redirects, download size, arXiv ID checks |
 | `test_summaries.py` | summaries by the AI chosen in Settings: Anthropic API and Gemini (fake servers; waiting out the free limit per minute), errors, claude.ai prompts and pasted replies, *volume pending* checks |

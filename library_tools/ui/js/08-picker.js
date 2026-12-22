@@ -19,7 +19,9 @@ function tagPicker({kind, value, fixed, onChange, placeholder, extra, autofocus}
   const inp = el('input', {type: 'text', placeholder: placeholder || 'add ' + noun + '…', autocomplete: 'off', spellcheck: 'false',
     'aria-label': 'Add a ' + noun, role: 'combobox', 'aria-expanded': 'false'});
   let menu = null, items = [], active = -1;
-  const norm = v => v.trim().replace(/\s+/g, '-');
+  // a topic is one word (spaces become hyphens); a project is named like its folder
+  const norm = v => v.trim().replace(/\s+/g, kind === 'project' ? ' ' : '-');
+  const same = (a, b) => a.toLowerCase().replace(/\s+/g, '-') === b.toLowerCase().replace(/\s+/g, '-');
   const taken = v => [...tags, ...locked].some(t => t.toLowerCase() === v.toLowerCase());
   function draw() {
     put(chips, locked.map(v => chip(v, kind, null, null, 'From the folder papers/' + v + ' (move the PDF to change it)')),
@@ -29,7 +31,8 @@ function tagPicker({kind, value, fixed, onChange, placeholder, extra, autofocus}
     inp.value = '';
     v = norm(v);
     if (v && !taken(v)) {
-      const known = tagPool(kind, extra).find(x => x.name.toLowerCase() === v.toLowerCase());
+      const pool = tagPool(kind, extra);
+      const known = pool.find(x => x.name.toLowerCase() === v.toLowerCase()) || pool.find(x => same(x.name, v));
       tags = [...tags, known ? known.name : v]; draw(); onChange(tags);
     }
     inp.value = ''; inp.focus(); refresh();
@@ -50,10 +53,10 @@ function tagPicker({kind, value, fixed, onChange, placeholder, extra, autofocus}
   function refresh() {
     if (document.activeElement !== inp) { close(); return; }
     const raw = inp.value.trim(), q = norm(raw).toLowerCase();
-    let list = tagPool(kind, extra).filter(x => !taken(x.name) && (!q || x.name.toLowerCase().includes(q)));
+    let list = tagPool(kind, extra).filter(x => !taken(x.name) && (!q || x.name.toLowerCase().includes(q) || same(x.name, q)));
     list.sort((a, b) => (q ? (b.name.toLowerCase().startsWith(q) - a.name.toLowerCase().startsWith(q)) : 0) || b.n - a.n || a.name.localeCompare(b.name));
     items = list.slice(0, 60).map(x => ({...x, type: 'pick'}));
-    if (q && !taken(q) && !tagPool(kind, extra).some(x => x.name.toLowerCase() === q)) items.push({type: 'create', name: norm(raw)});
+    if (q && !taken(q) && !tagPool(kind, extra).some(x => same(x.name, q))) items.push({type: 'create', name: norm(raw)});
     active = q && items.length ? 0 : -1;
     if (!menu) {
       if (tpOpen) tpOpen.close();

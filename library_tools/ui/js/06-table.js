@@ -19,7 +19,7 @@ function matches(p) {
   const hay = S.field === 'title' ? p._t : S.field === 'author' ? p._a :
     S.field === 'journal' ? p._j : S.field === 'year' ? String(p.year) : S.field === 'text' ? p._x :
     p._all;
-  return fold(q).split(/\s+/).every(t => hay.includes(t));
+  return searchTerms(q).every(t => holds(hay, t));
 }
 const sortKey = {
   star: p => [p.starred ? 0 : 1, -(Number(p.year) || 0)],
@@ -148,10 +148,7 @@ function buildRow(p) {
     attachedBadge(p));
   const main = el('td', {}, title, meta);
   if (S.ft && p.id in S.ft) {
-    const words = fold(S.ftQuery).split(/\s+/).filter(Boolean).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-    const sn = el('p', {class: 'snippet nomath'});
-    sn.innerHTML = esc(S.ft[p.id]).replace(new RegExp('(' + words.join('|') + ')', 'gi'), '<mark>$1</mark>');
-    main.append(sn);
+    main.append(el('p', {class: 'snippet nomath'}, markTerms(S.ft[p.id], searchTerms(S.ftQuery))));
   } else if (p.summary) {
     main.append(summaryLines(p));
   }

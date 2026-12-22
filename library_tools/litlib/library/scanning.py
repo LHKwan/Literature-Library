@@ -483,18 +483,22 @@ class ScanMixin:
                     not (self.text_dir / f"{f['sha1']}.txt").exists()
                 need_thumb = pdfium is not None and not (self.thumb_dir / f"{f['sha1']}.png").exists() \
                     and not (self.thumb_dir / f"{f['sha1']}.none").exists()
-                if need_text or need_thumb:
-                    todo.setdefault(f["sha1"], (f, need_text, need_thumb))
+                need_comments = self._comments_unread(f)
+                if need_text or need_thumb or need_comments:
+                    todo.setdefault(f["sha1"], (f, need_text, need_thumb, need_comments))
         if not todo:
             self._file_versions()  # PDFs from before versions were read
             return
         say(f"  preparing previews and search text for {len(todo)} file(s)")
-        for sha1, (f, need_text, need_thumb) in todo.items():
+        for n, (sha1, (f, need_text, need_thumb, need_comments)) in enumerate(todo.items(), 1):
+            progress(n, len(todo), "preparing previews and search text")
             path = self.papers / f["folder"] / f["name"]
             if need_text:
                 save_text(self.text_dir / f"{sha1}.txt", full_text(path))
             if need_thumb and not make_thumbnail(path, self.thumb_dir / f"{sha1}.png"):
                 save_text(self.thumb_dir / f"{sha1}.none", "")  # do not retry every run
+            if need_comments:
+                self._read_comments(f)
         self._fulltext = None
         self._file_versions()
 

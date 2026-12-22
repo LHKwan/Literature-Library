@@ -11,7 +11,7 @@ from pathlib import Path
 from ..metadata import check_pdf
 from ..pdfs import file_sha1
 from ..settings import ARXIV_ID_RE, ARXIV_URL_RE, LIBRARY_TITLE, STATUSES, say, today
-from ..text import clean_tags, clean_ws
+from ..text import clean_projects, clean_tags, clean_ws
 
 
 class EditMixin:
@@ -48,7 +48,7 @@ class EditMixin:
                 if field == "notes_version":
                     continue
                 if field in ("tags", "projects"):
-                    rec[field] = clean_tags(value)
+                    rec[field] = clean_tags(value) if field == "tags" else clean_projects(value)
                 elif field == "notes":
                     out["notes_version"] = self.write_note(rec, value, fields.get("notes_version"))
                 elif field == "reading_status":

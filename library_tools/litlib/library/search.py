@@ -1,27 +1,64 @@
-"""Full-text search over the PDFs' text."""
+"""Full-text search over the PDFs' text and the comments typed into them."""
 from __future__ import annotations
 
+import re
 import threading
 
-from ..text import fast_fold, fold_for_search, join_hyphens
+from ..text import fast_fold, fold_for_search, plain_quotes, tidy_pdf_text
 from .attachments import order_files
+
+
+def search_terms(query):
+    """The words and "quoted phrases" of a search.
+
+    Parameters
+    ----------
+    query : str
+        What was typed; straight and curly quotation marks are the same, and a phrase whose
+        second mark is still missing runs to the end.
+
+    Returns
+    -------
+    list of str
+        Folded terms (lower case, no accents); a phrase has single spaces between its words.
+    """
+    terms = []
+    for phrase, word in re.findall(r'"([^"]*)"?|([^\s"]+)', plain_quotes(query)):
+        term = fold_for_search(phrase or word)
+        if term and term not in terms:
+            terms.append(term)
+    return terms
+
+
+def _find(term, folded):
+    """Position of a term in folded text (-1 if absent); any white space separates words."""
+    if " " not in term:
+        return folded.find(term)
+    if not all(word in folded for word in term.split()):
+        return -1  # much faster than the pattern
+    m = re.search(r"\s+".join(map(re.escape, term.split())), folded)
+    return m.start() if m else -1
 
 
 class SearchMixin:
     """Part of :class:`Library`: full-text search over the PDFs' text."""
+
+    def _search_text(self, rec, sha1):
+        """A paper's text as searched: that of one PDF, then the comments in all of them."""
+        try:
+            text = (self.text_dir / f"{sha1}.txt").read_text(encoding="utf-8")
+        except OSError:
+            text = ""
+        return tidy_pdf_text(text) + "\n" + self.comments(rec)
 
     def _load_fulltext(self):
         """Read the search text of every PDF into memory (folded for searching)."""
         texts = {}
         for rec in list(self.records):
             for f in order_files(rec["files"]):  # the paper's own text, not its supplement's
-                path = self.text_dir / f"{f['sha1']}.txt"
-                if rec["id"] in texts:
+                if (self.text_dir / f"{f['sha1']}.txt").exists():
+                    texts[rec["id"]] = (fast_fold(self._search_text(rec, f["sha1"])), f["sha1"])
                     break
-                try:
-                    texts[rec["id"]] = (fast_fold(join_hyphens(path.read_text(encoding="utf-8"))), f["sha1"])
-                except OSError:
-                    continue
         return texts
 
     def warm_up(self):
@@ -34,12 +71,12 @@ class SearchMixin:
         threading.Thread(target=run, daemon=True).start()
 
     def search_fulltext(self, query, limit=500, snippets=80):
-        """Search the text of every PDF.
+        """Search the text of every PDF, and the comments in them.
 
         Parameters
         ----------
         query : str
-            Words that must all appear.
+            Words and "quoted phrases" that must all appear.
         limit : int
             Maximum number of hits.
         snippets : int
@@ -50,8 +87,8 @@ class SearchMixin:
         dict
             Record id -> snippet around the first match ("" beyond ``snippets`` hits).
         """
-        words = fold_for_search(query).split()
-        if not words:
+        terms = search_terms(query)
+        if not terms:
             return {}
         with self.lock:
             texts = self._fulltext
@@ -59,19 +96,30 @@ class SearchMixin:
             texts = self._load_fulltext()
             with self.lock:
                 self._fulltext = texts
+        records = {r["id"]: r for r in list(self.records)}
         hits = {}
         for rid, (folded, sha1) in texts.items():
-            if all(w in folded for w in words):
-                snippet = ""
-                if len(hits) < snippets:
-                    try:
-                        raw = join_hyphens((self.text_dir / f"{sha1}.txt").read_text(encoding="utf-8"))
-                    except OSError:
-                        raw = ""
-                    i = max(fast_fold(raw).find(words[0]), 0)
-                    start, end = max(0, i - 90), min(len(raw), i + len(words[0]) + 140)
-                    snippet = ("…" if start else "") + raw[start:end] + ("…" if end < len(raw) else "")
-                hits[rid] = snippet
-                if len(hits) >= limit:
-                    break
+            at = [_find(term, folded) for term in terms]
+            if min(at) < 0 or rid not in records:
+                continue
+            hits[rid] = ""
+            if len(hits) <= snippets:
+                hits[rid] = self._snippet(self._search_text(records[rid], sha1), at[0], len(terms[0]))
+            if len(hits) >= limit:
+                break
         return hits
+
+    @staticmethod
+    def _snippet(raw, at, length):
+        """Text around a match, given its position in the folded text (whose length differs a
+        little from the text's own)."""
+        i = min(at, len(raw))
+        for _ in range(4):
+            drift = at - len(fast_fold(raw[:i]))
+            if not drift:
+                break
+            i = max(0, min(len(raw), i + drift))
+        line = raw.rfind("\n", 0, i) + 1  # a comment is shown from its own start if it is near
+        start = line if i - line <= 90 else i - 90
+        end = min(len(raw), i + length + 140)
+        return ("…" if start else "") + raw[start:end] + ("…" if end < len(raw) else "")

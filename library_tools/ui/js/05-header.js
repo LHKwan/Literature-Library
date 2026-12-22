@@ -34,9 +34,10 @@ function setupHeader() {
   $('f-status').addEventListener('change', e => { S.status = e.target.value; fresh(); });
   $('f-star').addEventListener('change', e => { S.starred = e.target.checked; fresh(); });
   $('clear').addEventListener('click', () => {
-    Object.assign(S, {q: '', project: '', topic: '', status: '', starred: false, ft: null});
-    q.value = ''; $('f-star').checked = false; renderAll();
+    Object.assign(S, {q: '', field: 'all', project: '', topic: '', status: '', starred: false, ft: null});
+    q.value = ''; field.value = 'all'; $('f-star').checked = false; renderAll();
   });
+  $('renameproject').addEventListener('click', renameProject);
   // in a text box or menu (a ticked checkbox keeps the focus but takes no typing)
   const isTyping = () => {
     const a = document.activeElement;
@@ -85,7 +86,8 @@ function renderFilters() {
   const counts = {}; for (const p of live) counts[p.reading_status || 'none'] = (counts[p.reading_status || 'none'] || 0) + 1;
   S.status = fillSelect($('f-status'), 'Any reading status',
     [...CFG.statuses.map(s => [s, STATUS_LABEL[s] + ' (' + (counts[s] || 0) + ')']), ['none', 'No status (' + (counts.none || 0) + ')']], S.status);
-  $('clear').hidden = !(S.q || S.project || S.topic || S.status || S.starred);
+  $('clear').hidden = !(S.q || S.project || S.topic || S.status || S.starred || S.field !== 'all');
+  $('renameproject').hidden = !APP || !S.project || S.project === '(none)';
 }
 function renderTabs() {
   // as the tab lists them: papers whose PDF is gone, and PDFs in the trash not of those papers

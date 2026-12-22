@@ -1,15 +1,73 @@
 """Reading lists pasted into the app (e.g. from Obsidian)."""
 from __future__ import annotations
 
-from .settings import BULLET_RE, HEADING_RE, LINK_RE, STATUS_WORDS, URL_RE
+import re
+
+from .pdfs import ids_from_text
+from .settings import (APS_RE, BULLET_RE, DOI_RE, HEADING_RE, LINK_RE, OLD_ARCHIVES, STATUS_WORDS,
+                       URL_RE)
 from .text import clean_ws
+
+_NEW = r"\d{2}(?:0[1-9]|1[0-2])\.\d{4,5}"
+_OLD = r"[a-z][a-z\-]+(?:\.[A-Z]{2})?/\d{7}"
+# "arXiv:..." may be followed by any ID; without it, an old ID must start with a real archive
+_ARXIV_TYPED_RE = re.compile(
+    r"arxiv:\s*(" + _OLD + "|" + _NEW + r")(?:v\d+)?(?!\w)"
+    r"|(?<![\w.\-])((?:" + "|".join(OLD_ARCHIVES) + r")(?:\.[A-Z]{2})?/\d{7}|" + _NEW + r")(?:v\d+)?(?![\w]|\.\d)",
+    re.I)
+_CHECKBOX_RE = re.compile(r"^\[[ xX\-]\]\s+")
+_PROSE_CHARS = 80   # a longer plain line is a remark, not a heading
+
+NO_PAPER = "no link, DOI or arXiv ID found in it"
+EMPTY_HEADING = "a heading with no paper under it"
+
+
+def papers_in_line(line):
+    """The papers a line names: links, DOIs and arXiv IDs, in the order typed.
+
+    Parameters
+    ----------
+    line : str
+        One line of a reading list.
+
+    Returns
+    -------
+    list of tuple
+        ``(text, url)`` per paper. ``text`` is the text of a Markdown link, or the rest of
+        the line if it names a single paper; a DOI or arXiv ID becomes its web address.
+    """
+    bullet = BULLET_RE.match(line)
+    found, rest = [], _CHECKBOX_RE.sub("", bullet.group(2)) if bullet else line
+
+    def take(pattern, make):
+        nonlocal rest
+        for m in pattern.finditer(rest):
+            found.append((m.start(), *make(m)))
+        rest = pattern.sub(lambda m: " " * len(m.group()), rest)
+
+    take(LINK_RE, lambda m: (clean_ws(m.group(1)), m.group(2)))
+    take(URL_RE, lambda m: ("", m.group().rstrip(".,;")))
+    take(DOI_RE, lambda m: ("", "https://doi.org/" + m.group(1).rstrip(".,;:)]}")))
+    take(_ARXIV_TYPED_RE, lambda m: ("", "https://arxiv.org/abs/" + (m.group(1) or m.group(2))))
+    take(APS_RE, lambda m: ("", "https://doi.org/" + ids_from_text(m.group())["doi"]))
+    found.sort(key=lambda hit: hit[0])
+    if len(found) == 1 and not found[0][1]:
+        words = re.sub(r"\b(?:doi|arxiv|https?)\s*:?\s*$|\(\s*\)|\[\s*\]", " ", clean_ws(rest), flags=re.I)
+        found = [(0, clean_ws(words).strip(" ,;:.-\u2013\u2014|<>()[]"), found[0][2])]
+    return [hit[1:] for hit in found]
 
 
 def parse_reading_list(text):
-    """Find the links in a pasted reading list (e.g. an Obsidian note) and their headings.
+    """Find the papers in a pasted reading list (e.g. an Obsidian note) and their headings.
 
-    Lines that are reading-order words ("Now", "Someday"...) set the reading status of
-    the links below them; other headings and link-less bullet points become tags.
+    A paper is a link, a DOI or an arXiv ID. A line without one is a heading, and so is a
+    bullet point with others indented under it: headings can become tags. A reading-order
+    word ("Now", "Someday"...) sets the reading status of the papers below it, up to the next
+    heading that is not part of it:
+
+    * under ``# Topic``, a line ``Now`` belongs to the topic and ends with it;
+    * ``Now`` before any heading holds the headings that follow, up to ``Someday``;
+    * with Markdown headings, ``#`` signs say what belongs to what.
 
     Parameters
     ----------
@@ -19,42 +77,77 @@ def parse_reading_list(text):
     Returns
     -------
     tuple
-        ``(items, skipped)``: one dict per link (``text``, ``url``, ``headings``,
-        ``section``), and the link-less topics that had no links under them.
+        ``(items, unused)``: one dict per paper (``text``, ``url``, ``headings``,
+        ``section``), and one dict per line that gives nothing (``text``, ``reason``).
     """
-    items, topics = [], []
-    section, group, bullets = "", "", []  # bullets: [(indent, topic dict)]
+    items, lines = [], []
+    plain = 7      # level of a heading without "#": below every "######"
+    heads = []     # headings in force, outermost first: {"level", "name", "status", "holds"}
+    gap = False    # an empty line came just before
+    bullets = []   # bullet points in force: {"indent", "name", "status"}
+
+    def topic(name, reason, status=False, **more):
+        entry = {"name": name, "status": status, "count": 0, "reason": reason, **more}
+        lines.append(entry)
+        return entry
+
     for raw in text.splitlines():
         line = raw.rstrip()
-        if not line.strip():
+        if not re.search(r"\w", line):  # empty, or a rule such as "---"
+            gap = True
             continue
-        links = [(clean_ws(t), u) for t, u in LINK_RE.findall(line)]
-        links += [("", u) for u in URL_RE.findall(LINK_RE.sub(" ", line))]
+        papers = papers_in_line(line)
         bullet = BULLET_RE.match(line)
         if bullet:
             indent = len(bullet.group(1).expandtabs(4))
-            while bullets and bullets[-1][0] >= indent:
+            while bullets and bullets[-1]["indent"] >= indent:
                 bullets.pop()
-            if not links:
-                topic = {"name": clean_ws(LINK_RE.sub(" ", bullet.group(2))).strip(":"),
-                         "count": 0, "section": section, "group": group}
-                topics.append(topic)
-                bullets.append((indent, topic))
+            if not papers:
+                name = clean_ws(_CHECKBOX_RE.sub("", bullet.group(2))).strip(":*_ ")
+                bullets.append(topic(name, NO_PAPER, name.lower() in STATUS_WORDS, indent=indent))
+                gap = False
                 continue
-        elif not links:
-            heading = HEADING_RE.match(line)
-            name = clean_ws(heading.group(2) if heading else line).strip(":")
-            bullets = []
-            if name.lower() in STATUS_WORDS:
-                section, group = name, ""
-            else:
-                group = name
+        elif not papers:
+            mark = HEADING_RE.match(line)
+            name = clean_ws(mark.group(2) if mark else line).strip(":*_ ")
+            if not mark and (len(name) > _PROSE_CHARS or name.endswith((".", "!", "?"))):
+                topic(name, NO_PAPER)  # leaves "gap" as it is
+                continue
+            bullets, gap = [], False
+            level, status = len(mark.group(1)) if mark else plain, name.lower() in STATUS_WORDS
+            _close(heads, level, status, bool(mark))
+            heads.append(topic(name, EMPTY_HEADING if mark or status else NO_PAPER, status,
+                               level=level, holds=False))
             continue
-        context = ([group] if group else []) + [b[1]["name"] for b in bullets]
-        for b in bullets:
-            b[1]["count"] += len(links)
-        for link_text, url in links:
-            items.append({"text": link_text, "url": url.rstrip(".,;"),
-                          "headings": context, "section": section})
-    skipped = [t["name"] for t in topics if t["count"] == 0]
-    return items, skipped
+        if gap and not bullet and line[0] not in " \t":  # no longer part of the bullet points
+            bullets = []
+        gap = False
+        above = heads + bullets
+        for entry in above:
+            entry["count"] += len(papers)
+        section = next((e["name"] for e in reversed(above) if e["status"]), "")
+        for link_text, url in papers:
+            items.append({"text": link_text, "url": url, "section": section,
+                          "headings": [e["name"] for e in above if not e["status"]]})
+    return items, [{"text": e["name"], "reason": e["reason"]} for e in lines if not e["count"]]
+
+
+def _close(heads, level, status, marked):
+    """End the headings that a new one of this level does not belong to (in place).
+
+    Headings without "#" all have the same level, so there the order decides: a status word
+    under a topic belongs to it; a topic straight after a status word is held by it, and so
+    are the topics that follow.
+    """
+    while heads:
+        last = heads[-1]
+        if last["level"] < level:
+            return
+        if last["level"] == level and not marked:
+            if status and not last["status"] and not (len(heads) > 1 and heads[-2]["holds"]):
+                return
+            if not status and last["status"]:
+                if last["holds"] or (not last["count"] and len(heads) == 1):
+                    last["holds"] = True
+                    return
+        heads.pop()
