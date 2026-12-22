@@ -52,7 +52,15 @@ function renderNotes(text) {
   };
   let src = String(text || '').replace(/\r\n/g, '\n')
     .replace(/^```[\s\S]*?^```|`[^`\n]+`|\\\$|\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$(?:\s(?:\\.|[^$\\\n`])*\s|(?:\\.|[^$\\\n`])*(?:\\.|[^$\\\n`\s]))\$(?!\d)|\$/gm, keep);
+  // an image beside the notes (![caption](images/x.png)); a click opens it in full size
+  const image = (all, alt, src) => {
+    if (/^[a-z][\w+.-]*:|^[\\/]|\.\.|\\/i.test(src) || !/\.(png|jpe?g|gif|webp)$/i.test(src)) return all;
+    alt = alt.replace(/\u0000\d+\u0000/g, '');
+    math.push('<a class="noteimg" href="notes/' + src + '" target="_blank" rel="noopener" title="Open in full size"><img src="notes/' + src + '" alt="' + (alt || 'image') + '"></a>');
+    return '\u0000' + (math.length - 1) + '\u0000';
+  };
   const inline = t => esc(t)
+    .replace(/!\[([^\]\n]*)\]\(([^)\s]+)\)/g, image)
     .replace(/`([^`\n]+)`/g, '<code>$1</code>')
     .replace(/\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
     .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')

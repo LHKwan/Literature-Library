@@ -248,7 +248,7 @@ Literature/                  (any name)
 │   ├── my-project/          <- one folder per project
 │   ├── to-learn/            <- reading that belongs to no project yet
 │   └── ...
-├── notes/                   <- one Markdown file of notes per paper (Key.md)
+├── notes/                   <- one Markdown file of notes per paper (Key.md); images/: their images
 └── library_tools/
     ├── build_library.py     <- starts the program
     ├── litlib/              <- the program's code
@@ -384,6 +384,15 @@ same PDF in two project folders, share their notes. If the file changes in VS Co
 you are typing in the app, the app shows both and lets you choose (*Load that version* or
 *Keep mine*); nothing is overwritten silently. Notes are searchable (*Summary, notes &
 comments*).
+
+**Images.** While you write notes, paste an image with Ctrl+V, for example a figure cut out of
+the PDF with the screenshot tool (Windows key+Shift+S), or press *Add image…*. You can also drop
+an image file on the notes at any time. It appears under the text; click it to see it in full
+size. PNG, JPEG, GIF and WebP images up to 30 MB work. In the text an image is a line like
+`![](images/Wurtz2020-1a2b3c4d5e.png)`: write a description between the square brackets if you
+like, move the line to move the image, or delete it to take the image out. The files are in
+`notes/images/` and stay there when you delete the line; delete the file yourself if you no
+longer want it. Images also show in VS Code's Markdown preview.
 
 Notes and summaries accept LaTeX: `$...$` inline and `$$...$$` displayed. A blank line
 starts a new paragraph, lines starting with `- ` make a list, and `**bold**`, `*italic*`

@@ -11,7 +11,7 @@ function prepareOne(p) {
   {
     p._t = searchKey([p.title]); p._a = searchKey([p.authors_full]); p._f = fold(p.first_author);
     p._j = searchKey([p.journal, p.journal_abbr, p.venue]);
-    p._x = searchKey([p.summary, p.abstract, p.notes, p.comments]);
+    p._x = searchKey([p.summary, p.abstract, (p.notes || '').replace(/!\[([^\]\n]*)\]\([^)\s]+\)/g, '$1'), p.comments]);  // not the names of images
     p._k = searchKey([p.key, ...p.tags, ...p.folder_projects, ...p.projects]);
     p._all = [p._t, p._a, p._j, p.year, p._x, p._k].join('\n');
   }

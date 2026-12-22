@@ -31,6 +31,7 @@ Literature/                     (any name)
 │   ├── to-learn/               e.g. reading that belongs to no project yet
 │   └── ...
 ├── notes/                      one Markdown file per paper: Key.md
+│   └── images/                 images in the notes: Key-<piece of the content's hash>.png
 └── library_tools/
     ├── build_library.py        starts the program
     ├── litlib/                 the program's code, one module per job (see litlib/__init__.py;
@@ -320,6 +321,7 @@ Built in December 2026, one pull request per feature:
 | [#32](https://github.com/LHKwan/Literature-Library/pull/32) | BibTeX details: abbreviations without dots or in full repaired, initials dotted ("A. Yu."), given names moved out of surnames ("J. Ignacio" "Cirac"), middle initials from arXiv, SciPost DOI capitals, older entries repaired in batches; arXiv number for published papers and accents as LaTeX commands (Settings); *Correct details…* names the paper and has a DOI field; the PDF's name follows a changed key |
 | [#33](https://github.com/LHKwan/Literature-Library/pull/33) | Maths in notes: MathJax ships with the app (`library_tools/mathjax/`) and needs no internet; commands of the physics package, which never replace a usual one; own macros in *Settings*, kept with the library; the same drawing in *Details* and the reader; `\$` and prices are no maths |
 | [#34](https://github.com/LHKwan/Literature-Library/pull/34) | Small polish: AI is *None* until chosen, and then no button offers one; the claude.ai copy-and-paste summaries are a choice of their own; suggestion menus close after a choice and never cover a dialog's buttons; Esc in *Write a summary* keeps the text without saving; keyboard shortcuts (`?`); *Empty trash*; a project can file the PDF (`library/filing.py`) and stays with an entry kept without PDF; the list goes to a paper just added; *Settings* shows the version (`litlib/version.py`) and goes back to a backup (`library/backups.py`); long papers copied by pages; named colours; clearer terminal messages |
+| [#35](https://github.com/LHKwan/Literature-Library/pull/35) | Images in notes: pasted, dropped or picked, kept in `notes/images/` (`library/noteimages.py`, `ui/js/28-noteimages.js`) and linked in the Markdown, so other editors show them too; only image files inside `notes/` are served |
 
 ## Limitations
 

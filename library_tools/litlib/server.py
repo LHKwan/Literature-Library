@@ -188,6 +188,9 @@ class AppHandler(BaseHTTPRequestHandler):
 
     def _file(self, rel):
         lib = self.server.lib
+        image = lib.note_image(rel)
+        if image:
+            return self._send(200, image[0].read_bytes(), image[1])
         allowed = [lib.papers.resolve(), lib.thumb_dir.resolve()]
         try:
             target = (lib.root / rel).resolve()
@@ -301,13 +304,15 @@ class AppHandler(BaseHTTPRequestHandler):
             return self._send(403, b"Forbidden", "text/plain")
         length = int(self.headers.get("Content-Length") or 0)
         url = urllib.parse.urlsplit(self.path)
-        if url.path in ("/api/save_pdf", "/api/attach_pdf"):
+        if url.path in ("/api/save_pdf", "/api/attach_pdf", "/api/note_image"):
             if length > 500_000_000:
                 return self._json({"error": "file too large"}, 413)
             q = {k: v[0] for k, v in urllib.parse.parse_qs(url.query).items()}
             lib = self.server.lib
             try:
                 body = self.rfile.read(length)
+                if url.path == "/api/note_image":
+                    return self._json({"ok": True, "path": lib.save_note_image(q.get("id", ""), body)})
                 if url.path == "/api/attach_pdf":
                     return self._json({"ok": True, **lib.attach_pdf(
                         q.get("id", ""), q.get("kind", ""), q.get("name", ""), body)})
