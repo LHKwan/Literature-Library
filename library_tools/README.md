@@ -44,6 +44,7 @@ is ("12 of 40").
 - **Library name**: the heading of the page and the name on the browser tab (the folder's
   name when empty). Kept in `library.json`, so every computer and browser shows it.
 - **Journal names**: abbreviated (*Phys. Rev. B*) or full, in BibTeX and the list.
+- **My LaTeX macros**: your own `\newcommand`s for maths in notes and summaries.
 - **BibTeX: add the arXiv number to published papers** (on) and **BibTeX: write accents as
   LaTeX commands** (off; see *Citations*). Both are kept in `library.json`.
 - **File names**: how rescans name the PDFs of identified papers: *Author2024_Title.pdf,
@@ -245,6 +246,7 @@ Literature/                  (any name)
     ├── ui/                  <- the library page (HTML, style, scripts) and reader/links.js
     ├── library_reader.html  <- the library's additions to the PDF viewer
     ├── pdfjs/               <- the PDF viewer (Mozilla pdf.js 6.5)
+    ├── mathjax/             <- draws the maths in notes (MathJax 3.2)
     ├── library.json         <- the database: entries, tags, summaries
     ├── environment.yml      <- the Python environment
     ├── cache/               <- page previews and search text (rebuilt if deleted)
@@ -375,8 +377,15 @@ comments*).
 
 Notes and summaries accept LaTeX: `$...$` inline and `$$...$$` displayed. A blank line
 starts a new paragraph, lines starting with `- ` make a list, and `**bold**`, `*italic*`
-and `` `code` `` work too. Maths is drawn with MathJax, loaded from the internet;
-offline it shows as raw LaTeX.
+and `` `code` `` work too. For a dollar sign type `\$`; prices such as "$5 and $6" stay as they are.
+
+Maths is drawn with MathJax, which comes with the app and needs no internet. Besides the usual
+commands it knows those of the `physics` package (`\ket`, `\braket`, `\Tr`, `\expval`, `\comm`,
+`\dv`, ...) and `\bm`; where the two differ (`\div`, `\Re`), the usual meaning stays. A command it
+does not know is shown in red: define it in *Settings → My LaTeX macros*, as in a preamble
+(`\newcommand{\Hil}{\mathcal{H}}`, `\DeclareMathOperator`, `\def`). The macros are kept with the
+library and work in notes, summaries and answers. A macro you delete is forgotten when the page
+is reloaded. Only `library.html`, the read-only page, loads MathJax from the internet.
 
 New papers get the first sentences of their abstract as a placeholder summary (labelled
 *from abstract*). To replace it, write your own in *Details*, or let Gemini or Claude write
@@ -582,6 +591,6 @@ Either run the program on another folder (`python library_tools/build_library.py
 ~/Other-library --serve`: it creates `papers/`, and keeps that library's data in its own
 `library_tools/`), or copy `Open library.bat`, `open-library.sh` and, from
 `library_tools`, the files `build_library.py`, `library_reader.html`, the folders `litlib/` and `ui/`,
-`environment.yml`, this README and the folder `pdfjs/` into a new folder with the same
+`environment.yml`, this README and the folders `pdfjs/` and `mathjax/` into a new folder with the same
 layout. Do not copy `notes/`, `library.json`, `cache/`, `backups/` or `trash/`: they belong
 to the old library.

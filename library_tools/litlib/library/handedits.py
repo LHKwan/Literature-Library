@@ -114,6 +114,27 @@ class HandEditMixin:
         """A paper's BibTeX entry in the style chosen in Settings."""
         return bibtex(rec, self.full_journal(), **self.bibtex_style())
 
+    def set_macros(self, text):
+        """Keep your own LaTeX macros, which the page gives to MathJax.
+
+        Parameters
+        ----------
+        text : str
+            Definitions as in a LaTeX preamble (``\\newcommand``, ``\\def``,
+            ``\\DeclareMathOperator``), at most 20 000 characters.
+
+        Returns
+        -------
+        str
+            The text as kept.
+        """
+        if not isinstance(text, str) or len(text) > 20000:
+            raise ValueError("the macros must be text of at most 20 000 characters")
+        with self.lock:
+            self.db["macros"] = text.strip()
+            self.save()
+        return self.db["macros"]
+
     def set_renaming(self, policy):
         """Choose how PDFs are named.
 

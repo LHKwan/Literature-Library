@@ -187,8 +187,9 @@ identified automatically.
 or a web page (a publisher's "are you human?" check) saved with a `.pdf` name. Download it again
 and put it in place of the damaged one; the next *Rescan folder* identifies it and removes the label.
 
-**Maths in notes and summaries shows as `$...$`.** MathJax, which draws it, is loaded from the
-internet the first time; offline, the page shows the LaTeX as typed and says so once.
+**A LaTeX command in my notes shows in red.** The app does not know it. The usual commands and
+those of the `physics` package (`\ket`, `\Tr`, `\expval`, ...) work, also without internet; add your
+own `\newcommand`s in *Settings → My LaTeX macros*. For a dollar sign, type `\$`.
 
 **Can other people open my library?**
 Not from another computer. But **on a computer that several people use at the same time** (a

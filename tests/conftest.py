@@ -266,7 +266,7 @@ class Page:
         self.context = chrome.new_context(viewport={"width": viewport[0], "height": viewport[1]},
                                           device_scale_factor=scale)
         self.context.grant_permissions(["clipboard-read", "clipboard-write"], origin=app.base)
-        # MathJax comes from a CDN; tests run offline, where notes show their LaTeX as typed.
+        # Only library.html (the read-only page) uses the web's MathJax; tests run offline.
         self.context.route("https://cdn.jsdelivr.net/**", lambda route: route.abort())
         self.page = self.context.new_page()
         self.errors, self.dialogs = [], []

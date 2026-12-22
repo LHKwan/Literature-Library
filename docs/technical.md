@@ -43,6 +43,7 @@ Literature/                     (any name)
     │                           place.js: last page and zoom)
     ├── library_reader.html     additions to the PDF viewer (comments, saving)
     ├── pdfjs/                  Mozilla pdf.js 6.5 (the PDF viewer)
+    ├── mathjax/                MathJax 3.2.2 (maths): tex-chtml-full.js and its fonts
     ├── environment.yml         the conda environment
     ├── README.md               the user manual
     ├── library.json            the database: entries, tags, summaries, dates, the
@@ -126,6 +127,7 @@ python library_tools/build_library.py [FOLDER] [options]
 | Library name (heading and browser tab) | `library.json` (`title`) |
 | Journal names: abbreviated (default) or full, in BibTeX, `library.bib` and the list | `library.json` (`journal_names`: `"full"`) |
 | BibTeX: arXiv number for published papers (on), accents as LaTeX commands (off) | `library.json` (`bibtex`: `{"eprint": true, "latex": false}`) |
+| My LaTeX macros, for maths in notes and summaries | `library.json` (`macros`: the text as typed) |
 | File names: `keep_mine` (default), `all` or `off` | `library.json` (`renaming`; a new library's first scan asks in the terminal) |
 | *Open each PDF where I last left it* (on by default) | this browser |
 | *Guess links in PDFs that have none* (on) | this browser |
@@ -160,7 +162,7 @@ Crossref asks for and rewards with faster service), `THUMB_WIDTH`
 - **Network access** happens only when the program contacts:
   - `export.arxiv.org` and `api.crossref.org`, to identify papers and check for published or newer versions (with `--offline`, never);
   - `arxiv.org`, to download a PDF you asked for;
-  - `cdn.jsdelivr.net`, for MathJax, which draws maths in notes (offline, maths shows as LaTeX);
+  - `cdn.jsdelivr.net`, for MathJax, only from `library.html`, the read-only page (the app has its own copy);
   - `api.anthropic.com`, only with Claude chosen, when you ask a question or for a summary;
   - `generativelanguage.googleapis.com` (Gemini), only with Gemini chosen, when you ask a
     question in the Ask tab or for a summary. The question and the paper's text are sent; with a free key,
@@ -315,6 +317,7 @@ Built in December 2026, one pull request per feature:
 | [#30](https://github.com/LHKwan/Literature-Library/pull/30) | The reader is a page of its own: paper and page in the address (Back, F5, bookmarks); a second tab takes a paper over and the first says so; last page and zoom kept with the library (`places.json`); *Save* always visible and nothing in the toolbar moves; Esc closes the find bar or tool first; other programs' comments listed, without "January 1, 1970"; the highlighter follows the lines; previews of links; small citation numbers can be clicked |
 | [#31](https://github.com/LHKwan/Literature-Library/pull/31) | *Import list* takes bare DOIs and arXiv IDs, names every unused line with the reason, offers every heading as a topic, ends *Now*/*Someday* at the next heading and knows Quantum and SciPost pages; search: "exact phrases", either apostrophe, accents in LaTeX PDFs, LaTeX in notes, comments in PDFs; *Clear filters* resets the field menu; projects keep the spaces in their names and can be renamed; large downloads show their progress |
 | [#32](https://github.com/LHKwan/Literature-Library/pull/32) | BibTeX details: abbreviations without dots or in full repaired, initials dotted ("A. Yu."), given names moved out of surnames ("J. Ignacio" "Cirac"), middle initials from arXiv, SciPost DOI capitals, older entries repaired in batches; arXiv number for published papers and accents as LaTeX commands (Settings); *Correct details…* names the paper and has a DOI field; the PDF's name follows a changed key |
+| [#33](https://github.com/LHKwan/Literature-Library/pull/33) | Maths in notes: MathJax ships with the app (`library_tools/mathjax/`) and needs no internet; commands of the physics package, which never replace a usual one; own macros in *Settings*, kept with the library; the same drawing in *Details* and the reader; `\$` and prices are no maths |
 
 ## Limitations
 
@@ -335,6 +338,7 @@ Built in December 2026, one pull request per feature:
 
 - [pdf.js](https://github.com/mozilla/pdf.js) 6.5.438 by Mozilla, Apache License 2.0
   (included in `library_tools/pdfjs/`, with its license).
-- [MathJax](https://www.mathjax.org/) 3, Apache License 2.0 (loaded from a CDN).
+- [MathJax](https://www.mathjax.org/) 3.2.2, Apache License 2.0 (included in
+  `library_tools/mathjax/`, with its license; unchanged files of the npm package's `es5/`).
 - [pypdf](https://github.com/py-pdf/pypdf) (BSD) and
   [pypdfium2](https://github.com/pypdfium2-team/pypdfium2) (Apache 2.0 / BSD, with PDFium).

@@ -46,6 +46,23 @@ function openSettings() {
   const bibRows = APP ? [
     bibBox('eprint', 'BibTeX: add the arXiv number to published papers', 'In the fields eprint, archivePrefix and primaryClass. Styles that do not know them leave them out.'),
     bibBox('latex', 'BibTeX: write accents as LaTeX commands', 'Schollw{\\"o}ck instead of Schollwöck, for older BibTeX setups that cannot read UTF-8.')] : null;
+  // own LaTeX macros: also kept there, so notes look the same in every browser
+  const macros = el('textarea', {rows: 3, class: 'macros', spellcheck: false, 'aria-label': 'LaTeX macros',
+    placeholder: '\\newcommand{\\Hil}{\\mathcal{H}}\n\\DeclareMathOperator{\\sgn}{sgn}'});
+  macros.value = CFG.macros;
+  const macroNote = el('div', {class: 'small macrobad', role: 'status', hidden: true});
+  const checkMacros = () => {
+    const bad = window.mathjaxFailed || !mjReady ? [] : defineMacros(macros.value);
+    macroNote.hidden = !bad.length;
+    macroNote.textContent = bad.length ? 'Not understood, so left out: ' + bad.map(b => b.slice(0, 80)).join('   ') : '';
+  };
+  macros.addEventListener('change', async () => {
+    const j = await act('/api/set_macros', {macros: macros.value}, 'Saved');
+    if (j) { CFG.macros = j.macros; checkMacros(); await reload(); for (const nb of noteBoxes) nb.redraw(); }
+  });
+  if (CFG.macros) checkMacros();
+  const macroRow = APP ? el('div', {class: 'setting'}, el('div', {}, 'My LaTeX macros'), macros, macroNote,
+    el('div', {class: 'small muted'}, 'For maths in notes and summaries; paste them from your preamble. \\ket, \\Tr, \\expval and the rest of the physics package work already.')) : null;
   // file names: kept in library.json (the app renames on every scan)
   const naming2 = el('select', {}, el('option', {value: 'keep_mine'}, 'Author2024_Title.pdf, but keep names I give a PDF myself'),
     el('option', {value: 'all'}, 'Author2024_Title.pdf for every PDF'), el('option', {value: 'off'}, 'Keep all file names as they are'));
@@ -63,6 +80,6 @@ function openSettings() {
     return el('label', {class: 'setting'}, box, el('span', {}, s.label, el('div', {class: 'small muted'}, s.note)));
   });
   // which AI answers questions and writes summaries: kept by the app, not in this browser
-  openModal('Settings', [naming, journalRow, bibRows, renameRow, rows, APP ? colourSettings() : null, APP ? aiSettings() : null, el('p', {class: 'small muted'},
+  openModal('Settings', [naming, journalRow, bibRows, renameRow, macroRow, rows, APP ? colourSettings() : null, APP ? aiSettings() : null, el('p', {class: 'small muted'},
     'In the reader, Alt+\u2190 or Backspace goes back to where you were before following a link.')]);
 }

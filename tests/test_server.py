@@ -40,7 +40,9 @@ def test_token_and_host_are_checked(app):
                                   "/papers/%2e%2e/library_tools/library.json",
                                   "/library_tools/library.json",
                                   "/library_tools/build_library.py",
-                                  "/pdfjs/../build_library.py"])
+                                  "/pdfjs/../build_library.py",
+                                  "/mathjax/../build_library.py",
+                                  "/mathjax/%2e%2e/library.json"])
 def test_only_pdfs_and_previews_are_served(app, path):
     assert get(app.base + path) == 404
 
