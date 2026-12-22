@@ -19,7 +19,7 @@ function claudeSummary(p, all) {
 function splitReply(text, papers) {
   const byKey = new Map(papers.map(x => [x.key.toLowerCase(), x.id]));
   const found = new Map(); let id = null, lines = [];
-  const flush = () => { const t = lines.join('\n').trim(); if (id && t) found.set(id, t); };
+  const flush = () => { const t = lines.join('\n').trim(); if (id && t) found.set(id, bareSummary(t)); };
   for (const line of text.replace(/\r/g, '').split('\n')) {
     const m = line.match(/^\s*[#*_\s]*={3,}\s*[*_]*\s*([^\s=*_][^*_]*?)\s*[*_]*\s*$/);
     if (m) { flush(); id = byKey.get(m[1].toLowerCase()) || null; lines = []; }
@@ -28,6 +28,13 @@ function splitReply(text, papers) {
   flush();
   return [...found].map(([pid, summary]) => ({id: pid, summary}));
 }
+// The reply without what a chat puts before the summary ("Sure! Here is the summary:", "**Summary:**").
+function bareSummary(text) {
+  return text.trim().replace(/^(?:(?:sure|certainly|of course|absolutely)\b[^\n:]*?[!.,]\s*)?(?:here(?:['\u2019]s| is)\b[^\n:]*\bsummary\b[^\n:]*:\s*)/i, '')
+    .replace(/^(?:sure|certainly|of course|absolutely)[!.]\s*/i, '')
+    .replace(/^[#*_\s]*summary[*_\s]*:[*_]*\s*/i, '').replace(/^#+\s*summary\s*\n+/i, '').trim();
+}
+const chatReplies = new Map();   // what was pasted into a summary window closed before saving
 async function chatSummary(p, all) {
   const j = await act('/api/summary_prompt', {ids: all ? 'placeholders' : [p.id]});
   if (!j) return;
@@ -41,9 +48,11 @@ async function chatSummary(p, all) {
   // how the pasted summary will look: shown once there is one
   const shown = el('div', {style: 'margin-top:8px', hidden: true}, many ? null : el('div', {class: 'lbl'}, 'Preview'), preview);
   const save = el('button', {class: 'primary', disabled: true}, many ? 'Save summaries' : 'Save summary');
-  const parse = () => many ? splitReply(ta.value, j.papers) : (ta.value.trim() ? [{id: j.papers[0].id, summary: ta.value.trim()}] : []);
+  const parse = () => many ? splitReply(ta.value, j.papers) : (bareSummary(ta.value) ? [{id: j.papers[0].id, summary: bareSummary(ta.value)}] : []);
   let timer = null;
+  const which = many ? 'all' : p.id;
   ta.addEventListener('input', () => {
+    if (ta.value.trim()) chatReplies.set(which, ta.value); else chatReplies.delete(which);
     clearTimeout(timer);
     timer = setTimeout(() => {
       const found = parse(); save.disabled = !found.length; shown.hidden = !ta.value.trim();
@@ -52,13 +61,13 @@ async function chatSummary(p, all) {
         save.textContent = 'Save ' + found.length + ' summar' + (found.length === 1 ? 'y' : 'ies');
         put(preview, ta.value.trim() ? found.length + ' of ' + j.papers.length + ' summaries found' +
           (missing.length ? '; missing: ' + missing.slice(0, 8).join(', ') + (missing.length > 8 ? ', …' : '') + ' (ask Claude for these, then save again)' : '.') : '');
-      } else { preview.innerHTML = ta.value.trim() ? renderNotes(ta.value) : ''; typeset(preview); }
+      } else { preview.innerHTML = renderNotes(bareSummary(ta.value)); typeset(preview); }
     }, 200);
   });
   save.addEventListener('click', async () => {
     const found = parse(); if (!found.length) return;
     const r = await act('/api/set_summaries', {items: found}, 'Saved ' + found.length + ' summar' + (found.length === 1 ? 'y' : 'ies'));
-    if (r) { closeModal(); await reload(); }
+    if (r) { chatReplies.delete(which); closeModal(); await reload(); }
   });
   openModal(many ? 'Summaries from claude.ai' : 'Summary from claude.ai', el('div', {},
     many ? null : el('p', {class: 'forpaper'}, el('b', {}, p.title), el('span', {class: 'muted'}, ' (' + [p.authors, p.year].filter(Boolean).join(', ') + ')')),
@@ -70,6 +79,7 @@ async function chatSummary(p, all) {
     ta, shown,
     el('p', {class: 'hint'}, (!many && p.summary && !p.summary_auto ? 'Saving replaces the present summary. ' : '') + 'With a Gemini key (free) or an Anthropic API key the app does this in one click: see Settings.')),
     [el('button', {onclick: closeModal}, 'Cancel'), save], many);
+  if (chatReplies.has(which)) { ta.value = chatReplies.get(which); ta.dispatchEvent(new Event('input')); }
   await copy();
   ta.focus();
 }
