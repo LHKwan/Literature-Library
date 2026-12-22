@@ -58,13 +58,15 @@ function editBox(p, field, label, hint, rows) {
         'Summarize all ' + waiting + ' papers with a summary “from abstract”' + (who ? '' : ' in one claude.ai chat'))));
   } else head.append(editBtn);
   editBtn.addEventListener('click', () => {
-    const ta = el('textarea', {rows: rows || 5, placeholder: hint});
+    const ta = el('textarea', {rows: rows || 5, placeholder: hint, 'data-keep': field + ':' + p.id});
     const draft = summaryDrafts.get(p.id);
     ta.value = draft === undefined ? value : draft;
     const save = el('button', {class: 'primary'}, 'Save');
     const cancel = el('button', {}, 'Cancel');
     let timer = null;
+    summaryOpen.add(p.id);
     ta.addEventListener('input', () => {
+      if (ta.value !== value) summaryDrafts.set(p.id, ta.value); else summaryDrafts.delete(p.id);   // kept when the page is redrawn
       clearTimeout(timer); timer = setTimeout(() => show(ta.value || (field === 'summary' ? p.summary : '')), 250);
     });
     ta.addEventListener('keydown', e => {
@@ -77,8 +79,13 @@ function editBox(p, field, label, hint, rows) {
         if (typed !== value) { summaryDrafts.set(p.id, typed); toast('Not saved. “' + editBtn.textContent + '” brings your text back.'); }
       }
     });
-    save.addEventListener('click', async () => { if (await update(p, {[field]: ta.value}, 'Saved')) summaryDrafts.delete(p.id); });
-    cancel.addEventListener('click', () => { summaryDrafts.delete(p.id); editor.remove(); editBtn.hidden = false; show(shown); });
+    save.addEventListener('click', async () => {
+      summaryOpen.delete(p.id);
+      const typed = ta.value;
+      if (!(await update(p, {[field]: typed}, 'Saved'))) summaryOpen.add(p.id);
+      else if (summaryDrafts.get(p.id) === typed) summaryDrafts.delete(p.id);
+    });
+    cancel.addEventListener('click', () => { summaryDrafts.delete(p.id); summaryOpen.delete(p.id); editor.remove(); editBtn.hidden = false; show(shown); });
     const editor = el('div', {}, ta, el('div', {class: 'row', style: 'margin:6px 0'}, save, cancel,
       el('span', {class: 'hint'}, (draft === undefined ? '' : 'Your text from before, not saved yet. ') + 'Ctrl+Enter saves. Esc closes without saving, and keeps your text for next time. Preview below.')));
     editBtn.hidden = true;
@@ -86,8 +93,10 @@ function editBox(p, field, label, hint, rows) {
     ta.focus();
     if (draft !== undefined) show(draft || p.summary);
   });
+  if (field === 'summary' && summaryOpen.has(p.id)) editBtn.click();   // it was open before the page was drawn again
   return box;
 }
+const summaryOpen = new Set();     // papers whose summary is being written
 const summaryDrafts = new Map();  // paper id -> summary typed but left with Esc (while the page is open)
 function buildDetails(p) {
   const td = el('td', {colspan: 8}, detailsGrid(p, true));

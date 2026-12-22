@@ -18,12 +18,11 @@ async function act(path, body, okMsg) {
 }
 async function reload() {
   try { DATA = prepare(await api('/api/library')); } catch (e) { alert(e.message); return; }
-  keepNoteDrafts();  // notes typed but not saved yet (e.g. during a rescan) survive the redraw
   if (APP) showOutside();
   rowCache.clear(); S.ft = null; renderAll();
   if (reader) {  // keep the reader's Details tab up to date (e.g. a new summary)
     const q = DATA.papers.find(x => x.id === reader.p.id);
-    if (q) { reader.p = q; if (reader.tab === 'Details') reader.showTab('Details'); }
+    if (q) { reader.p = q; if (reader.tab === 'Details') keepCursor(() => reader.showTab('Details')); }
   }
   if (S.field === 'fulltext' && S.q.trim()) runFulltext();
 }
