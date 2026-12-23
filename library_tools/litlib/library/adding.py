@@ -11,7 +11,9 @@ from ..records import (META_FIELDS, apply_meta, authors_text, file_stem, new_rec
 from ..messages import plain_error
 from ..settings import (NO_TAG_HEADINGS, PAPERS_DIR, STATUS_WORDS, STATUSES, NetworkError,
                         ServiceBusyError, State, notice, progress, say, today)
-from ..text import clean_projects, clean_tags, first_family, slug
+from ..text import (clean_projects, clean_tags, first_family, fold_for_search, similarity, slug,
+                    title_in_text)
+from .projects import check_folder_name
 from .attachments import is_attachment, order_files
 from .copies import has_annotations
 
@@ -52,6 +54,8 @@ class AddMixin:
             the ``title``, ``authors``, ``year``, ``venue`` and ``text`` (DOI or arXiv ID).
         """
         projects = self.check_projects(list(projects))
+        if folder not in self.folders():
+            folder = "/".join(check_folder_name(part) for part in folder.split("/") if part)
         ids = ids_from_text(text)
         say(f"Looking up {text} ...")
         State.offline = State.offline_requested
@@ -65,7 +69,8 @@ class AddMixin:
         with self.lock:
             rec = next((r for r in self.records if r.get("state") in ("ok", "missing")
                         and same_paper(r, meta)), None)
-            if rec is None:
+            new = rec is None
+            if new:
                 rec = self._new_entry(meta, url=text if text.startswith("http") else "")
                 self.records.append(rec)
                 say(f"  added {first_family(rec)} {rec['year']}: {rec['title'][:70]}")
@@ -83,7 +88,7 @@ class AddMixin:
             self.save()
         if pdf and not rec.get("arxiv"):
             where = f"{PAPERS_DIR}/{folder + '/' if folder else ''}"
-            notice(f"Added {rec.get('key') or 'the paper'}. It has no arXiv version, so there was no "
+            notice(f"{'Added' if new else 'Already in the library:'} {rec.get('key') or 'the paper'}. It has no arXiv version, so there was no "
                    f"PDF to download: save the journal's PDF into {where} and press Rescan folder.")
         elif pdf:
             try:
@@ -125,6 +130,35 @@ class AddMixin:
             doi = ""
         return doi, arxiv
 
+    @staticmethod
+    def _looks_right(rec, meta, text, known):
+        """Whether the paper found by a typed number is the one in the PDF (or in the entry).
+
+        Parameters
+        ----------
+        rec : dict
+            The entry to change.
+        meta : dict
+            The paper found.
+        text : str
+            First pages of its PDF ("" if there is none, or only pictures of pages).
+        known : bool
+            Whether the entry was identified before.
+
+        Returns
+        -------
+        bool
+            False if the person should be asked.
+        """
+        if similarity(rec.get("title", ""), meta["title"]) >= 0.8 or title_in_text(meta["title"], text):
+            return True
+        if len(text) < 200:   # nothing to compare with
+            return not known
+        start = fold_for_search(text[:4000])
+        words = [w for w in re.findall(r"[a-z]{4,}", fold_for_search(meta["title"]))]
+        found = sum(w in start for w in words)
+        return fold_for_search(first_family(meta)) in start and found >= 0.6 * len(words)
+
     def reidentify(self, rid, doi, arxiv, merge=False):
         """Look a paper up by another DOI or arXiv number; change it only once that is found.
 
@@ -135,13 +169,15 @@ class AddMixin:
         doi, arxiv : str
             Output of :meth:`typed_ids`.
         merge : bool
-            If the number belongs to another paper of the library, merge the two.
+            Confirmed: merge the two if the number belongs to another paper of the library, and
+            change the entry though the PDF does not name the paper found.
 
         Returns
         -------
         dict
             ``key`` of the entry; or ``twin`` (``key``, ``title``, ``authors``, ``year``,
-            ``venue`` of the other paper), to be confirmed: nothing has changed then.
+            ``venue`` of the other paper), or ``other`` (the same of the paper found, when the PDF
+            does not seem to be it), to be confirmed: nothing has changed then.
 
         Raises
         ------
@@ -176,6 +212,9 @@ class AddMixin:
             if twin is not None and known and not merge:
                 return {"twin": {"key": twin.get("key", ""), "title": twin["title"], "year": twin.get("year"),
                                  "authors": authors_text(twin)[0], "venue": venue_text(twin)}}
+            if twin is None and not merge and not self._looks_right(rec, meta, info["text"], known):
+                return {"other": {"title": meta["title"], "year": meta.get("year"), "authors": authors_text(meta)[0],
+                                  "venue": venue_text(meta)}}
             old_key = rec.get("key", "")
             if twin is not None:
                 self._absorb(twin, rec)

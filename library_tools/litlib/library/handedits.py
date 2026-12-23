@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 
-from ..bibtex import bibtex
+from ..bibtex import braces_match, bibtex
 from ..cleanup import abbreviate
 from ..settings import DOI_RE
 from ..text import clean_ws, split_name
@@ -192,6 +192,9 @@ class HandEditMixin:
             for field in TEXT_FIELDS:
                 if field in fields:
                     new[field] = clean_ws(str(fields[field] or ""))
+                    if not braces_match(new[field]) and new[field] != rec.get(field):
+                        raise ValueError(f"In “{new[field]}” the braces {{ }} do not match, which would break "
+                                         "library.bib. Correct them, or leave them out.")
             if "title" in new and not new["title"]:
                 raise ValueError("The title cannot be empty.")
             if "authors" in fields:

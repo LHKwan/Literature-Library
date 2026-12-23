@@ -136,7 +136,7 @@ def test_your_own_pdf_name_stays(lib, scan, policy):
 
 def test_older_entries_are_repaired_without_looking_them_up(lib, fake_meta, scan, monkeypatch):
     asked = []
-    monkeypatch.setattr("litlib.library.repairs.arxiv_entries", lambda params: asked.append(params["id_list"]) or [
+    monkeypatch.setattr("litlib.library.repairs.arxiv_entries", lambda params, **how: asked.append(params["id_list"]) or [
         {"arxiv": "2001.00001", "authors": [{"given": "A. B.", "family": "Young"}]}])
     old = {"authors": [{"given": "A.", "family": "Young"}], "journal": "Nature Physics",
            "journal_abbr": "Nature Phys", "arxiv": "2001.00001", "meta_v": CLEANUP_VERSION - 1}

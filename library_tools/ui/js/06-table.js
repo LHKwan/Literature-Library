@@ -26,7 +26,7 @@ const sortKey = {
   year: p => [Number(p.year) || 0, p._f, p._t],
   author: p => [p._f, Number(p.year) || 0],
   title: p => [p._t],
-  journal: p => [p._j, Number(p.year) || 0],
+  journal: p => [fold(p.venue || p.journal), Number(p.year) || 0],
   added: p => [p.added, p._f]
 };
 function cmp(a, b) {

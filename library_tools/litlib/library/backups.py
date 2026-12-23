@@ -70,7 +70,13 @@ class BackupMixin:
             names = {(f["sha1"], f["folder"], f["name"]): f for r in self.records for f in r["files"]}
             notes = {r["id"]: (self.note_path(r), self.read_note(r)[0]) for r in self.records
                      if self.note_path(r).exists()}
+            trash, names_by_content = self.db["trash"], {
+                f["sha1"]: {k: f[k] for k in ("app_name", "own_name", "original") if k in f}
+                for r in self.records for f in r["files"]}
             self.db = db
+            listed = {t["file"] for t in db["trash"]}   # what is in the trash now can still be restored
+            db["trash"] += [t for t in trash if t["file"] not in listed and (self.trash_dir / t["file"]).exists()]
+            db["known_names"] = {sha1: names for sha1, names in names_by_content.items() if names}
             self._notes_follow(notes)
             self._fulltext = None
             say(f"  went back to {name}")

@@ -104,7 +104,7 @@ def _has_accents(text):
     return any(ord(c) > 127 for c in text)
 
 
-def merge_authors(crossref, arxiv):
+def merge_authors(crossref, arxiv, proceedings=True):
     """Authors for the library from Crossref's and arXiv's lists.
 
     Crossref's list is used (it has the published names), with two repairs taken from
@@ -122,6 +122,9 @@ def merge_authors(crossref, arxiv):
         Crossref's authors (may be empty).
     arxiv : list of dict
         arXiv's authors (may be empty).
+    proceedings : bool
+        Whether the paper is in a volume with editors. In a journal, people after arXiv's
+        authors are authors who joined later.
 
     Returns
     -------
@@ -136,7 +139,7 @@ def merge_authors(crossref, arxiv):
         return crossref
     cr_keys = [_name_key(a["family"]) for a in crossref]
     ax_keys = [_name_key(a.get("family", "")) for a in arxiv]
-    if len(ax_keys) < len(cr_keys) and cr_keys[:len(ax_keys)] == ax_keys:
+    if proceedings and len(ax_keys) < len(cr_keys) and cr_keys[:len(ax_keys)] == ax_keys:
         crossref, cr_keys = crossref[:len(ax_keys)], ax_keys
     out = []
     for i, a in enumerate(crossref):
@@ -385,7 +388,9 @@ def clean_meta(meta, cr_authors=None, ax_authors=None, text="", known_dois=(), u
         ``meta``.
     """
     if cr_authors is not None or ax_authors is not None:
-        meta["authors"] = merge_authors(cr_authors or [], ax_authors or [])
+        venue = meta.get("journal", "")
+        meta["authors"] = merge_authors(cr_authors or [], ax_authors or [], meta.get("type") != "journal-article" or bool(
+            re.search(r"proceedings|\bconf", venue, re.I) and not re.search(r"academy|royal society", venue, re.I)))
     meta["authors"] = accents_from_text([tidy_name(a) for a in meta.get("authors", [])], text)
     meta["title"] = tidy_title(meta.get("title", ""))
     meta["journal"] = tidy_journal(meta.get("journal", ""))

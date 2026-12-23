@@ -43,8 +43,21 @@ async function reidentify(p, fields, merge) {
   if (j) watchJob(j.job, 'Looking the paper up', async (job, card) => {
     if (job.state !== 'done') return;   // the boxes keep what was typed
     const twin = job.result && job.result.twin;
-    if (!twin) { await reload(); return; }
+    const other = job.result && job.result.other;
+    if (!twin && !other) { await reload(); return; }
     card.remove();
+    if (other) {
+      openModal('Is this the right paper?', el('div', {},
+        el('p', {class: 'intro'}, 'That number belongs to:'),
+        el('div', {class: 'found'}, el('b', {}, other.title),
+          el('div', {class: 'small muted'}, [other.authors, other.year, other.venue].filter(Boolean).join(' · '))),
+        el('p', {}, p.files.length ? 'Its title is not on the first pages of the PDF here, so the number may have a typing mistake.' :
+          'The entry here is “' + p.title + '”.')),
+      [el('button', {onclick: closeModal}, 'Change nothing'),
+        el('button', {class: 'primary', onclick: () => { closeModal(); reidentify(p, fields, true); }}, 'It is this paper')]);
+      typeset($('mbox'));
+      return;
+    }
     openModal('This paper is in the library already', el('div', {},
       el('p', {class: 'intro'}, 'That number belongs to:'),
       el('div', {class: 'found'}, el('b', {}, twin.title),

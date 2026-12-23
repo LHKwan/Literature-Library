@@ -72,7 +72,7 @@ def test_newer_version_found_many_papers_per_request(arxiv_paper, monkeypatch):
     lib._file_versions()
     asked = []
 
-    def fake_entries(params):
+    def fake_entries(params, **how):
         asked.append(params)
         return [{"arxiv": "2101.00001", "arxiv_version": 3}]
 
@@ -90,7 +90,7 @@ def test_newer_version_found_many_papers_per_request(arxiv_paper, monkeypatch):
 
 def test_no_check_offline_or_for_a_published_pdf(arxiv_paper, monkeypatch):
     lib = arxiv_paper
-    monkeypatch.setattr(versions_mod, "arxiv_entries", lambda params: pytest.fail("must not ask"))
+    monkeypatch.setattr(versions_mod, "arxiv_entries", lambda params, **how: pytest.fail("must not ask"))
     monkeypatch.setattr(b.State, "offline", True)
     lib._check_versions()
     monkeypatch.setattr(b.State, "offline", False)

@@ -257,7 +257,8 @@ class ScanMixin:
             # goes with its paper: found by the DOI it carries, or by the paper's title.
             si = looks_like_supplement(info["text"], loc["name"], info["title"])
             self._keep_head(locs[0]["sha1"], info["text"])
-            entries = [{**l, "version": ids["version"], "original_name": l["name"],
+            before = (self.db.get("known_names") or {}).get(locs[0]["sha1"], {})   # from before going back to a backup
+            entries = [{**before, **l, "version": ids["version"], "original_name": l["name"],
                         **({"arxiv_v": ids.get("arxiv_v", 0)} if ids["version"] == "arxiv" else {}),
                         **({"role": "si"} if si else {}),
                         **({"damaged": info["damaged"]} if info.get("damaged") else {})} for l in locs]

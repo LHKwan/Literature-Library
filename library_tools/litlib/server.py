@@ -510,7 +510,7 @@ class AppHandler(BaseHTTPRequestHandler):
             elif path == "/api/keep_both":
                 lib.keep_both(data["id"])
             elif path == "/api/trash":
-                lib.trash_file(data["id"], data["sha1"], data.get("folder", ""))
+                lib.trash_file(data["id"], data["sha1"], data.get("folder", ""), str(data.get("name") or ""))
             elif path == "/api/file_role":
                 lib.set_file_role(data["id"], data["sha1"], data.get("folder", ""), data["role"])
             elif path == "/api/attach_to":
