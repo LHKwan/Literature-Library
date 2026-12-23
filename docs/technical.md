@@ -150,9 +150,14 @@ Crossref asks for and rewards with faster service), `THUMB_WIDTH`
 
 - **Local only.** The app is a small web server bound to `127.0.0.1`, reachable only from
   your computer. Requests naming another host are refused, and every request that reads or
-  changes the library needs a random token issued when the app starts. The page itself carries
-  that token, so **another user of the same computer can open the page** and use the library
-  while the app runs (planned: a secret in the address the launcher opens).
+  changes the library needs a random token issued when the app starts.
+- **Only for you** (`litlib/access.py`). Other accounts of the same computer can reach
+  `127.0.0.1` too, so everything but `/ping` needs a second secret, made at each start. The
+  link the app opens (`/?key=...`) turns it into a cookie (`HttpOnly`, `SameSite=Lax`, named after the
+  port) and leads to the plain address. On Linux and macOS, where other accounts can read command
+  lines, the browser is given `library_tools/.open-library.html` (readable only by you) instead of
+  the link. While the app runs, the secret is also in `running/` in the settings folder, for a second
+  start; both files go when the app stops. `/ping` answers a hash of the library's folder.
 - **Plain files.** `library.json` is readable JSON; notes are Markdown. The browser keeps
   only the Settings switches.
 - **API keys** are kept per user in `ai.json` in `%APPDATA%\LiteratureLibrary` (Windows;
@@ -342,6 +347,7 @@ Built in December 2026, one pull request per feature:
 | [#43](https://github.com/LHKwan/Literature-Library/pull/43) | The final test run's other points: the page opens while papers are looked up (a paper has no BibTeX entry until it has its key), and a page that cannot be made says why; task cards stay below the header and can be closed together (`fitCards`); search by initials (`holdsAll`), open year ranges (`yearRange`), oe for ö; identical copies in one folder count as duplicates; the scan names every damaged PDF; nothing is written once the library folder is gone (`check_there`); project names are checked everywhere (`check_projects`); chatter after a pasted summary is dropped; notes follow a key typed for a paper that had none, and their papers back to a backup, and the old note file goes only after `library.json` is saved (`_old_notes`); *Remove my annotations* survives going back to a backup; QIC and ApJ in full abbreviations, titles in capitals taken from arXiv |
 | [#44](https://github.com/LHKwan/Literature-Library/pull/44) | The check run's points: a PDF whose new content is another known PDF was renamed, not edited (`_known_elsewhere`), and the reader follows it; notes are read in UTF-16 and Windows encodings and never written over when unreadable (`decode_note`); *Wrong paper?* asks when the PDF does not name the paper found (`_looks_right`); trash list and own file names survive going back to a backup (`known_names`); unbalanced braces refused; links with brackets; a chapter's book instead of its series; no ChemInform abstracts; the check for newer arXiv versions gives up after 20 s (`patient`) |
 | [#45](https://github.com/LHKwan/Literature-Library/pull/45) | Rules for changes made outside the app (`library/outside.py`, `ui/js/18-outside.js`): what could mean two things is asked instead of guessed. A changed PDF is compared with its paper (title, number, or 30 % of the old opening text in common) and else marked `doubt`; `past` holds the hashes of a file's earlier contents, so an older version is known; `note_seen` tells that a notes file is gone; `notes_left` lists second notes files to leave alone. Files with `doubt` are neither renamed nor looked up. Each scan counts what changed. A PDF you named keeps its name when you type its title by hand |
+| [#46](https://github.com/LHKwan/Literature-Library/pull/46) | Safe on a shared computer (`litlib/access.py`): only the person who started the app can open the running library, through a secret in the link and then a cookie; a second start opens the running library; `/ping` no longer tells the folder |
 
 ## Limitations
 

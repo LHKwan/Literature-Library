@@ -10,7 +10,7 @@ from collections import Counter
 
 from .. import aiconfig
 from ..records import authors_text, venue_text, volume_pending
-from ..settings import CACHE_DIR, MATHJAX_WEB, PAPERS_DIR, PROGRAM_DIR, STATUSES, UI_DIR, pdfium
+from ..settings import CACHE_DIR, MATHJAX_WEB, PAPERS_DIR, PROGRAM_DIR, START_HINT, STATUSES, UI_DIR, pdfium
 from ..text import first_family
 from ..version import program_version
 from .attachments import file_kind, is_attachment
@@ -147,8 +147,7 @@ class PageMixin:
             "fullJournal": self.full_journal(), "bibtex": self.bibtex_style(),
             "renaming": self.db.get("renaming", "keep_mine"), "macros": self.db.get("macros", ""),
             "version": program_version(),
-            "startHint": ('double-click "Open library" in the program folder' if os.name == "nt"
-                          else "run ./open-library.sh in the program folder"),
+            "startHint": START_HINT,
         }
         safe = lambda obj: json.dumps(obj, ensure_ascii=False).replace("</", "<\\/")  # noqa: E731
         # the app brings its own MathJax; library.html may be opened anywhere, so it uses the web's

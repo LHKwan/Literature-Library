@@ -136,7 +136,7 @@ def test_an_old_tab_works_with_the_app_started_again(ui, start_app):
     if again.port != port:
         page.route(f"http://127.0.0.1:{port}/**", lambda r: r.fulfill(
             response=r.fetch(url=r.request.url.replace(str(port), str(again.port)),
-                             headers={**r.request.headers, "host": f"127.0.0.1:{again.port}"})))
+                             headers={**r.request.headers, "host": f"127.0.0.1:{again.port}", "cookie": again.cookie})))
     page.locator(BOX).press("End")
     page.keyboard.type(", and after")
     wait_file(ui, path, "typed while the app was stopped, and after")

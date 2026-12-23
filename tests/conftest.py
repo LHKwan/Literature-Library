@@ -160,9 +160,17 @@ class App:
             self.stop()
             raise RuntimeError("app did not start in 60 s:\n" + self.log.read_text())
         self.base = f"http://127.0.0.1:{self.port}"
-        page = urllib.request.urlopen(self.base + "/").read().decode("utf-8")
+        self.link = re.findall(r"http://127\.0\.0\.1:\d+/\?key=\S+", self.log.read_text())[-1]   # as the terminal shows it
+        self.cookie = f"library_{self.port}=" + self.link.partition("key=")[2]
+        page = self.get("/").decode("utf-8")
         cfg = re.search(r'<script id="cfg" type="application/json">(.*?)</script>', page, re.S)
         self.token = json.loads(cfg.group(1))["token"]
+
+    def get(self, path):
+        """Body of a page or file, asked for as the browser does (with its cookie)."""
+        req = urllib.request.Request(self.base + path, headers={"Cookie": self.cookie})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return r.read()
 
     def up(self):
         """True if the app answers /ping."""
@@ -172,11 +180,11 @@ class App:
         except OSError:
             return False
 
-    def call(self, path, body=None, token=None, host=None, raw=None):
+    def call(self, path, body=None, token=None, host=None, raw=None, cookie=None):
         """Request ``path``; returns (status, decoded JSON or raw bytes)."""
         data = raw if raw is not None else (None if body is None else json.dumps(body).encode())
         req = urllib.request.Request(self.base + path, data=data, headers={
-            "X-Token": self.token if token is None else token,
+            "X-Token": self.token if token is None else token, "Cookie": self.cookie if cookie is None else cookie,
             "Content-Type": "application/json"})
         if host:
             req.add_header("Host", host)
@@ -285,7 +293,7 @@ class Page:
 
     def open(self):
         """Load the library page and wait for its rows."""
-        self.page.goto(self.app.base + "/")
+        self.page.goto(self.app.link)
         self.page.wait_for_selector("tr.paper")
         return self.page
 
@@ -310,4 +318,9 @@ def open_page(chrome):
         return pg
     yield _open
     for pg in pages:
+        for tab in pg.context.pages:   # a request a test answers itself may still be under way
+            try:
+                tab.unroute_all(behavior="ignoreErrors")
+            except Exception:  # the test closed this page itself
+                pass
         pg.context.close()

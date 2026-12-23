@@ -80,7 +80,7 @@ def main():
 def take():
     """Run the demo library and take the screenshots."""
     OUT.mkdir(parents=True, exist_ok=True)
-    with demo_app() as (base, _root), sync_playwright() as p:
+    with demo_app() as (base, _root, link), sync_playwright() as p:
         browser = launch(p)
         ctx = browser.new_context(viewport={"width": W, "height": H}, device_scale_factor=1.5)
         ctx.grant_permissions(["clipboard-read", "clipboard-write"], origin=base)
@@ -88,7 +88,7 @@ def take():
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.on("dialog", lambda d: d.accept())
-        page.goto(base + "/")
+        page.goto(link)
         page.wait_for_timeout(2500)
         page.screenshot(path=str(OUT / "library.png"))
 
@@ -193,7 +193,7 @@ def take():
         page.keyboard.press("Escape")
 
         page.emulate_media(color_scheme="dark")
-        page.goto(base + "/")
+        page.goto(link)
         page.wait_for_timeout(2000)
         page.screenshot(path=str(OUT / "library-dark.png"))
         browser.close()

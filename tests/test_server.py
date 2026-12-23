@@ -11,10 +11,10 @@ import urllib.request
 import pytest
 
 
-def get(url):
-    """Status code of a plain GET (no token)."""
+def get(url, app=None):
+    """Status code of a plain GET (no token), with the cookie of ``app``."""
     try:
-        with urllib.request.urlopen(url, timeout=10) as r:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"Cookie": app.cookie} if app else {}), timeout=10) as r:
             return r.status
     except urllib.error.HTTPError as err:
         return err.code
@@ -44,15 +44,15 @@ def test_token_and_host_are_checked(app):
                                   "/mathjax/../build_library.py",
                                   "/mathjax/%2e%2e/library.json"])
 def test_only_pdfs_and_previews_are_served(app, path):
-    assert get(app.base + path) == 404
+    assert get(app.base + path, app) == 404
 
 
 def test_pdf_and_preview_served(app):
     rec = papers(app)["Example2024"]
     f = rec["files"][0]
     url = f"{app.base}/papers/{urllib.parse.quote(f['folder'])}/{urllib.parse.quote(f['name'])}"
-    assert get(url) == 200
-    assert get(f"{app.base}/library_tools/cache/previews-hd/{f['sha1']}.png") == 200
+    assert get(url, app) == 200
+    assert get(f"{app.base}/library_tools/cache/previews-hd/{f['sha1']}.png", app) == 200
 
 
 def test_update_fields(app):
