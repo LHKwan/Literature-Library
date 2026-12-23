@@ -1,6 +1,7 @@
 """Scanning the papers folder: finding, identifying and renaming PDFs."""
 from __future__ import annotations
 
+import hashlib
 import datetime as _dt
 import os
 import shutil
@@ -180,15 +181,19 @@ class ScanMixin:
         # A file whose content changed where it was (edited in another program) is the
         # same file: it keeps its paper, even if the new content cannot be identified.
         unknown = {(loc["folder"], loc["name"].lower()): loc for locs in by_sha.values() for loc in locs}
+        texts = {}
         for rec, files, gone in pending:
             removed = []
             for e, was_there in gone:
                 loc = unknown.pop((e["folder"], e["name"].lower()), None) if was_there else None
+                if loc is None and was_there:   # moved or renamed, and edited, since the last scan
+                    at = next((k for k, u in unknown.items() if self._continues(e, self.papers / u["folder"] / u["name"], texts)), None)
+                    loc = unknown.pop(at, None)
                 if loc is not None:
                     by_sha[loc["sha1"]].remove(loc)
                     if not by_sha[loc["sha1"]]:
                         del by_sha[loc["sha1"]]
-                    changed = {**{k: v for k, v in e.items() if k != "removed_on"}, **loc}
+                    changed = _own_name({**{k: v for k, v in e.items() if k != "removed_on"}, **loc})
                     self._remember_version(changed, e["sha1"])
                     self._reread(rec, changed)
                     self._question_pdf(rec, changed, e)
@@ -216,6 +221,38 @@ class ScanMixin:
                 rec["state"] = "missing"
                 rec["removed_on"] = today()
         return list(by_sha.values())
+
+    def _continues(self, e, path, texts):
+        """Whether a PDF is a known one with something added: highlights, by another program.
+
+        Parameters
+        ----------
+        e : dict
+            The entry of the known file.
+        path : Path
+            The other file.
+        texts : dict
+            Opening texts read so far, by path; filled in here.
+
+        Returns
+        -------
+        bool
+            True if it starts with all the bytes of the known one, or has the same opening text.
+        """
+        try:
+            if e.get("size") and path.stat().st_size > e["size"]:
+                with open(path, "rb") as fh:
+                    if hashlib.sha1(fh.read(e["size"])).hexdigest() == e["sha1"]:
+                        return True
+            before = self._cached_text(e)
+            if len(before) < 300:
+                return False
+            if path not in texts:
+                texts[path] = " ".join((read_pdf(path).get("text") or "").split())
+            before = " ".join(before.split())
+            return texts[path][:len(before)] == before[:len(texts[path])] and len(texts[path]) >= 300
+        except OSError:
+            return False
 
     def _reread(self, rec, f):
         """Update what is known about a file whose content changed outside the app.

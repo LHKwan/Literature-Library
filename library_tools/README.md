@@ -457,6 +457,7 @@ yellow line above the list says so, and **Look…** shows the questions.
 | Rename or move a PDF, also both at once or while you read it; swap two names | Follows. Notes, topics and highlights stay with the paper, and your name for the file is kept. |
 | Rename, move or make a folder in `papers/` | The project gets the new name. |
 | Highlight, comment, or flatten a PDF in another program | Shows the new version. If the reader had highlights not saved yet, both versions are kept. |
+| Move or rename a PDF **and** highlight it before the next rescan | Follows it, and keeps the name you gave it. |
 | Replace a PDF with another version of the same paper | Shows the new version. |
 | Copy a PDF | Both are listed under *Duplicates*. |
 | Delete a PDF or a folder of them | The entries wait in *Removed*, with their notes; put a PDF back and its paper returns. |
@@ -719,8 +720,8 @@ copies of `library.json` in `library_tools/backups/`, at most one an hour (so th
 may be missing in the newest); and a private Git repository
 can hold the database and the notes (not the PDFs, which can be downloaded again).
 
-To go back, open *Settings → Backups of the library* and choose a date. Topics, summaries and
-corrections made since then are undone, and so are this library's settings (name, colours, LaTeX
+To go back, open *Settings → Backups of the library* and choose a date. Topics, summaries,
+corrections and identifications made since then are undone, and so are this library's settings (name, colours, LaTeX
 macros, citations). *Remove my annotations* still works afterwards. PDFs, their names and the text of your notes are not touched. Papers added since then leave the list: those with a PDF are found again as new ones, those without a PDF are not. A paper that has your highlights or a new file name since then keeps its PDF and notes. The present state is kept as a backup, so you can return to it.
 
 A PDF marked read-only in its file properties is never changed: the reader opens it, and says so

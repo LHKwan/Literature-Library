@@ -88,8 +88,9 @@ class NoticesMixin:
                         known.append({"type": "erratum", "doi": doi, "date": date, "by": "title"})
                         known.sort(key=lambda n: n["date"])
 
-    def _aps_list(self):
-        """The errata that come with the program and, asked for each ``RECHECK_DAYS``, newer ones."""
+    def _aps_list(self, ask=True):
+        """The errata that come with the program and, asked for each ``RECHECK_DAYS``, newer ones
+        (``ask`` False: only those here already)."""
         rows, until = aps_shipped()
         path = self.tools / "cache" / "aps-errata.json"
         try:
@@ -99,7 +100,7 @@ class NoticesMixin:
                 raise ValueError
         except (OSError, ValueError, KeyError, TypeError):
             extra, asked = [], ""
-        if days_since(max(asked, until)) >= RECHECK_DAYS and not State.offline:
+        if ask and days_since(max(asked, until)) >= RECHECK_DAYS and not State.offline:
             # some weeks more: Crossref may list a record late
             since = (_dt.date.fromisoformat(until) - _dt.timedelta(days=30)).isoformat()
             try:

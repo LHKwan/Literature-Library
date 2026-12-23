@@ -70,7 +70,7 @@ async function copySel() {
   if (!list.length) { toast('None of the ticked papers has BibTeX yet'); return; }
   const text = list.join('\n\n') + '\n';
   const what = list.length + ' BibTeX entr' + (list.length > 1 ? 'ies' : 'y');
-  const listed = papers.filter(p => p.bibtex), warning = retractedWarning(listed);
+  const listed = papers.filter(p => p.bibtex), warning = [retractedWarning(listed), listed.some(p => p.unchecked) ? 'Some are not checked for retractions yet.' : ''].filter(Boolean).join(' ');
   if (await copyText(text)) toast('Copied ' + what + note + (warning ? '. ' + warning : ''), warning ? 12000 : undefined);
   else showBib(text, what + note, listed);
 }

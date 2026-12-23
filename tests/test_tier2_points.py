@@ -228,3 +228,72 @@ def test_errata_not_checked_are_said(one, monkeypatch):
     assert "1 paper is not checked for errata and retractions yet" in said[0]
     assert lib.rows()["papers"][0]["unchecked"]
     json.dumps(lib.rows())
+
+
+# --- the second round --------------------------------------------------------------------------
+def rewritten(data, text):
+    """The PDF with a comment, written anew from the first byte on, as some programs do."""
+    import io
+    from pypdf import PdfReader, PdfWriter
+    from pypdf.annotations import Text
+    writer = PdfWriter()
+    writer.append(PdfReader(io.BytesIO(data)))
+    writer.add_annotation(0, Text(text=text, rect=(50, 50, 70, 70)))
+    out = io.BytesIO()
+    writer.write(out)
+    return out.getvalue()
+
+
+@pytest.mark.parametrize("edit", [noted, rewritten])
+@pytest.mark.parametrize("first", ["open", "scan"])
+def test_a_pdf_moved_and_edited_at_once_keeps_its_name_and_paper(one, edit, first):
+    lib, rec, path = one
+    old = dict(rec["files"][0])
+    new = lib.papers / "topo" / "my hall.pdf"
+    new.parent.mkdir()
+    new.write_bytes(edit(path.read_bytes(), "a comment"))
+    path.unlink()
+    if first == "open":
+        assert lib.moved_pdf(f"papers/{path.name}") == "topo/my hall.pdf"
+        assert lib.pdf_state(rec["id"], old["sha1"], "", old["name"])["name"] == "my hall.pdf"
+    lib.scan()
+    assert new.exists() and len(lib.records) == 1 and not lib.questions()
+    if first == "scan":
+        assert lib.changes == {"moved": 1}
+    f = rec["files"][0]
+    assert (f["folder"], f["name"], f["own_name"]) == ("topo", "my hall.pdf", True) and len(rec["files"]) == 1
+
+
+def test_another_pdf_is_not_taken_for_a_lost_one(one, fake_meta):
+    lib, rec, path = one
+    path.unlink()
+    fake_meta.papers["10.1/b"] = ("Berg", 2003, "Vortices in a rotating trap")
+    text_pdf(lib.papers / "b.pdf", [["Vortices in a rotating trap"] + ["some text of the paper"] * 20], subject="10.1/b")
+    lib.scan()
+    assert rec["state"] == "missing" and len(lib.records) == 2
+
+
+@pytest.mark.parametrize("typed, family, given", [
+    ("Daley AJ", "Daley", "A. J."), ("AJ Daley", "Daley", "A. J."), ("von Neumann J", "von Neumann", "J."),
+    ("van der Waals, J. D., Jr.", "van der Waals Jr.", "J. D."), ("Smith, Jr., John", "Smith Jr.", "John"),
+    ("Daley, A. J.", "Daley", "A. J."), ("Alexei Kitaev", "Kitaev", "Alexei"), ("Ludwig van Beethoven", "van Beethoven", "Ludwig"),
+    ("John Smith III", "Smith III", "John"), ("LIGO Scientific Collaboration", "LIGO Scientific Collaboration", "")])
+def test_names_typed_in_other_orders(typed, family, given):
+    from litlib.library.handedits import parse_authors
+    assert parse_authors(typed) == [{"given": given, "family": family}]
+
+
+def test_greek_letters_and_underscores_in_bibtex():
+    rec = {"key": "A2020", "title": "$α$-RuCl$_3$, $αx$ and RuCl_3 at 5 $\\mu$K", "year": 2020, "type": "preprint", "arxiv": "1807.05232", "authors": []}
+    assert "{$\\alpha$-RuCl$_3$, $\\alpha x$ and RuCl\\_3 at 5 $\\mu$K}" in bibtex(rec)
+
+
+def test_an_aps_erratum_added_as_a_paper(library, fake_meta, monkeypatch):
+    from litlib.library import adding
+    said = []
+    monkeypatch.setattr(adding, "notice", said.append)
+    fake_meta.papers["10.1103/physrevlett.78.1396"] = ("Perdew", 1997, "Generalized Gradient Approximation Made Simple [Phys. Rev. Lett. 77, 3865 (1996)]")
+    fake_meta.papers["10.1103/PhysRevLett.78.1396"] = fake_meta.papers["10.1103/physrevlett.78.1396"]
+    lib = b.Library(library, library / "library_tools")
+    lib.add("10.1103/PhysRevLett.78.1396")
+    assert "is an erratum" in said[0] and "physrevlett.77.3865" in said[0]

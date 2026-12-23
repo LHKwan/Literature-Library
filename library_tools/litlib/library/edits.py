@@ -479,11 +479,15 @@ class EditMixin:
             sha1 = f["sha1"]
             try:
                 self._relocate(dict(f))
-            except ValueError:
-                return ""
+            except ValueError:   # edited too? only files the library does not know are looked at
+                here = {(g["folder"], g["name"]) for r in self.records for g in r["files"]}
+                texts = {}
+                if not any(self._continues(f, self.papers / u["folder"] / u["name"], texts) for u in self._walk()
+                           if (u["folder"], u["name"]) not in here):
+                    return ""
             self.quick_sync()
             self.save()
-            now = next((g for r in self.records for g in r["files"] if g["sha1"] == sha1
+            now = next((g for r in self.records for g in r["files"] if sha1 in (g["sha1"], *g.get("past", []))
                         and (self.papers / g["folder"] / g["name"]).is_file()), None)
             return f"{now['folder']}/{now['name']}".lstrip("/") if now else ""
 
@@ -583,7 +587,8 @@ class EditMixin:
         with self.lock:
             rec = self.find(rid)
             f = next((g for g in rec["files"] if g["sha1"] == sha1 and g["folder"] == folder), None) \
-                or self._same_place(rec, folder, name) or self._find_file(rec, sha1, folder)
+                or self._same_place(rec, folder, name) or next((g for g in rec["files"] if sha1 in g.get("past", [])), None) \
+                or self._find_file(rec, sha1, folder)
             if self._take_outside(rec, f):
                 f = next((g for g in rec["files"] if g["sha1"] == sha1), None) \
                     or self._same_place(rec, f["folder"], f["name"]) or f

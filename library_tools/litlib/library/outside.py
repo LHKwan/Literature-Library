@@ -388,7 +388,9 @@ class OutsideMixin:
                 continue
             old, had = set(old), len(old)
             left, came = old - now, now - old
-            for same in (lambda a, b: a[1:] == b[1:], lambda a, b: a[0] == b[0]):
+            past = {f["sha1"]: f.get("past", []) for f in rec["files"]}
+            # changed in place; moved; moved and changed at once
+            for same in (lambda a, b: a[1:] == b[1:], lambda a, b: a[0] == b[0], lambda a, b, past=past: a[0] in past[b[0]]):
                 for a in sorted(left):
                     b = next((b for b in sorted(came) if same(a, b)), None)
                     if b:

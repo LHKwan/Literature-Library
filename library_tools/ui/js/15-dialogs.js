@@ -18,8 +18,9 @@ function retractedWarning(papers) {
 async function showBib(text, label, papers = []) {
   const status = el('span', {class: 'small muted'});
   const pre = el('pre', {class: 'bib'}, text);
-  const warning = retractedWarning(papers);
-  openModal('BibTeX · ' + label, el('div', {}, warning ? el('p', {class: 'bibwarn', role: 'alert'}, warning) : null, pre), [status, el('button', {class: 'primary', onclick: async () => {
+  const warning = retractedWarning(papers), later = !warning && papers.some(p => p.unchecked);
+  openModal('BibTeX · ' + label, el('div', {}, warning ? el('p', {class: 'bibwarn', role: 'alert'}, warning) : null,
+    later ? el('p', {class: 'small muted', style: 'margin:0;padding:8px 16px'}, 'Not checked for retractions yet.') : null, pre), [status, el('button', {class: 'primary', onclick: async () => {
     status.textContent = (await copyText(text)) ? 'Copied ✓' : 'Select the text and press Ctrl+C'; }}, 'Copy')]);
   $('mbox').querySelector('.mbody').style.padding = '0';
   status.textContent = (await copyText(text)) ? 'Copied to the clipboard ✓' : 'Select the text and press Ctrl+C';
@@ -52,7 +53,7 @@ async function findFor(p, text) {
     if (job.state !== 'done') return;
     card.remove();
     foundDialog(job.result, text.trim(), {
-      pick: hit => { closeModal(); reidentify(p, {doi: hit.doi, arxiv: hit.doi ? '' : hit.arxiv}); },
+      pick: hit => { closeModal(); reidentify(p, {doi: hit.doi, arxiv: hit.arxiv}); },
       byHand: fields => editMetaDialog(p, fields)});
   });
 }
