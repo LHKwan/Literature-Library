@@ -11,6 +11,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 
 from .cleanup import clean_meta
+from .itemtypes import EXTRA_FIELDS
 from .pdfs import pretty_doi
 from .records import authors_text
 from .settings import (
@@ -21,6 +22,7 @@ from .settings import (
     BOOK_TYPES,
     CONTACT_EMAIL,
     CROSSREF_API,
+    DATACITE_API,
     LARGE_PDF_MB,
     MATCH_THRESHOLD,
     STOPWORDS,
@@ -398,6 +400,11 @@ def from_crossref(msg):
         "year": year,
         "type": kind,
         "abstract": abstract,
+        "isbn": (msg.get("ISBN") or [""])[0].rsplit("/", 1)[-1] if kind in BOOK_TYPES else "",
+        "edition": str(msg.get("edition-number") or "") if kind in BOOK_TYPES else "",
+        "institution": clean_ws((msg.get("institution") or [{}])[0].get("name", "")) if kind == "dissertation" else "",
+        "editors": [split_whole({"given": fix_accents(clean_ws(a.get("given", ""))), "family": fix_accents(clean_ws(a["family"]))})
+                    for a in msg.get("editor") or [] if a.get("family")] if kind == "book-chapter" and msg.get("author") else [],
         "url": ((msg.get("resource") or {}).get("primary") or {}).get("URL", ""),
     }
 
@@ -453,6 +460,56 @@ def crossref_work(doi):
         return from_crossref(json.loads(body)["message"]) if body else None
     except (ValueError, KeyError):
         return None
+
+
+def datacite_work(doi):
+    """Fetch a DOI that is not Crossref's: a data set, software or thesis (Zenodo, universities).
+
+    Parameters
+    ----------
+    doi : str
+        The DOI.
+
+    Returns
+    -------
+    dict or None
+        Normalised record, or None if DataCite does not know the DOI.
+    """
+    body = http_get(f"{DATACITE_API}/{urllib.parse.quote(doi, safe='/:;()')}", host_gap=0.3)
+    try:
+        data = json.loads(body)["data"]["attributes"] if body else None
+        title = strip_tags(data["titles"][0]["title"]) if data else ""
+    except (ValueError, KeyError, IndexError, TypeError):
+        return None
+    if not title:
+        return None
+    types, publisher = data.get("types") or {}, data.get("publisher") or ""
+    publisher = publisher.get("name", "") if isinstance(publisher, dict) else publisher
+    general, own = types.get("resourceTypeGeneral") or "", (types.get("resourceType") or "").lower()
+    thesis = general == "Dissertation" or "thesis" in own or "dissertation" in own
+    kind = "dissertation" if thesis else {
+        "Dataset": "dataset", "Software": "dataset", "Collection": "dataset", "Book": "book",
+        "BookChapter": "book-chapter", "JournalArticle": "journal-article",
+        "ConferencePaper": "proceedings-article"}.get(general, "document")
+    # the author's university, else who keeps the thesis (which says nothing if that is Zenodo)
+    where = next((w for a in data.get("creators") or [] for w in a.get("affiliation") or []), "")
+    school = clean_ws((where.get("name") or "") if isinstance(where, dict) else str(where))
+    school = school or ("" if publisher.lower() in ("zenodo", "figshare") else publisher)
+    people = []
+    for a in data.get("creators") or []:
+        if a.get("familyName"):
+            people.append({"given": clean_ws(a.get("givenName") or ""), "family": clean_ws(a["familyName"])})
+        elif a.get("name"):
+            people.append({"given": "", "family": clean_ws(a["name"])} if a.get("nameType") == "Organizational" else split_name(a["name"]))
+    return {"doi": data.get("doi") or doi, "title": title, "title_has_math": False, "authors": people, "editors_only": False,
+            "journal": clean_ws((data.get("container") or {}).get("title") or "") if kind in ARTICLE_TYPES else "",
+            "journal_abbr": "", "publisher": publisher, "volume": "", "issue": "", "pages": "",
+            "year": int(data.get("publicationYear") or 0), "type": kind,
+            "abstract": next((strip_tags(d.get("description") or "") for d in data.get("descriptions") or []
+                              if d.get("descriptionType") == "Abstract"), ""),
+            "url": data.get("url") or "", "version": str(data.get("version") or "") if kind == "dataset" else "",
+            "institution": school if thesis else "",
+            "degree": "" if not thesis else "master" if "master" in own else "bachelor" if "bachelor" in own else "phd"}
 
 
 def crossref_search(target, min_year=0, types=ARTICLE_TYPES):
@@ -576,6 +633,8 @@ def _find_published(ids, info, ax):
         candidates.append((ids["doi"], ids.get("doi_trusted", True)))
     for doi, trusted in candidates:
         work = crossref_work(doi)
+        if not work and trusted and not ax:
+            work = datacite_work(doi)
         if not work:
             continue
         if not trusted:  # DOI read from page text: make sure it is this paper's
@@ -631,6 +690,7 @@ def _merged(ids, info, ax, cr, partial):
         "abstract": (ax["abstract"] if ax and ax["abstract"] else (cr or {}).get("abstract", "")),
         "published": bool(cr),
         "partial": partial,
+        **{k: cr[k] for k in EXTRA_FIELDS if cr and cr.get(k)},
     }
     return clean_meta(meta, cr["authors"] if cr else None, ax["authors"] if ax else None,
                       text=info.get("text", ""), url=cr.get("url", "") if cr else "",

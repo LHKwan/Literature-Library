@@ -68,7 +68,7 @@ def test_notes_pdf_title_and_not_a_paper(ui):
     page.locator("tr.details button", has_text="Undo").click()
     page.wait_for_timeout(600)
     assert badge.count() == 1
-    page.locator("tr.details button", has_text="Give it a title").click()
+    page.locator("tr.details button", has_text="Describe it by hand").click()
     page.locator("#mbox input").first.fill("Notes on matrix product states")
     page.locator("#mbox textarea").fill("Me Myself")
     page.locator("#mbox input[placeholder='e.g. 2009']").fill("2026")

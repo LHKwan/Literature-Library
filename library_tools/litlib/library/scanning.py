@@ -7,10 +7,11 @@ import shutil
 from contextlib import contextmanager
 from pathlib import Path
 
-from ..cleanup import CLEANUP_VERSION, REFETCH_VERSION
+from ..cleanup import CLEANUP_VERSION, REFETCH_VERSION, clean_meta
+from ..finding import identify_more
 from ..firststart import outside_pdfs
 from ..messages import plain_error
-from ..metadata import fetch_metadata, is_match, same_authors
+from ..metadata import fetch_metadata, is_match, plain_reason, same_authors
 from ..pdfs import file_sha1, find_ids, full_text, make_thumbnail, read_pdf, usable_title
 from ..supplements import looks_like_supplement
 from ..records import (
@@ -254,7 +255,7 @@ class ScanMixin:
             say(f"  + ({n} of {len(groups)}) {where}{loc['name']}" if len(groups) > 1 else f"  + {where}{loc['name']}")
             info = read_pdf(path)
             ids = find_ids(loc["name"], info)
-            meta = self._try_fetch(ids, info, loc["name"])
+            meta = self._try_fetch(ids, info, loc["name"], path)
             # Supplementary material (see litlib.supplements for how it is recognised)
             # goes with its paper: found by the DOI it carries, or by the paper's title.
             si = looks_like_supplement(info["text"], loc["name"], info["title"])
@@ -340,13 +341,18 @@ class ScanMixin:
         finally:
             self.lock.acquire()
 
-    def _try_fetch(self, ids, info, label):
-        """:func:`fetch_metadata` that switches to offline mode if the network is down."""
+    def _try_fetch(self, ids, info, label, path=None):
+        """:func:`fetch_metadata` that switches to offline mode if the network is down; for a new
+        PDF (``path``), also :func:`identify_more`."""
         if State.offline:
             return None
         try:
             with self.unlocked():
-                return fetch_metadata(ids, info)
+                meta = fetch_metadata(ids, info)
+                if meta is None and path is not None and not ids.get("arxiv") and not looks_like_supplement(
+                        info["text"], label, info["title"]):
+                    meta = self._try_more(path, info, ids)
+                return meta
         except ServiceBusyError as err:
             # the network works: only this paper waits, the scan goes on
             say(f"    ! {err}. {label} stays unidentified for now; press Rescan folder "
@@ -357,6 +363,18 @@ class ScanMixin:
                 "looked up at the next Rescan folder.")
             State.offline = True
             return None
+
+    @staticmethod
+    def _try_more(path, info, ids):
+        """:func:`identify_more`, cleaned; None also while its services do not answer."""
+        try:
+            meta = identify_more(path, info, ids)
+        except NetworkError as err:
+            say(f"    {plain_reason(err)}")
+            return None
+        if meta and (meta.get("doi") or meta.get("arxiv")):
+            return fetch_metadata({"doi": meta.get("doi", ""), "arxiv": meta.get("arxiv", ""), "doi_trusted": True}, info) or clean_meta(meta)
+        return clean_meta(meta) if meta else None
 
     def _retry(self, refresh):
         """Identify records given an ID by hand, check old preprints for a published

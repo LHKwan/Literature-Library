@@ -5,6 +5,7 @@ import re
 import unicodedata
 
 from .records import journal_name
+from .itemtypes import NOT_ARTICLES, bib_kind, item_kind
 from .settings import BOOK_TYPES
 from .text import is_group
 
@@ -88,6 +89,15 @@ def _balanced(text):
     return text if braces_match(text) else re.sub(r"[{}]", "", text)
 
 
+def _bib_name(person):
+    """One name as BibTeX writes it: "Family, Given", or a group in braces."""
+    family, given = _balanced(person.get("family", "")), _balanced(person.get("given", ""))
+    whole = f"{person.get('given', '')} {person.get('family', '')}".strip()
+    if is_group(whole):
+        family, given = whole.strip("{}"), ""
+    return f"{family}, {given}" if given else "{" + family + "}"
+
+
 def bibtex(record, full_journal=False, eprint=True, latex=False):
     """BibTeX entry with the essential fields only.
 
@@ -111,23 +121,26 @@ def bibtex(record, full_journal=False, eprint=True, latex=False):
     str
         The entry.
     """
-    names = []
-    for a in record.get("authors", []):
-        family, given = _balanced(a.get("family", "")), _balanced(a.get("given", ""))
-        whole = f"{a.get('given', '')} {a.get('family', '')}".strip()
-        if is_group(whole):
-            family, given = whole.strip("{}"), ""
-        names.append(f"{family}, {given}" if given else "{" + family + "}")
+    def people_of(field):
+        return " and ".join(_bib_name(a) for a in record.get(field) or [])
+
     people = "editor" if record.get("editors_only") else "author"
-    fields = [(people, " and ".join(names)),
+    fields = [(people, people_of("authors")),
               ("title", "{" + _bib_text(record.get("title", "")) + "}")]
     year, doi = ("year", str(record.get("year") or "")), ("doi", record.get("doi", ""))
     arxiv = [("eprint", record["arxiv"]), ("archivePrefix", "arXiv"),
              ("primaryClass", record.get("arxiv_category", ""))] if record.get("arxiv") else []
     kind_of = record.get("type", "")
-    if record.get("published") and kind_of in BOOK_TYPES:
+    publisher, isbn = ("publisher", _bib_text(record.get("publisher") or "")), ("isbn", record.get("isbn", ""))
+    if item_kind(record) in NOT_ARTICLES:
+        kind, own = bib_kind(record)
+        fields += [*((k, _bib_text(v)) for k, v in own), year, doi]
+        fields += arxiv if eprint else []
+        if not record.get("doi"):
+            fields.append(("url", record.get("url", "")))
+    elif record.get("published") and kind_of in BOOK_TYPES:
         kind = "book"
-        fields += [("publisher", _bib_text(record.get("publisher", ""))), year, doi]
+        fields += [publisher, ("edition", _bib_text(record.get("edition", ""))), year, isbn, doi]
         fields += arxiv if eprint else []
     elif record.get("published") and (record.get("doi") or record.get("journal")):
         kind = {"proceedings-article": "inproceedings",
@@ -139,6 +152,8 @@ def bibtex(record, full_journal=False, eprint=True, latex=False):
             pages = pages.split("-")[0]
         if re.fullmatch(r"\w+-\w+", pages):
             pages = pages.replace("-", "--")
+        if kind == "incollection":
+            fields += [("editor", people_of("editors")), publisher]
         fields += [("volume", record.get("volume", "")), ("pages", pages), year, doi]
         fields += arxiv if eprint else []
     elif arxiv:
@@ -147,7 +162,7 @@ def bibtex(record, full_journal=False, eprint=True, latex=False):
     else:
         kind = "misc"
         fields += [year, doi, ("url", record.get("url", ""))]
-    fields = [(k, to_latex(v) if latex and k not in ("doi", "url", "eprint") else v) for k, v in fields if v]
+    fields = [(k, to_latex(v) if latex and k not in ("doi", "url", "eprint", "isbn") else v) for k, v in fields if v]
     width = max(len(k) for k, _ in fields)
     body = ",\n".join(f"  {k.ljust(width)} = {{{v}}}" for k, v in fields)
     return f"@{kind}{{{record['key']},\n{body}\n}}"

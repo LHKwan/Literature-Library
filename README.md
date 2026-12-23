@@ -10,7 +10,7 @@ Everything is plain files in one folder, so it syncs with OneDrive or Dropbox.
 ## What it does
 
 - **Drop in PDFs, get a tidy library.** Papers are identified, renamed (`Family2024_Short_Title.pdf`)
-  and filled in from arXiv and Crossref. Preprints are matched to their published version, and
+  and filled in from arXiv and Crossref (books also by their ISBN). Preprints are matched to their published version, and
   arXiv PDFs with a newer version on arXiv are flagged.
 - **Read and annotate.** A built-in PDF reader with highlights, comments and drawings saved
   into the PDF, your notes beside it, and clickable equation and reference numbers, even
@@ -89,7 +89,8 @@ port if that one is busy), so a bookmark keeps working in the browser that the a
 
 | To… | Do this |
 |---|---|
-| Add a paper | Put the PDF in `papers/` (a sub-folder is a project) and press *Rescan folder*, or use *+ Add paper* with an arXiv link or DOI. |
+| Add a paper | Put the PDF in `papers/` (a sub-folder is a project) and press *Rescan folder*, or use *+ Add paper* with an arXiv link, a DOI, an ISBN, or a title and author. |
+| Add a thesis, talk, lecture notes, data set | *+ Add paper → Enter it by hand…*: choose the kind, and the form asks for what its citation needs. |
 | Add many papers at once | *Import list*: paste links, DOIs or arXiv IDs, one per line; headings become topics (format in the [user guide](library_tools/README.md#adding-papers)). |
 | Read and annotate | Click a title. Highlight, comment or draw: each is saved into the PDF automatically (or press Ctrl+S). |
 | Copy a highlight into your notes | Select it and press *To notes*; or use the list *Highlights and comments* above the notes, one at a time or all new ones. |
@@ -126,7 +127,7 @@ leave it as you typed it. The app already repairs the usual Crossref mistakes by
 "Commun.Math. Phys."). *Settings → Journal names* switches between abbreviated and full names.
 
 **One of my PDFs is my own notes, not a paper.**
-Open its Details and choose *Give it a title* (it then gets a key and a BibTeX entry) or
+Open its Details and choose *Describe it by hand* (it then gets a key and a BibTeX entry) or
 *mark it as not a paper* (it stays in the library, no longer labelled unidentified).
 
 **How do I get a free Gemini key for the Ask tab and summaries?**

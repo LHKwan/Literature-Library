@@ -505,6 +505,9 @@ class AppHandler(BaseHTTPRequestHandler):
                                                                        data.get("color", ""))})
             if path == "/api/edit_meta":
                 return self._json({"ok": True, **lib.edit_meta(data["id"], data.get("fields", {}))})
+            if path == "/api/new_entry":
+                return self._json({"ok": True, **lib.new_entry(dict(data.get("fields") or {}), data.get("tags", []),
+                                                               data.get("projects", []), data.get("status", ""))})
             if path == "/api/set_renaming":
                 return self._json({"ok": True, "renaming": lib.set_renaming(data.get("policy", ""))})
             if path == "/api/set_bibtex_style":
@@ -585,6 +588,8 @@ class AppHandler(BaseHTTPRequestHandler):
                                      pdf=bool(data.get("pdf")), tags=data.get("tags", []),
                                      projects=data.get("projects", []),
                                      status=data.get("status", ""))
+                elif kind == "find":
+                    jid = jobs.enqueue("find", lib.find_online, str(data["text"]))
                 elif kind == "get_pdf":
                     jid = jobs.enqueue("download", lib.get_pdf, data["id"], data.get("folder", ""),
                                      replaces=str(data.get("replaces") or ""))
