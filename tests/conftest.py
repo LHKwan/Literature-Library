@@ -318,4 +318,9 @@ def open_page(chrome):
         return pg
     yield _open
     for pg in pages:
+        for tab in pg.context.pages:   # a request a test answers itself may still be under way
+            try:
+                tab.unroute_all(behavior="ignoreErrors")
+            except Exception:  # the test closed this page itself
+                pass
         pg.context.close()
