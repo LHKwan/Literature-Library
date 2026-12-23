@@ -13,7 +13,7 @@ function prepareOne(p) {
     p._j = searchKey([p.journal, p.journal_abbr, p.venue, apsShort(p)]);
     p._i = searchKey([p.arxiv && 'arXiv:' + p.arxiv, p.doi]);
     p._x = searchKey([p.summary, p.abstract, (p.notes || '').replace(/!\[((?:[^\[\]\n]|\[[^\[\]\n]*\])*)\]\([^)\s]+\)/g, '$1'), p.comments]);  // not the names of images
-    p._k = searchKey([p.key, ...p.tags, ...p.folder_projects, ...p.projects]);
+    p._k = searchKey([p.key, ...p.tags, ...p.folder_projects, ...p.projects, noticeWords(p)]);
     p._all = [p._t, p._a, p._j, p.year, p._x, p._k, p._i].join('\n');
   }
 }

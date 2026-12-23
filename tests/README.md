@@ -84,6 +84,7 @@ tests on Windows, macOS and Linux for every push and pull request
 | `test_access.py`, `test_ui_access.py` | Only the person who started the app gets in: the link, the cookie, the private file for the browser, a second start |
 | `test_marks.py`, `test_ui_marks.py` | Highlights and comments copied into the notes: one at a time, only the new ones, a later comment alone, at the cursor, notes changed elsewhere meanwhile, page links, words inside a form, what is remembered through merging and backups |
 | `test_links.py`, `test_ui_links.py` | Links between papers in the notes: drawn, opened, Back, picked while typing, Mentioned in, old keys, merged and removed papers |
+| `test_notices.py` | Errata and retractions: Crossref's records, the titles of Physical Review's errata, asked once a month, quiet when busy or offline, labels and links on the page |
 | `test_check_run.py` | The check run's points: PDFs that swap names, the named one of identical copies, the trash and your names after going back to a backup, notes in other encodings, a mistyped number of a real paper, braces, links with brackets, chapters and their series |
 | `test_ui_check_run.py` | The same in the browser: the question before a number changes a paper, a swap while one PDF is open, captions with brackets, prices, one question at Quit, notes typed while the app is stopped |
 | `test_outside_rules.py` | The rules for changes made outside the app: what is followed, and the questions about another paper under an old name, older and damaged versions, renamed, deleted and doubled notes files |

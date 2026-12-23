@@ -598,6 +598,16 @@ project) and copy them all.
   do both at once (a PDF with annotations always stays). A published paper whose only PDF is
   the arXiv version is labelled *arXiv PDF*, and Details links to the published version
   (journals' PDFs must be downloaded by hand).
+- **Was the paper corrected or retracted?** The app looks for notices when you add a paper and
+  about once a month after that, at a rescan. The list shows the gravest one (*retracted*,
+  *partly retracted*, *expression of concern*, *erratum*, *correction* or *addendum*), and
+  Details lists them all, with the date and *Open the notice*. To keep an erratum with the
+  paper, save its PDF from the journal and press *Attach its PDF…*; the label then becomes
+  *+ correction*. Search for `retracted` or `erratum` to list these papers. "The journal
+  corrected this paper online" means there is no separate notice: a PDF downloaded before that
+  date has the old text. Your PDFs are not touched, and nothing about a notice is written into
+  the BibTeX. No label means that no notice was found, not that there is none: a few publishers
+  do not register theirs.
 - Journals often register a paper (its DOI) as soon as it is online, before it is in an
   issue; until then it has no volume or page (article) number, and its citation has only
   the journal and DOI. Such papers are labelled *volume pending* and checked again every

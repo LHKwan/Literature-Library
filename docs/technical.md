@@ -46,6 +46,7 @@ Literature/                     (any name)
     ├── library_reader.html     additions to the PDF viewer (comments, saving)
     ├── pdfjs/                  Mozilla pdf.js 6.5 (the PDF viewer)
     ├── mathjax/                MathJax 3.2.2 (maths): tex-chtml-full.js and its fonts
+    ├── data/                   which Physical Review papers have an erratum
     ├── environment.yml         the conda environment
     ├── README.md               the user manual
     ├── library.json            the database: entries, tags, summaries, dates, the
@@ -169,7 +170,7 @@ Crossref asks for and rewards with faster service), `THUMB_WIDTH`
   calls the AI. A key kept in the browser by an earlier version is moved there once and
   removed from the browser.
 - **Network access** happens only when the program contacts:
-  - `export.arxiv.org` and `api.crossref.org`, to identify papers and check for published or newer versions (with `--offline`, never);
+  - `export.arxiv.org` and `api.crossref.org`, to identify papers and check for published or newer versions, errata and retractions (with `--offline`, never);
   - `arxiv.org`, to download a PDF you asked for;
   - `cdn.jsdelivr.net`, for MathJax, only from `library.html`, the read-only page (the app has its own copy);
   - `api.anthropic.com`, only with Claude chosen, when you ask a question or for a summary;
@@ -219,6 +220,15 @@ of blanking the list.
   the newest version on arXiv (`arxiv_latest`). Preprints get it when they are checked for a
   published version; published papers whose PDF is an arXiv version are checked every
   `RECHECK_DAYS` in batches of 50 IDs per arXiv request (`versions_checked`).
+- **Errata and retractions** (`litlib/updates.py`, `litlib/library/notices.py`). Crossref's
+  record of a paper lists its notices (`updated-by`, with Retraction Watch's retractions); 40
+  papers are asked for per request, every `RECHECK_DAYS` (`notices`, `notices_on`, and
+  `notices_for`, the DOI they belong to). If one notice is listed twice, the graver type counts.
+  The American Physical Society does not register its errata that way, but their titles name the
+  paper ("Erratum: ... [Phys. Rev. B 86, 054504 (2012)]") or, before about 1993, repeat its title,
+  which must then be in the same journal and at most six years older. That list comes with the
+  program (`data/aps-errata.tsv`, made by `scripts/aps_errata.py`); once it is `RECHECK_DAYS` old,
+  newer ones are asked for in one request and kept in `cache/aps-errata.json`.
 - **The page** is a single HTML file with plain JavaScript and no build step. Lists of
   thousands of papers stay fast: the page draws 150 rows at a time and searches prepared keys
   in the browser (about 0.1 s per keystroke with 3,000 papers); full-text search uses an
@@ -351,6 +361,7 @@ Built in December 2026, one pull request per feature:
 | [#46](https://github.com/LHKwan/Literature-Library/pull/46) | Safe on a shared computer (`litlib/access.py`): only the person who started the app can open the running library, through a secret in the link and then a cookie; a second start opens the running library; `/ping` no longer tells the folder |
 | [#47](https://github.com/LHKwan/Literature-Library/pull/47) | Highlights and comments into the notes, one at a time or only the new ones (`ui/reader/marks.js`, `ui/js/30-marks.js`, `library/marks.py`): a quote with a link to its page (`#page=5`, or `#page=5&file=…` for a PDF other than the first). What was copied is kept in the record as `noted` (page, rectangle, hash of the comment), matched within 2 points. The words come from pdf.js, or from the page's text where a PDF keeps it inside a form |
 | [#48](https://github.com/LHKwan/Literature-Library/pull/48) | Links between papers in the notes (`ui/js/31-links.js`, `library/links.py`): `[[Key]]` as in Obsidian, a list to pick from while typing, *Mentioned in* in the details. Keys no longer in use lead to their paper through `retired_keys`, which now also keep the id of the entry; notes are never rewritten. A paper opened by a link is a step in the browser's history |
+| [#49](https://github.com/LHKwan/Literature-Library/pull/49) | Errata and retractions (`litlib/updates.py`, `library/notices.py`, `ui/js/32-notices.js`): papers with a notice are labelled, Details links to it and its PDF can be attached. From Crossref, and for the American Physical Society from the titles of its errata (`data/aps-errata.tsv`, `scripts/aps_errata.py`) |
 
 ## Limitations
 

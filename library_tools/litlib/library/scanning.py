@@ -716,6 +716,7 @@ class ScanMixin:
                     self._see_note(rec)
                 self._caches()
                 self._check_versions()
+                self._check_notices()
                 self.save()
             self._fulltext = None
             if self.serving:

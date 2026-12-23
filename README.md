@@ -26,7 +26,8 @@ Everything is plain files in one folder, so it syncs with OneDrive or Dropbox.
   Statuses, projects and topics each have their own shape, and any of them can have a colour
   of your choice.
 - **Up to date.** The version printed on an arXiv PDF is read and checked against arXiv, so
-  you see when a newer version (or a published one) exists.
+  you see when a newer version (or a published one) exists. Papers that were retracted or have
+  an erratum are flagged, with a link to the notice.
 - **Safe with your files.** Nothing is deleted silently, the database is backed up hourly, and
   the app runs only on your own computer.
 
@@ -98,6 +99,7 @@ port if that one is busy), so a bookmark keeps working in the browser that the a
 | Ask a question | In the reader, open the *Ask* tab (first choose an AI in *Settings*, e.g. Gemini with a free key; see the FAQ). |
 | Write a summary | *Details → Summarize with Gemini* (or *with Claude*, or *with claude.ai* by copy and paste: whichever you chose in *Settings*), or *Write a summary* yourself. |
 | Get the newest version | A paper labelled *newer arXiv v3* has a newer version on arXiv: *Details → Get v3* downloads it next to yours; tick the box beside it to put the old version in the trash. |
+| See errata and retractions | A paper labelled *retracted* or *erratum* has a notice: *Details* links to it, and *Attach its PDF…* keeps the notice with the paper. Search for `retracted` or `erratum` to list them. |
 | Sort out copies | The *Duplicates* tab shows each copy's version, size and date, and which one has your annotations. Move the ones you don't need to the trash. |
 | Rename a project | Choose it in the *All projects* menu and press *Rename project…*; its folder is renamed too. |
 | Rename the library, colour labels | *Settings → Library name*, and *Settings → Colours of reading statuses, projects and topics*. |

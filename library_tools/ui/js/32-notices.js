@@ -1,0 +1,35 @@
+// ---------- errata, retractions and other notices about a paper ----------
+// Looked up by the app when a paper is added and every month (see litlib/library/notices.py).
+const NOTICE = {  // from the gravest: words in the list, and the sentence in Details
+  retraction: ['retracted', 'This paper was retracted'],
+  partial: ['partly retracted', 'Part of this paper was retracted'],
+  concern: ['expression of concern', 'The journal published an expression of concern'],
+  erratum: ['erratum', 'This paper has an erratum'],
+  correction: ['correction', 'This paper has a correction'],
+  addendum: ['addendum', 'This paper has an addendum'],
+};
+const GRAVE = {retraction: 'bad', partial: 'bad', concern: 'warn'};
+function noticeWords(p) { return (p.notices || []).map(n => (NOTICE[n.type] || ['corrected'])[0]).join(' '); }  // to search for
+const doiHref = doi => 'https://doi.org/' + encodeURI(doi).replace(/#/g, '%23').replace(/\?/g, '%3F');
+// The one word for the list: the gravest. An erratum whose PDF is attached shows as "+ correction".
+function noticeBadge(p) {
+  const types = (p.notices || []).map(n => n.type);
+  const worst = Object.keys(NOTICE).find(t => types.includes(t));
+  if (!worst || (!GRAVE[worst] && p.files.some(f => f.role === 'correction'))) return null;
+  return el('span', {class: 'badge ' + (GRAVE[worst] || ''), title: NOTICE[worst][1] + '. Details has the link.'}, NOTICE[worst][0]);
+}
+function noticeLines(p) {
+  return (p.notices || []).map(n => {
+    const when = n.date ? ' (' + n.date + ')' : '';
+    if (n.type === 'online') return el('div', {class: 'vnote small'},
+      'The journal corrected this paper online' + when + ': a PDF downloaded before then has the old text.');
+    const own = DATA.papers.find(x => x.id !== p.id && x.state !== 'missing' && (x.doi || '').toLowerCase() === n.doi);
+    const itself = n.doi === (p.doi || '').toLowerCase();
+    return el('div', {class: 'vnote small' + (GRAVE[n.type] === 'bad' ? ' bad' : '')}, NOTICE[n.type][1] + when + '. ',
+      itself ? null : el('a', {href: doiHref(n.doi), target: '_blank', rel: 'noopener'}, 'Open the notice'),
+      own ? el('button', {class: 'link small', title: own.title, onclick: () => openPaper(own)}, 'It is in your library as ' + (own.key || 'an unidentified PDF')) : null,
+      APP && !itself && !own && p.files.length && !p.files.some(f => f.role === 'correction') ? el('button', {class: 'link small',
+        title: 'Save its PDF from the journal first, then choose it here: it is kept with this paper',
+        onclick: () => attachDialog(p, null, 'correction')}, 'Attach its PDF…') : null);
+  });
+}
