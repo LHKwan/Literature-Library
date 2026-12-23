@@ -101,7 +101,7 @@ class PageMixin:
                 "files": files, "thumb": thumb,
                 "duplicate": len(own) > 1 and bool(more),
                 "volume_pending": volume_pending(rec),
-                "versions": self.version_info(rec),
+                "versions": self.version_info(rec), "notices": self.notices(rec),
                 "bibtex": self.bibtex(rec) if rec.get("state") == "ok" else "",
                 "first_author": first_family(rec),
                 "journal_abbr": rec.get("journal_abbr", ""),

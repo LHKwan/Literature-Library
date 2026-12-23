@@ -147,6 +147,7 @@ function detailsGrid(p, withNotes) {
   }
   const vnote = versionNote(p);
   if (vnote) files.append(vnote);
+  files.append(...noticeLines(p));
   if (APP && p.arxiv && !p.files.some(f => f.version === 'arxiv') && !p.files.length) {
     const sel = folderSelect(projectsOf(p)[0] || '');
     files.append(el('div', {class: 'row', style: 'margin-top:6px'},

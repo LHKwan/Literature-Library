@@ -86,6 +86,9 @@ class AddMixin:
                 rec["reading_status"] = status
             self._finalise()
             self.save()
+            if new:
+                self._check_notices([rec])
+                self.save()
         if pdf and not rec.get("arxiv"):
             where = f"{PAPERS_DIR}/{folder + '/' if folder else ''}"
             notice(f"{'Added' if new else 'Already in the library:'} {rec.get('key') or 'the paper'}. It has no arXiv version, so there was no "
@@ -231,6 +234,8 @@ class AddMixin:
             self._rename(False)
             self._caches()
             self._order_copies()
+            self.save()
+            self._check_notices([rec])
             self.save()
             key = rec.get("key", "")
             say(f"  {key}: {rec['title'][:70]}")
@@ -383,6 +388,7 @@ class AddMixin:
             Counts of ``added`` and ``updated`` entries.
         """
         added = updated = 0
+        new = []
         with self.lock:
             for item in items:
                 if item.get("include", True):
@@ -404,6 +410,7 @@ class AddMixin:
                         ids = ids_from_text(item["url"], item.get("text", ""))
                         rec.update({"arxiv": ids["arxiv"], "doi": ids["doi"]})
                     self.records.append(rec)
+                    new.append(rec)
                     added += 1
                 else:
                     updated += 1
@@ -412,6 +419,8 @@ class AddMixin:
                 if item.get("status") in STATUSES:
                     rec["reading_status"] = item["status"]
             self._finalise()
+            self.save()
+            self._check_notices(new)
             self.save()
         say(f"Imported: {added} new, {updated} already in the library.")
         return {"added": added, "updated": updated}
