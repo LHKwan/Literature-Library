@@ -36,6 +36,26 @@ function confirmFound(found, typed) {
     }}, 'Yes, add it')]);
   typeset($('mbox'));
 }
+// Look a paper up by another DOI or arXiv number. Nothing changes unless it is found; if it is
+// another paper of the library, the person decides.
+async function reidentify(p, fields, merge) {
+  const j = await act('/api/update', {id: p.id, fields, merge});
+  if (j) watchJob(j.job, 'Looking the paper up', async (job, card) => {
+    if (job.state !== 'done') return;   // the boxes keep what was typed
+    const twin = job.result && job.result.twin;
+    if (!twin) { await reload(); return; }
+    card.remove();
+    openModal('This paper is in the library already', el('div', {},
+      el('p', {class: 'intro'}, 'That number belongs to:'),
+      el('div', {class: 'found'}, el('b', {}, twin.title),
+        el('div', {class: 'small muted'}, [twin.key, twin.authors, twin.year, twin.venue].filter(Boolean).join(' · '))),
+      el('p', {}, 'Merge the two only if they are the same paper: the PDFs, notes and topics of “' + p.title + '” then move to ' + twin.key + ', and ' +
+        (p.key ? 'its own key ' + p.key + ' leaves library.bib.' : 'its own entry goes.'))),
+    [el('button', {onclick: closeModal}, 'Leave both as they are'),
+      el('button', {class: 'primary', onclick: () => { closeModal(); reidentify(p, fields, true); }}, 'Merge them')]);
+    typeset($('mbox'));
+  });
+}
 function openAdd(before) {
   // before: what was typed last time, when adding did not work (the dialog comes back with it)
   const was = before || {};

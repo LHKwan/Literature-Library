@@ -63,13 +63,7 @@ class EditMixin:
                     rec["summary"] = text
                     rec["summary_source"] = "manual" if text else "auto"
                 elif field in ("doi", "arxiv"):
-                    value = clean_ws(str(value))
-                    if field == "doi":
-                        value = re.sub(r"^(https?://(dx\.)?doi\.org/|doi:\s*)", "", value, flags=re.I)
-                    else:
-                        m = ARXIV_URL_RE.search(value) or ARXIV_ID_RE.match(value)
-                        value = m.group(1) if m else value
-                    rec[field] = value
+                    rec[field] = self._bare_id(field, value)
                 else:
                     raise ValueError(f"cannot edit {field}")
             new_ids = (rec.get("doi", ""), rec.get("arxiv", ""))
@@ -87,6 +81,15 @@ class EditMixin:
             self.save()
             out["needs_id"] = rec.get("state") == "unidentified" and bool(rec.get("doi") or rec.get("arxiv"))
             return out
+
+    @staticmethod
+    def _bare_id(field, value):
+        """A typed DOI or arXiv number without its web address or "doi:"."""
+        value = clean_ws(str(value or ""))
+        if field == "doi":
+            return re.sub(r"^(https?://(dx\.)?doi\.org/|doi:\s*)", "", value, flags=re.I)
+        m = ARXIV_URL_RE.search(value) or ARXIV_ID_RE.match(value)
+        return m.group(1) if m else value
 
     def set_title(self, title):
         """Name the library (the page's heading and the browser tab's title).

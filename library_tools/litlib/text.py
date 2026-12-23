@@ -370,6 +370,26 @@ def split_name(full):
     return {"given": " ".join(parts[:i]), "family": " ".join(parts[i:]) + suffix}
 
 
+def split_whole(author):
+    """Split a person's name that a journal registered whole as the family name.
+
+    Parameters
+    ----------
+    author : dict
+        ``given`` and ``family``, e.g. ``{"given": "", "family": "Pasquale Calabrese"}``.
+
+    Returns
+    -------
+    dict
+        The name in two parts; unchanged if it has given names, is one word, starts with a
+        particle ("van der Waals") or is a group.
+    """
+    family = author.get("family", "")
+    if author.get("given") or " " not in family or family.split(" ")[0].lower() in NAME_PARTICLES or is_group(family):
+        return author
+    return split_name(family)
+
+
 def first_family(meta):
     """Family name of the first author, or ``""``.
 

@@ -10,7 +10,7 @@ from ..records import (META_FIELDS, apply_meta, authors_text, file_stem, new_rec
                        venue_text)
 from ..messages import plain_error
 from ..settings import (NO_TAG_HEADINGS, PAPERS_DIR, STATUS_WORDS, STATUSES, NetworkError,
-                        ServiceBusyError, State, notice, progress, say)
+                        ServiceBusyError, State, notice, progress, say, today)
 from ..text import clean_projects, clean_tags, first_family, slug
 from .attachments import is_attachment, order_files
 from .copies import has_annotations
@@ -91,6 +91,112 @@ class AddMixin:
                 notice(f"Added {rec.get('key') or 'the paper'}, but its PDF could not be downloaded: "
                        f"{plain_error(err)} Later, Details → Download PDF from arXiv tries again.")
         return rec.get("key", "")
+
+    def typed_ids(self, rid, doi, arxiv):
+        """The DOI and arXiv number to look a paper up by, from the two boxes in Details.
+
+        Parameters
+        ----------
+        rid : str
+            Record id.
+        doi, arxiv : str
+            What the boxes hold. A number left as it was belongs to the old match, so it
+            does not count once the other one was changed.
+
+        Returns
+        -------
+        tuple of str
+            ``(doi, arxiv)``.
+
+        Raises
+        ------
+        ValueError
+            If both are empty.
+        """
+        rec = self.find(rid)
+        doi, arxiv = self._bare_id("doi", doi), self._bare_id("arxiv", arxiv)
+        if not doi and not arxiv:
+            raise ValueError("Type a DOI or an arXiv ID first: with both boxes empty nothing was changed.")
+        same_doi, same_arxiv = doi == (rec.get("doi") or ""), arxiv == (rec.get("arxiv") or "")
+        if same_arxiv and not same_doi and doi:
+            arxiv = ""
+        elif same_doi and not same_arxiv and arxiv:
+            doi = ""
+        return doi, arxiv
+
+    def reidentify(self, rid, doi, arxiv, merge=False):
+        """Look a paper up by another DOI or arXiv number; change it only once that is found.
+
+        Parameters
+        ----------
+        rid : str
+            Record id.
+        doi, arxiv : str
+            Output of :meth:`typed_ids`.
+        merge : bool
+            If the number belongs to another paper of the library, merge the two.
+
+        Returns
+        -------
+        dict
+            ``key`` of the entry; or ``twin`` (``key``, ``title``, ``authors``, ``year``,
+            ``venue`` of the other paper), to be confirmed: nothing has changed then.
+
+        Raises
+        ------
+        ValueError
+            If no paper has that number or the services cannot be asked. An identified
+            paper stays as it was; an unidentified one keeps the number for the next rescan
+            if the services could not be asked.
+        """
+        rec = self.find(rid)
+        what = " and ".join(filter(None, (doi and f"the DOI {doi}", arxiv and f"the arXiv number {arxiv}")))
+        say(f"Looking up {what} ...")
+        own = [f for f in rec.get("files", []) if not is_attachment(f)]
+        info = {"text": self._cached_text(own[0]) if own else ""}  # names with accents
+        State.offline = State.offline_requested
+        try:
+            meta = fetch_metadata({"doi": doi, "arxiv": arxiv, "doi_trusted": True}, info)
+        except NetworkError as err:   # also a busy service
+            with self.lock:
+                rec = self.find(rid)
+                if rec.get("state") != "unidentified":
+                    raise ValueError(f"{plain_error(err)} Nothing was changed: try again later.")
+                rec["doi"], rec["arxiv"] = doi, arxiv
+                self.save()
+            raise ValueError(f"{plain_error(err)} The number is kept: the next Rescan folder looks it up.")
+        if not meta:
+            raise ValueError(f"No paper was found with {what}, so nothing was changed. Check the number and try again.")
+        with self.lock:
+            rec = self.find(rid)
+            known = rec.get("state") != "unidentified"
+            twin = next((r for r in self.records if r is not rec
+                         and r.get("state") in ("ok", "missing") and same_paper(r, meta)), None)
+            if twin is not None and known and not merge:
+                return {"twin": {"key": twin.get("key", ""), "title": twin["title"], "year": twin.get("year"),
+                                 "authors": authors_text(twin)[0], "venue": venue_text(twin)}}
+            old_key = rec.get("key", "")
+            if twin is not None:
+                self._absorb(twin, rec)
+                rec = twin
+                notice(f"This paper was in the library already: its PDFs, notes and topics are now with {twin.get('key')}.")
+            else:
+                if old_key:
+                    rec["rekey"] = {"doi": rec.get("doi", ""), "arxiv": rec.get("arxiv", "")}
+                rec["doi"] = rec["arxiv"] = ""
+                self._keep_arxiv(rec, meta)
+                apply_meta(rec, meta)
+                rec["checked"] = today()
+            self._finalise()
+            self._rename(False)
+            self._caches()
+            self._order_copies()
+            self.save()
+            key = rec.get("key", "")
+            say(f"  {key}: {rec['title'][:70]}")
+            if old_key and twin is None and key != old_key:
+                notice(f"Its citation key was {old_key} and is now {key}, for its real first author and year.")
+            return {"key": key}
 
     def get_pdf(self, rid, folder="", replaces=""):
         """Download a paper's arXiv PDF into a project folder and attach it.

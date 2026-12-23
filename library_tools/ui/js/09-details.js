@@ -164,7 +164,7 @@ function detailsGrid(p, withNotes) {
     const form = el('div', {}, el('div', {class: 'form-grid', style: 'grid-template-columns:52px 1fr;margin-top:6px'},
         el('span', {class: 'small'}, 'DOI'), doi, el('span', {class: 'small'}, 'arXiv'), ax),
       el('div', {class: 'row', style: 'margin-top:6px'}, el('button', {class: 'primary',
-        onclick: () => update(p, {doi: doi.value.trim(), arxiv: ax.value.trim()})}, 'Look it up')));
+        onclick: () => reidentify(p, {doi: doi.value.trim(), arxiv: ax.value.trim()})}, 'Look it up')));
     if (p.state === 'unidentified' && p.not_paper) right.append(noIdControls(p));
     else if (p.state === 'unidentified') right.append(el('div', {class: 'field'}, el('div', {class: 'lbl'}, 'Identify this paper'), form, noIdControls(p)));
     else right.append(el('details', {class: 'field small'}, el('summary', {style: 'cursor:pointer;color:var(--accent)'}, 'Wrong paper? Correct its DOI or arXiv ID'), form));

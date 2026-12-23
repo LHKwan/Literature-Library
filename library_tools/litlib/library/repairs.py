@@ -5,6 +5,7 @@ from ..cleanup import CLEANUP_VERSION, REFETCH_VERSION, abbreviate, merge_author
 from ..metadata import arxiv_entries
 from ..pdfs import pretty_doi
 from ..settings import NetworkError, State, say
+from ..text import split_whole
 from .versions import BATCH
 
 
@@ -23,7 +24,10 @@ def repair_record(rec, ax_authors=()):
     bool
         Whether anything changed.
     """
-    authors = merge_authors(rec.get("authors"), ax_authors if rec.get("published") else [])
+    authors = rec.get("authors") or []
+    if len(authors) > 1 and not any(a.get("given") for a in authors):   # Crossref gave whole names only
+        authors = [split_whole(a) for a in authors]
+    authors = merge_authors(authors, ax_authors if rec.get("published") else [])
     new = {"authors": authors, "doi": pretty_doi(rec.get("doi") or "")}
     if rec.get("published"):
         new["journal_abbr"] = abbreviate(rec.get("journal", ""), rec.get("journal_abbr", ""))

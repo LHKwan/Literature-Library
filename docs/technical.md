@@ -67,7 +67,8 @@ you use as your library does not commit your papers.
   the notes files share a folder on case-insensitive file systems.
 - A key never changes and is never given to a different paper: the key of a deleted entry
   stays reserved, and adding the same paper again gives it back. The one exception is a
-  correction (*Wrong paper?*), after which the paper gets a key for its real author and year.
+  correction (*Wrong paper?*), after which the paper gets a key for its real author and year,
+  unless you chose its key yourself.
 - Published papers give `@article` (author, title, journal, volume, pages, year, DOI); books
   `@book`; preprints arXiv's `@misc` with `eprint`.
 - Journals often register a DOI before the paper is in an issue; such papers are labelled
@@ -337,6 +338,7 @@ Built in December 2026, one pull request per feature:
 | [#39](https://github.com/LHKwan/Literature-Library/pull/39) | A better Notes tab: *Hide typing box* leaves the formatted notes, the box grows and sits beside them where there is room (a container query); nested lists, tables, bare web addresses, struck text, captions, rules (`renderNotes` in `ui/js/02-mathjax.js`); equation numbers and labels start afresh for each text; a reply pasted into a summary window survives Esc and loses its "Here is the summary:" |
 | [#40](https://github.com/LHKwan/Literature-Library/pull/40) | Search by arXiv number, DOI, `PRB 37` and formulas (`ui/js/25-search.js`); in the reader, Esc works after a click in the PDF, the PDF takes the keyboard, *Remove my annotations* shows at once and pencil strokes are saved after a pause of 5 s; a rescan says what changed; long topics wrap; a second download such as `1208.0928v2 (1).pdf` is recognised; dropped files never replace the page |
 | [#41](https://github.com/LHKwan/Literature-Library/pull/41) | PDFs and notes changed by other programs: every 4 s the page asks for the open note and for `/api/pdf_state` (size and date, then the hash) and shows a new version; `save_pdf` writes only over the version the reader opened, else beside it (`_save_beside`); notes are merged line by line against the last common text (`mergeNotes`), or *Keep both*; a page left open gets the token of an app started again for the same library (`renewToken`) |
+| [#42](https://github.com/LHKwan/Literature-Library/pull/42) | *Wrong paper?* looks the number up first (`reidentify` in `litlib/library/adding.py`) and changes the entry only when it is found; asks before merging with another paper; a key chosen by hand stays; names registered whole at Crossref are split (`split_whole`); a page range from a number to itself is one number |
 
 ## Limitations
 

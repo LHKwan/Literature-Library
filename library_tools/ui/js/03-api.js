@@ -50,7 +50,6 @@ async function reload() {
 async function update(p, fields, msg) {
   const j = await act('/api/update', {id: p.id, fields}, msg);
   if (!j) return false;
-  if (j.job) { watchJob(j.job, 'Identifying the paper'); return true; }
   Object.assign(p, fields);
   if (fields.tags && fields.tags.length) p.new = false;  // the server takes it out of New too
   if ('summary' in fields) p.summary_auto = !fields.summary;
