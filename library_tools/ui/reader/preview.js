@@ -3,6 +3,7 @@
 (function () {
   'use strict';
   const WAIT = 350, WIDTH = 560, HEIGHT = 420, LARGEST = 1.7;   // ms; CSS pixels; times the printed size
+  const TEXT_WIDTH = 480, LETTERS = 12, SMALLEST = 10.5;   // for text and equations: CSS pixels; the letters' size
 
   // Where a PDF's own link leads: {page, x, y} (page from 1, PDF units), or null.
   async function target(doc, dest) {
@@ -83,7 +84,17 @@
       }
       return r;
     };
-    if (kind === 'eq') return whole(cut(span, y + 24, y - 80), y - 10);   // its anchor can be at its number, half-way down
+    if (kind === 'eq') {   // its anchor can be at its number, half-way down
+      const r = cut(span, y + 24, y - 80), text = l => l.x1 - l.x0 > 0.88 * width && l.s.length > 25;
+      // one full line of text before it and one after it are enough
+      const n = own.findIndex(l => l.y < y + 10 && l.y > y - 75 && !text(l) && /\([^()\s]{0,3}\d[^()\s]*\)\s*$/.test(l.s));
+      if (n >= 0) {
+        const before = own.slice(0, n).reverse().find(l => text(l) && l.y > own[n].y + l.fs), after = own.slice(n).find(l => text(l) && l.y < own[n].y - l.fs);
+        if (before) r.top = Math.min(r.top, topOf(before) + 1);
+        if (after) r.bottom = Math.max(r.bottom, bottomOf(after) - 1);
+      }
+      return whole(r, n >= 0 ? own[n].y : y - 10);
+    }
     if (start < 0) return plain(span);
     if (kind === 'ref' && label) {   // a guessed target lies some lines above; its number is known
       const n = own.findIndex((l, i) => i >= start && y - l.y < 5 * l.fs && new RegExp('^\\s*[\\[(]?' + label + '\\b').test(l.s));
@@ -123,8 +134,8 @@
     const rowsUp = rows(up + 1, cap), rowsDown = rows(last + 1, down), nearer = near[cap - 1] && near[last + 1] && near[cap - 1].y - near[cap].y < near[last].y - near[last + 1].y;
     const goesUp = table ? below < 25 || above >= 25 && rowsUp && (nearer || rowsUp > rowsDown) : above >= 25 || below < 25;
     if (Math.max(above, below) < 25) return cut(span, topOf(near[cap]) + 3, bottomOf(near[last]) - 2);
-    return goesUp ? cut(span, up >= 0 ? bottomOf(near[up]) - 1 : y1, bottomOf(near[last]) - 2)
-      : cut(span, topOf(near[cap]) + 3, near[down] ? topOf(near[down]) + 1 : y0);
+    return {picture: true, ...(goesUp ? cut(span, up >= 0 ? bottomOf(near[up]) - 1 : y1, bottomOf(near[last]) - 2)
+      : cut(span, topOf(near[cap]) + 3, near[down] ? topOf(near[down]) + 1 : y0))};
   }
 
   // What a PDF's own link leads to, from the name of its target (as LaTeX gives it).
@@ -165,11 +176,14 @@
         if (!to || mine !== turn) return;
         const page = await doc.getPage(to.page);
         if (!texts.has(to.page)) texts.set(to.page, linesOf(page).catch(() => []));
-        const r = region(page.view, to, guess ? guess.kind : kindOf(dest), await texts.get(to.page), guess && guess.label);
+        const lines = await texts.get(to.page), r = region(page.view, to, guess ? guess.kind : kindOf(dest), lines, guess && guess.label);
+        const sizes = lines.filter(l => l.y < r.top && l.y > r.bottom && l.x1 > r.left && l.x0 < r.right && l.s.length > 15).map(l => l.fs);
+        const wide = r.right - r.left, fs = mid(sizes, 0.5) || 10;
+        const most = r.picture ? LARGEST : Math.min(LARGEST, Math.max(Math.min(LETTERS / fs, TEXT_WIDTH / wide), SMALLEST / fs));
         const dpr = window.devicePixelRatio || 1;
         const at = a.getBoundingClientRect(), bar = document.querySelector('.toolbar').getBoundingClientRect().bottom;
         const room = at.top - bar, under = innerHeight - at.bottom;   // free space on the screen
-        const scale = Math.min(LARGEST, Math.min(WIDTH, innerWidth - 20) / (r.right - r.left), Math.min(HEIGHT, Math.max(room, under, 200) - 50) / (r.top - r.bottom));
+        const scale = Math.min(most, Math.min(WIDTH, innerWidth - 20) / wide, Math.min(HEIGHT, Math.max(room, under, 200) - 50) / (r.top - r.bottom));
         const v = page.getViewport({scale: scale * dpr, rotation: 0});
         const [x, y] = v.convertToViewportPoint(r.left, r.top);
         const work = document.createElement('canvas');

@@ -33,7 +33,11 @@ def preview_text(page, words):
     shown = fr.evaluate("""async r => (await (await PDFViewerApplication.pdfDocument.getPage(r.page)).getTextContent()).items
         .filter(i => i.str.trim() && i.transform[5] > r.bottom && i.transform[5] + 5 < r.top
                      && i.transform[4] + 5 > r.left && i.transform[4] + 5 < r.right).map(i => i.str)""", region)
-    assert frame.locator("#libraryPreview").bounding_box()["width"] <= 570
+    box = frame.locator("#libraryPreview").bounding_box()
+    assert box["width"] <= 570
+    if not region.get("picture"):   # text about as large as on the screen: not blown up
+        picture = frame.locator("#libraryPreview canvas").bounding_box()
+        assert picture["width"] <= 1.25 * (region["right"] - region["left"])
     return shown, region
 
 
@@ -84,6 +88,7 @@ def test_equation_in_the_right_column_is_shown_over_its_whole_width(preview):
         [(LEFT, HALF)], [(LEFT, HALF), (360, "E = m c^2"), (495, "(2)")], [(LEFT, HALF)]] + [two] * 15)
     assert "E = m c^2" in shown and "(2)" in shown
     assert region["left"] > 280, "the left column is not shown"
+    assert shown.count(HALF) <= 3, "only a line or two of text around the equation"
 
 
 def test_section_leads_to_its_heading_not_to_the_contents(preview):
