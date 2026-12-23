@@ -13,13 +13,13 @@ function matches(p) {
   if (!q) return true;
   if (S.field === 'fulltext') return !S.ft || (p.id in S.ft);
   if (S.field === 'year') {
-    const r = /^(\d{4})\s*[-–]\s*(\d{4})$/.exec(q);
-    if (r) return Number(p.year) >= Number(r[1]) && Number(p.year) <= Number(r[2]);
+    const r = yearRange(q);
+    if (r) return Number(p.year) >= Math.max(1, r[0]) && Number(p.year) <= r[1];
   }
   const hay = S.field === 'title' ? p._t : S.field === 'author' ? p._a :
     S.field === 'journal' ? p._j : S.field === 'year' ? String(p.year) : S.field === 'text' ? p._x :
     p._all;
-  return searchTerms(q).every(t => holds(hay, t));
+  return holdsAll(p, hay, searchTerms(q), S.field === 'all' || S.field === 'author');
 }
 const sortKey = {
   star: p => [p.starred ? 0 : 1, -(Number(p.year) || 0)],

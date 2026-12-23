@@ -272,8 +272,14 @@ class AppHandler(BaseHTTPRequestHandler):
         if path.startswith("/mathjax/"):
             return self._program_file(MATHJAX_DIR, path[len("/mathjax/"):])
         if path in ("/", "/index.html"):
-            with lib.lock:
-                page = lib.page("app", srv.token)
+            try:
+                with lib.lock:
+                    page = lib.page("app", srv.token)
+            except Exception as err:   # say so, rather than drop the connection
+                traceback.print_exc()
+                return self._send(500, ("The library page could not be made: " + plain_error(err) + " Reload this "
+                                        "page in a moment; if it stays, close the app and start it again.").encode("utf-8"),
+                                  "text/plain; charset=utf-8")
             return self._send(200, page.encode("utf-8"), "text/html; charset=utf-8")
         if path.startswith("/api/"):
             if self.headers.get("X-Token") != srv.token:
@@ -359,6 +365,7 @@ class AppHandler(BaseHTTPRequestHandler):
             lib = self.server.lib
             try:
                 body = self.rfile.read(length)
+                lib.check_there()
                 if url.path == "/api/note_image":
                     return self._json({"ok": True, "path": lib.save_note_image(q.get("id", ""), body)})
                 if url.path == "/api/attach_pdf":
@@ -387,6 +394,11 @@ class AppHandler(BaseHTTPRequestHandler):
         if path == "/api/bye":
             self.server.page_closed(str(data.get("page", ""))[:64])
             return self._json({"ok": True})
+        if path != "/api/quit":
+            try:
+                lib.check_there()
+            except ValueError as err:
+                return self._json({"error": str(err)}, 400)
         if path == "/api/place":
             try:
                 lib.set_place(str(data.get("id", "")), str(data.get("pdf", "")), data.get("place"))

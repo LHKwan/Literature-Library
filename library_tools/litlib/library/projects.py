@@ -43,6 +43,26 @@ def check_folder_name(name):
 class ProjectsMixin:
     """Part of :class:`Library`: projects."""
 
+    def check_projects(self, names):
+        """Tidy a list of project names, and check the new ones (see :func:`check_folder_name`).
+
+        Parameters
+        ----------
+        names : list of str or str
+            Names (a comma-separated string is accepted). Projects the library has already
+            are not checked.
+
+        Returns
+        -------
+        list of str
+            Cleaned names.
+        """
+        names = clean_projects(names)
+        known = {f.split("/")[0] for f in self.folders()}
+        for rec in self.records:
+            known.update(rec.get("projects", []))
+        return [name if name in known else check_folder_name(name) for name in names]
+
     def rename_project(self, old, new):
         """Rename a project: its folder, the project tag of papers stored elsewhere, its colour.
 

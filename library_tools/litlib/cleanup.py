@@ -35,6 +35,7 @@ JOURNAL_ABBREVIATIONS = {
     "advances in physics": "Adv. Phys.",
     "annals of physics": "Ann. Phys.",
     "annales henri poincaré": "Ann. Henri Poincaré",
+    "astronomy & astrophysics": "Astron. Astrophys.",
     "annual review of condensed matter physics": "Annu. Rev. Condens. Matter Phys.",
     "communications in mathematical physics": "Commun. Math. Phys.",
     "communications physics": "Commun. Phys.",
@@ -65,9 +66,14 @@ JOURNAL_ABBREVIATIONS = {
     "proceedings of the national academy of sciences": "Proc. Natl. Acad. Sci. USA",
     "prx quantum": "PRX Quantum",
     "quantum": "Quantum",
+    "quantum information and computation": "Quantum Inf. Comput.",
+    "quantum information & computation": "Quantum Inf. Comput.",
     "reports on progress in physics": "Rep. Prog. Phys.",
     "reviews of modern physics": "Rev. Mod. Phys.",
     "science": "Science",
+    "the astrophysical journal": "Astrophys. J.",
+    "the astrophysical journal letters": "Astrophys. J. Lett.",
+    "astrophysical journal": "Astrophys. J.",
     "scipost physics": "SciPost Phys.",
     "scipost physics codebases": "SciPost Phys. Codebases",
     "scipost physics core": "SciPost Phys. Core",
@@ -238,6 +244,8 @@ def abbreviate(journal, abbr=""):
     usual = JOURNAL_ABBREVIATIONS.get(journal.lower(), "")
     if not abbr or abbr == journal:  # none, or the full name again
         return usual or abbr
+    if usual and re.fullmatch(r"[A-Za-z]+\.?", abbr):  # letters only: "QIC.", "ApJ"
+        return usual
     if "." in abbr:  # "J Supercond. Nov. Magn."
         return re.sub(r"^J (?=[A-Z])", "J. ", abbr) if journal.lower().startswith("journal") else abbr
     return usual or _dot_words(abbr, journal)

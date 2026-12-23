@@ -122,7 +122,7 @@ def report(lib):
     shown = lib.shown()
     removed = [r for r in lib.records if r.get("state") == "missing"]
     unidentified = [r for r in shown if r.get("state") == "unidentified" and not r.get("not_paper")]
-    damaged = [r for r in unidentified if any(f.get("damaged") for f in r["files"])]
+    damaged = [r for r in shown if any(f.get("damaged") for f in r["files"])]
     unidentified = [r for r in unidentified if r not in damaged]
     auto = [r for r in shown if r.get("state") == "ok" and r.get("summary_source") == "auto"]
     say(f"\n{len(shown)} papers -> {HTML_NAME}, {BIB_NAME}, "

@@ -42,7 +42,8 @@ class BackupMixin:
         PDFs and notes are files of their own and are not touched. PDFs added since the
         backup are found again by the next scan. What the app knows about the PDFs' names
         (which ones you chose yourself) is kept from the present state, so no later scan
-        takes them for names to replace.
+        takes them for names to replace; so is where your annotations start in a PDF, so
+        that they can still be removed.
 
         Parameters
         ----------
@@ -67,13 +68,16 @@ class BackupMixin:
                 self._backup(self.db_path.read_text(encoding="utf-8"), force=True)
             self.quick_sync()   # names given outside the app since the last scan
             names = {(f["sha1"], f["folder"], f["name"]): f for r in self.records for f in r["files"]}
+            notes = {r["id"]: (self.note_path(r), self.read_note(r)[0]) for r in self.records
+                     if self.note_path(r).exists()}
             self.db = db
+            self._notes_follow(notes)
             self._fulltext = None
             say(f"  went back to {name}")
             self.quick_sync()
             for f in (f for r in self.records for f in r["files"]):
                 now = names.get((f["sha1"], f["folder"], f["name"]))
-                for field in ("app_name", "own_name") if now else ():
+                for field in ("app_name", "own_name", "original") if now else ():
                     f.pop(field, None)
                     if field in now:
                         f[field] = now[field]

@@ -290,6 +290,9 @@ class ScanMixin:
 
     def _file_new(self, twin, loc, info, ids, meta, entries):
         """File a new PDF's entries under ``twin``, or under a new record if it is None."""
+        if info.get("damaged"):
+            say(f"    ! this PDF is damaged: {info['damaged']}. Download it again and put it in "
+                "place of this one.")
         if twin is not None:
             kind = file_kind(entries[0])
             if kind != "main":  # the paper may have this supplement already (downloaded twice)
@@ -315,10 +318,7 @@ class ScanMixin:
             apply_meta(rec, meta)
             say(f"    {first_family(rec)} {rec['year']}: {rec['title'][:70]}"
                 + ("" if rec["published"] else "  [preprint]"))
-        elif info.get("damaged"):
-            say(f"    ! this PDF is damaged: {info['damaged']}. Download it again and put it in "
-                "place of this one.")
-        else:
+        elif not info.get("damaged"):
             say("    ! not identified: add its DOI or arXiv ID in the app (or in "
                 f"{DB_NAME}) and run again")
         self.records.append(rec)
@@ -464,16 +464,21 @@ class ScanMixin:
                 "doi": (ids.get("doi") or "").lower(), "arxiv": ids.get("arxiv") or ""}
 
     def _move_note(self, rec, old_key):
-        """Move a paper's notes from the file of ``old_key`` to the file of its key."""
+        """Move a paper's notes from the file of ``old_key`` to the file of its key.
+
+        The old file is deleted by the next :meth:`save`: until library.json has the new key,
+        it is the one that would be read if the app were stopped.
+        """
         old = {"id": rec["id"], "key": old_key}
         old_path, new_path = self.note_path(old), self.note_path(rec)
         if old_path == new_path or not old_path.exists():
             return
         body = self.read_note(old)[0]
-        mine = self.read_note(rec)[0] if new_path.exists() else ""
+        mine = self.read_note(rec)[0] if new_path.exists() and new_path not in self._old_notes else ""
+        self._old_notes.discard(new_path)
         if body and body not in mine:
             self.write_note(rec, "\n\n".join(t for t in (mine, body) if t))
-        old_path.unlink()
+        self._old_notes.add(old_path)
 
     def _finalise(self):
         """Assign keys, placeholder summaries and states.
@@ -483,6 +488,11 @@ class ScanMixin:
         names of existing notes files.
         """
         retired = self.db.setdefault("retired_keys", {})
+        if self.notes_dir.is_dir():   # notes written before the paper had a key, and left behind
+            waiting = {p.stem for p in self.notes_dir.glob("_unidentified-*.md")}
+            for rec in self.records:
+                if rec.get("key") and f"_unidentified-{rec['id']}" in waiting:
+                    self._move_note(rec, "")
         taken = {r["key"].lower() for r in self.records if r.get("key")}
         taken |= {k.lower() for k in retired}
         if self.notes_dir.is_dir():
@@ -604,6 +614,7 @@ class ScanMixin:
         if self._fresh and "renaming" not in self.db and self.ask_rename and not dry_run:
             answer = self.ask_rename([f"{f['folder'] + '/' if f['folder'] else ''}{f['name']}  ->  "
                                       f"{f['folder'] + '/' if f['folder'] else ''}{name}"
+                                      + ("  (damaged)" if f.get("damaged") else "")
                                       for f, name in plan])
             self.db["renaming"] = "off" if answer is False else "keep_mine"
             if answer is False:

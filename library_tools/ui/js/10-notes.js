@@ -105,7 +105,7 @@ function notesBox(p, compact) {
     label(); ta.focus();
   }
   async function closeEditor() {
-    if (!(await save())) return;
+    if (!(await save())) { if (!conflict.hidden) toast('First choose above the box which version of this note to keep.'); return; }
     const ed = box.querySelector('.editor'); if (ed) ed.remove();
     ta = null; label(); show(body);
     if (compact) { rowCache.delete(p.id); }

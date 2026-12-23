@@ -229,7 +229,9 @@ def offer_library(root, assume_yes=False, dry_run=False):
     if answer is None:
         say(f"\n{root} does not look like a library (it has no {PAPERS_DIR} folder), and there "
             "is no terminal to ask in, so nothing was changed. Run the same command again with "
-            f"--yes to make it one, or create a {PAPERS_DIR} folder in it and put PDFs there.")
+            f"--yes to make it one, or create a {PAPERS_DIR} folder in it and put PDFs there. "
+            "--yes also agrees to renaming the PDFs (Author2024_Short_Title.pdf); to keep "
+            "their names, start it in a terminal, where you are asked.")
         return False
     if not answer:
         say(f"Nothing was changed. To use a library elsewhere, give its folder; to start an "

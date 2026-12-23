@@ -4,16 +4,31 @@ async function startJob(body, label, onDone) {
   if (j && j.job) watchJob(j.job, label, onDone);
   return j;
 }
+// The cards stay below the page's header, so that its buttons can always be reached: more of them
+// scroll. Two or more finished ones can be closed together.
+function fitCards() {
+  const all = $('job'), done = all.querySelectorAll('.jobcard.done');
+  all.style.maxHeight = Math.max(140, innerHeight - 26 - Math.max(60, document.querySelector('header').getBoundingClientRect().bottom)) + 'px';
+  let bar = all.querySelector('.closeall');
+  if (done.length < 2) { if (bar) bar.remove(); return; }
+  if (!bar) {
+    bar = el('div', {class: 'closeall'}, el('button', {onclick: () => { all.querySelectorAll('.jobcard.done').forEach(c => c.remove()); fitCards(); }}, 'Close all'));
+    all.prepend(bar);
+  }
+}
+window.addEventListener('resize', () => { if ($('job').children.length) fitCards(); });
 // One card per task, the newest at the bottom; a task that waits for the one before it says so.
 function watchJob(id, label, onDone) {
-  const box = el('div', {class: 'jobcard'}); $('job').append(box);
+  const box = el('div', {class: 'jobcard'}); $('job').append(box); fitCards();
+  const close = () => { box.remove(); fitCards(); };
   const what = el('span', {text: label + '…'});
   const head = el('div', {class: 'jhead'}, el('span', {class: 'spin'}), what);
   const log = el('pre'); put(box, head, log);
+  $('job').scrollTop = $('job').scrollHeight;
   const tick = async () => {
     let job;
     try { job = await api('/api/job/' + id); } catch (e) {
-      put(head, el('span', {text: e.message}), el('button', {class: 'close', title: 'Close', onclick: () => box.remove()}, '×')); return;
+      put(head, el('span', {text: e.message}), el('button', {class: 'close', title: 'Close', onclick: close}, '×')); box.classList.add('done'); fitCards(); return;
     }
     log.textContent = job.log.slice(-60).join('\n'); log.scrollTop = log.scrollHeight;
     const p = job.progress;  // "Rescanning… 12 of 40 (identifying new PDFs)"
@@ -21,10 +36,12 @@ function watchJob(id, label, onDone) {
     if (job.state === 'running' || job.state === 'waiting') { setTimeout(tick, 700); return; }
     const ok = job.state === 'done';
     put(head, el('span', {text: ok ? '✓ ' + label + ': done' : '✗ ' + label + ' did not work: ' + job.error}),
-      el('button', {class: 'close', title: 'Close', onclick: () => box.remove()}, '×'));
+      el('button', {class: 'close', title: 'Close', onclick: close}, '×'));
+    box.classList.add('done'); fitCards();
     // a note to read (e.g. "Added, but no arXiv PDF exists") stays until closed, like an error
     if (job.notice) box.insertBefore(el('div', {class: 'jnotice'}, job.notice), log);
-    if (ok && !job.notice) setTimeout(() => box.remove(), 4000);
+    if (box === $('job').lastElementChild) $('job').scrollTop = $('job').scrollHeight;
+    if (ok && !job.notice) setTimeout(close, 4000);
     if (onDone) onDone(job, box); else await reload();
   };
   setTimeout(tick, 400);
