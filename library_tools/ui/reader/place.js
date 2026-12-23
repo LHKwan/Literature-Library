@@ -13,10 +13,10 @@
     } catch (e) { return null; }
   }
 
-  // ask = {id: record id, page: page in the address or 0, reopen: Settings, token}
+  // ask = {id: record id, page: page in the address or 0, reopen: Settings, token: function}
   function attach(app, ask) {
     let pdf = '', now = null, saved = '', ready = false, timer = null, told = 0, sending = null;
-    const headers = {'X-Token': ask.token, 'Content-Type': 'application/json'};
+    const headers = () => ({'X-Token': ask.token(), 'Content-Type': 'application/json'});
 
     app.eventBus.on('documentinit', async () => {
       const doc = app.pdfDocument, v = app.pdfViewer;
@@ -25,7 +25,7 @@
       if (ask.reopen) {
         try {
           const q = new URLSearchParams({id: ask.id, pdf});
-          place = (await (await fetch('/api/place?' + q, {headers})).json()).place;
+          place = (await (await fetch('/api/place?' + q, {headers: headers()})).json()).place;
         } catch (e) {}
         place = place || oldPlace(pdf);
       }
@@ -59,7 +59,7 @@
       const body = JSON.stringify({id: ask.id, pdf, place: now});
       if (body === saved) return sending;
       saved = body;
-      sending = fetch('/api/place', {method: 'POST', keepalive: true, headers, body})
+      sending = fetch('/api/place', {method: 'POST', keepalive: true, headers: headers(), body})
         .then(r => r.text()).catch(() => { saved = ''; });
       return sending;
     }

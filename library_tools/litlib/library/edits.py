@@ -449,7 +449,108 @@ class EditMixin:
                          "in the papers folder. Your highlights are still on the page: put the "
                          "file back (or press Rescan folder) and save again.")
 
-    def save_pdf(self, rid, sha1, folder, data):
+    @staticmethod
+    def _same_place(rec, folder, name):
+        """The file entry of ``rec`` with this folder and name, whatever its content; None if none."""
+        return next((f for f in rec["files"] if name and f["folder"] == folder
+                     and f["name"].lower() == name.lower()), None)
+
+    def _take_outside(self, rec, f):
+        """Record a PDF that another program (or OneDrive) changed since the app last saw it.
+
+        Parameters
+        ----------
+        rec : dict
+            Library record.
+        f : dict
+            Its file entry, updated in place.
+
+        Returns
+        -------
+        bool
+            True if the content was new. False also while the file is missing or only
+            partly written: it is then looked at again later.
+        """
+        path = self.papers / f["folder"] / f["name"]
+        try:
+            st = path.stat()
+            if st.st_size == f.get("size") and int(st.st_mtime) == f.get("mtime"):
+                return False
+            data = path.read_bytes()
+            if hashlib.sha1(data).hexdigest() == f["sha1"]:
+                f["mtime"] = int(st.st_mtime)
+                return False
+            check_pdf(data, active=False)
+        except (OSError, ValueError):
+            return False
+        self._file_changed(rec, f, f["folder"], f["sha1"])
+        self._reread(rec, f)
+        say(f"  ~ {f['name']} was changed by another program: the app now uses the new version")
+        self._caches()
+        self.save()
+        return True
+
+    def pdf_state(self, rid, sha1, folder, name=""):
+        """The present version of a PDF open in the reader, also if it changed outside the app.
+
+        Parameters
+        ----------
+        rid : str
+            Record id.
+        sha1, folder, name : str
+            The version the reader shows, its folder and file name.
+
+        Returns
+        -------
+        dict
+            ``sha1``, ``folder`` and ``name`` of the version now in the folder.
+        """
+        with self.lock:
+            rec = self.find(rid)
+            f = next((g for g in rec["files"] if g["sha1"] == sha1 and g["folder"] == folder), None) \
+                or self._same_place(rec, folder, name) or self._find_file(rec, sha1, folder)
+            self._take_outside(rec, f)
+            return {k: f[k] for k in ("sha1", "folder", "name")}
+
+    def _save_beside(self, rec, f, data):
+        """Keep the reader's version as a second PDF, as the file itself changed meanwhile.
+
+        Parameters
+        ----------
+        rec : dict
+            Library record.
+        f : dict
+            Entry of the file changed outside the app. It is left as it is.
+        data : bytes
+            The PDF with the reader's highlights.
+
+        Returns
+        -------
+        dict
+            Entry of the new file.
+        """
+        original = f.get("original")
+        self._take_outside(rec, f)
+        stem = re.sub(r" \(your highlights( \d+)?\)$", "", Path(f["name"]).stem)
+        folder, n = self.papers / f["folder"], 1
+        while True:
+            name = f"{stem} (your highlights{f' {n}' if n > 1 else ''}).pdf"
+            if not (folder / name).exists():
+                break
+            n += 1
+        copy = {k: v for k, v in f.items() if k not in ("app_name", "own_name", "original", "damaged")}
+        copy.update(name=name, own_name=True)
+        if original and hashlib.sha1(data[:original["size"]]).hexdigest() == original["sha1"]:
+            copy["original"] = original
+        self._write_pdf(folder / name, data)
+        self._file_changed(rec, copy, f["folder"], "")
+        rec["files"].insert(rec["files"].index(f) + 1, copy)
+        say(f"  {f['name']} was changed by another program while it was open: your highlights are in {name}")
+        self._caches()
+        self.save()
+        return copy
+
+    def save_pdf(self, rid, sha1, folder, data, name=""):
         """Replace a PDF with an edited version (e.g. with highlights added in the reader).
 
         The reader saves by appending the changes to the end of the file, so the original
@@ -467,11 +568,15 @@ class EditMixin:
             Its folder under ``papers/``.
         data : bytes
             The new PDF.
+        name : str, optional
+            Its file name, to find it if its content is no longer ``sha1``.
 
         Returns
         -------
         str
-            Content hash of the new version.
+            Content hash of the new version. If another program changed the file since the
+            reader opened it, that version stays as it is and this one becomes a second
+            PDF beside it (:meth:`_save_beside`).
         """
         check_pdf(data, "The edited PDF", active=False)
         with self.lock:
@@ -479,11 +584,14 @@ class EditMixin:
             # the same file, also if a rescan meanwhile found it in another folder
             f = next((g for g in rec["files"] if g["sha1"] == sha1 and g["folder"] == folder), None) \
                 or next((g for g in rec["files"] if g["sha1"] == sha1), None) \
+                or self._same_place(rec, folder, name) \
                 or self._find_file(rec, sha1, folder)   # none: says the PDF has changed
             path = self.papers / f["folder"] / f["name"]
             if not path.is_file():  # renamed or moved outside the app while it was open
                 path = self._relocate(f)
             self._check_writable(path)   # before anything is kept in the trash or recorded
+            if file_sha1(path) != sha1:   # never write over what another program saved
+                return self._save_beside(rec, f, data)["sha1"]
             folder = f["folder"]
 
             def starts_with(o):
@@ -491,7 +599,7 @@ class EditMixin:
                     hashlib.sha1(data[:o["size"]]).hexdigest() == o["sha1"]
 
             original = f.get("original")
-            if not starts_with(original):  # first edit, or the file changed outside the app
+            if not starts_with(original):  # first edit
                 current = {"size": path.stat().st_size, "sha1": file_sha1(path)}
                 original = current if starts_with(current) else None
             if original is None:  # the save rewrote the file: keep the old version in the trash
@@ -547,6 +655,9 @@ class EditMixin:
                 raise ValueError("This PDF has no annotations saved by the app.")
             path = self.papers / folder / f["name"]
             data = path.read_bytes()
+            if hashlib.sha1(data).hexdigest() != sha1:
+                raise ValueError("This PDF was changed by another program, so its annotations are not only "
+                                 "yours: the app leaves it as it is. Press Rescan folder to see the new version.")
             head = data[:original["size"]]
             if len(data) < original["size"] or hashlib.sha1(head).hexdigest() != original["sha1"]:
                 f.pop("original", None)

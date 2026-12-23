@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime as _dt
+import hashlib
 import html
 import json
 import os
@@ -132,6 +133,8 @@ class PageMixin:
         tools_rel = os.path.relpath(self.tools, self.root).replace(os.sep, "/")
         config = {
             "mode": mode, "token": token, "title": title,
+            # tells an open page whether an app started later serves the same library
+            "library": hashlib.sha1(str(self.root).encode("utf-8")).hexdigest()[:12] if mode == "app" else "",
             "papersDir": PAPERS_DIR, "thumbDir": f"{tools_rel}/{CACHE_DIR}/previews-hd",
             "generated": _dt.datetime.now().strftime("%Y-%m-%d %H:%M"),
             "statuses": list(STATUSES), "previews": pdfium is not None,

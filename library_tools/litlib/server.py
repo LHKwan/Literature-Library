@@ -330,6 +330,12 @@ class AppHandler(BaseHTTPRequestHandler):
         if path == "/api/place":  # where a PDF was last left in the reader
             q = {k: v[0] for k, v in urllib.parse.parse_qs(url.query).items()}
             return self._json({"place": lib.place(q.get("id", ""), q.get("pdf", ""))})
+        if path == "/api/pdf_state":  # was the PDF in the reader changed by another program?
+            q = {k: v[0] for k, v in urllib.parse.parse_qs(url.query).items()}
+            try:
+                return self._json(lib.pdf_state(q.get("id", ""), q.get("sha1", ""), q.get("folder", ""), q.get("name", "")))
+            except ValueError as err:
+                return self._json({"error": str(err)}, 404)
         if path == "/api/note":
             rid = urllib.parse.parse_qs(url.query).get("id", [""])[0]
             with lib.lock:
@@ -358,9 +364,11 @@ class AppHandler(BaseHTTPRequestHandler):
                 if url.path == "/api/attach_pdf":
                     return self._json({"ok": True, **lib.attach_pdf(
                         q.get("id", ""), q.get("kind", ""), q.get("name", ""), body)})
-                new = lib.save_pdf(q.get("id", ""), q.get("sha1", ""), q.get("folder", ""), body)
-                where = next((f["folder"] for f in lib.find(q.get("id", ""))["files"] if f["sha1"] == new), None)
-                return self._json({"ok": True, "sha1": new, **({"folder": where} if where is not None else {})})
+                old = {f["name"] for f in lib.find(q.get("id", ""))["files"]}
+                new = lib.save_pdf(q.get("id", ""), q.get("sha1", ""), q.get("folder", ""), body, q.get("name", ""))
+                f = next((f for f in lib.find(q.get("id", ""))["files"] if f["sha1"] == new), {})
+                return self._json({"ok": True, "sha1": new, **{k: f[k] for k in ("folder", "name") if k in f},
+                                   "beside": "(your highlights" in f.get("name", "") and f["name"] not in old})
             except (ValueError, OSError) as err:
                 return self._json({"error": plain_error(err)}, 400)
             except Exception as err:

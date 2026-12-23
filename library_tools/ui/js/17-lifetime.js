@@ -3,7 +3,10 @@ if (APP) {
   const pageId = Math.random().toString(36).slice(2) + Date.now().toString(36);
   let stopped = false;
   const alive = async () => {
-    try { await api('/api/alive?page=' + pageId); }
+    try {
+      await api('/api/alive?page=' + pageId);
+      if (stopped) { stopped = false; showOutside(); }   // started again
+    }
     catch (e) {
       if (stopped || !/not running/.test(e.message)) return;
       stopped = true;
