@@ -19,6 +19,15 @@ _CHECKBOX_RE = re.compile(r"^\[[ xX\-]\]\s+")
 _PROSE_CHARS = 80   # a longer plain line is a remark, not a heading
 
 NO_PAPER = "no link, DOI or arXiv ID found in it"
+
+
+def _bare_doi(doi):
+    """A DOI without the punctuation after it; a bracket that closes one inside it stays."""
+    while doi and (doi[-1] in ".,;:]}" or (doi[-1] == ")" and doi.count(")") > doi.count("("))):
+        doi = doi[:-1]
+    return doi
+
+
 A_REMARK = "a remark, not a paper"
 # "TODO: check the units", "Title: ..." copied from a listing: neither a paper nor a topic
 _LABEL_RE = re.compile(r"(?:to-?do|title|authors?|abstract|comments?|journal(?:-ref)?|notes?|subjects?|"
@@ -52,7 +61,7 @@ def papers_in_line(line):
 
     take(LINK_RE, lambda m: (clean_ws(m.group(1)), m.group(2)))
     take(URL_RE, lambda m: ("", m.group().rstrip(".,;")))
-    take(DOI_RE, lambda m: ("", "https://doi.org/" + m.group(1).rstrip(".,;:)]}")))
+    take(DOI_RE, lambda m: ("", "https://doi.org/" + _bare_doi(m.group(1))))
     take(_ARXIV_TYPED_RE, lambda m: ("", "https://arxiv.org/abs/" + (m.group(1) or m.group(2))))
     take(APS_RE, lambda m: ("", "https://doi.org/" + ids_from_text(m.group())["doi"]))
     found.sort(key=lambda hit: hit[0])

@@ -111,8 +111,8 @@ APS_RE = re.compile(
     r"|RevModPhys|PRResearch|PRApplied|PRXQ|PR[A-EXLR]|RMP)\.(\d+)\.(\d+)(?!\d)"
 )
 DOI_RE = re.compile(r"\b(10\.\d{4,9}/[^\s\"'<>]+)")
-LINK_RE = re.compile(r"\[((?:[^\[\]]|\[[^\[\]]*\])*)\]\((https?://[^\s)]+)\)")
-URL_RE = re.compile(r"https?://[^\s)\]>]+")
+LINK_RE = re.compile(r"\[((?:[^\[\]]|\[[^\[\]]*\])*)\]\((https?://(?:[^\s()]|\([^\s()]*\))+)\)")
+URL_RE = re.compile(r"https?://(?:[^\s()\]>]|\([^\s()]*\))+")   # brackets in pairs: 0550-3213(84)90052-X
 BULLET_RE = re.compile(r"^(\s*)(?:[*+\-]|\d+[.)])\s+(.*)$")
 HEADING_RE = re.compile(r"^(#{1,6})\s+(.*)$")
 

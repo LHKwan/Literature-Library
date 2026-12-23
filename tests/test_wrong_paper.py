@@ -48,7 +48,9 @@ def test_a_wrong_number_changes_nothing(lib, library, monkeypatch, fault):
 def test_the_right_number_gives_the_right_key(lib, library):
     lib.write_note(rec_of(lib, "Alpha2001"), "my notes")
     rec = rec_of(lib, "Alpha2001")
-    assert look_up(lib, rec, "https://doi.org/10.1111/c") == {"key": "Gamma2003"}
+    asked = look_up(lib, rec, "https://doi.org/10.1111/c")
+    assert asked["other"]["title"] == "Third paper about phonons" and rec["key"] == "Alpha2001", "asked first"
+    assert look_up(lib, rec, "https://doi.org/10.1111/c", merge=True) == {"key": "Gamma2003"}
     assert lib.read_note(rec)[0] == "my notes" and rec["files"][0]["name"].startswith("Gamma2003")
     assert "Alpha2001" in lib.db["retired_keys"]
     assert "Gamma2003" in (library / "library.bib").read_text(encoding="utf-8")
@@ -57,8 +59,8 @@ def test_the_right_number_gives_the_right_key(lib, library):
 def test_a_key_of_your_own_stays(lib):
     rec = rec_of(lib, "Alpha2001")
     lib.edit_meta(rec["id"], {"key": "SpinThesis"})
-    look_up(lib, rec, "10.1111/c")
-    look_up(lib, rec, "10.1111/a")
+    look_up(lib, rec, "10.1111/c", merge=True)
+    look_up(lib, rec, "10.1111/a", merge=True)
     lib.scan()
     assert rec["key"] == "SpinThesis" and rec["title"] == PAPERS["10.1111/a"][2]
 

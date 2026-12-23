@@ -45,5 +45,6 @@ async function saveAllText(what) {
     const p = DATA.papers.find(q => q.id === id);
     if (p) left.push('summary of “' + p.title + '”');
   }
-  return !left.length || confirm('Not saved yet:\n- ' + left.join('\n- ') + '\n\n' + what + ' anyway? This text is then lost.');
+  if (!left.length) return true;
+  return confirm('Not saved yet:\n- ' + left.join('\n- ') + '\n\n' + what + ' anyway? This text is then lost.') && 'asked';
 }

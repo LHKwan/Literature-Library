@@ -107,7 +107,7 @@ def test_arxiv_version_listed_under_a_collaboration(monkeypatch):
     entry = {"title": title, "authors": [{"given": "", "family": "The LIGO Scientific Collaboration"}],
              "year": 2016, "doi": "", "arxiv": "1602.03837"}
     monkeypatch.setattr(metadata, "arxiv_entries",
-                        lambda params: [] if "au:" in params["search_query"] else [entry])
+                        lambda params, **how: [] if "au:" in params["search_query"] else [entry])
     target = {"title": title, "authors": [{"given": "B. P.", "family": "Abbott"}, {"given": "R.", "family": "Abbott"}],
               "year": 2016, "doi": "10.1103/PhysRevLett.116.061102"}
     assert metadata.arxiv_search(target) is entry

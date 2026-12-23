@@ -101,7 +101,7 @@ def _read_body(response, max_bytes=None):
     return b"".join(parts)
 
 
-def http_get(url, host_gap=0.0, retries=3, binary=False, max_bytes=None, hosts=None):
+def http_get(url, host_gap=0.0, retries=3, binary=False, max_bytes=None, hosts=None, patient=True):
     """GET a URL politely, with retries.
 
     Parameters
@@ -118,6 +118,8 @@ def http_get(url, host_gap=0.0, retries=3, binary=False, max_bytes=None, hosts=N
         Refuse a response larger than this.
     hosts : tuple of str, optional
         Refuse a response that, after redirects, comes from another host (domain suffixes).
+    patient : bool
+        False for what can wait for another day: one try, and at most 20 seconds.
 
     Returns
     -------
@@ -141,6 +143,8 @@ def http_get(url, host_gap=0.0, retries=3, binary=False, max_bytes=None, hosts=N
     agent = USER_AGENT + (f" (mailto:{CONTACT_EMAIL})" if CONTACT_EMAIL else "")
     last_error = None
     attempt = 0
+    if not patient:
+        retries = 1
     while attempt < retries + busy:  # each "busy" answer earns one more, longer-spaced try
         attempt += 1
         wait = _last_call.get(host, 0.0) + host_gap - time.time()
@@ -148,7 +152,7 @@ def http_get(url, host_gap=0.0, retries=3, binary=False, max_bytes=None, hosts=N
             time.sleep(wait)
         try:
             request = urllib.request.Request(url, headers={"User-Agent": agent})
-            with urllib.request.urlopen(request, timeout=60) as response:
+            with urllib.request.urlopen(request, timeout=60 if patient else 20) as response:
                 final = urllib.parse.urlparse(response.geturl()).hostname or ""
                 if hosts and not any(final == h or final.endswith("." + h) for h in hosts):
                     raise NetworkError(f"{url} was redirected to {final}, which is not trusted")
@@ -168,7 +172,7 @@ def http_get(url, host_gap=0.0, retries=3, binary=False, max_bytes=None, hosts=N
             if err.code in (429, 503):
                 # "too many requests": wait as asked (or longer each time), then try again
                 busy += 1
-                if busy > len(BUSY_WAITS):
+                if busy > len(BUSY_WAITS) or not patient:
                     break
                 time.sleep(_retry_after(err) or BUSY_WAITS[busy - 1])
                 continue
@@ -185,20 +189,23 @@ def http_get(url, host_gap=0.0, retries=3, binary=False, max_bytes=None, hosts=N
     raise NetworkError(f"{host}: {last_error}")
 
 
-def arxiv_entries(params):
+def arxiv_entries(params, patient=True):
     """Query the arXiv API.
 
     Parameters
     ----------
     params : dict
         Query parameters (``id_list`` or ``search_query``...).
+    patient : bool
+        See :func:`http_get`.
 
     Returns
     -------
     list of dict
         One normalised record per entry.
     """
-    body = http_get(ARXIV_API + "?" + urllib.parse.urlencode(params), host_gap=3.0)
+    body = http_get(ARXIV_API + "?" + urllib.parse.urlencode(params), host_gap=3.0,
+                    **({} if patient else {"patient": False}))
     if not body:
         return []
     try:
@@ -368,6 +375,9 @@ def from_crossref(msg):
         if parts[0] and parts[0][0]:
             year = int(parts[0][0])
             break
+    venues, short = msg.get("container-title") or [""], msg.get("short-container-title") or [""]
+    if kind in ("book-chapter", "proceedings-article") and len(venues) > 1:   # the series, then the book
+        venues, short = venues[-1:], short[-1:] if len(short) == len(venues) else [""]
     people = msg.get("author") or msg.get("editor") or []
     abstract = re.sub(r"^\s*Abstract\s*", "", strip_tags(msg.get("abstract", "")))
     return {
@@ -379,8 +389,8 @@ def from_crossref(msg):
                     {"given": "", "family": fix_accents(clean_ws(a.get("name", "")))}   # an organisation
                     for a in people],
         "editors_only": not msg.get("author") and bool(msg.get("editor")),
-        "journal": strip_tags((msg.get("container-title") or [""])[0]),
-        "journal_abbr": strip_tags((msg.get("short-container-title") or [""])[0]),
+        "journal": strip_tags(venues[0]),
+        "journal_abbr": strip_tags(short[0]),
         "publisher": clean_ws(msg.get("publisher", "")),
         "volume": msg.get("volume", ""),
         "issue": msg.get("issue", ""),
@@ -477,7 +487,7 @@ def crossref_search(target, min_year=0, types=ARTICLE_TYPES):
         hit = from_crossref(item)
         if hit["type"] not in types or (min_year and hit["year"] < min_year):
             continue
-        if re.match(r"(erratum|publisher|reply|comment on|corrigendum)", hit["title"], re.I):
+        if re.match(r"(erratum|publisher|reply|comment on|corrigendum|cheminform abstract)", hit["title"], re.I):
             continue
         if family and fold_for_search(family) not in fold_for_search(first_family(hit)):
             continue

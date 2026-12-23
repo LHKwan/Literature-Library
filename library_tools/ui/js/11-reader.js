@@ -28,14 +28,14 @@ async function lookOutside(first) {
     const now = await api('/api/pdf_state?' + new URLSearchParams({id: r.p.id, sha1: s.sha1, folder: s.folder, name: s.name}));
     const t = reader === r && shown();
     // with highlights not saved yet, saving keeps both versions
-    if (!t || t.busy || t.dirty || t.sha1 !== s.sha1 || now.sha1 === s.sha1) return;
+    if (!t || t.busy || t.dirty || t.sha1 !== s.sha1 || (now.sha1 === s.sha1 && now.name === s.name && now.folder === s.folder)) return;
     await leavePlace();
     await reloadQuiet();
-    const i = reader === r ? r.p.files.findIndex(f => f.sha1 === now.sha1) : -1;
+    const i = reader === r ? r.p.files.findIndex(f => f.sha1 === now.sha1 && f.name === now.name && f.folder === now.folder) : -1;
     if (i < 0 || (shown() || {}).dirty) return;
     r.frame.src = readerSrc(r.p, r.p.files[i], r.page);
     showFile(i);
-    if (!first) toast('This PDF was changed by another program: the new version is shown.');
+    if (!first && now.sha1 !== s.sha1) toast('This PDF was changed by another program: the new version is shown.');
   } catch (e) {} finally { looking = false; }
 }
 if (APP) setInterval(() => { if (document.visibilityState === 'visible') lookOutside(); }, LOOK_EVERY);
@@ -307,7 +307,7 @@ function folderSelect(value) {
   sel.value = DATA.folders.includes(value) ? value : '';
   sel.addEventListener('change', () => {
     if (sel.value !== '__new__') return;
-    const name = (prompt('Name of the new project folder (inside papers/):') || '').trim().replace(/[\\/:*?"<>|]+/g, '-');
+    const name = (prompt('Name of the new project folder (inside papers/):') || '').trim();
     if (!name) { sel.value = ''; return; }
     if (![...sel.options].some(o => o.value === name)) sel.insertBefore(el('option', {value: name}, 'papers/' + name), sel.lastChild);
     sel.value = name;

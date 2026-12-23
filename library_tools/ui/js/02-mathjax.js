@@ -56,7 +56,7 @@ function renderNotes(text) {
     math.push(m === '\\$' || m === '$' ? DOLLAR : esc(m)); return '\u0000' + (math.length - 1) + '\u0000';
   };
   let src = String(text || '').replace(/\r\n/g, '\n')
-    .replace(/^```[\s\S]*?^```|`[^`\n]+`|\\\$|\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$(?:\s(?:\\.|[^$\\\n`])*\s|(?:\\.|[^$\\\n`])*(?:\\.|[^$\\\n`\s]))\$(?!\d)|\$/gm, keep);
+    .replace(/^```[\s\S]*?^```|`[^`\n]+`|\\\$|\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$(?!\d[^$\n\\^_={}<>+*\/]*\s[A-Za-z]{3,}\b[^$\n\\^_={}<>+*\/]*\$)(?:\s(?:\\.|[^$\\\n`])*\s|(?:\\.|[^$\\\n`])*(?:\\.|[^$\\\n`\s]))\$(?!\d)|\$/gm, keep);
   const stash = html => { math.push(html); return '\u0000' + (math.length - 1) + '\u0000'; };   // safe from the rules below
   // an image beside the notes (![caption](images/x.png)); a click opens it in full size
   const image = (all, alt, src) => {
@@ -67,7 +67,7 @@ function renderNotes(text) {
   };
   const anchor = url => stash('<a href="' + url + '" target="_blank" rel="noopener">');
   const inline = t => esc(t)
-    .replace(/!\[([^\]\n]*)\]\(([^)\s]+)\)/g, image)
+    .replace(/!\[((?:[^\[\]\n]|\[[^\[\]\n]*\])*)\]\(([^)\s]+)\)/g, image)
     .replace(/`([^`\n]+)`/g, (_, code) => stash('<code>' + code + '</code>'))
     .replace(/\[([^\]\n]+)\]\((https?:\/\/(?:[^()\s]|\([^()\s]*\))+)\)/g, (_, words, url) => anchor(url) + words + '</a>')
     .replace(/&lt;(https?:\/\/[^\s\u0000]+?)&gt;/g, (_, url) => anchor(url) + stash(url) + '</a>')

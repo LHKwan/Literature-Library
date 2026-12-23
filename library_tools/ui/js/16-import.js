@@ -112,7 +112,8 @@ function showImportPreview(res, before) {
 }
 
 async function quit() {
-  if (!(await saveAllText('Stop the app')) || !confirm('Stop the library app? (Your changes are saved.)')) return;
+  const saved = await saveAllText('Stop the app');   // 'asked': the person has confirmed already
+  if (!saved || (saved !== 'asked' && !confirm('Stop the library app? (Your changes are saved.)'))) return;
   try { await api('/api/quit', {}); } catch (e) {}
   document.body.append(el('div', {class: 'stopped'}, el('div', {}, 'The library app has stopped. You can close this tab.',
     el('div', {class: 'small muted', style: 'margin-top:8px'}, 'To open it again, ' + CFG.startHint + '.'))));

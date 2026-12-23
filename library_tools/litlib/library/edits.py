@@ -227,7 +227,7 @@ class EditMixin:
                 self.save()
             return {"changed": changed}
 
-    def trash_file(self, rid, sha1, folder):
+    def trash_file(self, rid, sha1, folder, name=""):
         """Move one PDF of a record into the trash folder.
 
         Parameters
@@ -238,10 +238,13 @@ class EditMixin:
             Content hash of the file.
         folder : str
             Its folder under ``papers/``.
+        name : str, optional
+            Its file name, which tells identical copies apart.
         """
         with self.lock:
             rec = self.find(rid)
-            f = next((f for f in rec["files"] if f["sha1"] == sha1 and f["folder"] == folder), None)
+            same = [f for f in rec["files"] if f["sha1"] == sha1 and f["folder"] == folder]
+            f = next((f for f in same if f["name"] == name), None) or next(iter(same), None)
             if f is None:
                 raise ValueError("That PDF is no longer there. Reload the page.")
             self.trash_dir.mkdir(parents=True, exist_ok=True)
@@ -399,8 +402,10 @@ class EditMixin:
         st = path.stat()
         new_sha1 = file_sha1(path)
         if rec.get("keep_both"):  # the choice "keep both" still holds for this file
-            rec["keep_both"] = sorted(f"{new_sha1}:{folder}" if x == f"{old_sha1}:{folder}" else x
-                                      for x in rec["keep_both"])
+            kept = list(rec["keep_both"])
+            if f"{old_sha1}:{folder}" in kept:   # once: an identical copy stays as it was
+                kept[kept.index(f"{old_sha1}:{folder}")] = f"{new_sha1}:{folder}"
+            rec["keep_both"] = sorted(kept)
         f.update({"sha1": new_sha1, "size": st.st_size, "mtime": int(st.st_mtime)})
         return new_sha1
 
@@ -458,6 +463,36 @@ class EditMixin:
         return next((f for f in rec["files"] if name and f["folder"] == folder
                      and f["name"].lower() == name.lower()), None)
 
+    def _known_elsewhere(self, data, f, edited=False):
+        """Whether bytes are those of another PDF of the library.
+
+        Parameters
+        ----------
+        data : bytes
+            The PDF.
+        f : dict
+            Entry of the file the bytes are said to be a version of.
+        edited : bool
+            Also when they are another PDF with something added at its end (as the reader saves).
+
+        Returns
+        -------
+        bool
+            True if another entry has this content.
+        """
+        others = {g["sha1"]: g.get("size") or 0 for r in self.records for g in r["files"] if g["sha1"] != f["sha1"]}
+        if not edited:
+            return hashlib.sha1(data).hexdigest() in others
+        digest, done = hashlib.sha1(), 0
+        for sha1, size in sorted(others.items(), key=lambda item: item[1]):   # in one pass over the bytes
+            if not size or size > len(data):
+                continue
+            digest.update(data[done:size])
+            done = size
+            if digest.hexdigest() == sha1:
+                return True
+        return False
+
     def _take_outside(self, rec, f):
         """Record a PDF that another program (or OneDrive) changed since the app last saw it.
 
@@ -486,6 +521,10 @@ class EditMixin:
             check_pdf(data, active=False)
         except (OSError, ValueError):
             return False
+        if self._known_elsewhere(data, f):   # not edited: files changed names (two were swapped)
+            self.quick_sync()
+            self.save()
+            return True
         self._file_changed(rec, f, f["folder"], f["sha1"])
         self._reread(rec, f)
         say(f"  ~ {f['name']} was changed by another program: the app now uses the new version")
@@ -512,7 +551,9 @@ class EditMixin:
             rec = self.find(rid)
             f = next((g for g in rec["files"] if g["sha1"] == sha1 and g["folder"] == folder), None) \
                 or self._same_place(rec, folder, name) or self._find_file(rec, sha1, folder)
-            self._take_outside(rec, f)
+            if self._take_outside(rec, f):
+                f = next((g for g in rec["files"] if g["sha1"] == sha1), None) \
+                    or self._same_place(rec, f["folder"], f["name"]) or f
             return {k: f[k] for k in ("sha1", "folder", "name")}
 
     def _save_beside(self, rec, f, data):
@@ -594,7 +635,13 @@ class EditMixin:
                 path = self._relocate(f)
             self._check_writable(path)   # before anything is kept in the trash or recorded
             if file_sha1(path) != sha1:   # never write over what another program saved
+                if self._known_elsewhere(data, f, edited=True):
+                    raise ValueError(f"{f['name']} now holds another paper's PDF (files were renamed outside the app), "
+                                     "so nothing was saved. Close the reader and open the paper again.")
                 return self._save_beside(rec, f, data)["sha1"]
+            if not data.startswith(path.read_bytes()) and self._known_elsewhere(data, f, edited=True):
+                raise ValueError("The page showed another paper's PDF (files were renamed outside the app), "
+                                 "so nothing was saved. Close the reader and open the paper again.")
             folder = f["folder"]
 
             def starts_with(o):

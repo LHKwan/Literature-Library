@@ -6,6 +6,7 @@ import hashlib
 import html
 import json
 import os
+from collections import Counter
 
 from .. import aiconfig
 from ..records import authors_text, venue_text, volume_pending
@@ -70,7 +71,8 @@ class PageMixin:
             # duplicates: several PDFs of the paper itself (supplements do not count), not
             # all of them accepted with "Keep all copies"
             own = [f for f in rec["files"] if not is_attachment(f)]
-            main_ids = {f"{f['sha1']}:{f['folder']}" for f in own}
+            # a copy added after "Keep all copies" counts, also one identical to a kept one
+            more = Counter(f"{f['sha1']}:{f['folder']}" for f in own) - Counter(rec.get("keep_both") or [])
             thumb = ""
             if files and (self.thumb_dir / f"{files[0]['sha1']}.png").exists():
                 thumb = files[0]["sha1"]
@@ -96,7 +98,7 @@ class PageMixin:
                 "added": rec.get("added", ""), "removed_on": rec.get("removed_on", ""),
                 "new": bool(rec.get("inbox")) and rec.get("state") != "missing",
                 "files": files, "thumb": thumb,
-                "duplicate": len(own) > 1 and not main_ids <= set(rec.get("keep_both") or []),
+                "duplicate": len(own) > 1 and bool(more),
                 "volume_pending": volume_pending(rec),
                 "versions": self.version_info(rec),
                 "bibtex": self.bibtex(rec) if rec.get("state") == "ok" else "",

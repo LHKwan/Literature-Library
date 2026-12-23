@@ -190,6 +190,9 @@ If a paper has PDFs in several folders, only the one open in the reader changes;
 at the top of the reader shows which one it is and switches to another. Edited copies stay
 one entry with shared notes, also when edited in another program.
 
+**Names swapped outside the app.** PDFs are known by their content: if two files swap names, each
+stays with its paper. (Only if they were also edited meanwhile, the app goes by the names.)
+
 **The PDF changes while you read it** (you annotate it in another program, or OneDrive brings
 the version from your other computer): within a few seconds the reader shows the new version.
 If you have highlights here that are not saved yet, both versions are kept: the other
@@ -547,7 +550,8 @@ to look the paper up by another DOI, use *Wrong paper?*. That one changes the en
 once the paper is found: with a mistyped number everything stays as it was, and if the number
 belongs to another paper in your library, the app asks before it merges the two. The entry is then **locked**: rescans
 and checks for a published version leave it as you typed it. *Unlock* (in Details) lets
-them update it again.
+them update it again. If the paper found is not named on
+the first pages of the PDF, the app shows it and asks before anything changes.
 
 A new key moves the paper's notes file with it, and the PDF's name then starts with the new
 key (unless you named the PDF yourself, or *Settings → File names* keeps all names). The old key stays reserved for this paper,

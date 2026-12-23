@@ -2,6 +2,7 @@
 const NOTES_HINT = 'Markdown with LaTeX: $E = mc^2$ inline, $$\\int f\\,dx$$ displayed, # heading, - list, **bold**, | table |, \\$ for a dollar sign. Saved automatically.';
 function notesBox(p, compact) {
   let body = p.notes || '', version = p.notes_version || '', dirty = false, timer = null, ta = null, saving = 0;
+  let offline = false;
   let sent = null;   // the text last sent to the app
   const box = el('div', {class: 'field notes'});
   const rendered = el('div', {class: 'rendered'});
@@ -27,7 +28,7 @@ function notesBox(p, compact) {
     saving++;
     try {
       const j = await api('/api/update', {id: p.id, fields: {notes: text, notes_version: version}});
-      conflict.hidden = true;
+      conflict.hidden = true; offline = false;
       version = j.notes_version || ''; body = text; p.notes = text; p.notes_version = version; prepareOne(p);
       if (ta && ta.value === text) {
         dirty = false;
@@ -66,6 +67,10 @@ function notesBox(p, compact) {
           }}, 'Keep both'), ' · ',
           el('button', {class: 'link', onclick: () => reloadNote(true)}, 'Load that version'), ' · ',
           el('button', {class: 'link', onclick: async () => { const j = await api('/api/note?id=' + p.id); version = j.version; conflict.hidden = true; save(true); }}, 'Keep mine'));
+      } else if (!e.status) {   // the app was stopped: save as soon as it runs again
+        if (!offline) toast(e.message);
+        offline = true; sent = before; status.textContent = 'Not saved: the app is not running. Your text is kept here';
+        clearTimeout(timer); timer = setTimeout(() => save(true), 5000);
       } else { status.textContent = ''; toast(e.message); }
       return false;
     } finally { saving--; }

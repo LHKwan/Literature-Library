@@ -35,15 +35,17 @@ function splitReply(text, papers) {
 // The reply without what a chat puts around the summary: "Sure! Here is the summary:", "**Summary:**",
 // the > of a quotation, and "I hope this helps! Would you like a longer one?" at the end.
 function bareSummary(text) {
-  const inner = bareStart(text);
+  const inner = bareStart(noRules(bareStart(text)));
   const quoted = /^>/.test(inner) ? bareStart(inner.replace(/^[ \t]*>[ \t]?/gm, '')) : inner;
-  const end = /(?:^|\n|[.!?:)*”"]\s)\s*[*_]*(?:(?:i\s+)?hope\s+(?:this|that)\s+helps|let me know (?:if|whether|what)|would you like\b|do you want me to\b|feel free to\b|if you(?:['\u2019]d| would)? (?:like|want|prefer|need)\b[^\n]*\b(?:i can|i could|let me|just))/i.exec(quoted);
-  if (!end || quoted.length - end.index > 400 || !quoted.slice(0, end.index + 1).trim()) return quoted;
-  return quoted.slice(0, end.index + (/^\n/.test(end[0]) ? 0 : 1)).replace(/\n+[-*_]{3,}\s*$/, '').trim();
+  const end = /(?:^|\n|[.!?:)*”"]\s)\s*[*_]*(?:(?:i\s+)?hope\s+(?:this|that)\s+helps|let me know (?:if|whether|what)|would you like\b|do you want me to\b|want (?:me to|a|an|it)\b[^\n?]*\?\s*$|feel free to\b|if you(?:['\u2019]d| would)? (?:like|want|prefer|need)\b[^\n]*\b(?:i can|i could|let me|just))/i.exec(quoted);
+  if (!end || quoted.length - end.index > 400 || !quoted.slice(0, end.index + 1).trim()) return noRules(quoted);
+  return noRules(quoted.slice(0, end.index + (/^\n/.test(end[0]) ? 0 : 1)));
 }
+// without the --- lines before and after it
+const noRules = text => text.replace(/^(?:\s*[-*_]{3,}[ \t]*(?:\n|$))+|(?:(?:^|\s)\s*[-*_]{3,}\s*)+$/g, '').trim();
 function bareStart(text) {
   return text.trim().replace(/^(?:(?:sure|certainly|of course|absolutely)\b[^\n:]*?[!.,]\s*)?(?:here(?:['\u2019]s| is)\b[^\n:]*\bsummary\b[^\n:]*:\s*)/i, '')
-    .replace(/^(?:sure|certainly|of course|absolutely)[!.]\s*/i, '')
+    .replace(/^(?:sure|certainly|of course|absolutely)\b[^\n:]{0,60}:[ \t]*\n/i, '').replace(/^(?:sure|certainly|of course|absolutely)[!.]\s*/i, '')
     .replace(/^[#*_\s]*summary[*_\s]*:[*_]*\s*/i, '').replace(/^#+\s*summary\s*\n+/i, '').trim();
 }
 const chatReplies = new Map();   // what was pasted into a summary window closed before saving
@@ -102,5 +104,5 @@ async function trashFile(p, f) {
   const marked = !annotated(f) ? '' : 'This copy has ' + (n ? n + ' annotation' + (n === 1 ? '' : 's') : 'annotations') +
     ' (highlights, comments or drawings). They go to the trash with it.\n\n';
   if (!confirm('Move "papers/' + (f.folder ? f.folder + '/' : '') + f.name + '" to the trash?\n\n' + marked + 'Nothing is deleted yet: you can restore it or delete it for good in the Removed tab.')) return;
-  if (await act('/api/trash', {id: p.id, sha1: f.sha1, folder: f.folder}, 'Moved to the trash')) reload();
+  if (await act('/api/trash', {id: p.id, sha1: f.sha1, folder: f.folder, name: f.name}, 'Moved to the trash')) reload();
 }

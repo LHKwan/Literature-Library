@@ -77,7 +77,7 @@ class VersionMixin:
             try:
                 asked = {"id_list": ",".join(r["arxiv"] for r in chunk), "max_results": len(chunk)}
                 with self.unlocked():
-                    found = {e["arxiv"].lower(): e for e in arxiv_entries(asked)}
+                    found = {e["arxiv"].lower(): e for e in arxiv_entries(asked, patient=False)}
             except NetworkError as err:
                 say(f"  ! arXiv could not be reached ({err}); checking again next time")
                 return

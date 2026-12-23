@@ -65,17 +65,27 @@ def to_latex(text):
 
 def _bib_text(text):
     """Escape characters that break BibTeX/LaTeX outside maths."""
-    return re.sub(r"(?<!\\)([&%#])", r"\\\1", text)
+    out, last = [], 0
+    for m in _MATH_RE.finditer(text):
+        out += [re.sub(r"(?<!\\)\$", r"\\$", text[last:m.start()]), m.group()]   # a price
+        last = m.end()
+    text = "".join(out) + re.sub(r"(?<!\\)\$", r"\\$", text[last:])
+    return _balanced(re.sub(r"(?<!\\)([&%#])", r"\\\1", text))
 
 
-def _balanced(name):
-    """A name without its braces if they do not match: one too many breaks the whole file."""
+def braces_match(text):
+    """Whether every ``{`` of a text has its ``}`` after it."""
     depth = 0
-    for ch in name:
+    for ch in text:
         depth += (ch == "{") - (ch == "}")
         if depth < 0:
             break
-    return re.sub(r"[{}]", "", name) if depth else name
+    return depth == 0
+
+
+def _balanced(text):
+    """A text without its braces if they do not match: one too many breaks the whole file."""
+    return text if braces_match(text) else re.sub(r"[{}]", "", text)
 
 
 def bibtex(record, full_journal=False, eprint=True, latex=False):

@@ -1,11 +1,39 @@
 """Notes: one Markdown file per paper."""
 from __future__ import annotations
 
+import codecs
 import json
 import re
 
 from ..records import authors_text, save_text
 from ..settings import NOTES_DIR, ConflictError, say
+
+
+def decode_note(data):
+    """The text of a note file, whatever program saved it.
+
+    Parameters
+    ----------
+    data : bytes
+        Its content: UTF-8 as a rule; Notepad's "Unicode" (UTF-16) and older Windows files
+        ("ANSI") are read too. The app saves UTF-8.
+
+    Returns
+    -------
+    str
+        The text.
+    """
+    if data[:2] in (codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE):
+        return data.decode("utf-16", errors="replace")
+    if data and data[1::2].count(0) > len(data) // 4:
+        return data.decode("utf-16-le", errors="replace")
+    try:
+        return data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        try:
+            return data.decode("cp1252")
+        except UnicodeDecodeError:
+            return data.decode("latin-1")
 
 
 class NotesMixin:
@@ -61,8 +89,8 @@ class NotesMixin:
         if cached and cached[0] == version:
             return cached[1], version
         try:
-            text = path.read_text(encoding="utf-8-sig").replace("\r\n", "\n")
-        except (OSError, UnicodeDecodeError):
+            text = decode_note(path.read_bytes()).replace("\r\n", "\n")
+        except OSError:   # e.g. OneDrive has not downloaded it: write_note leaves it alone
             return "", version
         m = re.match(r"---\n.*?\n---[ \t]*\n", text, re.S)
         body = (text[m.end():] if m else text).strip("\n")
@@ -99,6 +127,9 @@ class NotesMixin:
                 raise ConflictError("These notes were changed in another program since you "
                                     "opened them. Reload them first (your text is kept in "
                                     "the editor).")
+            if path.exists() and path not in self._note_cache:   # never write over what cannot be read
+                raise ValueError(f"The note file {path.name} cannot be read now (open in another program, or not "
+                                 "downloaded by OneDrive yet?), so nothing was saved. Try again in a moment.")
             body = str(body).replace("\r\n", "\n").strip("\n")
             if not body.strip():
                 if path.exists():
