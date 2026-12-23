@@ -188,7 +188,9 @@ class ScanMixin:
                     if not by_sha[loc["sha1"]]:
                         del by_sha[loc["sha1"]]
                     changed = {**{k: v for k, v in e.items() if k != "removed_on"}, **loc}
+                    self._remember_version(changed, e["sha1"])
                     self._reread(rec, changed)
+                    self._question_pdf(rec, changed, e)
                     files.append(changed)
                     where = f"{e['folder']}/" if e["folder"] else ""
                     say(f"  ~ {where}{e['name']} has changed (edited in another program?)")
@@ -365,6 +367,8 @@ class ScanMixin:
         now = _dt.date.today()
         todo = []
         for rec in list(self.records):
+            if any(f.get("doubt") for f in rec["files"]):
+                continue   # asked about on the page first
             retry = rec.get("state") == "unidentified" and (rec.get("doi") or rec.get("arxiv"))
             again = refresh and rec.get("state") == "ok" and not rec.get("locked")
             # identified before the metadata repairs of litlib/cleanup.py: fetch once more
@@ -472,7 +476,11 @@ class ScanMixin:
         """
         old = {"id": rec["id"], "key": old_key}
         old_path, new_path = self.note_path(old), self.note_path(rec)
-        if old_path == new_path or not old_path.exists():
+        if old_path == new_path:
+            return
+        if not old_path.exists():
+            if (rec.get("note_seen") or {}).get("file") == old_path.name:
+                rec["note_seen"]["file"] = new_path.name   # still missed, under the new key
             return
         body = self.read_note(old)[0]
         mine = self.read_note(rec)[0] if new_path.exists() and new_path not in self._old_notes else ""
@@ -480,6 +488,8 @@ class ScanMixin:
         if body and body not in mine:
             self.write_note(rec, "\n\n".join(t for t in (mine, body) if t))
         self._old_notes.add(old_path)
+        rec.pop("note_seen", None)
+        self._see_note(rec)
 
     def _finalise(self):
         """Assign keys, placeholder summaries and states.
@@ -572,8 +582,8 @@ class ScanMixin:
         def take(folder, name):
             used.setdefault(folder, set()).add(name.lower())
 
-        def kept(f):  # a name you gave this PDF yourself, after the app had named it
-            return policy == "keep_mine" and f.get("own_name")
+        def kept(f):  # a name you gave this PDF yourself, or a file the page asks about
+            return f.get("doubt") or (policy == "keep_mine" and f.get("own_name"))
 
         for rec in self.records:
             for f in rec["files"]:
@@ -684,8 +694,10 @@ class ScanMixin:
             for name, n in self.outside():
                 say(f"  Note: {n} PDF(s) in {name}/ are outside {PAPERS_DIR}/, so not in the library; "
                     f"move them into {PAPERS_DIR}/ to add them.")
+            before = {r["id"]: [(f["sha1"], f["folder"], f["name"]) for f in r["files"]] for r in self.records}
             new = self._match(self._walk())
             self._identify(new)
+            self.changes = None if self._fresh else self._count_changes(before)
             if new and not dry_run:
                 self.db["scanned"] = True  # from now on, PDFs found are new papers
             self._retry(refresh)
@@ -697,6 +709,8 @@ class ScanMixin:
             if rename:
                 self._rename(dry_run)
             if not dry_run:
+                for rec in self.records:
+                    self._see_note(rec)
                 self._caches()
                 self._check_versions()
                 self.save()

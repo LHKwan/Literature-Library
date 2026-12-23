@@ -1,0 +1,71 @@
+// ---------- changes made outside the app: what was found, and questions the app does not answer itself ----------
+const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+// The yellow line above the list: questions first, then what else there is to know.
+function showOutside() {
+  const b = $('banner'), out = DATA.outside || [], asked = DATA.questions || [], c = DATA.changes || {};
+  const lines = [];
+  if (asked.length) lines.push(el('div', {class: 'asks'}, el('b', {}, plural(asked.length, 'change', 'changes') + ' made outside the app ' +
+    (asked.length === 1 ? 'needs' : 'need') + ' your answer. '), el('button', {onclick: openQuestions}, 'Look…')));
+  const said = [[c.new, 'new'], [c.moved, 'moved or renamed'], [c.changed, 'changed'], [c.gone, 'gone (see Removed)'], [c.back, 'back']]
+    .filter(([n]) => n).map(([n, what]) => n + ' ' + what);
+  if (said.length) lines.push(el('div', {class: 'found-changes'}, 'PDFs since you last looked: ' + said.join(', ') + '. ',
+    el('button', {class: 'link', onclick: e => { e.target.parentNode.remove(); seenChanges(); b.hidden = !b.children.length; }}, 'OK')));
+  if (out.length) {
+    const n = out.reduce((a, o) => a + o[1], 0);
+    lines.push(el('div', {}, plural(n, 'PDF', 'PDFs') + ' in ' + out.map(o => o[0] + '/').join(', ') +
+      ' ' + (n === 1 ? 'is' : 'are') + ' outside the ' + CFG.papersDir + ' folder, so not in the library. To add them, move them into ' +
+      CFG.papersDir + '/ and press Rescan folder.'));
+  }
+  put(b, lines); b.hidden = !lines.length;
+}
+function seenChanges() { if (Object.keys(DATA.changes || {}).length) { DATA.changes = {}; api('/api/seen_changes', {}).catch(() => {}); showOutside(); } }
+// All open questions in one dialog; each goes when it is answered.
+function openQuestions() {
+  const list = DATA.questions || [];
+  if (!list.length) { closeModal(); return; }
+  openModal('Changed outside the app', el('div', {class: 'questions'},
+    el('p', {class: 'intro'}, 'The app does not decide these by itself. Until you answer, it leaves the files as they are.'),
+    list.map(q => el('div', {class: 'found question'}, ...questionParts(q)))));
+  typeset($('mbox'));
+}
+function questionParts(q) {
+  const say = (...t) => el('p', {}, ...t), file = name => el('code', {}, name);
+  const buttons = (...b) => el('div', {class: 'qbuttons'}, b);
+  if (q.kind === 'pdf') {
+    const open = el('a', {class: 'btnlink', href: pdfHref(q), target: '_blank', rel: 'noopener'}, 'Open the file');
+    const answer = (what, label, primary) => el('button', {class: primary ? 'primary' : null, onclick: () => answerPdf(q, what)}, label);
+    const head = [el('b', {}, q.paper), el('div', {class: 'small muted'}, file(q.file))];
+    if (q.why === 'other') return [...head,
+      say('This file no longer looks like “' + q.title + '”.' + (q.like ? ' It looks like ' + q.like + '.' : q.now ? ' It begins with “' + q.now + '”.' : '')),
+      buttons(open, answer('keep', 'It is still ' + q.paper), answer('other', q.like ? 'It is ' + q.like : 'It is another paper'))];
+    if (q.why === 'older') return [...head,
+      say('An older version has replaced this PDF, so highlights or comments made since then are missing. To get them back, look in OneDrive’s version history of this file, put that version here and press Rescan folder.'),
+      buttons(open, answer('keep', 'Keep this version'))];
+    return [...head, say('The new file is damaged. Put a good copy in its place and press Rescan folder.'), buttons(answer('keep', 'Leave it as it is'))];
+  }
+  if (q.kind === 'note') {
+    const answer = (what, label, name) => el('button', {onclick: () => answerNote(q, what, name || '')}, label);
+    const head = [el('b', {}, 'Notes on ' + q.paper), el('div', {class: 'small muted'}, file(q.file))];
+    if (q.why === 'second') return [...head, say('There is a second notes file for this paper: ', file(q.found), '.'),
+      buttons(answer('join', 'Add its text to the notes', q.found), answer('leave', 'Leave it alone', q.found))];
+    if (q.found) return [...head, say('This file is gone, but ', file(q.found), ' holds the same notes.'),
+      buttons(answer('join', 'Use it as the notes again', q.found), answer('leave', 'Leave it alone', q.found))];
+    return [...head, say('This file is gone from the notes folder. If you did not mean that, put it back (OneDrive keeps deleted files in its recycle bin).'),
+      buttons(el('button', {onclick: async () => { await reload(); openQuestions(); }}, 'Look again'), answer('gone', 'I deleted it'))];
+  }
+  return [el('b', {}, 'Two copies of the library’s database'), el('div', {class: 'small muted'}, file(q.file)),
+    say('OneDrive makes such a copy when the library was used on two computers at once. Close the app, keep the right one under the name library.json, and delete the other.')];
+}
+async function answerPdf(q, answer) {
+  const j = await act('/api/answer_pdf', {id: q.id, folder: q.folder, name: q.name, answer});
+  if (!j) return;
+  closeModal();
+  watchJob(j.job, answer === 'other' ? 'Filing the PDF anew' : 'Keeping the PDF', async (job, card) => {
+    await reload(); seenChanges();
+    if (job.state === 'done' && job.result) card.querySelector('.jhead span').textContent = '✓ The PDF is with ' + (job.result.key || '“' + job.result.title + '”');
+    if ((DATA.questions || []).length && $('modal').hidden) openQuestions();
+  });
+}
+async function answerNote(q, answer, name) {
+  if (await act('/api/answer_note', {id: q.id, name, answer})) { await reload(); openQuestions(); }
+}

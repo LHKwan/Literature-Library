@@ -389,8 +389,48 @@ along). The drop-down beside each file changes what it is. The app tells you whe
 already has the file, or one that reads the same (a supplement downloaded twice); such a
 file is marked *same as …* in *Details*.
 
-**Files are recognised by content**, not by name. You can rename or move PDFs freely;
-the app renames them back to `FirstAuthorYear_Short_Title.pdf` and keeps their entries.
+**Files are recognised by content**, not by name. You can rename or move PDFs freely: the
+app follows, and keeps the names you give (unless *Settings → File names* says otherwise).
+What else you can do outside the app is in the table of the next section.
+
+## Changes outside the app
+
+Your PDFs and notes are ordinary files, so you, another program or OneDrive can change them
+without the app. It cannot prevent that. It looks at each start, at *Rescan folder*, and every
+few seconds at the PDF and notes you have open. The usual changes it follows; when a change
+could mean two things, it asks and leaves the files concerned as they are until you answer: a
+yellow line above the list says so, and **Look…** shows the questions.
+
+| Outside the app | What the app does |
+|---|---|
+| **PDFs: go ahead** | |
+| Put a PDF into `papers/` or a sub-folder | Adds and identifies it, and renames it `Author2024_Short_Title.pdf`. |
+| Put a PDF beside `papers/` | A loose PDF is moved into `papers/`; for a folder of PDFs a line above the list says that it is not in the library. |
+| Rename or move a PDF, also both at once or while you read it; swap two names | Follows. Notes, topics and highlights stay with the paper, and your name for the file is kept. |
+| Rename, move or make a folder in `papers/` | The project gets the new name. |
+| Highlight, comment, or flatten a PDF in another program | Shows the new version. If the reader had highlights not saved yet, both versions are kept. |
+| Replace a PDF with another version of the same paper | Shows the new version. |
+| Copy a PDF | Both are listed under *Duplicates*. |
+| Delete a PDF or a folder of them | The entries wait in *Removed*, with their notes; put a PDF back and its paper returns. |
+| Mark a PDF read-only | Leaves it as it is, and says so when you highlight. |
+| **PDFs: the app asks** | |
+| Save **another paper** under the name of a PDF | *It is still …* or *It is another paper*. The second gives the file an entry of its own; the old paper waits in *Removed*. |
+| Swap names **and** edit the files | The same question, naming the paper it looks like. |
+| Bring back an **older version** (OneDrive, a copy) | Warns that highlights made since are missing, and where to look for them. |
+| Replace a PDF with a cut-off or damaged one | Warns; put a good copy in its place. |
+| **Notes: go ahead** | |
+| Edit, empty or replace the text of `notes/<Key>.md`, in any editor | Shows the new text. If you typed in the app too, you choose what to keep. |
+| **Notes: the app asks** | |
+| **Rename** or **delete** a notes file | *Use it as the notes again*, *Leave it alone*, or *I deleted it*. |
+| A **second** notes file of a paper (OneDrive's `…-LAPTOP.md`, your own copy) | *Add its text to the notes* or *Leave it alone*. |
+| **Better not** | |
+| Edit `library_tools/library.json` or rename `library_tools/` | Everything the app knows is there: use the app instead (*Correct details…*). A damaged file is refused with advice; see [Backups](#backups). |
+| Use the library on two computers at once | OneDrive then makes a second `library-….json`; the app tells you which files to compare. |
+| Move the library folder while the app runs | Nothing is saved until you close the app and open the folder at its new place. |
+
+A PDF without text (a scanned article) cannot be compared, so another paper saved over it, or
+a scan saved over a PDF, is taken for a new version. Every start and every *Rescan folder* also says how
+many PDFs were new, moved, changed or gone.
 
 ## Notes and summaries
 

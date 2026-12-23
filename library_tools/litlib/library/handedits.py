@@ -230,6 +230,9 @@ class HandEditMixin:
             if rec.get("state") == "unidentified" and changed.get("title") and not rec.get("not_paper"):
                 rec["state"] = "ok"  # identified by hand: gets a key and a BibTeX entry
                 rec.setdefault("type", "")
+                for f in rec["files"]:   # a file only you could name keeps the name you gave it
+                    if not f.get("app_name"):
+                        f["own_name"] = True
             if key is not None:
                 old = rec.get("key", "")
                 retired = self.db.setdefault("retired_keys", {})

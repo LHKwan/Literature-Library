@@ -134,9 +134,11 @@ class NotesMixin:
             if not body.strip():
                 if path.exists():
                     path.unlink()
+                    rec.pop("note_seen", None)
                 return ""
             save_text(path, self._front_matter(rec) + body + "\n")
             self._old_notes.discard(path)
+            self._see_note(rec)
             return self.read_note(rec)[1]
 
     def ensure_note_file(self, rec):

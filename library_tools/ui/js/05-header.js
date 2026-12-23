@@ -1,26 +1,18 @@
 // ---------- header, tabs, filters ----------
-// PDFs in folders beside papers/ are not in the library: say so, rather than ignore them.
-function showOutside() {
-  const b = $('banner'), out = DATA.outside || [];
-  b.hidden = !out.length;
-  if (!out.length) return;
-  const n = out.reduce((a, o) => a + o[1], 0);
-  b.textContent = n + (n === 1 ? ' PDF' : ' PDFs') + ' in ' + out.map(o => o[0] + '/').join(', ') +
-    ' ' + (n === 1 ? 'is' : 'are') + ' outside the ' + CFG.papersDir + ' folder, so not in the library. To add them, move them into ' +
-    CFG.papersDir + '/ and press Rescan folder.';
-}
 // Rescan the folder, then say what changed.
 function rescan() {
   const before = new Map(DATA.papers.map(p => [p.id, p.state]));
   return startJob({type: 'rescan'}, 'Rescanning the papers folder', async (job, card) => {
     await reload();
     if (job.state !== 'done') return;
-    const now = new Map(DATA.papers.map(p => [p.id, p.state]));
+    const now = new Map(DATA.papers.map(p => [p.id, p.state])), changes = DATA.changes || {};
+    seenChanges();   // told here
     const count = test => DATA.papers.filter(test).length, many = (n, what) => n ? n + ' ' + what : '';
     const said = [many(count(p => !before.has(p.id) && p.state !== 'missing'), 'new'),
       many(count(p => before.get(p.id) === 'unidentified' && p.state === 'ok'), 'identified'),
       many(count(p => p.state === 'missing' && before.has(p.id) && before.get(p.id) !== 'missing'), 'without its PDF (see Removed)'),
       many(count(p => before.get(p.id) === 'missing' && p.state !== 'missing'), 'back'),
+      many(changes.moved, 'moved or renamed'), many(changes.changed, 'changed by another program'),
       many(Array.from(before.keys()).filter(id => !now.has(id)).length, 'joined with another entry')].filter(Boolean);
     card.querySelector('.jhead span').textContent = '✓ Rescanned: ' + (said.length ? said.join(', ') : 'nothing new');
   });
