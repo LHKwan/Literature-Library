@@ -26,7 +26,15 @@ function notesBox(p, compact) {
     imageBtn.hidden = !ta; editBtn.title = ta ? 'Show only the formatted notes (Esc)' : 'Type notes, with the result beside or below';
     editBtn.textContent = ta ? 'Hide typing box' : (body ? 'Edit notes' : 'Add notes');
   };
-  async function save(force) {
+  // One save after the other: of two at once, the later text could arrive first and look like a
+  // change made by another program.
+  let last = null;
+  function save(force) {
+    const run = last ? last.then(() => saveNow(force)) : saveNow(force), mine = run.catch(() => {}).then(() => { if (last === mine) last = null; });
+    last = mine;
+    return run;
+  }
+  async function saveNow(force) {
     if (!ta || (!dirty && !force)) return true;
     clearTimeout(timer); status.textContent = 'Saving…';
     const text = ta.value, before = sent; sent = text;
@@ -52,13 +60,13 @@ function notesBox(p, compact) {
       if (e.data && e.data.conflict) {
         // the "other program" may be this page: a save under way while the page was drawn again
         const there = before === null ? null : await api('/api/note?id=' + encodeURIComponent(p.id)).catch(() => null);
-        if (there && ta && there.version !== version && noteText(there.body) === noteText(before)) { version = there.version; return save(true); }
+        if (there && ta && there.version !== version && noteText(there.body) === noteText(before)) { version = there.version; return saveNow(true); }
         sent = before; status.textContent = '';
         // changes in different places: both are kept, without a question
         const both = there && ta ? mergeNotes(body, ta.value, there.body) : null;
         if (both && both.merged !== null) {
           setText(both.merged); body = there.body; version = there.version; dirty = true; show(ta.value);
-          const ok = await save(true);
+          const ok = await saveNow(true);
           if (ok) toast('This note was also changed in another program: both changes are kept.');
           return ok;
         }
