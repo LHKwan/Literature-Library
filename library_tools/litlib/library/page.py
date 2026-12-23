@@ -116,7 +116,7 @@ class PageMixin:
                 trash.append(t)
         return {"papers": rows, "trash": trash, "folders": self.folders(), "outside": self.outside(),
                 "questions": self.questions(), "changes": self.changes or {},
-                "colors": dict(self.db.get("colors") or {})}
+                "colors": dict(self.db.get("colors") or {}), "old_keys": self.old_keys()}
 
     def page(self, mode, token=""):
         """The library page.

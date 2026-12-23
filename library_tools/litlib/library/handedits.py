@@ -239,7 +239,7 @@ class HandEditMixin:
                 for k in [k for k in retired if k.lower() == key.lower()]:
                     del retired[k]
                 if old:
-                    self._retire_key(old, rec)  # a key you may have cited is never given to another paper
+                    self._retire_key(old, rec, rec)  # a key you may have cited is never given to another paper
                 rec["key"], rec["own_key"] = key, True
                 self._move_note(rec, old)   # also from the name it had while it had no key
             self._finalise()

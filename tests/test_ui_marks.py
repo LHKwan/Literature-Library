@@ -175,13 +175,15 @@ def test_words_inside_a_form_and_loose_accents(library, start_app, open_page):
     assert "> “The Schrödinger equation is linear here and the rest”" in wait_notes(ui, "linear")
 
 
-def test_copied_while_the_typing_box_is_closing(marked):
+@pytest.mark.parametrize("waits", ["[900]", "[1500, 200]"])   # the first save can be the last to arrive
+def test_copied_while_the_typing_box_is_closing(marked, waits):
     """Closing the box waits for a save: what is added meanwhile is saved too."""
     ui, page = marked, marked.page
     page.locator("#reader button", has_text="Add notes").click()
     page.locator("#reader textarea").fill("My own words")
-    slow = """const f = window.fetch; window.fetch = async (u, o) => {
-        if (String(u).includes('/api/update')) await new Promise(r => setTimeout(r, 900)); return f(u, o); };"""
+    slow = """const f = window.fetch, waits = WAITS; let n = 0; window.fetch = async (u, o) => {
+        if (String(u).includes('/api/update')) await new Promise(r => setTimeout(r, waits[Math.min(n++, waits.length - 1)]));
+        return f(u, o); };""".replace("WAITS", waits)
     page.evaluate(slow)
     page.locator("#reader button", has_text="Hide typing box").click()
     page.locator(".marks button", has_text="Add 4 new to notes").click()

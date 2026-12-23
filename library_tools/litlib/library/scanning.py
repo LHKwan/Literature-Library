@@ -432,7 +432,7 @@ class ScanMixin:
         """Merge a record into the one of the same paper; its own key stays reserved."""
         self._merge_notes(twin, rec)
         merge_into(twin, rec)
-        self._retire_key(rec.get("key"), rec.get("rekey") or rec)
+        self._retire_key(rec.get("key"), rec.get("rekey") or rec, None if rec.get("rekey") else twin)
         self.records.remove(rec)
         say(f"  ~ merged into {twin.get('key')} (same paper)")
 
@@ -453,7 +453,7 @@ class ScanMixin:
             if not meta.get("abstract"):
                 meta["abstract"] = rec.get("abstract", "")
 
-    def _retire_key(self, key, ids):
+    def _retire_key(self, key, ids, now=None):
         """Keep a key that no longer belongs to any entry from being given to another paper.
 
         Parameters
@@ -463,10 +463,13 @@ class ScanMixin:
         ids : dict
             ``doi`` and ``arxiv`` of the paper it stood for (re-adding that paper gives
             the key back).
+        now : dict, optional
+            The entry that the key stood for, or was merged into: links in notes lead to it.
         """
         if key:
             self.db.setdefault("retired_keys", {})[key] = {
-                "doi": (ids.get("doi") or "").lower(), "arxiv": ids.get("arxiv") or ""}
+                "doi": (ids.get("doi") or "").lower(), "arxiv": ids.get("arxiv") or "",
+                **({"id": now["id"]} if now else {})}
 
     def _move_note(self, rec, old_key):
         """Move a paper's notes from the file of ``old_key`` to the file of its key.

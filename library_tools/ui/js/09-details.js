@@ -113,6 +113,8 @@ function detailsGrid(p, withNotes) {
       el('p', {class: 'small', style: 'margin:6px 0 0'}, p.abstract));
     left.append(ab);
   }
+  const mentions = mentionedIn(p);
+  if (mentions) left.append(mentions);
   const right = el('div', {});
   const seg = el('div', {class: 'seg'});
   for (const s of ['', ...CFG.statuses]) {

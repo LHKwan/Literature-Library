@@ -67,11 +67,11 @@ function readAddress() {
   return {p, file: i < p.files.length ? i : 0, page: Number(m[3]) || 0};
 }
 // history.state.reader: "list" when the list is the entry before this one (Back leads there),
-// "tab" for a reader opened by its address (it takes the full width).
+// "link" when a paper with a link to this one is, "tab" for a reader opened by its address (it takes the full width).
 const readerState = () => (history.state && history.state.reader) || '';
 function openFromAddress() {
   const a = readAddress();
-  if (a) openReader(a.p, a.file, {wide: readerState() !== 'list', page: a.page});
+  if (a) openReader(a.p, a.file, {wide: readerState() === 'link' ? !!history.state.wide : readerState() !== 'list', page: a.page});
 }
 // Back, Forward or an edited address
 let leaving = null;   // set while the reader closes itself with history.back()
@@ -163,7 +163,8 @@ function openReader(p, fileIndex, opts) {
   put(body, pdfPane, divider, el('div', {class: 'rside'}, tabs, pane), strip);
   fold(opts && opts.wide ? true : store.get('folded') === '1');
   const page = (opts && opts.page) || 0, address = readerHref(p, fileIndex, page);
-  if (/^#read=/.test(location.hash)) history.replaceState({reader: wide ? 'tab' : 'list'}, '', address);
+  if (opts && opts.push) history.pushState({reader: 'link', wide}, '', address);
+  else if (/^#read=/.test(location.hash)) history.replaceState({reader: readerState() || (wide ? 'tab' : 'list'), wide}, '', address);
   else history.pushState({reader: 'list'}, '', address);
   typeset(root.querySelector('.rtitle'));
   reader = {p, frame, notes, marks, fileIndex: fileIndex || 0, tab: 'Notes', showTab, drawFiles, wide, page};

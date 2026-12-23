@@ -15,6 +15,7 @@ from .database import DatabaseMixin
 from .edits import EditMixin
 from .filing import FilingMixin
 from .handedits import HandEditMixin
+from .links import LinksMixin
 from .marks import MarksMixin
 from .noteimages import NoteImagesMixin
 from .notes import NotesMixin
@@ -32,7 +33,7 @@ from .versions import VersionMixin
 class Library(DatabaseMixin, NotesMixin, NoteImagesMixin, ScanMixin, SummaryMixin, PageMixin, EditMixin, AddMixin,
               HandEditMixin, SearchMixin, AttachmentMixin, AttachingMixin, VersionMixin,
               CopiesMixin, PlacesMixin, CommentsMixin, ProjectsMixin, RepairMixin,
-              BackupMixin, FilingMixin, OutsideMixin, MarksMixin):
+              BackupMixin, FilingMixin, OutsideMixin, MarksMixin, LinksMixin):
     """One library folder: its PDFs, database, caches and outputs.
 
     Parameters
