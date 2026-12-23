@@ -40,7 +40,8 @@ Literature/                     (any name)
     ├── ui/                     the page: page.html, style.css, js/ (one file per area);
     │                           reader/: the reader's own scripts (links.js guesses links in
     │                           PDFs that have none, preview.js shows where a link leads,
-    │                           oldnotes.js lists other programs' comments, highlighter.js,
+    │                           oldnotes.js lists other programs' comments, marks.js reads the
+    │                           highlights to copy into the notes, highlighter.js,
     │                           place.js: last page and zoom)
     ├── library_reader.html     additions to the PDF viewer (comments, saving)
     ├── pdfjs/                  Mozilla pdf.js 6.5 (the PDF viewer)
@@ -348,6 +349,7 @@ Built in December 2026, one pull request per feature:
 | [#44](https://github.com/LHKwan/Literature-Library/pull/44) | The check run's points: a PDF whose new content is another known PDF was renamed, not edited (`_known_elsewhere`), and the reader follows it; notes are read in UTF-16 and Windows encodings and never written over when unreadable (`decode_note`); *Wrong paper?* asks when the PDF does not name the paper found (`_looks_right`); trash list and own file names survive going back to a backup (`known_names`); unbalanced braces refused; links with brackets; a chapter's book instead of its series; no ChemInform abstracts; the check for newer arXiv versions gives up after 20 s (`patient`) |
 | [#45](https://github.com/LHKwan/Literature-Library/pull/45) | Rules for changes made outside the app (`library/outside.py`, `ui/js/18-outside.js`): what could mean two things is asked instead of guessed. A changed PDF is compared with its paper (title, number, or 30 % of the old opening text in common) and else marked `doubt`; `past` holds the hashes of a file's earlier contents, so an older version is known; `note_seen` tells that a notes file is gone; `notes_left` lists second notes files to leave alone. Files with `doubt` are neither renamed nor looked up. Each scan counts what changed. A PDF you named keeps its name when you type its title by hand |
 | [#46](https://github.com/LHKwan/Literature-Library/pull/46) | Safe on a shared computer (`litlib/access.py`): only the person who started the app can open the running library, through a secret in the link and then a cookie; a second start opens the running library; `/ping` no longer tells the folder |
+| [#47](https://github.com/LHKwan/Literature-Library/pull/47) | Highlights and comments into the notes, one at a time or only the new ones (`ui/reader/marks.js`, `ui/js/30-marks.js`, `library/marks.py`): a quote with a link to its page (`#page=5`, or `#page=5&file=…` for a PDF other than the first). What was copied is kept in the record as `noted` (page, rectangle, hash of the comment), matched within 2 points. The words come from pdf.js, or from the page's text where a PDF keeps it inside a form |
 
 ## Limitations
 

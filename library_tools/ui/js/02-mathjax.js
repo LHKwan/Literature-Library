@@ -49,7 +49,8 @@ function defineMacros(text) {
 // A $ that is not maths stays a dollar sign: \$, one in `code`, and prices ($5 and $6: as in Pandoc,
 // a closing $ is never followed by a digit, nor preceded by a space unless the opening one has one too).
 const DOLLAR = '<span class="nomath">$</span>';
-function renderNotes(text) {
+// p: the paper, for links to pages of its PDFs ([p. 5](#page=5), see 30-marks.js).
+function renderNotes(text, p) {
   const math = [];
   const keep = m => {
     if (m[0] === '`') return m;
@@ -70,6 +71,8 @@ function renderNotes(text) {
     .replace(/!\[((?:[^\[\]\n]|\[[^\[\]\n]*\])*)\]\(([^)\s]+)\)/g, image)
     .replace(/`([^`\n]+)`/g, (_, code) => stash('<code>' + code + '</code>'))
     .replace(/\[([^\]\n]+)\]\((https?:\/\/(?:[^()\s]|\([^()\s]*\))+)\)/g, (_, words, url) => anchor(url) + words + '</a>')
+    .replace(/\[([^\]\n]+)\]\((#page=\d+(?:&amp;file=[^()\s]+)?)\)/g, (_, words, ref) => (p ? stash('<a href="' + esc(pageHref(p, ref.replace('&amp;', '&'))) +
+      '" data-page="' + ref + '" title="Show this page of the PDF">') + words + '</a>' : words))
     .replace(/&lt;(https?:\/\/[^\s\u0000]+?)&gt;/g, (_, url) => anchor(url) + stash(url) + '</a>')
     .replace(/(^|[\s(*_~|])(https?:\/\/[^\s\u0000]+)/g, (_, before, url) => {
       let end = /(?:&quot;|&gt;|&lt;|[.,;:!?*_~'])+$/.exec(url); end = end ? end[0] : '';   // punctuation after the address

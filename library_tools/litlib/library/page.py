@@ -90,7 +90,7 @@ class PageMixin:
                 "summary_by": {"claude": "Claude", "claude-api": "Claude", "gemini": "Gemini"}.get(
                     rec.get("summary_source", ""), ""),
                 "abstract": rec.get("abstract", ""), "notes": notes, "comments": self.comments(rec),
-                "notes_version": notes_version,
+                "notes_version": notes_version, "noted": rec.get("noted", []),
                 "tags": rec.get("tags", []), "projects": rec.get("projects", []),
                 "folder_projects": folder_projects,
                 "reading_status": rec.get("reading_status", ""),

@@ -186,6 +186,8 @@ class NotesMixin:
 
     def _merge_notes(self, keep, other):
         """Append the notes of ``other`` to those of ``keep`` and remove its file."""
+        if other.get("noted"):
+            keep["noted"] = self._join_noted(other["noted"], keep.get("noted") or [])
         body, _ = self.read_note(other)
         if body:
             mine, _ = self.read_note(keep)

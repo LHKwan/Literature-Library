@@ -91,6 +91,7 @@ port if that one is busy), so a bookmark keeps working in the browser that the a
 | Add a paper | Put the PDF in `papers/` (a sub-folder is a project) and press *Rescan folder*, or use *+ Add paper* with an arXiv link or DOI. |
 | Add many papers at once | *Import list*: paste links, DOIs or arXiv IDs, one per line; headings become topics (format in the [user guide](library_tools/README.md#adding-papers)). |
 | Read and annotate | Click a title. Highlight, comment or draw: each is saved into the PDF automatically (or press Ctrl+S). |
+| Copy a highlight into your notes | Select it and press *To notes*; or use the list *Highlights and comments* above the notes, one at a time or all new ones. |
 | Go back to the list | *← Library*, or the browser's Back button. F5 keeps the paper open at its page, and you can bookmark it. |
 | See where a link in a PDF leads | Hold the mouse over it for a preview of the reference, equation or figure caption. Click to go there, *↩* to come back. |
 | Ask a question | In the reader, open the *Ask* tab (first choose an AI in *Settings*, e.g. Gemini with a free key; see the FAQ). |

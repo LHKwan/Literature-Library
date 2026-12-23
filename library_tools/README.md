@@ -130,6 +130,26 @@ PDF may be renamed or moved in your file manager while it is open: the app finds
 With **Settings → Save highlights… automatically** off, only *Save to library* saves, and the
 app asks before you leave with unsaved annotations.
 
+**Copy highlights and comments into your notes.** Select a highlight and press *To notes*
+beside it, or open *Highlights and comments* above the notes: it lists all of them in this PDF, also
+those made in other programs, each with its own *To notes*. *Add 3 new to notes* copies the ones
+not copied before. Each becomes a quote with your comment below it and a link to its page:
+
+```markdown
+> “The gap closes at the transition.” ([p. 5](#page=5))
+
+Compare with the numerics in Fig. 3.
+```
+
+- What you wrote in the notes is never changed. The copy goes to the cursor if the typing box is
+  open, else to the end; it is ordinary text that you can edit or delete.
+- A copied highlight is remembered, so it is not offered as new again, even if you deleted the
+  copy. *In notes ✓* copies it once more if you want. A comment you add or change later is offered
+  by itself (*Add comment*).
+- The page link opens the PDF at that page here in the app; in other Markdown editors it does nothing.
+- Words are copied as they are stored in the PDF: formulas usually come out garbled, and a scanned page
+  has no words to copy (a comment on it can be copied).
+
 **Ask about the paper.** The reader's *Ask* tab (next to Notes and Details) answers
 questions about the open PDF. Choose who answers under **Settings → AI for the reader's Ask
 tab and for summaries**:

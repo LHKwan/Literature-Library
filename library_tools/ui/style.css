@@ -268,6 +268,15 @@ tr.excluded td { opacity: .45; }
                              text-transform: none; letter-spacing: 0; color: inherit; position: static; background: none; cursor: default; }
 .rendered table th { font-weight: 600; background: var(--pre); }
 .rendered pre { background: var(--pre); padding: 6px 9px; border-radius: 5px; overflow-x: auto; font-size: 12.5px; }
+/* the PDF's highlights and comments above the notes */
+.marks { margin: 2px 0 8px; } .marks .row { gap: 8px; }
+.marklist { border: 1px solid var(--line); border-radius: 7px; margin-top: 5px; max-height: 38vh; overflow-y: auto; font-size: 13.5px; }
+.mark { display: grid; grid-template-columns: 44px 1fr auto; gap: 8px; padding: 6px 9px; align-items: start; }
+.mark + .mark { border-top: 1px solid var(--line); }
+.mark > button { white-space: nowrap; } .mark .done { color: var(--muted); }
+.markquote, .marknote { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.markquote { color: var(--muted); border-left: 3px solid var(--line); padding-left: 7px; }
+.marknote { white-space: pre-line; }
 .conflict { background: var(--warn-bg); border-radius: 7px; padding: 7px 10px; margin: 6px 0; font-size: 13.5px; }
 .stopped { position: fixed; inset: 0; background: var(--bg); z-index: 100; display: flex; align-items: center;
            justify-content: center; text-align: center; font-size: 17px; padding: 20px; }

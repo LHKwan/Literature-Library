@@ -7,6 +7,11 @@ function notesBox(p, compact) {
   const box = el('div', {class: 'field notes'});
   const rendered = el('div', {class: 'rendered'});
   const view = el('div', {class: 'notesview'}, rendered);   // the typing box goes beside the result where there is room
+  rendered.addEventListener('click', e => {   // a link to a page of the PDF (30-marks.js)
+    const a = e.target.closest('a[data-page]');
+    if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault(); followPageLink(byId(p.id) || p, a.dataset.page);
+  });
   const status = el('span', {class: 'hint'});
   const editBtn = el('button', {class: 'link small'});
   const codeBtn = APP ? el('button', {class: 'link small', title: 'Open this note as a Markdown file in VS Code (notes/' + (p.key || 'untitled') + '.md)'}, 'Open in VS Code') : null;
@@ -14,7 +19,7 @@ function notesBox(p, compact) {
     onclick: () => chooseImages(addImages)}, 'Add image…');
   const conflict = el('div', {class: 'conflict', hidden: true});
   const show = text => {
-    rendered.innerHTML = text ? renderNotes(text) : '<span class="muted small">No notes yet.' + (APP ? ' Click <b>Add notes</b>' + (codeBtn ? ' or open the file in VS Code' : '') + '.' : '') + '</span>';
+    rendered.innerHTML = text ? renderNotes(text, APP ? p : null) : '<span class="muted small">No notes yet.' + (APP ? ' Click <b>Add notes</b>' + (codeBtn ? ' or open the file in VS Code' : '') + '.' : '') + '</span>';
     typeset(rendered);
   };
   const label = () => {
@@ -146,7 +151,7 @@ function notesBox(p, compact) {
       body: JSON.stringify({id: p.id, fields: {notes: ta.value, notes_version: version}})}); } catch (e) {}
   };
   // Add a paragraph at the end of the notes (from the Ask tab), saved at once.
-  async function add(text) {
+  async function add(text, again) {
     if (ta) { ta.value = (ta.value.trim() ? ta.value.replace(/\s*$/, '\n\n') : '') + text; dirty = true; show(ta.value); return save(true); }
     const old = body;
     body = (body.trim() ? body.replace(/\s*$/, '\n\n') : '') + text;
@@ -154,7 +159,12 @@ function notesBox(p, compact) {
       const j = await api('/api/update', {id: p.id, fields: {notes: body, notes_version: version}});
       version = j.notes_version || ''; p.notes = body; p.notes_version = version; prepareOne(p);
       show(body); label(); return true;
-    } catch (e) { body = old; toast(e.data && e.data.conflict ? 'The note was changed elsewhere: open Notes and try again' : e.message); return false; }
+    } catch (e) {
+      body = old;
+      // changed in another program a moment ago: add to what it is now
+      if (e.data && e.data.conflict && !again) { await reloadNote(true); return add(text, true); }
+      toast(e.data && e.data.conflict ? 'The note was changed elsewhere: open Notes and try again' : e.message); return false;
+    }
   }
   // Images are saved beside the notes and linked at the cursor, or at the end when the editor is closed.
   async function addImages(files) {
@@ -162,20 +172,23 @@ function notesBox(p, compact) {
     const links = await saveNoteImages(p, files);
     status.textContent = '';
     if (!links.length) return;
-    const text = links.join('\n\n');
+    return insert(links.join('\n\n'));
+  }
+  // Paragraphs at the cursor, or at the end when the typing box is closed; saved at once.
+  async function insert(text) {
     if (!ta) return add(text);
     const before = ta.value.slice(0, ta.selectionStart), after = ta.value.slice(ta.selectionEnd);
     const insert = (/(^|\n\n)$/.test(before) ? '' : before.endsWith('\n') ? '\n' : '\n\n') + text + (after.startsWith('\n\n') ? '' : after.startsWith('\n') ? '\n' : '\n\n');
     ta.focus();
     // as if typed, so that Ctrl+Z takes it out again
-    if (!document.execCommand('insertText', false, insert)) { ta.setRangeText(insert, ta.selectionStart, ta.selectionEnd, 'end'); ta.dispatchEvent(new Event('input')); }
-    clearTimeout(timer); show(ta.value); save();
+    if (document.activeElement !== ta || !document.execCommand('insertText', false, insert)) { ta.setRangeText(insert, ta.selectionStart, ta.selectionEnd, 'end'); ta.dispatchEvent(new Event('input')); }
+    clearTimeout(timer); show(ta.value); return save();
   }
   if (APP) dropImages(box, addImages);
   const api_ = {node: box, id: p.id, title: p.title, compact, editing: () => !!ta, inConflict: () => !conflict.hidden,
     draft: () => ({text: ta.value, base: body, version, sent, dirty, from: api_}), text: () => (ta ? ta.value : body), refresh: () => reloadNote(false),
     redraw: () => show(ta ? ta.value : body),
-    flush: () => save(), isDirty: () => dirty, drop: () => { clearTimeout(timer); dirty = false; ta = null; }, lastChance, add};
+    flush: () => save(), isDirty: () => dirty, drop: () => { clearTimeout(timer); dirty = false; ta = null; }, lastChance, add, insert};
   noteBoxes.add(api_);
   if (APP) reloadNote(false);   // the file may have changed since the page was loaded
   return api_;
