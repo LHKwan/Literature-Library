@@ -32,7 +32,7 @@ sys.path.insert(0, str(TOOLS))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import build_library as b  # noqa: E402
-from helpers import FakeMetadata  # noqa: E402
+from helpers import FakeMetadata, read_saved  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -292,7 +292,7 @@ class Page:
     def db(self):
         """Records of library.json by key, as saved on disk."""
         path = self.app.root / "library_tools" / "library.json"
-        return {r.get("key"): r for r in json.loads(path.read_text(encoding="utf-8"))["papers"]}
+        return {r.get("key"): r for r in json.loads(read_saved(path))["papers"]}
 
     def clipboard(self):
         return self.page.evaluate("navigator.clipboard.readText()")

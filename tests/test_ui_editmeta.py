@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from helpers import blank_pdf
+from helpers import blank_pdf, read_saved
 
 pytestmark = pytest.mark.browser
 
@@ -19,7 +19,7 @@ def row(page, text):
 
 
 def saved(ui):
-    return json.loads((ui.app.root / "library_tools" / "library.json").read_text(encoding="utf-8"))["papers"]
+    return json.loads(read_saved(ui.app.root / "library_tools" / "library.json"))["papers"]
 
 
 def test_correct_details_and_key(ui):
@@ -86,7 +86,7 @@ def test_full_journal_names(ui):
     page.locator("#mbox select").first.select_option("full")
     page.wait_for_timeout(800)
     assert full in row(page, "discrete phase spaces").inner_text()
-    assert "{" + full + "}" in (ui.app.root / "library.bib").read_text(encoding="utf-8")
+    assert "{" + full + "}" in read_saved(ui.app.root / "library.bib")
     assert not ui.errors
 
 
@@ -134,7 +134,7 @@ def test_bibtex_switches(ui):
     for label, key, value in (("add the arXiv number", "eprint", False), ("write accents as LaTeX", "latex", True)):
         page.locator("#mbox label.setting", has_text=label).locator("input").click()
         page.wait_for_timeout(500)
-        db = json.loads((ui.app.root / "library_tools" / "library.json").read_text(encoding="utf-8"))
+        db = json.loads(read_saved(ui.app.root / "library_tools" / "library.json"))
         assert db["bibtex"][key] is value
     page.reload()
     page.click("header button:has-text('Settings')")

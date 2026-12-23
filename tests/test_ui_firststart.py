@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from helpers import blank_pdf
+from helpers import blank_pdf, read_saved
 
 pytestmark = pytest.mark.browser
 
@@ -21,7 +21,7 @@ def test_outside_pdfs_banner_and_file_names_setting(ui):
     page.click("header button:has-text('Settings')")
     page.locator("#mbox select").nth(1).select_option("off")
     page.wait_for_timeout(500)
-    db = json.loads((ui.app.root / "library_tools" / "library.json").read_text(encoding="utf-8"))
+    db = json.loads(read_saved(ui.app.root / "library_tools" / "library.json"))
     assert db["renaming"] == "off"
     assert not ui.errors
 

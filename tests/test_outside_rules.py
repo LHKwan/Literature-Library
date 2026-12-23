@@ -302,3 +302,23 @@ def test_an_older_version_of_a_file_annotated_elsewhere(lib, scan):
     assert asked(scan()) == []
     path.write_bytes(first)
     assert asked(scan()) == [("pdf", "older", "Anyonsson2001")]
+
+
+def test_a_known_note_that_cannot_be_read_now_is_not_written_over(note, scan, monkeypatch):
+    """The note was read before; then another program changed it and still holds it."""
+    lib = scan()
+    rec = paper(lib, "Anyons")
+    assert lib.read_note(rec)[0] == "about braiding"
+    note.write_text("their new text", encoding="utf-8")
+    real = type(note).read_bytes
+
+    def held(path):
+        if path == note:
+            raise PermissionError(13, "Permission denied")
+        return real(path)
+    monkeypatch.setattr(type(note), "read_bytes", held)
+    version = lib.read_note(rec)[1]
+    with pytest.raises(ValueError, match="cannot be read now"):
+        lib.write_note(rec, "mine", version)
+    monkeypatch.undo()
+    assert lib.read_note(rec)[0] == "their new text" and asked(lib) == []

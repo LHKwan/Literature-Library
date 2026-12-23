@@ -1,7 +1,7 @@
 """The questions about changes made outside the app, on the page."""
 import pytest
 
-from helpers import text_pdf
+from helpers import read_saved, text_pdf
 from test_ui_reader import open_reader, pdf_path
 
 pytestmark = pytest.mark.browser
@@ -46,7 +46,7 @@ def test_told_in_the_reader(ui):
 def test_a_renamed_note_and_a_moved_file(ui):
     page, root = ui.page, ui.app.root
     note = next((root / "notes").glob("*.md"))
-    text = note.read_text(encoding="utf-8")
+    text = read_saved(note)
     note.rename(note.with_name("thoughts.md"))
     path = pdf_path(ui)
     path.rename(path.with_name("diffusive (read).pdf"))
@@ -55,7 +55,7 @@ def test_a_renamed_note_and_a_moved_file(ui):
     page.locator("#banner button", has_text="Look").click()
     page.locator("#mbox button", has_text="Use it as the notes again").click()
     page.locator("#modal").wait_for(state="hidden")
-    assert note.read_text(encoding="utf-8") == text and page.locator("#banner").is_hidden()
+    assert read_saved(note) == text and page.locator("#banner").is_hidden()
     assert not ui.errors
 
 

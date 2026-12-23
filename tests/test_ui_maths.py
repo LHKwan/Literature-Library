@@ -3,6 +3,8 @@ import json
 
 import pytest
 
+from helpers import read_saved
+
 pytestmark = pytest.mark.browser
 
 NOTE = r"""Maths $\ket{\psi}$, $\Tr\rho$, $\expval{O}$, $\braket{a}{b}$, $\braket{a|b}$, $a \div b$, $\bm{x}$.
@@ -94,7 +96,7 @@ def test_own_macros(ui):
     note.locator("mjx-container").first.wait_for()
     page.wait_for_timeout(300)
     assert unknown(note) == 0
-    db = json.loads((ui.app.root / "library_tools" / "library.json").read_text(encoding="utf-8"))
+    db = json.loads(read_saved(ui.app.root / "library_tools" / "library.json"))
     assert "\\DeclareMathOperator{\\sgn}{sgn}" in db["macros"]
     assert not ui.errors
 
@@ -112,6 +114,6 @@ def test_note_when_mathjax_is_missing(ui):
 
 
 def test_read_only_page_uses_the_web(ui):
-    page = (ui.app.root / "library.html").read_text(encoding="utf-8")
+    page = read_saved(ui.app.root / "library.html")
     assert "https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml-full.js" in page
     assert "__MATHJAX__" not in page

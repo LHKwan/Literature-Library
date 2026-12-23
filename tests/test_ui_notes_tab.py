@@ -5,6 +5,8 @@ import json
 
 import pytest
 
+from helpers import read_saved
+
 pytestmark = pytest.mark.browser
 TITLE = "Diffusive relaxation"
 PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")
@@ -123,7 +125,7 @@ def test_reply_pasted_from_a_chat(ui):
     assert page.locator("#mbox textarea").input_value() == reply, "Esc loses nothing"
     page.locator("#mbox button", has_text="Save summary").click()
     page.wait_for_selector("#modal", state="hidden")
-    db = json.loads((ui.app.root / "library_tools" / "library.json").read_text(encoding="utf-8"))
+    db = json.loads(read_saved(ui.app.root / "library_tools" / "library.json"))
     rec = next(p for p in db["papers"] if p["title"].startswith(TITLE))
     assert rec["summary"] == "A chain *relaxes* diffusively."
     assert not ui.errors

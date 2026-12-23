@@ -4,6 +4,8 @@ import json
 
 import pytest
 
+from helpers import read_saved
+
 from litlib.pdfs import find_ids, usable_title
 from test_ui_reader import LINE, TITLE, annotations, close_reader, highlight, open_reader, pdf_path
 
@@ -20,7 +22,7 @@ def test_second_download_and_margin_stamp():
 @pytest.fixture
 def ui(demo_library, start_app, open_page):
     path = demo_library / "library_tools" / "library.json"
-    db = json.loads(path.read_text(encoding="utf-8"))
+    db = json.loads(read_saved(path))
     rec = next(p for p in db["papers"] if p["title"].startswith(TITLE))
     rec.update({"doi": "10.1103/PhysRevB.37.3759", "arxiv": "cond-mat/0208504",
                 "abstract": "Holes in ${\\rm Cu O}_2$ planes, and YBa₂Cu₃O₇."})

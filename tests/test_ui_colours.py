@@ -3,6 +3,8 @@ import json
 
 import pytest
 
+from helpers import read_saved
+
 pytestmark = pytest.mark.browser
 
 
@@ -45,9 +47,9 @@ def test_pick_colours_text_stays_readable(ui):
     page.wait_for_timeout(500)
     bg, ink, _ = style_of(page.locator("tr.paper .status.next").first)
     assert bg == "rgb(217, 195, 106)" and ink == "rgb(17, 20, 24)", "near-black on a light colour"
-    db = json.loads((ui.app.root / "library_tools" / "library.json").read_text(encoding="utf-8"))
+    db = json.loads(read_saved(ui.app.root / "library_tools" / "library.json"))
     assert db["colors"] == {"project:spin-dynamics": "#2b5f8e", "status:next": "#d9c36a"}
-    assert "project:spin-dynamics" in (ui.app.root / "library.html").read_text(encoding="utf-8"), "read-only page too"
+    assert "project:spin-dynamics" in read_saved(ui.app.root / "library.html"), "read-only page too"
     # back to the default
     row_of(page, "spin-dynamics").locator("button", has_text="Default").click()
     page.wait_for_timeout(500)

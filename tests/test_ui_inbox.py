@@ -4,6 +4,8 @@ import time
 
 import pytest
 
+from helpers import read_saved
+
 pytestmark = pytest.mark.browser
 
 NEW = {"Mock2022": "Notes on discrete phase spaces",
@@ -14,7 +16,7 @@ NEW = {"Mock2022": "Notes on discrete phase spaces",
 def ui(demo_library, start_app, open_page):
     """The demo library with two untagged papers in the New tab."""
     path = demo_library / "library_tools" / "library.json"
-    db = json.loads(path.read_text(encoding="utf-8"))
+    db = json.loads(read_saved(path))
     for rec in db["papers"]:
         if rec["key"] in NEW:
             rec["tags"], rec["inbox"] = [], True

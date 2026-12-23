@@ -5,6 +5,8 @@ import time
 
 import pytest
 
+from helpers import read_saved
+
 pytestmark = pytest.mark.browser
 
 
@@ -18,7 +20,7 @@ def test_note_typed_just_before_closing_is_saved(demo_library, start_app, open_p
     page.close(run_before_unload=True)
     time.sleep(1.5)
     note = demo_library / "notes" / "Mock2022.md"
-    assert note.exists() and "typed just before closing" in note.read_text(encoding="utf-8")
+    assert note.exists() and "typed just before closing" in read_saved(note)
 
 
 @pytest.mark.slow
@@ -42,7 +44,7 @@ def test_banner_when_the_app_has_stopped(demo_library, start_app, open_page):
 def big_library(demo_library):
     """The six demo papers plus 2994 copies without PDFs: 3000 papers."""
     path = demo_library / "library_tools" / "library.json"
-    db = json.loads(path.read_text(encoding="utf-8"))
+    db = json.loads(read_saved(path))
     base = db["papers"]
     papers = list(base)
     for i in range(499):

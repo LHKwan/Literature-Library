@@ -1,6 +1,8 @@
 """Typed text is never lost: conflicts, hidden details, Quit, a rescan that finishes meanwhile."""
 import pytest
 
+from helpers import read_saved
+
 pytestmark = pytest.mark.browser
 KEY = "Instance2021"
 
@@ -27,10 +29,10 @@ def file(ui):
 def saved(ui, text, limit=6000):
     """Wait until the notes file ends with ``text``."""
     for _ in range(limit // 100):
-        if file(ui).exists() and file(ui).read_text(encoding="utf-8").rstrip().endswith(text):
+        if file(ui).exists() and read_saved(file(ui)).rstrip().endswith(text):
             return
         ui.page.wait_for_timeout(100)
-    raise AssertionError(file(ui).read_text(encoding="utf-8") if file(ui).exists() else "no notes file")
+    raise AssertionError(read_saved(file(ui)) if file(ui).exists() else "no notes file")
 
 
 def make_conflict(ui, mine=" MINE"):
@@ -38,7 +40,7 @@ def make_conflict(ui, mine=" MINE"):
     box.fill("one")
     saved(ui, "one")
     ui.page.locator("tr.details .hint", has_text="Saved").first.wait_for()
-    file(ui).write_text(file(ui).read_text(encoding="utf-8") + "\noutside\n", encoding="utf-8")
+    file(ui).write_text(read_saved(file(ui)) + "\noutside\n", encoding="utf-8")
     box.press("End")
     box.type(mine)
     ui.page.locator("tr.details .conflict", has_text="changed in another program").wait_for()
@@ -54,7 +56,7 @@ def test_a_conflict_outlives_hidden_details(ui):
     box = page.locator("tr.details .notes textarea")
     assert box.input_value() == "one MINE"
     page.locator("tr.details .conflict", has_text="changed in another program").wait_for()
-    assert "outside" in file(ui).read_text(encoding="utf-8"), "nothing is written over"
+    assert "outside" in read_saved(file(ui)), "nothing is written over"
     page.locator("tr.details .conflict button", has_text="Keep mine").click()
     saved(ui, "one MINE")
     assert not ui.errors
@@ -68,7 +70,7 @@ def test_a_conflict_met_in_the_reader_is_kept_too(ui):
     box.fill("one")
     saved(ui, "one")
     page.wait_for_timeout(300)
-    file(ui).write_text(file(ui).read_text(encoding="utf-8") + "\noutside\n", encoding="utf-8")
+    file(ui).write_text(read_saved(file(ui)) + "\noutside\n", encoding="utf-8")
     box.press("End")
     box.type(" MINE")
     page.locator("#reader .conflict", has_text="changed in another program").wait_for()

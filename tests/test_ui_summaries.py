@@ -6,6 +6,7 @@ import re
 
 import pytest
 
+from helpers import read_saved
 from test_ask import gemini  # noqa: F401  (the stand-in Gemini API)
 
 pytestmark = pytest.mark.browser
@@ -16,7 +17,7 @@ PLACEHOLDERS = {"Example2024b", "Instance2021", "Mock2022"}  # summaries "from a
 def pending_demo(demo_library):
     """The demo library with Mock2022 still waiting for its volume and page."""
     path = demo_library / "library_tools" / "library.json"
-    db = json.loads(path.read_text(encoding="utf-8"))
+    db = json.loads(read_saved(path))
     for rec in db["papers"]:
         if rec["key"] == "Mock2022":
             rec["volume"] = rec["pages"] = ""

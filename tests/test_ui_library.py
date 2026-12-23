@@ -4,6 +4,8 @@ import time
 
 import pytest
 
+from helpers import read_saved
+
 pytestmark = pytest.mark.browser
 
 
@@ -60,7 +62,7 @@ def test_star_status_topic_and_notes_persist(ui):
     page.locator("tr.details button", has_text="Hide typing box").click()
     page.wait_for_timeout(600)
     note = ui.app.root / "notes" / "Example2024b.md"
-    assert note.exists() and "List note" in note.read_text(encoding="utf-8")
+    assert note.exists() and "List note" in read_saved(note)
     assert not ui.dialogs, "the <script> in a note is not run"
     page.reload()
     page.wait_for_selector("tr.paper")
@@ -236,7 +238,7 @@ def test_notes_typed_during_a_rescan_are_kept(ui):
         if note.exists():
             break
         page.wait_for_timeout(200)
-    assert "Typed while the app was busy" in note.read_text(encoding="utf-8")
+    assert "Typed while the app was busy" in read_saved(note)
     assert not ui.errors
 
 
