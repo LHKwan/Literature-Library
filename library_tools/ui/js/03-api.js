@@ -1,5 +1,21 @@
 // ---------- talking to the app ----------
-async function api(path, body, more) {
+// The app was stopped and started again while this page stayed open: its requests need the new
+// app's token. True when they have it now (only for the same library and program version).
+let renewing = null;
+function renewToken() {
+  const ask = async () => {
+    try {
+      const page = await (await fetch('/')).text();
+      const now = JSON.parse(new DOMParser().parseFromString(page, 'text/html').getElementById('cfg').textContent);
+      if (now.token === CFG.token || now.library !== CFG.library || now.version !== CFG.version) return false;
+      window.LIBRARY_TOKEN = CFG.token = now.token;
+      return true;
+    } catch (e) { return false; }
+  };
+  return renewing = renewing || ask().finally(() => { renewing = null; });
+}
+window.libraryRenew = renewToken;
+async function api(path, body, more, again) {
   const opts = {headers: {'X-Token': CFG.token}, ...more};
   if (body !== undefined) {
     opts.method = 'POST'; opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body);
@@ -7,6 +23,11 @@ async function api(path, body, more) {
   let r;
   try { r = await fetch(path, opts); }
   catch (e) { throw new Error('The library app is not running. Start it again with "Open library".'); }
+  if (r.status === 403 && !again) {
+    const used = opts.headers['X-Token'];
+    if (used !== CFG.token || await renewToken() || used !== CFG.token) return api(path, body, more, true);
+    throw new Error('The library app was started again, so this page is out of date. Copy any text not saved yet, then reload the page (F5).');
+  }
   let j = {};
   try { j = await r.json(); } catch (e) {}
   if (!r.ok) { const err = new Error(j.error || 'Request failed (' + r.status + ')'); err.data = j; err.status = r.status; throw err; }

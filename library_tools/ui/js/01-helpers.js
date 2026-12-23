@@ -32,7 +32,7 @@ const byId = id => DATA.papers.find(p => p.id === id);
 function toast(msg, ms) {
   // long messages stay longer: about 60 ms a character, at least 2.2 s
   const t = $('toast'); t.textContent = msg; t.classList.add('show');
-  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), ms || Math.max(2200, String(msg).length * 60));
+  clearTimeout(toast.t); toast.t = setTimeout(() => { t.classList.remove('show'); setTimeout(() => { if (!t.classList.contains('show')) t.textContent = ''; }, 300); }, ms || Math.max(2200, String(msg).length * 60));
 }
 async function copyText(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch (e) {

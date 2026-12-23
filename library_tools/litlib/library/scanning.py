@@ -221,6 +221,7 @@ class ScanMixin:
         gets the identifiers of the new PDF, to be looked up in the same scan.
         """
         f.pop("arxiv_v", None)  # read again from the new text
+        f.pop("original", None)  # "Remove my annotations" would take away the other program's too
         if not f.get("damaged"):
             return
         info = read_pdf(self.papers / f["folder"] / f["name"])

@@ -100,7 +100,7 @@ def test_annotated_then_rewritten_by_another_program(library, fake_meta, scan):
     touch_later(path, b"%PDF-1.4\n% totally rewritten by Foxit\n" + path.read_bytes()[40:])
     lib = scan()
     f = lib.find(rec["id"])["files"][0]
-    with pytest.raises(ValueError, match="no longer be recovered"):
+    with pytest.raises(ValueError, match="no annotations saved by the app"):
         lib.undo_edits(rec["id"], f["sha1"], "C")
     assert not row(lib, rec["id"])["files"][0]["edited"]
 

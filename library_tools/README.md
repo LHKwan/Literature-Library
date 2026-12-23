@@ -190,6 +190,13 @@ If a paper has PDFs in several folders, only the one open in the reader changes;
 at the top of the reader shows which one it is and switches to another. Edited copies stay
 one entry with shared notes, also when edited in another program.
 
+**The PDF changes while you read it** (you annotate it in another program, or OneDrive brings
+the version from your other computer): within a few seconds the reader shows the new version.
+If you have highlights here that are not saved yet, both versions are kept: the other
+program's stays as it is, and yours becomes a second PDF, `… (your highlights).pdf`, which the
+reader goes on with. The *Duplicates* tab lists the two. *Remove my annotations* is not offered
+for a PDF that another program changed, as it would take away that program's annotations too.
+
 ## Adding papers
 
 **+ Add paper** takes a link, an arXiv ID or a DOI, and downloads the PDF if arXiv has one. A
@@ -385,15 +392,16 @@ the app renames them back to `FirstAuthorYear_Short_Title.pdf` and keeps their e
 
 Each paper's notes are a Markdown file, `notes/<Key>.md` (e.g. `notes/Wurtz2020.md`),
 created when you first write a note. Write them in the app (they save as you type), or
-press *Open in VS Code* and edit the file there: the app shows the new text when you
-return to it. The first time, the browser asks whether to open VS Code; allow it. The few
+press *Open in VS Code* and edit the file there: the app shows the new text within a few
+seconds. The first time, the browser asks whether to open VS Code; allow it. The few
 lines between `---` at the top say which paper the file belongs to; the app rewrites them,
 so write below them.
 
 A paper has one notes file however many PDFs it has: an arXiv and a journal copy, or the
 same PDF in two project folders, share their notes. If the file changes in VS Code while
-you are typing in the app, the app shows both and lets you choose (*Load that version* or
-*Keep mine*); nothing is overwritten silently. Until you choose, your text waits in the app, also
+you are typing in the app, changes in different lines are joined. If both changed the same
+lines, you choose: *Keep both* (one after the other), *Load that version* or *Keep mine*;
+nothing is overwritten silently. Until you choose, your text waits in the app, also
 when you hide the details or close the reader, and *Quit* tells you about it. Otherwise *Quit* saves
 what you just typed, and you can keep typing while *Rescan folder* runs. Notes are searchable (*Summary, notes &
 comments*).

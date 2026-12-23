@@ -1,6 +1,49 @@
 // ---------- reader (PDF + notes side by side) ----------
 let reader = null;
-window.libraryPdfSaved = () => { reloadQuiet(); };
+// Highlights were saved. beside: the PDF had been changed by another program meanwhile, so they are
+// in a second PDF, which the reader goes on with.
+window.libraryPdfSaved = async (id, sha1, beside) => {
+  await reloadQuiet();
+  if (!reader || reader.p.id !== id) return;
+  const i = reader.p.files.findIndex(f => f.sha1 === sha1);
+  if (i >= 0) showFile(i);
+  if (beside) toast('This PDF was also changed by another program. Both are kept: that version as it is, yours as “' + beside + '”.', 12000);
+};
+// Another file of the paper is now the one shown: the address and the choice of PDFs follow.
+function showFile(i) {
+  reader.fileIndex = i; reader.drawFiles();
+  if (!leaving) history.replaceState(history.state, '', readerHref(reader.p, i, reader.page));
+}
+// A PDF or note open here may be changed by another program or by OneDrive: look every few
+// seconds, show the new version, and keep what is being typed or drawn here.
+const LOOK_EVERY = 4000;
+let looking = false;
+async function lookOutside(first) {
+  for (const nb of noteBoxes) if (nb.node.isConnected) nb.refresh(); else noteBoxes.delete(nb);
+  const shown = () => { try { return reader.frame.contentWindow.readerFile(); } catch (e) { return null; } };
+  const s = shown(), r = reader;
+  if (looking || !s || s.busy) return;
+  looking = true;
+  try {
+    const now = await api('/api/pdf_state?' + new URLSearchParams({id: r.p.id, sha1: s.sha1, folder: s.folder, name: s.name}));
+    const t = reader === r && shown();
+    // with highlights not saved yet, saving keeps both versions
+    if (!t || t.busy || t.dirty || t.sha1 !== s.sha1 || now.sha1 === s.sha1) return;
+    await leavePlace();
+    await reloadQuiet();
+    const i = reader === r ? r.p.files.findIndex(f => f.sha1 === now.sha1) : -1;
+    if (i < 0 || (shown() || {}).dirty) return;
+    r.frame.src = readerSrc(r.p, r.p.files[i], r.page);
+    showFile(i);
+    if (!first) toast('This PDF was changed by another program: the new version is shown.');
+  } catch (e) {} finally { looking = false; }
+}
+if (APP) setInterval(() => { if (document.visibilityState === 'visible') lookOutside(); }, LOOK_EVERY);
+function readerSrc(p, f, page) {
+  const q = new URLSearchParams({file: '/' + pdfHref(f), id: p.id, sha1: f.sha1, folder: f.folder, name: f.name});
+  if (page) q.set('page', page);
+  return '/reader?' + q;
+}
 async function reloadQuiet() {
   try { DATA = prepare(await api('/api/library')); } catch (e) { return; }
   rowCache.clear(); if (!reader) { renderAll(); return; }
@@ -58,9 +101,8 @@ function openReader(p, fileIndex, opts) {
   const pdfPane = el('div', {class: 'rpdf', style: 'flex:0 0 ' + split + '%'});
   let frame = null;
   if (f) {
-    const q = new URLSearchParams({file: '/' + pdfHref(f), id: p.id, sha1: f.sha1, folder: f.folder});
-    if (opts && opts.page) q.set('page', opts.page);
-    frame = el('iframe', {src: '/reader?' + q, title: 'PDF'});
+    frame = el('iframe', {src: readerSrc(p, f, opts && opts.page), title: 'PDF'});
+    frame.addEventListener('load', () => lookOutside(true), {once: true});
     pdfPane.append(frame);
   } else {
     const sel = folderSelect(projectsOf(p)[0] || '');
@@ -95,15 +137,22 @@ function openReader(p, fileIndex, opts) {
     if (which === 'Ask') askBox.focus();
   };
   showTab('Notes');
-  const fileSel = p.files.length > 1 ? el('select', {title: 'Which PDF to show'}, p.files.map((x, i) =>
-    el('option', {value: i}, fileLabel(x)))) : null;
+  const fileBox = el('span', {style: 'display:contents'});
   const wide = !!(opts && opts.wide);  // a reader in its own tab stays one when it reopens
-  if (fileSel) { fileSel.value = String(fileIndex || 0); fileSel.addEventListener('change', async () => { if (await closeReader(false, true)) openReader(p, Number(fileSel.value), {wide}); }); }
+  const drawFiles = () => {
+    const q = reader ? reader.p : p;
+    if (q.files.length < 2) { put(fileBox); return; }
+    const sel = el('select', {title: 'Which PDF to show'}, q.files.map((x, i) => el('option', {value: i}, fileLabel(x))));
+    sel.value = String(reader ? reader.fileIndex : fileIndex || 0);
+    sel.addEventListener('change', async () => { if (await closeReader(false, true)) openReader(q, Number(sel.value), {wide}); });
+    put(fileBox, sel);
+  };
+  drawFiles();
   put(root,
     el('div', {class: 'rhead'},
       el('button', {onclick: () => closeReader(), title: 'Back to the list (your notes are saved)'}, '← Library'),
       el('span', {class: 'rtitle', title: p.title}, p.title),
-      fileSel,
+      fileBox,
       f ? el('a', {href: readerHref(p, fileIndex), target: '_blank', rel: 'noopener', class: 'small',
         title: 'Open this reader in a new browser tab, full width (saving and notes still work)',
         onclick: e => moveToNewTab(e), onauxclick: e => { if (e.button === 1) moveToNewTab(e); }}, 'Open in new tab') : null),
@@ -114,7 +163,7 @@ function openReader(p, fileIndex, opts) {
   if (/^#read=/.test(location.hash)) history.replaceState({reader: wide ? 'tab' : 'list'}, '', address);
   else history.pushState({reader: 'list'}, '', address);
   typeset(root.querySelector('.rtitle'));
-  reader = {p, frame, notes, fileIndex: fileIndex || 0, tab: 'Notes', showTab, wide, page};
+  reader = {p, frame, notes, fileIndex: fileIndex || 0, tab: 'Notes', showTab, drawFiles, wide, page};
   if (readerChannel) readerChannel.postMessage({type: 'open', id: p.id, from: TAB_ID});
 }
 // Two readers of one PDF would save over each other: this one closes as the new tab opens,
@@ -150,7 +199,7 @@ async function parkReader() {
   const {p, fileIndex, wide, page} = reader;
   await Promise.all([leavePlace(), leaveNotes(reader.notes)]);
   // no PDF and no notes to save here any more, but still this paper's page
-  reader = {p, frame: null, notes: {flush: async () => true, isDirty: () => false}, fileIndex, tab: '', showTab: () => {}, wide, page, parked: true};
+  reader = {p, frame: null, notes: {flush: async () => true, isDirty: () => false}, fileIndex, tab: '', showTab: () => {}, drawFiles: () => {}, wide, page, parked: true};
   put($('reader'),
     el('div', {class: 'rhead'}, el('button', {onclick: () => closeReader()}, '← Library'), el('span', {class: 'rtitle'}, p.title)),
     el('div', {class: 'rparked'},

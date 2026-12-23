@@ -1,7 +1,7 @@
 // ---------- notes (stored as notes/<key>.md) ----------
 const NOTES_HINT = 'Markdown with LaTeX: $E = mc^2$ inline, $$\\int f\\,dx$$ displayed, # heading, - list, **bold**, | table |, \\$ for a dollar sign. Saved automatically.';
 function notesBox(p, compact) {
-  let body = p.notes || '', version = p.notes_version || '', dirty = false, timer = null, ta = null;
+  let body = p.notes || '', version = p.notes_version || '', dirty = false, timer = null, ta = null, saving = 0;
   let sent = null;   // the text last sent to the app
   const box = el('div', {class: 'field notes'});
   const rendered = el('div', {class: 'rendered'});
@@ -24,6 +24,7 @@ function notesBox(p, compact) {
     if (!ta || (!dirty && !force)) return true;
     clearTimeout(timer); status.textContent = 'Saving…';
     const text = ta.value, before = sent; sent = text;
+    saving++;
     try {
       const j = await api('/api/update', {id: p.id, fields: {notes: text, notes_version: version}});
       conflict.hidden = true;
@@ -47,22 +48,45 @@ function notesBox(p, compact) {
         const there = before === null ? null : await api('/api/note?id=' + encodeURIComponent(p.id)).catch(() => null);
         if (there && ta && there.version !== version && noteText(there.body) === noteText(before)) { version = there.version; return save(true); }
         sent = before; status.textContent = '';
+        // changes in different places: both are kept, without a question
+        const both = there && ta ? mergeNotes(body, ta.value, there.body) : null;
+        if (both && both.merged !== null) {
+          setText(both.merged); body = there.body; version = there.version; dirty = true; show(ta.value);
+          const ok = await save(true);
+          if (ok) toast('This note was also changed in another program: both changes are kept.');
+          return ok;
+        }
         conflict.hidden = false;
-        put(conflict, 'This note was changed in another program (e.g. VS Code). ',
+        put(conflict, 'The same lines of this note were changed in another program (e.g. VS Code). ',
+          el('button', {class: 'link', onclick: async () => {
+            const j = await api('/api/note?id=' + encodeURIComponent(p.id)).catch(() => null);
+            if (!j || !ta) return;
+            const m = mergeNotes(body, ta.value, j.body);
+            setText(m.merged === null ? m.both : m.merged); body = j.body; version = j.version; conflict.hidden = true; dirty = true; show(ta.value); save(true);
+          }}, 'Keep both'), ' · ',
           el('button', {class: 'link', onclick: () => reloadNote(true)}, 'Load that version'), ' · ',
           el('button', {class: 'link', onclick: async () => { const j = await api('/api/note?id=' + p.id); version = j.version; conflict.hidden = true; save(true); }}, 'Keep mine'));
       } else { status.textContent = ''; toast(e.message); }
       return false;
-    }
+    } finally { saving--; }
+  }
+  // Another text in the open box; the cursor stays at the same words.
+  function setText(text) {
+    const old = ta.value, at = ta.selectionStart, top = ta.scrollTop, focused = document.activeElement === ta;
+    let same = 0; while (same < at && old[same] === text[same]) same++;
+    ta.value = text;
+    if (focused) { const pos = same === at ? at : Math.max(0, text.length - (old.length - at)); ta.setSelectionRange(pos, pos); }
+    ta.scrollTop = top;
   }
   async function reloadNote(discard) {
-    if (dirty && !discard) return;
+    if ((dirty || saving) && !discard) return;
     let j; try { j = await api('/api/note?id=' + encodeURIComponent(p.id)); } catch (e) { return; }
+    if ((dirty || saving) && !discard) return;   // typed meanwhile: saving looks at both
     conflict.hidden = true;
     if (j.version === version && !discard) return;
     body = j.body; version = j.version; p.notes = body; p.notes_version = version; dirty = false; prepareOne(p);
-    if (ta) ta.value = body;
-    show(body); label();
+    if (ta) setText(body);
+    show(body); label(); rowCache.delete(p.id);
   }
   function openEditor() {
     ta = el('textarea', {placeholder: NOTES_HINT, rows: compact ? 8 : 18, 'data-keep': 'notes:' + p.id}); ta.value = body;
@@ -106,7 +130,7 @@ function notesBox(p, compact) {
   const draft = noteDrafts.get(p.id);
   if (APP && draft !== undefined) {  // the editor was open before the page was redrawn, or its text is not saved yet
     noteDrafts.delete(p.id); draft.from.drop(); noteBoxes.delete(draft.from);
-    version = draft.version; sent = draft.sent;   // a change made elsewhere meanwhile is still noticed
+    version = draft.version; body = draft.base; sent = draft.sent;   // a change made elsewhere meanwhile is still noticed
     openEditor(); ta.value = draft.text; dirty = draft.dirty; show(draft.text);
     if (dirty) timer = setTimeout(() => save(true), 300);
   }
@@ -144,13 +168,33 @@ function notesBox(p, compact) {
   }
   if (APP) dropImages(box, addImages);
   const api_ = {node: box, id: p.id, title: p.title, compact, editing: () => !!ta, inConflict: () => !conflict.hidden,
-    draft: () => ({text: ta.value, version, sent, dirty, from: api_}), text: () => (ta ? ta.value : body), refresh: () => reloadNote(false),
+    draft: () => ({text: ta.value, base: body, version, sent, dirty, from: api_}), text: () => (ta ? ta.value : body), refresh: () => reloadNote(false),
     redraw: () => show(ta ? ta.value : body),
     flush: () => save(), isDirty: () => dirty, drop: () => { clearTimeout(timer); dirty = false; ta = null; }, lastChance, add};
   noteBoxes.add(api_);
+  if (APP) reloadNote(false);   // the file may have changed since the page was loaded
   return api_;
+}
+// Two changed versions of one note. merged: both changes, when they are in different lines, else
+// null; both: the text with the two versions of those lines one after the other.
+function mergeNotes(base, mine, theirs) {
+  const lines = s => { const t = noteText(s); return t ? t.split('\n') : []; };
+  const B = lines(base), M = lines(mine), T = lines(theirs);
+  const change = X => {   // the lines a..b of the old text became these
+    let a = 0, z = 0;
+    while (a < B.length && a < X.length && B[a] === X[a]) a++;
+    while (z < B.length - a && z < X.length - a && B[B.length - 1 - z] === X[X.length - 1 - z]) z++;
+    return {a, b: B.length - z, text: X.slice(a, X.length - z)};
+  };
+  const m = change(M), t = change(T), same = M.join('\n') === T.join('\n');
+  if (same || (t.a === t.b && !t.text.length)) return {merged: M.join('\n'), both: M.join('\n')};
+  if (m.a === m.b && !m.text.length) return {merged: T.join('\n'), both: T.join('\n')};
+  const [x, y] = m.a <= t.a ? [m, t] : [t, m];
+  if (x.b < y.a) return {merged: [...B.slice(0, x.a), ...x.text, ...B.slice(x.b, y.a), ...y.text, ...B.slice(y.b)].join('\n'), both: ''};
+  const a = x.a, b = Math.max(m.b, t.b), part = c => [...B.slice(a, c.a), ...c.text, ...B.slice(c.b, b)];
+  return {merged: null, both: [...B.slice(0, a), ...part(m), '', '*From the other program:*', '', ...part(t), ...B.slice(b)].join('\n')};
 }
 const noteBoxes = new Set();
 const noteDrafts = new Map();  // paper id -> an open editor's text, version and box, while no box shows it (29-keeptext.js)
 const noteText = text => String(text).replace(/\r\n/g, '\n').replace(/^\n+|\n+$/g, '');   // as the app keeps notes
-window.addEventListener('focus', () => { for (const nb of noteBoxes) if (nb.node.isConnected) nb.refresh(); else noteBoxes.delete(nb); });
+window.addEventListener('focus', () => lookOutside());

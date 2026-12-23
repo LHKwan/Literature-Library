@@ -55,7 +55,7 @@
 (() => {
   // Which file of which library entry is open (set by the library page).
   const params = new URLSearchParams(location.search);
-  const state = {id: params.get('id'), sha1: params.get('sha1'), folder: params.get('folder') || ''};
+  const state = {id: params.get('id'), sha1: params.get('sha1'), folder: params.get('folder') || '', name: params.get('name') || ''};
   let app = null, saving = false, statusTimer = null, savedHash = '', touched = false;
   // Automatic saving (Settings, on by default): a finished highlight, comment or drawing is
   // written into the PDF a moment after the last change, so leaving can never lose it.
@@ -245,16 +245,19 @@
     try {
       const hash = pending();
       const data = await app.pdfDocument.saveDocument();
-      const q = new URLSearchParams({id: state.id, sha1: state.sha1, folder: state.folder});
-      const r = await fetch('/api/save_pdf?' + q, {method: 'POST', body: data,
+      const q = new URLSearchParams({id: state.id, sha1: state.sha1, folder: state.folder, name: state.name});
+      const send = () => fetch('/api/save_pdf?' + q, {method: 'POST', body: data,
         headers: {'X-Token': parent.LIBRARY_TOKEN || '', 'Content-Type': 'application/pdf'}});
+      let r = await send();
+      if (r.status === 403 && await parent.libraryRenew?.()) r = await send();   // the app was started again
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || 'Saving failed (' + r.status + ')');
       state.sha1 = j.sha1; savedHash = hash; failed = '';
       if (j.folder !== undefined) state.folder = j.folder;   // the file had been moved meanwhile
+      if (j.name) state.name = j.name;
       if (pending() === hash) app.pdfDocument.annotationStorage.resetModified();
       statusTimer = null; status(auto ? 'Saved automatically ✓' : 'Saved ✓');
-      try { parent.libraryPdfSaved?.(state.id, j.sha1); } catch (e) {}
+      try { parent.libraryPdfSaved?.(state.id, j.sha1, j.beside ? j.name : ''); } catch (e) {}
       if (!auto && !$('commentManagerDialog')?.open) toolOff();   // done highlighting; an automatic save leaves it on
       return true;
     } catch (e) {
@@ -282,6 +285,8 @@
     return (await save()) && !dirty();
   };
   window.readerAutoSave = () => autoSave;
+  // which version of the file is shown (the library page looks whether another program changed it)
+  window.readerFile = () => app && app.pdfDocument ? {sha1: state.sha1, folder: state.folder, name: state.name, busy: saving, dirty: dirty()} : null;
   // leaving the tab (switching away, closing it, reloading): save what is finished right away
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden' && autoSave && !saving && app && app.pdfDocument &&
@@ -370,8 +375,7 @@
         (document.getElementById('viewerContainer') || document.body).appendChild(box);
       });
       app.eventBus.on('annotationlayerrendered', e => { drawGuessed(e.source); growThin(e.source); });
-      let token = '';
-      try { token = parent.LIBRARY_TOKEN || ''; } catch (e) {}
+      const token = () => { try { return parent.LIBRARY_TOKEN || ''; } catch (e) { return ''; } };
       window.LibraryPlace.attach(app, {id: state.id, page: Number(params.get('page')) || 0, reopen, token});
       window.LibraryHighlighter.attach(app);
       window.LibraryOldNotes.attach(app);
