@@ -58,6 +58,7 @@ class PageMixin:
         full_journal = self.full_journal()
         for rec in self.records:
             notes, notes_version = self.read_note(rec)
+            self._see_note(rec)
             short, full = authors_text(rec)
             # the paper's own PDFs first, then its supplementary material
             files = [{"folder": f["folder"], "name": f["name"], "sha1": f["sha1"],
@@ -114,6 +115,7 @@ class PageMixin:
             if (self.trash_dir / t["file"]).exists():
                 trash.append(t)
         return {"papers": rows, "trash": trash, "folders": self.folders(), "outside": self.outside(),
+                "questions": self.questions(), "changes": self.changes or {},
                 "colors": dict(self.db.get("colors") or {})}
 
     def page(self, mode, token=""):

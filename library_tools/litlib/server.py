@@ -526,6 +526,13 @@ class AppHandler(BaseHTTPRequestHandler):
                 if not isinstance(items, list):
                     return self._json({"error": "bad request"}, 400)
                 return self._json({"ok": True, "saved": lib.set_summaries(items)})
+            elif path == "/api/answer_pdf":
+                return self._json({"ok": True, "job": jobs.enqueue(
+                    "your answer", lib.answer_pdf, data["id"], data.get("folder", ""), data["name"], data.get("answer"))})
+            elif path == "/api/answer_note":
+                lib.answer_note(data["id"], str(data.get("name") or ""), data.get("answer"))
+            elif path == "/api/seen_changes":
+                lib.seen_changes()
             elif path == "/api/undo_edits":
                 lib.undo_edits(data["id"], data["sha1"], data.get("folder", ""))
             elif path == "/api/restore":

@@ -3,7 +3,7 @@ import signal
 
 import pytest
 
-from helpers import add_comments
+from helpers import add_comments, read_saved
 from test_outside import comments, noted
 from test_ui_reader import LINE, TITLE, annotations, close_reader, highlight, open_reader, pdf_path
 
@@ -24,7 +24,7 @@ def note(ui):
 
 def outside(path, old, new):
     """Another program replaces a piece of the note file."""
-    text = path.read_text(encoding="utf-8")
+    text = read_saved(path)
     assert old in text
     path.write_text(text.replace(old, new), encoding="utf-8")
 
@@ -40,7 +40,7 @@ def details(ui, text=None):
 
 def wait_file(ui, path, *parts):
     for _ in range(80):
-        text = path.read_text(encoding="utf-8")
+        text = read_saved(path)
         if all(p in text for p in parts):
             return
         ui.page.wait_for_timeout(150)

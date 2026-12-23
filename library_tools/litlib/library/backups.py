@@ -77,6 +77,8 @@ class BackupMixin:
             listed = {t["file"] for t in db["trash"]}   # what is in the trash now can still be restored
             db["trash"] += [t for t in trash if t["file"] not in listed and (self.trash_dir / t["file"]).exists()]
             db["known_names"] = {sha1: names for sha1, names in names_by_content.items() if names}
+            for rec in self.records:
+                rec.pop("note_seen", None)   # seen anew: notes deleted since are not missed
             self._notes_follow(notes)
             self._fulltext = None
             say(f"  went back to {name}")

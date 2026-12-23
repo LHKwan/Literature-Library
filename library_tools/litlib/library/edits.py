@@ -401,6 +401,7 @@ class EditMixin:
         path = self.papers / folder / f["name"]
         st = path.stat()
         new_sha1 = file_sha1(path)
+        self._remember_version(f, old_sha1)
         if rec.get("keep_both"):  # the choice "keep both" still holds for this file
             kept = list(rec["keep_both"])
             if f"{old_sha1}:{folder}" in kept:   # once: an identical copy stays as it was
@@ -525,8 +526,10 @@ class EditMixin:
             self.quick_sync()
             self.save()
             return True
+        before = dict(f)
         self._file_changed(rec, f, f["folder"], f["sha1"])
         self._reread(rec, f)
+        self._question_pdf(rec, f, before)
         say(f"  ~ {f['name']} was changed by another program: the app now uses the new version")
         self._caches()
         self.save()
@@ -545,7 +548,8 @@ class EditMixin:
         Returns
         -------
         dict
-            ``sha1``, ``folder`` and ``name`` of the version now in the folder.
+            ``sha1``, ``folder`` and ``name`` of the version now in the folder, and
+            ``doubt`` if the page asks about it: why.
         """
         with self.lock:
             rec = self.find(rid)
@@ -554,7 +558,7 @@ class EditMixin:
             if self._take_outside(rec, f):
                 f = next((g for g in rec["files"] if g["sha1"] == sha1), None) \
                     or self._same_place(rec, f["folder"], f["name"]) or f
-            return {k: f[k] for k in ("sha1", "folder", "name")}
+            return {k: f[k] for k in ("sha1", "folder", "name")} | ({"doubt": f["doubt"]["why"]} if f.get("doubt") else {})
 
     def _save_beside(self, rec, f, data):
         """Keep the reader's version as a second PDF, as the file itself changed meanwhile.
@@ -582,7 +586,7 @@ class EditMixin:
             if not (folder / name).exists():
                 break
             n += 1
-        copy = {k: v for k, v in f.items() if k not in ("app_name", "own_name", "original", "damaged")}
+        copy = {k: v for k, v in f.items() if k not in ("app_name", "own_name", "original", "damaged", "doubt")}
         copy.update(name=name, own_name=True)
         if original and hashlib.sha1(data[:original["size"]]).hexdigest() == original["sha1"]:
             copy["original"] = original

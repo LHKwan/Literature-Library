@@ -4,6 +4,7 @@ import json
 
 import pytest
 
+from helpers import read_saved
 from test_ui_keeptext import make_conflict
 
 pytestmark = pytest.mark.browser
@@ -15,7 +16,7 @@ PEOPLE = {"Steven R. White": 1993, "Guifré Vidal": 2003, "Ulrich Schollwöck": 
 @pytest.fixture
 def ui(demo_library, start_app, open_page):
     path = demo_library / "library_tools" / "library.json"
-    db = json.loads(path.read_text(encoding="utf-8"))
+    db = json.loads(read_saved(path))
     for rec, (name, year) in zip(db["papers"], PEOPLE.items()):
         given, _, family = name.rpartition(" ")
         rec.update({"authors": [{"given": "Sam", "family": "Other"}, {"given": given, "family": family}], "year": year,

@@ -334,3 +334,8 @@ tr.paper.added > td { background: var(--accent-bg); transition: background .4s; 
 .askpart { padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; margin-bottom: 6px; }
 .askpart input { width: 5em; }
 .forpaper { margin: 0 0 8px; }
+.banner > div + div { margin-top: 6px; }
+.questions .question { margin-bottom: 12px; }
+.question p { margin: 6px 0 8px; }
+.question code { overflow-wrap: anywhere; }
+.qbuttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

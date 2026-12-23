@@ -35,7 +35,8 @@ async function lookOutside(first) {
     if (i < 0 || (shown() || {}).dirty) return;
     r.frame.src = readerSrc(r.p, r.p.files[i], r.page);
     showFile(i);
-    if (!first && now.sha1 !== s.sha1) toast('This PDF was changed by another program: the new version is shown.');
+    if (now.doubt && now.sha1 !== s.sha1) toast({other: 'This file now seems to hold another paper.', older: 'This file is now an older version, without the latest highlights.', damaged: 'This file is now damaged.'}[now.doubt] + ' Go back to the library to decide what to do.', 9000);
+    else if (!first && now.sha1 !== s.sha1) toast('This PDF was changed by another program: the new version is shown.');
   } catch (e) {} finally { looking = false; }
 }
 if (APP) setInterval(() => { if (document.visibilityState === 'visible') lookOutside(); }, LOOK_EVERY);

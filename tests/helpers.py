@@ -5,6 +5,7 @@ temporary folder created by pytest.
 """
 from __future__ import annotations
 
+import time
 import zlib
 from pathlib import Path
 
@@ -39,6 +40,29 @@ def blank_pdf(path, doi="", keywords=""):
     with open(path, "wb") as fh:
         writer.write(fh)
     return path
+
+
+def read_saved(path):
+    """Text of a file the app may be replacing at this moment.
+
+    Windows refuses to open a file while it is being replaced, for a few milliseconds.
+
+    Parameters
+    ----------
+    path : Path
+        The file.
+
+    Returns
+    -------
+    str
+        Its text.
+    """
+    for _ in range(40):
+        try:
+            return path.read_text(encoding="utf-8")
+        except PermissionError:
+            time.sleep(0.05)
+    return path.read_text(encoding="utf-8")
 
 
 def _escape(text):

@@ -4,6 +4,7 @@ from __future__ import annotations
 import codecs
 import json
 import re
+import time
 
 from ..records import authors_text, save_text
 from ..settings import NOTES_DIR, ConflictError, say
@@ -89,8 +90,14 @@ class NotesMixin:
         if cached and cached[0] == version:
             return cached[1], version
         try:
-            text = decode_note(path.read_bytes()).replace("\r\n", "\n")
+            try:
+                data = path.read_bytes()
+            except PermissionError:   # Windows, while an editor or OneDrive replaces the file
+                time.sleep(0.05)
+                data = path.read_bytes()
+            text = decode_note(data).replace("\r\n", "\n")
         except OSError:   # e.g. OneDrive has not downloaded it: write_note leaves it alone
+            self._note_cache.pop(path, None)
             return "", version
         m = re.match(r"---\n.*?\n---[ \t]*\n", text, re.S)
         body = (text[m.end():] if m else text).strip("\n")
@@ -134,9 +141,11 @@ class NotesMixin:
             if not body.strip():
                 if path.exists():
                     path.unlink()
+                    rec.pop("note_seen", None)
                 return ""
             save_text(path, self._front_matter(rec) + body + "\n")
             self._old_notes.discard(path)
+            self._see_note(rec)
             return self.read_note(rec)[1]
 
     def ensure_note_file(self, rec):
