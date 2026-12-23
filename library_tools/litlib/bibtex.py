@@ -125,6 +125,8 @@ def bibtex(record, full_journal=False, eprint=True, latex=False):
         venue = journal_name(record, full_journal)
         fields.append(("journal" if kind == "article" else "booktitle", _bib_text(venue)))
         pages = record.get("pages", "")
+        if re.fullmatch(r"(\w+)-\1", pages):   # "P08024-P08024" is one article number
+            pages = pages.split("-")[0]
         if re.fullmatch(r"\w+-\w+", pages):
             pages = pages.replace("-", "--")
         fields += [("volume", record.get("volume", "")), ("pages", pages), year, doi]

@@ -495,7 +495,8 @@ project) and copy them all.
 - A key always means the same paper, so citations in your old `.tex` files stay right:
   keys never change, and a deleted paper's key is never given to another paper (adding
   that paper again gives it back). The one exception: if you correct a wrong match
-  (*Wrong paper?*), the paper gets a key for its real first author and year.
+  (*Wrong paper?*), the paper gets a key for its real first author and year, and the app
+  tells you. A key you chose yourself stays.
 - Published papers give `@article` (author, title, journal, volume, pages, year, DOI),
   books `@book`, preprints arXiv's `@misc` with `eprint`.
 - Published papers that are also on arXiv carry their arXiv number too (`eprint`,
@@ -541,7 +542,9 @@ Anything else you correct by hand: Details → *Correct details…* (next to the
 lets you change the title, authors (one per line, `Alexei Kitaev` or `Daley, A. J.`; a
 collaboration in braces, `{LIGO Scientific Collaboration}`), year,
 journal and its abbreviation, volume, pages, DOI and key. A DOI typed here is only stored;
-to look the paper up by another DOI, use *Wrong paper?*. The entry is then **locked**: rescans
+to look the paper up by another DOI, use *Wrong paper?*. That one changes the entry only
+once the paper is found: with a mistyped number everything stays as it was, and if the number
+belongs to another paper in your library, the app asks before it merges the two. The entry is then **locked**: rescans
 and checks for a published version leave it as you typed it. *Unlock* (in Details) lets
 them update it again.
 

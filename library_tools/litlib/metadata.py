@@ -45,6 +45,7 @@ from .text import (
     norm_title,
     similarity,
     split_name,
+    split_whole,
     strip_tags,
     title_in_text,
 )
@@ -373,8 +374,9 @@ def from_crossref(msg):
         "doi": pretty_doi(msg.get("DOI", "")),
         "title": strip_tags(scripts_to_tex(raw_title)),
         "title_has_math": "<mml:" in raw_title or "<math" in raw_title,
-        "authors": [{"given": fix_accents(clean_ws(a.get("given", ""))),
-                     "family": fix_accents(clean_ws(a.get("family") or a.get("name", "")))}
+        "authors": [split_whole({"given": fix_accents(clean_ws(a.get("given", ""))),
+                                 "family": fix_accents(clean_ws(a["family"]))}) if a.get("family") else
+                    {"given": "", "family": fix_accents(clean_ws(a.get("name", "")))}   # an organisation
                     for a in people],
         "editors_only": not msg.get("author") and bool(msg.get("editor")),
         "journal": strip_tags((msg.get("container-title") or [""])[0]),

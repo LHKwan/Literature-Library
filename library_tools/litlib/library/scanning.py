@@ -409,11 +409,7 @@ class ScanMixin:
             twin = next((r for r in self.records if r is not rec and
                          r.get("state") in ("ok", "missing") and same_paper(r, meta)), None)
             if twin is not None and retry:
-                self._merge_notes(twin, rec)
-                merge_into(twin, rec)
-                self._retire_key(rec.get("key"), rec.get("rekey") or rec)
-                self.records.remove(rec)
-                say(f"  ~ merged into {twin.get('key')} (same paper)")
+                self._absorb(twin, rec)
                 continue
             was_published, was_pending = rec.get("published"), volume_pending(rec)
             was_newer = self.version_info(rec)["newer"]
@@ -426,6 +422,14 @@ class ScanMixin:
                 f"  (arXiv has v{rec['arxiv_latest']})" if self.version_info(rec)["newer"] and not was_newer else ""
             if (retry or again or note) and not (tidy and not (retry or refresh or note)):
                 say(f"  ~ updated {rec.get('key') or rec['title'][:60]}{note}")
+
+    def _absorb(self, twin, rec):
+        """Merge a record into the one of the same paper; its own key stays reserved."""
+        self._merge_notes(twin, rec)
+        merge_into(twin, rec)
+        self._retire_key(rec.get("key"), rec.get("rekey") or rec)
+        self.records.remove(rec)
+        say(f"  ~ merged into {twin.get('key')} (same paper)")
 
     @staticmethod
     def _keep_arxiv(rec, meta):
@@ -488,7 +492,7 @@ class ScanMixin:
                 old = rec.pop("rekey")
                 base = name_token(first_family(rec)) + str(rec.get("year") or "")
                 key = rec.get("key") or ""
-                if key.lower() != base.lower() and not (
+                if not rec.get("own_key") and key.lower() != base.lower() and not (
                         key[:-1].lower() == base.lower() and key[-1:] in "bcdefghijklmnopqrstuvwxyz"):
                     self._retire_key(key, old)  # it named another paper: keep it reserved
                     rec["key"] = ""

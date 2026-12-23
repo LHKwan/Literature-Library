@@ -451,9 +451,16 @@ class AppHandler(BaseHTTPRequestHandler):
     def _dispatch(self, path, data, lib, jobs):
         try:
             if path == "/api/update":
-                out = lib.update(data["id"], data.get("fields", {}))
-                if out.pop("needs_id"):
-                    out["job"] = jobs.enqueue("identify", lib.scan, rename=True)
+                fields = dict(data.get("fields") or {})
+                if "doi" in fields or "arxiv" in fields:   # looked up first, changed only if found
+                    doi, arxiv = lib.typed_ids(data["id"], fields.pop("doi", ""), fields.pop("arxiv", ""))
+                    job = jobs.enqueue("identify", lib.reidentify, data["id"], doi, arxiv, merge=bool(data.get("merge")))
+                else:
+                    job = None
+                out = lib.update(data["id"], fields) if fields or not job else {}
+                out.pop("needs_id", None)
+                if job:
+                    out["job"] = job
                 return self._json({"ok": True, **out})
             if path == "/api/set_color":
                 return self._json({"ok": True, "colors": lib.set_color(data.get("kind"), data.get("name"),
