@@ -5,7 +5,7 @@ import datetime as _dt
 import json
 
 from ..records import save_text
-from ..settings import RECHECK_DAYS, NetworkError, State, say, today
+from ..settings import RECHECK_DAYS, NetworkError, State, notice, say, today
 from ..updates import BATCH, aps_names, aps_newer, aps_shipped, crossref_notices, days_since
 
 WORDS = {"retraction": "was retracted", "partial": "was retracted in part", "concern": "has an expression of concern",
@@ -54,6 +54,10 @@ class NoticesMixin:
                     found = crossref_notices(sorted({doi for _, doi in chunk}))
             except NetworkError as err:
                 say(f"  ! Crossref could not be reached ({err}); looking for errata again next time")
+                new = sum(not r.get("notices_on") for r in due)
+                if new:
+                    notice(f"Crossref did not answer, so {new} paper{'s are' if new > 1 else ' is'} not checked for errata "
+                           "and retractions yet. The next Rescan folder tries again.")
                 return
             for rec, doi in chunk:
                 if rec.get("notices_for") != (rec.get("doi") or "").lower() or rec["notices_for"] != doi:
@@ -84,8 +88,9 @@ class NoticesMixin:
                         known.append({"type": "erratum", "doi": doi, "date": date, "by": "title"})
                         known.sort(key=lambda n: n["date"])
 
-    def _aps_list(self):
-        """The errata that come with the program and, asked for each ``RECHECK_DAYS``, newer ones."""
+    def _aps_list(self, ask=True):
+        """The errata that come with the program and, asked for each ``RECHECK_DAYS``, newer ones
+        (``ask`` False: only those here already)."""
         rows, until = aps_shipped()
         path = self.tools / "cache" / "aps-errata.json"
         try:
@@ -95,7 +100,7 @@ class NoticesMixin:
                 raise ValueError
         except (OSError, ValueError, KeyError, TypeError):
             extra, asked = [], ""
-        if days_since(max(asked, until)) >= RECHECK_DAYS and not State.offline:
+        if ask and days_since(max(asked, until)) >= RECHECK_DAYS and not State.offline:
             # some weeks more: Crossref may list a record late
             since = (_dt.date.fromisoformat(until) - _dt.timedelta(days=30)).isoformat()
             try:

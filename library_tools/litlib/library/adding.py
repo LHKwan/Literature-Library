@@ -13,6 +13,7 @@ from ..settings import (NO_TAG_HEADINGS, PAPERS_DIR, STATUS_WORDS, STATUSES, Net
                         ServiceBusyError, State, notice, progress, say, today)
 from ..text import (clean_projects, clean_tags, first_family, fold_for_search, similarity, slug,
                     title_in_text)
+from ..updates import APS_PREFIX, aps_targets
 from .projects import check_folder_name
 from .attachments import is_attachment, order_files
 from .copies import has_annotations
@@ -50,7 +51,7 @@ class AddMixin:
         Returns
         -------
         str or dict
-            Key of the new or existing entry; or, to choose from, ``{"found": [...]}`` (see
+            Key of the new or existing entry; or, to choose from, ``{"found": {...}}`` (see
             :meth:`~litlib.library.handedits.HandEditMixin.find_online`).
         """
         projects = self.check_projects(list(projects))
@@ -87,6 +88,14 @@ class AddMixin:
             if new:
                 self._check_notices([rec])
                 self.save()
+        about = self._erratum_of(rec) if new else ""
+        if about:   # its record in Crossref does not say so
+            notice(f"{rec.get('key')} is not a paper of its own: that DOI is an erratum (or a comment) about "
+                   f"https://doi.org/10.1103/{about}. To cite the paper itself, add that one.")
+        elif new and re.match(r"(erratum|corrigendum|publisher.s note|author correction|(editorial )?expression of concern"
+                            r"|(article )?retract(ion|ed)( note)?)\b", rec.get("title", ""), re.I):
+            notice(f"{rec.get('key')} is a notice about another paper. To keep it with that paper instead, open the "
+                   "paper's Details, press Attach a PDF and choose Correction.")
         if pdf and not rec.get("arxiv"):
             where = f"{PAPERS_DIR}/{folder + '/' if folder else ''}"
             notice(f"{'Added' if new else 'Already in the library:'} {rec.get('key') or 'the paper'}. It has no arXiv version, so there was no "
@@ -98,6 +107,15 @@ class AddMixin:
                 notice(f"Added {rec.get('key') or 'the paper'}, but its PDF could not be downloaded: "
                        f"{plain_error(err)} Later, Details → Download PDF from arXiv tries again.")
         return rec.get("key", "")
+
+    def _erratum_of(self, rec):
+        """The paper that an erratum of the American Physical Society is about, as in its DOI
+        (``physrevlett.77.3865``); "" for anything else."""
+        doi, title = (rec.get("doi") or "").lower(), rec.get("title") or ""
+        about = [target for target, own, _ in self._aps_list(ask=False) if own == doi]
+        if not about and doi.startswith(APS_PREFIX) and title.endswith("]"):   # "Title [Phys. Rev. Lett. 77, 3865 (1996)]"
+            about = aps_targets(doi, title)
+        return next((t for t in about if ":" not in t), "")
 
     def typed_ids(self, rid, doi, arxiv):
         """The DOI and arXiv number to look a paper up by, from the two boxes in Details.

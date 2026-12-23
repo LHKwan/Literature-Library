@@ -75,7 +75,7 @@ def test_title_alone_asks_first(ui):
             return route.fulfill(json={"ok": True, "job": "x"})
         found = {"title": "Spin chains", "authors": "Smith", "year": 2020, "venue": "Test 1", "number": "10.1111/a"}
         return route.fulfill(json={"state": "done", "log": [], "error": "", "notice": "",
-                                   "result": "Smith2020" if len(sent) > 2 else {"found": [found]}})
+                                   "result": "Smith2020" if len(sent) > 2 else {"found": {"hits": [found], "missed": []}}})
     page.route("**/api/job**", answer)
     page.route("**/api/job/x", answer)
 

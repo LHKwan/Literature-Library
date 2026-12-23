@@ -10,7 +10,7 @@ from pathlib import Path
 
 try:
     import pypdf
-    logging.getLogger("pypdf").setLevel(logging.ERROR)
+    logging.getLogger("pypdf").setLevel(logging.CRITICAL)   # its "Object 835 0 not defined." helps nobody
 except ImportError:  # reported at run time
     pypdf = None
 try:
@@ -106,6 +106,8 @@ OLD_ARCHIVES = ("acc-phys", "adap-org", "alg-geom", "ao-sci", "astro-ph", "atom-
 _NEW_ID = r"\d{4}\.\d{4,5}"
 _OLD_ID = r"[a-z][a-z\-]+(?:\.[A-Z]{2})?/\d{7}"
 ARXIV_STAMP_RE = re.compile(r"arXiv:\s*(" + _OLD_ID + "|" + _NEW_ID + r")(v\d+)?", re.I)
+# what follows the number in the stamp arXiv prints in the margin: "[quant-ph] 31 Jul 2018", or the date only
+ARXIV_STAMP_END_RE = re.compile(r"\s*(?:\[[\w.\-]+\]\s*)?\d{1,2}\s+[A-Z][a-z]{2}\w*\s+\d{4}")
 ARXIV_NEW_NAME_RE = re.compile(r"^(" + _NEW_ID + r")(v\d+)?$")
 ARXIV_OLD_NAME_RE = re.compile(r"^([a-z][a-z\-]+(?:\.[A-Z]{2})?)[_\-](\d{7})(v\d+)?$")
 ARXIV_URL_RE = re.compile(r"arxiv\.org/(?:abs|pdf|html)/(" + _OLD_ID + "|" + _NEW_ID + r")(v\d+)?", re.I)

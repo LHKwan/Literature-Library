@@ -64,13 +64,22 @@ def to_latex(text):
     return "".join(out) + convert(text[last:])
 
 
+def _math_text(text):
+    """Maths with its Greek letters and signs as commands (LaTeX does not know the letters there)."""
+    def command(m):
+        plain = _latex_char(m[1]).strip("$")
+        return plain + (" " if m[2] and re.search(r"\\[A-Za-z]+$", plain) else "")
+    return re.sub(r"([^\x00-\x7f])(?=([A-Za-z])?)", command, text)
+
+
 def _bib_text(text):
     """Escape characters that break BibTeX/LaTeX outside maths."""
     out, last = [], 0
+    outside = lambda s: re.sub(r"(?<!\\)([$_])", r"\\\1", s)  # noqa: E731  a price, "RuCl_3"
     for m in _MATH_RE.finditer(text):
-        out += [re.sub(r"(?<!\\)\$", r"\\$", text[last:m.start()]), m.group()]   # a price
+        out += [outside(text[last:m.start()]), _math_text(m.group())]
         last = m.end()
-    text = "".join(out) + re.sub(r"(?<!\\)\$", r"\\$", text[last:])
+    text = "".join(out) + outside(text[last:])
     return _balanced(re.sub(r"(?<!\\)([&%#])", r"\\\1", text))
 
 
@@ -95,6 +104,9 @@ def _bib_name(person):
     whole = f"{person.get('given', '')} {person.get('family', '')}".strip()
     if is_group(whole):
         family, given = whole.strip("{}"), ""
+    last, _, suffix = family.rpartition(" ")
+    if given and last and re.fullmatch(r"(?i)(jr|sr)\.?|II|III", suffix):   # BibTeX's own form for "Jr."
+        return f"{last.rstrip(',')}, {suffix}, {given}"
     return f"{family}, {given}" if given else "{" + family + "}"
 
 
@@ -147,13 +159,13 @@ def bibtex(record, full_journal=False, eprint=True, latex=False):
                 "book-chapter": "incollection"}.get(kind_of, "article")
         venue = journal_name(record, full_journal)
         fields.append(("journal" if kind == "article" else "booktitle", _bib_text(venue)))
-        pages = record.get("pages", "")
+        pages = re.sub(r"\s*[\u2010-\u2014]\s*", "-", record.get("pages", ""))
         if re.fullmatch(r"(\w+)-\1", pages):   # "P08024-P08024" is one article number
             pages = pages.split("-")[0]
         if re.fullmatch(r"\w+-\w+", pages):
             pages = pages.replace("-", "--")
         if kind == "incollection":
-            fields += [("editor", people_of("editors")), publisher]
+            fields += [("editor", people_of("editors")), publisher, isbn]
         fields += [("volume", record.get("volume", "")), ("pages", pages), year, doi]
         fields += arxiv if eprint else []
     elif arxiv:

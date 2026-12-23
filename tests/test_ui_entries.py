@@ -13,12 +13,13 @@ def box(page, label):
     return page.locator(f"#mbox .form-grid label:text-is('{label}') + *")
 
 
-def answer_find(page, hits):
+def answer_find(page, hits, missed=()):
     """Let the page's search be answered without a network; everything else goes through."""
     def job(route):
         data = route.request.post_data_json
         if data["type"] in ("add", "find") and not data["text"].startswith("10."):
-            result = {"found": hits} if data["type"] == "add" else hits
+            hits_and_missed = {"hits": hits, "missed": list(missed)}
+            result = {"found": hits_and_missed} if data["type"] == "add" else hits_and_missed
             page.unroute("**/api/job/found")
             page.route("**/api/job/found", lambda r: r.fulfill(json={"state": "done", "log": [], "error": "", "notice": "", "result": result}))
             return route.fulfill(json={"ok": True, "job": "found"})
@@ -99,6 +100,17 @@ def test_nothing_found(demo_library, start_app, open_page):
     page.click("#mbox button:has-text('Enter it by hand')")
     assert box(page, "Title").input_value() == "Something nobody knows"
     assert not ui.errors
+
+
+def test_nothing_found_because_a_service_is_busy(demo_library, start_app, open_page):
+    ui = open_page(start_app(demo_library))
+    page = ui.page
+    answer_find(page, [], ["Crossref is busy"])
+    page.click("header button:has-text('+ Add paper')")
+    page.fill(TEXT, "Bose-Einstein condensation Pethick")
+    page.click("#mbox button.primary")
+    page.wait_for_selector("#mbox:has-text('Crossref is busy, so this says little. Try again in a minute.')")
+    assert page.locator("#mbox .mhead").inner_text().startswith("Nothing found yet")
 
 
 def test_an_unidentified_pdf(demo_library, start_app, open_page):

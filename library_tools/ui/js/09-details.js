@@ -129,7 +129,8 @@ function detailsGrid(p, withNotes) {
     APP ? el('div', {class: 'hint'}, 'PDFs in papers/<project>/ belong to that project automatically.') : null));
   right.append(el('div', {class: 'field'}, el('div', {class: 'lbl'}, 'Topics'), editableChips(p, 'tags', 'topic', withNotes)));
   const files = el('div', {class: 'field'}, el('div', {class: 'lbl'}, p.files.length > 1 ? 'Files' : 'PDF'));
-  if (!p.files.length) files.append(el('div', {class: 'small muted'}, 'No PDF stored. ', onlineHref(p) ? el('a', {href: onlineHref(p), target: '_blank', rel: 'noopener'}, 'Open online') : null));
+  if (!p.files.length) files.append(el('div', {class: 'small muted'}, 'No PDF stored. ', onlineHref(p) ? el('a', {href: onlineHref(p), target: '_blank', rel: 'noopener'}, 'Open online') : null,
+    APP ? el('button', {class: 'link danger small', style: 'margin-left:8px', onclick: () => forget(p), title: 'Take this entry out of the library and of library.bib'}, 'Delete entry…') : null));
   for (const f of p.files) {
     files.append(el('div', {class: 'file'},
       el('a', {href: pdfHref(f), target: '_blank', rel: 'noopener'}, 'Open'),

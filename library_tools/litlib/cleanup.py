@@ -17,7 +17,7 @@ from .text import ascii_fold, clean_ws, fix_accents
 
 # Raised when the repairs below change: entries made before are repaired once more
 # (library/repairs.py). Those older than REFETCH_VERSION are looked up again instead.
-CLEANUP_VERSION = 5
+CLEANUP_VERSION = 6
 REFETCH_VERSION = 2
 
 # Journals that publish the arXiv preprint itself (arXiv "overlay" journals): a PDF of the
@@ -62,6 +62,8 @@ JOURNAL_ABBREVIATIONS = {
     "physical review letters": "Phys. Rev. Lett.",
     "physical review research": "Phys. Rev. Res.",
     "physical review x": "Phys. Rev. X",
+    "physics letters a": "Phys. Lett. A",
+    "physics letters b": "Phys. Lett. B",
     "physics reports": "Phys. Rep.",
     "proceedings of the national academy of sciences": "Proc. Natl. Acad. Sci. USA",
     "prx quantum": "PRX Quantum",
@@ -197,7 +199,8 @@ def accents_from_text(authors, text):
 
 
 def tidy_title(title):
-    """Remove the space a publisher put before punctuation (``Colloquium : ...``).
+    """Remove the space a publisher put before punctuation (``Colloquium : ...``) and the
+    ``RETRACTED ARTICLE:`` it put in front (the page says so by itself, and a reference list has the title).
 
     Parameters
     ----------
@@ -209,7 +212,8 @@ def tidy_title(title):
     str
         The tidied title.
     """
-    return clean_ws(_outside_math(title or "", lambda s: re.sub(r"\s+([:;,.?!])", r"\1", s)))
+    title = re.sub(r"^\s*(?:RETRACTED(?: ARTICLE)?|WITHDRAWN)\s*:\s*(?=\S)", "", title or "", flags=re.I)
+    return clean_ws(_outside_math(title, lambda s: re.sub(r"\s+([:;,.?!])", r"\1", s)))
 
 
 def tidy_journal(name):
@@ -398,6 +402,7 @@ def clean_meta(meta, cr_authors=None, ax_authors=None, text="", known_dois=(), u
         meta["journal_abbr"] = abbreviate(meta["journal"], meta.get("journal_abbr", ""))
         if not meta.get("volume"):
             meta["volume"] = find_volume(meta.get("pages", ""), meta.get("journal_ref", ""), url)
+    meta["pages"] = re.sub(r"^(\w+)[-\u2013]\1$", r"\1", str(meta.get("pages") or ""))   # "1396-1396"
     meta["abstract"] = tex_to_text(meta.get("abstract", ""))
     if meta.get("doi"):
         meta["doi"] = keep_doi_case(meta["doi"], *known_dois)

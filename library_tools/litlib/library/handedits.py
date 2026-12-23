@@ -6,15 +6,31 @@ import re
 from ..bibtex import braces_match, bibtex
 from ..cleanup import abbreviate
 from ..itemtypes import DEGREES, EXTRA_FIELDS, STORED, item_kind
-from ..finding import find_papers
+from ..finding import find_papers, mistyped_isbn
+from ..names import tidy_name
 from ..records import authors_text, new_record, same_paper, venue_text
 from ..settings import DOI_RE, STATUSES, State, say
-from ..text import clean_projects, clean_tags, clean_ws, similarity, split_name
+from ..text import clean_projects, clean_tags, clean_ws, is_group, similarity, split_name
 
 KEY_RE = re.compile(r"[A-Za-z][A-Za-z0-9_:.+\-]*")
 RENAMING = ("keep_mine", "all", "off")
 TEXT_FIELDS = ("title", "journal", "journal_abbr", "volume", "issue", "pages", "publisher", "edition",
                "isbn", "institution", "event", "version")
+
+
+def _turned(name):
+    """A typed name as "Family, Given" if it was typed as journals print it: "Daley AJ", "van der
+    Waals, J. D., Jr."."""
+    name = clean_ws(name)
+    parts = [p.strip() for p in name.split(",")]
+    if len(parts) == 3:
+        for suffix, given in ((parts[2], parts[1]), (parts[1], parts[2])):
+            if re.fullmatch(r"(?i)(jr|sr)\.?|II|III", suffix):
+                return f"{parts[0]} {suffix}, {given}"
+    m = re.fullmatch(r"(.*[a-z]{2}[^\s,.]*) ((?:[A-Z]\.?[ -]?){1,3})", name)
+    if m and not is_group(name) and not re.search(r"(^| )(II|III)$", name):
+        return f"{m[1]}, {m[2]}"
+    return name
 
 
 def parse_authors(value):
@@ -40,7 +56,7 @@ def parse_authors(value):
         if isinstance(item, dict):
             person = {"given": clean_ws(item.get("given", "")), "family": clean_ws(item.get("family", ""))}
         else:
-            person = split_name(str(item))
+            person = tidy_name(split_name(_turned(str(item))))
         if person["family"] or person["given"]:
             if not person["family"]:  # a single word: a family name
                 person = {"given": "", "family": person["given"]}
@@ -282,6 +298,9 @@ class HandEditMixin:
                 if not braces_match(new[field]) and new[field] != rec.get(field):
                     raise ValueError(f"In “{new[field]}” the braces {{ }} do not match, which would break "
                                      "library.bib. Correct them, or leave them out.")
+        if new.get("isbn") and new["isbn"] != rec.get("isbn") and mistyped_isbn(new["isbn"]):
+            raise ValueError(f"{new['isbn']} is not a valid ISBN: its last digit does not fit the others. "
+                             "Compare it with the book, or leave it out.")
         if "title" in new and not new["title"]:
             raise ValueError("The title cannot be empty.")
         if "kind" in fields:
@@ -365,19 +384,28 @@ class HandEditMixin:
 
         Returns
         -------
-        list of dict
-            ``title``, ``authors`` (short), ``year``, ``venue``, ``number`` (DOI or arXiv number;
+        dict
+            ``missed``: the services that did not answer, in a few words each; ``hits``: list of
+            dict with ``title``, ``authors`` (short), ``year``, ``venue``, ``number`` (DOI or arXiv number;
             "" if it has none), ``fields`` for the form and ``key`` ("" unless the library has it).
+
+        Raises
+        ------
+        ValueError
+            If it is an ISBN with a typing mistake.
         """
+        if mistyped_isbn(text):
+            raise ValueError(f"{clean_ws(text)} is not a valid ISBN: its last digit does not fit the others. "
+                             "Compare it with the book.")
         State.offline = State.offline_requested
-        out = []
-        for hit in find_papers(text):
+        out, missed = [], []
+        for hit in find_papers(text, missed=missed):
             own = next((r for r in self.records if r.get("state") == "ok" and same_paper(r, hit)), {})
             out.append({"title": hit["title"], "authors": authors_text(hit)[0], "year": hit.get("year") or "",
                         "venue": venue_text(hit), "number": hit.get("doi") or hit.get("arxiv") or "",
                         "doi": hit.get("doi", ""), "arxiv": hit.get("arxiv", ""), "key": own.get("key", ""),
                         "fields": form_fields(hit)})
-        return out
+        return {"hits": out, "missed": missed}
 
     def _typed_doi(self, rec, value):
         """A DOI typed by hand, without "https://doi.org/"; refused if it cannot be one or

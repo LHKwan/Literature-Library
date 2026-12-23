@@ -3,14 +3,24 @@ function openModal(title, body, foot, wide) {
   const box = $('mbox'); box.className = 'box' + (wide ? ' wide' : '');
   put(box, el('div', {class: 'mhead'}, el('span', {}, title), el('button', {class: 'close', title: 'Close (Esc)', onclick: closeModal}, '×')),
     el('div', {class: 'mbody'}, body), foot ? el('div', {class: 'mfoot'}, foot) : null);
+  box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', title);
   $('modal').hidden = false;
 }
 function closeModal() { $('modal').hidden = true; put($('mbox')); }
 $('modal').addEventListener('mousedown', e => { if (e.target === $('modal')) closeModal(); });
-async function showBib(text, label) {
+// Papers that should not be cited unawares, for the moment their BibTeX is copied.
+function retractedWarning(papers) {
+  const bad = papers.filter(p => (p.notices || []).some(n => GRAVE[n.type]));
+  if (!bad.length) return '';
+  const words = p => NOTICE[Object.keys(NOTICE).find(t => p.notices.some(n => n.type === t))][0];
+  return 'Before you cite: ' + bad.slice(0, 5).map(p => p.key + ' (' + words(p) + ')').join(', ') + (bad.length > 5 ? ' and ' + (bad.length - 5) + ' more' : '') + '.';
+}
+async function showBib(text, label, papers = []) {
   const status = el('span', {class: 'small muted'});
   const pre = el('pre', {class: 'bib'}, text);
-  openModal('BibTeX · ' + label, pre, [status, el('button', {class: 'primary', onclick: async () => {
+  const warning = retractedWarning(papers), later = !warning && papers.some(p => p.unchecked);
+  openModal('BibTeX · ' + label, el('div', {}, warning ? el('p', {class: 'bibwarn', role: 'alert'}, warning) : null,
+    later ? el('p', {class: 'small muted', style: 'margin:0;padding:8px 16px'}, 'Not checked for retractions yet.') : null, pre), [status, el('button', {class: 'primary', onclick: async () => {
     status.textContent = (await copyText(text)) ? 'Copied ✓' : 'Select the text and press Ctrl+C'; }}, 'Copy')]);
   $('mbox').querySelector('.mbody').style.padding = '0';
   status.textContent = (await copyText(text)) ? 'Copied to the clipboard ✓' : 'Select the text and press Ctrl+C';
@@ -21,14 +31,16 @@ function statusSelect(value) {
 }
 // What fits a title, an author's name or an ISBN: pick one, or type the entry yourself.
 // then: {pick(hit), byHand(fields), back()}. A hit without a number fills in the form.
-function foundDialog(hits, typed, then) {
+function foundDialog({hits, missed}, typed, then) {
+  const silent = missed.length ? el('p', {class: 'small warn'}, missed.join('. ') + ', so ' + (hits.length ? 'some papers may be missing here' : 'this says little') +
+    '. Try again in a minute.') : null;
   const row = hit => el('button', {class: 'pick', onclick: () => hit.number ? then.pick(hit) : then.byHand(hit.fields)},
     el('b', {}, hit.title), hit.key ? el('span', {class: 'badge', style: 'margin-left:6px'}, 'in your library: ' + hit.key) : null,
     el('div', {class: 'small muted'}, [hit.authors, hit.year, hit.venue].filter(Boolean).join(' · ')));
-  openModal(hits.length ? 'Which one is it?' : 'Nothing found', el('div', {},
+  openModal(hits.length ? 'Which one is it?' : missed.length ? 'Nothing found yet' : 'Nothing found', el('div', {},
     el('p', {class: 'intro'}, hits.length ? 'Found for “' + typed + '”:' :
       'Nothing fits “' + typed + '”. Try fewer words with an author\'s name, or enter it by hand.'),
-    hits.length ? el('div', {class: 'pick-list found-list'}, hits.map(row)) : null),
+    hits.length ? el('div', {class: 'pick-list found-list'}, hits.map(row)) : null, silent),
   [el('button', {class: 'link', style: 'margin-right:auto', onclick: () => then.byHand({title: /^[\d\s-]+[xX]?$/.test(typed) ? '' : typed})},
     hits.length ? 'None of these: enter it by hand…' : 'Enter it by hand…'),
     then.back ? el('button', {onclick: then.back}, 'Back') : null], true);
@@ -40,8 +52,8 @@ async function findFor(p, text) {
   await startJob({type: 'find', text: text.trim()}, 'Looking for ' + text.trim().slice(0, 60), (job, card) => {
     if (job.state !== 'done') return;
     card.remove();
-    foundDialog(job.result || [], text.trim(), {
-      pick: hit => { closeModal(); reidentify(p, {doi: hit.doi, arxiv: hit.doi ? '' : hit.arxiv}); },
+    foundDialog(job.result, text.trim(), {
+      pick: hit => { closeModal(); reidentify(p, {doi: hit.doi, arxiv: hit.arxiv}); },
       byHand: fields => editMetaDialog(p, fields)});
   });
 }

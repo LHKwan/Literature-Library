@@ -15,11 +15,12 @@ const doiHref = doi => 'https://doi.org/' + encodeURI(doi).replace(/#/g, '%23').
 function noticeBadge(p) {
   const types = (p.notices || []).map(n => n.type);
   const worst = Object.keys(NOTICE).find(t => types.includes(t));
-  if (!worst || (!GRAVE[worst] && p.files.some(f => f.role === 'correction'))) return null;
+  if (!worst || (!GRAVE[worst] && mainCount(p) && p.files.some(f => f.role === 'correction'))) return null;
   return el('span', {class: 'badge ' + (GRAVE[worst] || ''), title: NOTICE[worst][1] + '. Details has the link.'}, NOTICE[worst][0]);
 }
 function noticeLines(p) {
-  return (p.notices || []).map(n => {
+  const later = APP && p.unchecked ? [el('div', {class: 'small muted'}, 'Not checked for errata and retractions yet: Rescan folder does it when Crossref answers.')] : [];
+  return later.concat((p.notices || []).map(n => {
     const when = n.date ? ' (' + n.date + ')' : '';
     if (n.type === 'online') return el('div', {class: 'vnote small'},
       'The journal corrected this paper online' + when + ': a PDF downloaded before then has the old text.');
@@ -28,8 +29,8 @@ function noticeLines(p) {
     return el('div', {class: 'vnote small' + (GRAVE[n.type] === 'bad' ? ' bad' : '')}, NOTICE[n.type][1] + when + '. ',
       itself ? null : el('a', {href: doiHref(n.doi), target: '_blank', rel: 'noopener'}, 'Open the notice'),
       own ? el('button', {class: 'link small', title: own.title, onclick: () => openPaper(own)}, 'It is in your library as ' + (own.key || 'an unidentified PDF')) : null,
-      APP && !itself && !own && p.files.length && !p.files.some(f => f.role === 'correction') ? el('button', {class: 'link small',
+      APP && !itself && !own && !p.files.some(f => f.role === 'correction') ? el('button', {class: 'link small',
         title: 'Save its PDF from the journal first, then choose it here: it is kept with this paper',
         onclick: () => attachDialog(p, null, 'correction')}, 'Attach its PDF…') : null);
-  });
+  }));
 }

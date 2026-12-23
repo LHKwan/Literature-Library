@@ -82,7 +82,12 @@ Files are moved, never changed or deleted. The first scan looks every paper up o
 (about 5 seconds per paper). Before it renames them to `Author2024_Short_Title.pdf`, it
 shows the new names and asks once; *Settings → File names* changes this later. From then
 on, double-clicking `Open library.bat` (or `./open-library.sh` without a folder) opens your
-library. The app uses the same address each day (`http://127.0.0.1:8765/`, or the next free
+library.
+
+If the folder itself is already called `papers`, the app takes it for the papers folder of a library and asks
+for the folder around it. Put it into a folder of its own first (e.g. `Library/papers`), and give the app that one.
+
+The app uses the same address each day (`http://127.0.0.1:8765/`, or the next free
 port if that one is busy), so a bookmark keeps working in the browser that the app opened.
 
 ## Everyday use

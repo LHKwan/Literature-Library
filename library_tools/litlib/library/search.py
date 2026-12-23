@@ -5,7 +5,7 @@ import re
 import threading
 
 from ..text import fast_fold, fold_for_search, plain_quotes, tidy_pdf_text
-from .attachments import order_files
+from .attachments import is_attachment, order_files
 
 
 def search_terms(query):
@@ -55,10 +55,11 @@ class SearchMixin:
         """Read the search text of every PDF into memory (folded for searching)."""
         texts = {}
         for rec in list(self.records):
-            for f in order_files(rec["files"]):  # the paper's own text, not its supplement's
-                if (self.text_dir / f"{f['sha1']}.txt").exists():
-                    texts[rec["id"]] = (fast_fold(self._search_text(rec, f["sha1"])), f["sha1"])
-                    break
+            own = None
+            for f in order_files(rec["files"]):  # one PDF of the paper itself, then its supplements
+                if (own is None or is_attachment(f)) and (self.text_dir / f"{f['sha1']}.txt").exists():
+                    own = own or f
+                    texts.setdefault(rec["id"], []).append((fast_fold(self._search_text(rec, f["sha1"])), f))
         return texts
 
     def warm_up(self):
@@ -98,13 +99,17 @@ class SearchMixin:
                 self._fulltext = texts
         records = {r["id"]: r for r in list(self.records)}
         hits = {}
-        for rid, (folded, sha1) in texts.items():
-            at = [_find(term, folded) for term in terms]
+        for rid, parts in texts.items():
+            for folded, f in parts:
+                at = [_find(term, folded) for term in terms]
+                if min(at) >= 0:
+                    break
             if min(at) < 0 or rid not in records:
                 continue
             hits[rid] = ""
             if len(hits) <= snippets:
-                hits[rid] = self._snippet(self._search_text(records[rid], sha1), at[0], len(terms[0]))
+                hits[rid] = ("In " + f["name"] + ": " if is_attachment(f) else "") + self._snippet(
+                    self._search_text(records[rid], f["sha1"]), at[0], len(terms[0]))
             if len(hits) >= limit:
                 break
         return hits

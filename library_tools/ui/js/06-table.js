@@ -147,7 +147,7 @@ function buildRow(p) {
     APP && p.new && S.tab !== 'new' ? el('span', {class: 'badge', title: 'In the New tab until you give it a topic or press Done there'}, 'new') : null,
     mainCount(p) > 1 ? el('span', {class: 'badge', title: 'This paper has ' + mainCount(p) + ' PDFs'}, mainCount(p) + ' PDFs') : null,
     attachedBadge(p));
-  const main = el('td', {}, title, meta);
+  const main = el('td', {}, title, el('div', {class: 'narrow-auth small muted'}, p.authors || ''), meta);   // in a narrow window, for its column
   if (S.ft && p.id in S.ft) {
     main.append(el('p', {class: 'snippet nomath'}, markTerms(S.ft[p.id], searchTerms(S.ftQuery))));
   } else if (p.summary) {
@@ -173,7 +173,7 @@ function buildRow(p) {
     el('td', {class: 'c-auth', title: p.authors_full}, p.authors || '—'), main, jour,
     el('td', {class: 'c-added'}, p.added || ''),
     el('td', {class: 'c-cite'}, p.bibtex ? el('button', {title: 'Show and copy the BibTeX entry (' + p.key + ')',
-      onclick: e => { e.stopPropagation(); showBib(p.bibtex, p.key); }}, 'BibTeX') : null,
+      onclick: e => { e.stopPropagation(); showBib(p.bibtex, p.key, [p]); }}, 'BibTeX') : null,
       S.tab === 'new' ? el('button', {class: 'done', title: 'Looked at: take it out of the New tab (giving it a topic does this too)',
         onclick: e => { e.stopPropagation(); markDone([p.id]); }}, 'Done') : null));
   tr.addEventListener('click', e => { if (!window.getSelection().toString()) toggleDetails(p); });
@@ -220,7 +220,7 @@ function attachedBadge(p) {
 const SUMMARY_LONG = 300;  // characters: shorter summaries are never cut
 function summaryLines(p) {
   const text = el('p', {class: 'summary'}, p.summary_auto ? el('span', {class: 'auto', title: 'First sentences of the abstract; write your own or let Gemini or Claude write one in Details'}, 'from abstract')
-    : p.summary_by ? el('span', {class: 'auto', title: 'Written by ' + p.summary_by + ' from the paper; you can edit it in Details'}, 'by ' + p.summary_by) : null, p.summary);
+    : p.summary_by ? el('span', {class: 'auto', title: 'Written by ' + p.summary_by + ' from the paper; you can edit it in Details'}, 'by ' + p.summary_by) : null, p.summary.replace(/\*\*(.+?)\*\*/g, '$1'));
   if (p.summary.length < SUMMARY_LONG) return text;
   const wide = () => S.wide.has(p.id);
   const btn = el('button', {class: 'link small summore'});

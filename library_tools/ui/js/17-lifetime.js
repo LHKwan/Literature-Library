@@ -8,6 +8,10 @@ if (APP) {
       if (stopped) { stopped = false; showOutside(); }   // started again
     }
     catch (e) {
+      if (/started again/.test(e.message)) {   // it runs, but with a new key
+        stopped = true;
+        const b = $('banner'); b.hidden = false; put(b, e.message);
+      }
       if (stopped || !/not running/.test(e.message)) return;
       stopped = true;
       const b = $('banner'); b.hidden = false;
