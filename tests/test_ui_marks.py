@@ -173,3 +173,19 @@ def test_words_inside_a_form_and_loose_accents(library, start_app, open_page):
     ui.page.locator("tr.paper a.title").first.click()
     ui.page.locator(".marks button", has_text="Add 1 new to notes").click(timeout=30000)
     assert "> “The Schrödinger equation is linear here and the rest”" in wait_notes(ui, "linear")
+
+
+def test_copied_while_the_typing_box_is_closing(marked):
+    """Closing the box waits for a save: what is added meanwhile is saved too."""
+    ui, page = marked, marked.page
+    page.locator("#reader button", has_text="Add notes").click()
+    page.locator("#reader textarea").fill("My own words")
+    slow = """const f = window.fetch; window.fetch = async (u, o) => {
+        if (String(u).includes('/api/update')) await new Promise(r => setTimeout(r, 900)); return f(u, o); };"""
+    page.evaluate(slow)
+    page.locator("#reader button", has_text="Hide typing box").click()
+    page.locator(".marks button", has_text="Add 4 new to notes").click()
+    assert wait_notes(ui, "check").startswith("My own words\n\n> ")
+    page.locator("#reader textarea").wait_for(state="detached")
+    page.locator("#reader .rendered", has_text="Key claim").wait_for()
+    page.locator(".marks .hint", has_text="all in your notes").wait_for()
