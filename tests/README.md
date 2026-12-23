@@ -87,6 +87,7 @@ tests on Windows, macOS and Linux for every push and pull request
 | `test_notices.py` | Errata and retractions: Crossref's records, the titles of Physical Review's errata, asked once a month, quiet when busy or offline, labels and links on the page |
 | `test_entries.py`, `test_ui_entries.py` | Entries typed by hand: every kind with its fields, list line and BibTeX, refusals, a change of kind; the form, what was found, unidentified PDFs |
 | `test_finding.py` | Search by title and author, ISBN, DataCite; books by their printed ISBN and INSPIRE-only papers among new PDFs; services that do not answer |
+| `test_ui_reader_previews.py` | what a preview of a link shows: the whole figure or table with its caption (above or below it), the one reference, an equation in the right of two columns; a section's link leads to the heading, not to the contents |
 | `test_check_run.py` | The check run's points: PDFs that swap names, the named one of identical copies, the trash and your names after going back to a backup, notes in other encodings, a mistyped number of a real paper, braces, links with brackets, chapters and their series |
 | `test_ui_check_run.py` | The same in the browser: the question before a number changes a paper, a swap while one PDF is open, captions with brackets, prices, one question at Quit, notes typed while the app is stopped |
 | `test_outside_rules.py` | The rules for changes made outside the app: what is followed, and the questions about another paper under an old name, older and damaged versions, renamed, deleted and doubled notes files |
