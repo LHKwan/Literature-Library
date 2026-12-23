@@ -223,11 +223,34 @@ for a PDF that another program changed, as it would take away that program's ann
 
 ## Adding papers
 
-**+ Add paper** takes a link, an arXiv ID or a DOI, and downloads the PDF if arXiv has one. A
-large PDF shows how much has arrived. Papers you download by hand go into `papers/` (a
-sub-folder is a project); then press *Rescan folder*. A title works too: the app shows the
-closest match and asks before it adds it. You can add the next paper while the last one is
+**+ Add paper** takes a link, an arXiv ID or a DOI, and downloads the PDF if arXiv has one.
+DOIs of data sets, software and theses (Zenodo, universities) work as well. A large PDF shows how much has arrived. Papers you download by hand go into `papers/` (a
+sub-folder is a project); then press *Rescan folder*. You can add the next paper while the last one is
 still being fetched; they wait in line.
+
+**Without a number.** Type a title, some of its words with an author's name
+(`Kitaev anyons 2006`), or a book's ISBN. The app asks Crossref, arXiv and INSPIRE (which also
+knows theses and old preprints), and for books Open Library, and lists what fits; click the
+right one. A hit without a DOI or arXiv number opens the form below, filled in, for you to
+check.
+
+**By hand.** *Enter it by hand…* (in *+ Add paper*, or under the list of hits) opens a form for
+what no service knows. Choose the kind first; the form then asks for what its citation needs:
+
+| Kind | Asks for | BibTeX |
+|---|---|---|
+| Journal article | journal, volume, issue, pages | `@article` |
+| Book | publisher, edition, ISBN; the names can be its editors | `@book` |
+| Book chapter | the book, its editors, publisher, pages, ISBN | `@incollection` |
+| Conference paper | the proceedings, volume, pages | `@inproceedings` |
+| Thesis | degree, university | `@phdthesis`, `@mastersthesis` |
+| Lecture notes | course or school | `@misc` |
+| Talk | conference or seminar, place | `@misc` |
+| Data set or software | where it is kept, version | `@misc` |
+| Other | (title, authors, year, DOI, link) | `@misc` |
+
+Only the title is needed. To add its PDF, open its Details, press *Attach a PDF…* and choose
+*Paper*. *Correct details…* opens the same form later, so you can also change the kind.
 
 **Import list** adds many papers at once from a list you paste, such as a note in Obsidian or
 an e-mail:
@@ -579,7 +602,8 @@ project) and copy them all.
   (*Wrong paper?*), the paper gets a key for its real first author and year, and the app
   tells you. A key you chose yourself stays.
 - Published papers give `@article` (author, title, journal, volume, pages, year, DOI),
-  books `@book`, preprints arXiv's `@misc` with `eprint`.
+  books `@book`, preprints arXiv's `@misc` with `eprint`. Theses, chapters, talks and data
+  sets: see the table in *Adding papers*.
 - Published papers that are also on arXiv carry their arXiv number too (`eprint`,
   `archivePrefix`, `primaryClass`). Styles such as REVTeX's and biblatex print it, others
   leave it out. *Settings → BibTeX: add the arXiv number…* switches it off.
@@ -630,9 +654,10 @@ abbreviations such as "Nat Commun". Papers already in your library are repaired 
 the next start or rescan, except those you corrected by hand.
 
 Anything else you correct by hand: Details → *Correct details…* (next to the BibTeX key)
-lets you change the title, authors (one per line, `Alexei Kitaev` or `Daley, A. J.`; a
+lets you change what kind of entry it is, the title, authors (one per line, `Alexei Kitaev` or `Daley, A. J.`; a
 collaboration in braces, `{LIGO Scientific Collaboration}`), year,
-journal and its abbreviation, volume, pages, DOI and key. A DOI typed here is only stored;
+journal and its abbreviation, volume, pages, DOI, link and key (each kind has its own
+fields, see *By hand* in *Adding papers*). A DOI typed here is only stored;
 to look the paper up by another DOI, use *Wrong paper?*. That one changes the entry only
 once the paper is found: with a mistyped number everything stays as it was, and if the number
 belongs to another paper in your library, the app asks before it merges the two. The entry is then **locked**: rescans
@@ -645,9 +670,9 @@ key (unless you named the PDF yourself, or *Settings → File names* keeps all n
 so it never names another one (your `.tex` files may cite it); a key that another paper has
 or had is refused.
 
-**PDFs that are not papers.** An unidentified PDF without a DOI or arXiv ID (your notes, a
-thesis, slides) can be given a title (*Give it a title* in Details): it then gets a key and
-a `@misc` BibTeX entry. Or *mark it as not a paper*: it stays in the library and can be
+**PDFs that could not be identified.** Their Details take a DOI or arXiv ID, or search by title
+and author or ISBN (*Find it*). For your own notes, a thesis or slides, *Describe it by hand*
+opens the form: the PDF then gets a key and a BibTeX entry of its kind. Or *mark it as not a paper*: it stays in the library and can be
 read and tagged, but has no BibTeX entry and is no longer labelled *unidentified*.
 
 ## OneDrive, Dropbox and other cloud folders

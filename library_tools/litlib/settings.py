@@ -70,6 +70,7 @@ PENDING_RECHECK_DAYS = 7          # published papers still without volume/pages,
 
 ARXIV_API = "https://export.arxiv.org/api/query"
 CROSSREF_API = "https://api.crossref.org/works"
+DATACITE_API = "https://api.datacite.org/dois"   # data sets, software and theses
 ATOM_NS = {"a": "http://www.w3.org/2005/Atom", "x": "http://arxiv.org/schemas/atom"}
 
 STOPWORDS = {
@@ -121,7 +122,8 @@ HEADING_RE = re.compile(r"^(#{1,6})\s+(.*)$")
 
 
 SERVICE_NAMES = {"export.arxiv.org": "arXiv", "arxiv.org": "arXiv", "api.crossref.org": "Crossref",
-                 "api.datacite.org": "DataCite", "doi.org": "doi.org",
+                 "api.datacite.org": "DataCite", "inspirehep.net": "INSPIRE", "openlibrary.org": "Open Library",
+                 "doi.org": "doi.org",
                  "generativelanguage.googleapis.com": "Gemini", "api.anthropic.com": "Claude"}
 
 

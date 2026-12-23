@@ -73,23 +73,23 @@ def test_title_alone_asks_first(ui):
         if route.request.method == "POST":
             sent.append(route.request.post_data_json)
             return route.fulfill(json={"ok": True, "job": "x"})
-        found = {"title": "Spin chains", "authors": "Smith", "year": 2020, "venue": "Test 1", "text": "10.1111/a"}
+        found = {"title": "Spin chains", "authors": "Smith", "year": 2020, "venue": "Test 1", "number": "10.1111/a"}
         return route.fulfill(json={"state": "done", "log": [], "error": "", "notice": "",
-                                   "result": "Smith2020" if len(sent) > 2 else {"found": found}})
+                                   "result": "Smith2020" if len(sent) > 2 else {"found": [found]}})
     page.route("**/api/job**", answer)
     page.route("**/api/job/x", answer)
 
     def add():
         page.click("#mbox button.primary:has-text('Add')")
-        page.wait_for_selector("#mbox:has-text('Is this the paper?')")
+        page.wait_for_selector("#mbox:has-text('Which one is it?')")
     page.click("header button:has-text('+ Add paper')")
     page.fill(LINK, "spin chain")
     add()
     assert "Smith · 2020 · Test 1" in page.locator("#mbox").inner_text()
-    page.click("#mbox button:has-text('No, back')")
+    page.click("#mbox button:has-text('Back')")
     assert page.locator(LINK).input_value() == "spin chain"
     add()
-    page.click("#mbox button:has-text('Yes, add it')")
+    page.click("#mbox button.pick:has-text('Spin chains')")
     page.wait_for_selector("#job:has-text('done')")
     assert [s["text"] for s in sent] == ["spin chain", "spin chain", "10.1111/a"] and "folderChoice" not in sent[2]
     assert not ui.errors

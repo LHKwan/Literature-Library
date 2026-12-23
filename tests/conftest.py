@@ -33,7 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import build_library as b  # noqa: E402
 from helpers import FakeMetadata, read_saved  # noqa: E402
-from litlib.library import notices  # noqa: E402
+from litlib.library import notices, scanning  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -48,6 +48,7 @@ def _isolated(monkeypatch, tmp_path):
     monkeypatch.setattr(b.State, "offline_requested", False, raising=False)
     monkeypatch.setattr(notices, "crossref_notices", lambda dois: {})  # errata: never asked for real
     monkeypatch.setattr(notices, "aps_newer", lambda since: [])
+    monkeypatch.setattr(scanning, "identify_more", lambda path, info, ids: None)
 
 
 @pytest.fixture

@@ -1,0 +1,271 @@
+"""Finding a paper, book, thesis or data set without a number: by title and author, or by ISBN.
+
+Crossref (articles, books, chapters), arXiv, INSPIRE (high-energy physics, with theses and old
+preprints), Open Library (books by ISBN) and DataCite (data sets and theses with a DOI). None needs
+an account.
+"""
+from __future__ import annotations
+
+import json
+import re
+import urllib.parse
+
+from .metadata import (arxiv_entries, crossref_work, from_crossref, http_get, plain_reason)
+from .pdfs import opening_pages
+from .settings import BOOK_TYPES, CROSSREF_API, NetworkError, say
+from .text import clean_ws, first_family, fold_for_search, latex_to_plain, similarity, split_name, strip_tags, title_in_text
+
+INSPIRE_API = "https://inspirehep.net/api/literature"
+OPEN_LIBRARY_API = "https://openlibrary.org/api/books"
+_ISBN = re.compile(r"(?<![\d-])(?:97[89][- ]?)?(?:\d[- ]?){9}[\dXx](?![\d-])")
+_INSPIRE_TYPES = {"article": "journal-article", "book": "book", "proceedings": "book", "book chapter": "book-chapter",
+                  "conference paper": "proceedings-article", "thesis": "dissertation"}
+_INSPIRE_FIELDS = ("titles,authors.full_name,authors.inspire_roles,collaborations,publication_info,dois,arxiv_eprints,"
+                   "document_type,imprints,isbns,thesis_info,earliest_date")
+
+
+def isbn_of(text, marked=False):
+    """The ISBN in a text, checked by its last digit.
+
+    Parameters
+    ----------
+    text : str
+        What was typed, or pages of a book.
+    marked : bool
+        Only a number after the word ISBN.
+
+    Returns
+    -------
+    str
+        13 (or, in older books, 10) characters without hyphens; "" if there is none.
+    """
+    for m in _ISBN.finditer(text or ""):
+        if marked and "isbn" not in text[max(0, m.start() - 40):m.start()].lower():
+            continue
+        code = re.sub(r"[- ]", "", m[0]).upper()
+        if len(code) == 13 and code.isdigit():
+            good = sum(int(c) * (3 if i % 2 else 1) for i, c in enumerate(code)) % 10 == 0
+        else:
+            good = len(code) == 10 and sum((10 if c == "X" else int(c)) * (10 - i) for i, c in enumerate(code)) % 11 == 0
+        if good:
+            return code
+    return ""
+
+
+def isbn13(code):
+    """An ISBN of 10 characters as one of 13 (Crossref keeps those)."""
+    if len(code) != 10:
+        return code
+    start = "978" + code[:9]
+    return start + str(-sum(int(c) * (3 if i % 2 else 1) for i, c in enumerate(start)) % 10)
+
+
+def _json(url, params, patient=False):
+    body = http_get(url + "?" + urllib.parse.urlencode(params), host_gap=0.5, patient=patient)
+    try:
+        return json.loads(body) if body else {}
+    except ValueError:
+        return {}
+
+
+def _crossref(params):
+    items = (_json(CROSSREF_API, params, patient=True).get("message") or {}).get("items") or []
+    return [{**from_crossref(i), "published": True} for i in items if i.get("title")]
+
+
+def book_by_isbn(code):
+    """A book by its ISBN, from Crossref or else Open Library.
+
+    Parameters
+    ----------
+    code : str
+        Output of :func:`isbn_of`.
+
+    Returns
+    -------
+    list of dict
+        At most one normalised record.
+    """
+    asked = {"filter": f"isbn:{isbn13(code)}", "rows": 20}
+    missed = None
+    try:
+        hits = _crossref(asked)
+        books = [h for h in hits if h["type"] in BOOK_TYPES]
+        if not books:   # some are indexed only through their chapters, whose DOIs extend the book's
+            stems = {h["doi"].rsplit(".", 1)[0] for h in hits if "." in h["doi"].split("/", 1)[-1]}
+            work = crossref_work(stems.pop()) if len(stems) == 1 else None
+            books = [{**work, "published": True}] if work and work["type"] in BOOK_TYPES else []
+        if books:
+            return [{**books[0], "isbn": code}]
+    except NetworkError as err:
+        missed = err
+    data = _json(OPEN_LIBRARY_API, {"bibkeys": f"ISBN:{code}", "format": "json", "jscmd": "data"}, patient=True)
+    book = data.get(f"ISBN:{code}") if isinstance(data, dict) else None
+    if not book:
+        if missed:
+            raise missed
+        return []
+    year = re.search(r"\b(1[5-9]|20)\d\d\b", str(book.get("publish_date") or ""))
+    title = ": ".join(clean_ws(book[k]) for k in ("title", "subtitle") if book.get(k))
+    return [{"title": title, "authors": [split_name(a["name"]) for a in book.get("authors") or [] if a.get("name")],
+             "publisher": clean_ws(((book.get("publishers") or [{}])[0]).get("name", "")), "type": "book",
+             "year": int(year[0]) if year else 0, "isbn": code, "doi": "", "arxiv": "", "published": True}]
+
+
+def from_inspire(item):
+    """Normalise a record of INSPIRE.
+
+    Parameters
+    ----------
+    item : dict
+        Its ``metadata``.
+
+    Returns
+    -------
+    dict
+        Normalised record.
+    """
+    def first(name):
+        return (item.get(name) or [{}])[0]
+    printed = [i for i in item.get("publication_info") or [] if i.get("journal_title")]
+    info = min(printed, key=lambda i: i.get("year") or 9999) if printed else first("publication_info")   # not a reprint
+    thesis = item.get("thesis_info") or {}
+    people = [a for a in item.get("authors") or [] if a.get("full_name")]
+    writers = [a for a in people if "editor" not in (a.get("inspire_roles") or [])]
+    pages = info.get("artid") or "-".join(str(info[k]) for k in ("page_start", "page_end") if info.get(k))
+    kind = next((_INSPIRE_TYPES[t] for t in item.get("document_type") or [] if t in _INSPIRE_TYPES), "")
+    journal = re.sub(r"\.(?=[A-Za-z])", ". ", info.get("journal_title") or "")
+    arxiv = first("arxiv_eprints").get("value", "")
+    if kind == "journal-article" and not journal:
+        kind = "preprint" if arxiv else "document"
+    year = str(info.get("year") or thesis.get("date") or first("imprints").get("date") or item.get("earliest_date") or "")[:4]
+    out = {"title": strip_tags(first("titles").get("title", "")),
+           "authors": [split_name(a["full_name"]) for a in writers or people]
+           or [{"given": "", "family": c["value"] + " Collaboration"} for c in item.get("collaborations") or [] if c.get("value")],
+           "editors_only": bool(people) and not writers,
+           "year": int(year) if year.isdigit() else 0, "journal": journal, "journal_abbr": journal,
+           "volume": str(info.get("journal_volume") or ""), "issue": str(info.get("journal_issue") or ""), "pages": pages,
+           "publisher": first("imprints").get("publisher", ""), "isbn": first("isbns").get("value", ""),
+           "doi": first("dois").get("value", ""), "arxiv": arxiv, "type": kind or "document", "published": kind != "preprint"}
+    if kind == "dissertation":
+        degree = str(thesis.get("degree_type") or "")   # "other" also for many a PhD thesis: not said
+        out["degree"] = degree if degree in ("phd", "master", "bachelor", "habilitation") else ""
+        out["institution"] = ((thesis.get("institutions") or [{}])[0]).get("name", "")
+    return out
+
+
+def _inspire(query, size=6):
+    data = _json(INSPIRE_API, {"q": query, "size": size, "fields": _INSPIRE_FIELDS})
+    hits = (data.get("hits") or {}).get("hits") or [] if isinstance(data, dict) else []
+    return [h for h in (from_inspire(i.get("metadata") or {}) for i in hits) if h["title"]]
+
+
+def _arxiv(words):
+    query = " AND ".join("all:" + w for w in words[:8])
+    return [{**e, "published": False, "type": "preprint"} for e in arxiv_entries({"search_query": query, "max_results": 6}, patient=False)] if words else []
+
+
+def _words(text):
+    return re.findall(r"[a-z0-9]{2,}", fold_for_search(latex_to_plain(text)))
+
+
+def _fit(hit, words, text):
+    """How well a hit fits what was typed: the share of its words found, and the title's likeness."""
+    names = " ".join(f"{a.get('given', '')} {a.get('family', '')}" for a in hit.get("authors") or [])
+    have = set(_words(f"{hit['title']} {names} {hit.get('year') or ''} {hit.get('journal', '')} {hit.get('journal_abbr', '')}"))
+    # of a book and its reviews, which often carry its title and even its authors: the book first
+    likely = 0.1 * (hit.get("type") in BOOK_TYPES) - 0.1 * (not hit.get("authors"))
+    return sum(w in have for w in words) / max(1, len(words)) + 0.5 * similarity(hit["title"], text) + likely
+
+
+def find_papers(text, limit=8):
+    """Papers, books and theses that fit a title, some words with an author's name, or an ISBN.
+
+    Parameters
+    ----------
+    text : str
+        What was typed.
+    limit : int
+        Most hits to return.
+
+    Returns
+    -------
+    list of dict
+        Normalised records, best first. Those with neither ``doi`` nor ``arxiv`` hold all that is
+        known about them.
+
+    Raises
+    ------
+    NetworkError
+        If no service could be asked.
+    """
+    code = isbn_of(text)
+    if code and len(_words(text)) <= 6:
+        return book_by_isbn(code)
+    words = list(dict.fromkeys(w for w in _words(text) if w not in ("the", "of", "and", "in", "on", "for", "by", "an", "to", "with")))
+    if not words:
+        return []
+    hits, errors = [], []
+    services = (lambda: _crossref({"query.bibliographic": latex_to_plain(text), "rows": 10}),
+                lambda: _arxiv(words), lambda: _inspire(" ".join(words)))
+    for ask in services:
+        try:
+            hits += ask()
+        except NetworkError as err:
+            errors.append(err)
+            say(f"  {plain_reason(err)}")
+    if len(errors) == len(services):
+        raise errors[0]
+    wants_notice = re.search(r"\b(erratum|corrigendum|retraction)\b", text, re.I)
+    ranked, seen = [], set()
+    for hit in sorted(hits, key=lambda h: -_fit(h, words, text)):
+        if not wants_notice and re.match(r"(erratum|corrigendum|publisher.s note|cheminform abstract)", hit["title"], re.I):
+            continue
+        name = re.sub(r"[^a-z0-9]", "", fold_for_search(latex_to_plain(hit["title"])))
+        same = {x for x in ((hit.get("doi") or "").lower(), hit.get("arxiv") or "", name + "|" + fold_for_search(first_family(hit))) if x}
+        if same & seen or _fit(hit, words, text) < 0.6:
+            seen |= same
+            continue
+        seen |= same
+        ranked.append(hit)
+    return ranked[:limit]
+
+
+def identify_more(path, info, ids):
+    """Another try for a PDF that its numbers and title did not identify: a book by the ISBN
+    printed in it, or a paper that only INSPIRE knows.
+
+    Parameters
+    ----------
+    path : Path
+        The PDF.
+    info : dict
+        Output of :func:`~litlib.pdfs.read_pdf`.
+    ids : dict
+        Output of :func:`~litlib.pdfs.find_ids`.
+
+    Returns
+    -------
+    dict or None
+        The record found, only if the PDF's first pages name it.
+
+    Raises
+    ------
+    NetworkError
+        If a service cannot be asked.
+    """
+    text = info.get("text") or ""
+    opening = opening_pages(path) if len(text) > 100 else ""
+    code = isbn_of(opening, marked=True)
+    if code:
+        for book in book_by_isbn(code):
+            if title_in_text(book["title"].split(":")[0], opening):
+                return book
+    guesses = [t for t in [info.get("title"), *(ids.get("titles") or [])] if t and len(t.split()) >= 3]
+    for guess in guesses[:1]:
+        for hit in _inspire('t "' + re.sub(r'["\\]', " ", latex_to_plain(guess)) + '"', size=3):
+            if similarity(hit["title"], guess) >= 0.9 and fold_for_search(first_family(hit)) in fold_for_search(text[:4000]):
+                return hit
+    return None
+
+

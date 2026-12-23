@@ -5,12 +5,16 @@ import re
 
 from ..bibtex import braces_match, bibtex
 from ..cleanup import abbreviate
-from ..settings import DOI_RE
-from ..text import clean_ws, split_name
+from ..itemtypes import DEGREES, EXTRA_FIELDS, STORED, item_kind
+from ..finding import find_papers
+from ..records import authors_text, new_record, same_paper, venue_text
+from ..settings import DOI_RE, STATUSES, State, say
+from ..text import clean_projects, clean_tags, clean_ws, similarity, split_name
 
 KEY_RE = re.compile(r"[A-Za-z][A-Za-z0-9_:.+\-]*")
 RENAMING = ("keep_mine", "all", "off")
-TEXT_FIELDS = ("title", "journal", "journal_abbr", "volume", "pages")
+TEXT_FIELDS = ("title", "journal", "journal_abbr", "volume", "issue", "pages", "publisher", "edition",
+               "isbn", "institution", "event", "version")
 
 
 def parse_authors(value):
@@ -42,6 +46,28 @@ def parse_authors(value):
                 person = {"given": "", "family": person["given"]}
             out.append(person)
     return out
+
+
+def form_fields(rec):
+    """What the form needs to know of a record besides what the list shows.
+
+    Parameters
+    ----------
+    rec : dict
+        Library record, or one just found.
+
+    Returns
+    -------
+    dict
+        ``kind`` and the fields of :meth:`HandEditMixin.edit_meta`; people as lists of
+        ``{"given", "family"}``.
+    """
+    def people(field):
+        return [{"given": a.get("given", ""), "family": a.get("family", "")} for a in rec.get(field) or []]
+    return {"kind": item_kind(rec), "authors": people("authors"), "editors": people("editors"),
+            "editors_only": bool(rec.get("editors_only")), "year": rec.get("year") or "",
+            "doi": rec.get("doi", ""), "url": rec.get("url", ""), "degree": rec.get("degree", ""),
+            **{f: rec.get(f) or "" for f in TEXT_FIELDS}}
 
 
 class HandEditMixin:
@@ -173,8 +199,11 @@ class HandEditMixin:
         rid : str
             Record id.
         fields : dict
-            Any of ``title``, ``authors`` (see :func:`parse_authors`), ``year``,
-            ``journal``, ``journal_abbr``, ``volume``, ``pages``, ``doi``, ``key``, ``not_paper``.
+            Any of ``kind`` (see :data:`~litlib.itemtypes.STORED`), ``title``, ``authors``
+            and ``editors`` (see :func:`parse_authors`), ``editors_only``, ``year``, ``journal``,
+            ``journal_abbr``, ``volume``, ``issue``, ``pages``, ``publisher``, ``edition``,
+            ``isbn``, ``institution``, ``degree``, ``event``, ``version``, ``doi``, ``url``,
+            ``key``, ``not_paper``.
 
         Returns
         -------
@@ -188,24 +217,7 @@ class HandEditMixin:
         """
         with self.lock:
             rec = self.find(rid)
-            new = {}
-            for field in TEXT_FIELDS:
-                if field in fields:
-                    new[field] = clean_ws(str(fields[field] or ""))
-                    if not braces_match(new[field]) and new[field] != rec.get(field):
-                        raise ValueError(f"In “{new[field]}” the braces {{ }} do not match, which would break "
-                                         "library.bib. Correct them, or leave them out.")
-            if "title" in new and not new["title"]:
-                raise ValueError("The title cannot be empty.")
-            if "authors" in fields:
-                new["authors"] = parse_authors(fields["authors"])
-            if "year" in fields:
-                year = clean_ws(str(fields["year"] or ""))
-                if year and not (year.isdigit() and 1000 <= int(year) <= 2999):
-                    raise ValueError(f"“{year}” is not a year.")
-                new["year"] = int(year) if year else 0
-            if "doi" in fields:
-                new["doi"] = self._typed_doi(rec, fields["doi"])
+            new = self._typed_fields(rec, fields)
             key = None
             if "key" in fields:
                 key = clean_ws(str(fields["key"] or ""))
@@ -215,9 +227,16 @@ class HandEditMixin:
                     self._check_key(rec, key)
             if "journal" in new and "journal_abbr" not in fields and new["journal"] != rec.get("journal", ""):
                 new["journal_abbr"] = abbreviate(new["journal"])
-            changed = {k: v for k, v in new.items() if v != rec.get(k)}
+            if "type" in new and rec.get("type"):   # a thesis has a school, a book has not
+                new = {**{f: "" for f in EXTRA_FIELDS}, **new}
+            changed = {k: v for k, v in new.items() if v != rec.get(k) and (v or rec.get(k))}
             rec.update(changed)
-            if "journal" in changed:
+            for field in EXTRA_FIELDS:
+                if not rec.get(field):
+                    rec.pop(field, None)
+            if "kind" in fields:
+                rec["published"] = item_kind(rec) != "preprint"
+            elif "journal" in changed:
                 rec["published"] = bool(rec.get("journal")) or bool(rec.get("published") and rec.get("doi"))
                 if rec["published"] and rec.get("type") in (None, "", "preprint"):
                     rec["type"] = "journal-article"
@@ -247,6 +266,118 @@ class HandEditMixin:
                 self._rename(False)  # the PDF's name starts with the key
             self.save()
             return {"key": rec.get("key", "")}
+
+    def _typed_fields(self, rec, fields):
+        """The typed values that can be stored, cleaned (see :meth:`edit_meta`).
+
+        Raises
+        ------
+        ValueError
+            If one cannot be used.
+        """
+        new = {}
+        for field in TEXT_FIELDS:
+            if field in fields:
+                new[field] = clean_ws(str(fields[field] or ""))
+                if not braces_match(new[field]) and new[field] != rec.get(field):
+                    raise ValueError(f"In “{new[field]}” the braces {{ }} do not match, which would break "
+                                     "library.bib. Correct them, or leave them out.")
+        if "title" in new and not new["title"]:
+            raise ValueError("The title cannot be empty.")
+        if "kind" in fields:
+            if fields["kind"] not in STORED:
+                raise ValueError("unknown kind of entry")
+            if fields["kind"] != item_kind(rec) or not rec.get("type"):   # "monograph" stays one
+                new["type"] = STORED[fields["kind"]]
+        for field in ("authors", "editors"):
+            if field in fields:
+                new[field] = parse_authors(fields[field])
+        if "editors_only" in fields:
+            new["editors_only"] = bool(fields["editors_only"])
+        if "degree" in fields:
+            new["degree"] = fields["degree"] if fields["degree"] in DEGREES else ""
+        if "year" in fields:
+            year = clean_ws(str(fields["year"] or ""))
+            if year and not (year.isdigit() and 1000 <= int(year) <= 2999):
+                raise ValueError(f"“{year}” is not a year.")
+            new["year"] = int(year) if year else 0
+        if "doi" in fields:
+            new["doi"] = self._typed_doi(rec, fields["doi"])
+        if "url" in fields:
+            new["url"] = clean_ws(str(fields["url"] or ""))
+            if new["url"] and not re.match(r"https?://[^\s{}]+$", new["url"]):
+                raise ValueError("A link starts with https:// or http:// and has no spaces.")
+        return new
+
+    def new_entry(self, fields, tags=(), projects=(), status=""):
+        """Add an entry typed by hand, without a PDF.
+
+        Parameters
+        ----------
+        fields : dict
+            See :meth:`edit_meta`; ``title`` is needed.
+        tags, projects : sequence of str
+            Topics and projects.
+        status : str
+            Reading status.
+
+        Returns
+        -------
+        dict
+            ``key`` and ``id`` of the entry, and ``notice``: "" or a word about an entry with
+            the same title.
+
+        Raises
+        ------
+        ValueError
+            If a value cannot be used; nothing is added then.
+        """
+        projects = self.check_projects(list(projects))
+        with self.lock:
+            rec = new_record(link_only=True, tags=clean_tags(list(tags)), projects=clean_projects(projects),
+                             reading_status=status if status in STATUSES else "")
+            if not clean_ws(str(fields.get("title") or "")):
+                raise ValueError("The title cannot be empty.")
+            self._typed_fields(rec, fields)   # before anything is added
+            if fields.get("key"):
+                self._check_key(rec, clean_ws(str(fields["key"])))
+            same = next((r for r in self.records if r.get("state") == "ok"
+                         and similarity(r.get("title", ""), str(fields["title"])) >= 0.97), None)
+            self.records.append(rec)
+            try:
+                key = self.edit_meta(rec["id"], {"kind": "other", **fields})["key"]
+            except Exception:
+                self.records.remove(rec)
+                raise
+            self._check_notices([rec])
+            self.save()
+            say(f"  added {key}: {rec['title'][:70]}")
+            return {"key": key, "id": rec["id"], "notice": "" if same is None else
+                    f"Added as {key}. The library also has {same.get('key')} with the same title."}
+
+    def find_online(self, text):
+        """Papers that fit a title, an author's name or an ISBN (see :func:`litlib.finding.find_papers`).
+
+        Parameters
+        ----------
+        text : str
+            What was typed.
+
+        Returns
+        -------
+        list of dict
+            ``title``, ``authors`` (short), ``year``, ``venue``, ``number`` (DOI or arXiv number;
+            "" if it has none), ``fields`` for the form and ``key`` ("" unless the library has it).
+        """
+        State.offline = State.offline_requested
+        out = []
+        for hit in find_papers(text):
+            own = next((r for r in self.records if r.get("state") == "ok" and same_paper(r, hit)), {})
+            out.append({"title": hit["title"], "authors": authors_text(hit)[0], "year": hit.get("year") or "",
+                        "venue": venue_text(hit), "number": hit.get("doi") or hit.get("arxiv") or "",
+                        "doi": hit.get("doi", ""), "arxiv": hit.get("arxiv", ""), "key": own.get("key", ""),
+                        "fields": form_fields(hit)})
+        return out
 
     def _typed_doi(self, rec, value):
         """A DOI typed by hand, without "https://doi.org/"; refused if it cannot be one or

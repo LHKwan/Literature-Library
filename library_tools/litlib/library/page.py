@@ -15,6 +15,7 @@ from ..text import first_family
 from ..version import program_version
 from .attachments import file_kind, is_attachment
 from .copies import annotation_count
+from .handedits import form_fields
 
 
 def ui_template():
@@ -108,6 +109,7 @@ class PageMixin:
                 "authors_list": [{"given": a.get("given", ""), "family": a.get("family", "")}
                                  for a in rec.get("authors", [])],
                 "volume": rec.get("volume", ""), "pages": rec.get("pages", ""),
+                "form": form_fields(rec),
                 "not_paper": bool(rec.get("not_paper")),
             })
         trash = []

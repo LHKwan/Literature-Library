@@ -171,6 +171,7 @@ Crossref asks for and rewards with faster service), `THUMB_WIDTH`
   removed from the browser.
 - **Network access** happens only when the program contacts:
   - `export.arxiv.org` and `api.crossref.org`, to identify papers and check for published or newer versions, errata and retractions (with `--offline`, never);
+  - `inspirehep.net`, `openlibrary.org` and `api.datacite.org`, when you search by title or ISBN, and for a new PDF or DOI that arXiv and Crossref do not know;
   - `arxiv.org`, to download a PDF you asked for;
   - `cdn.jsdelivr.net`, for MathJax, only from `library.html`, the read-only page (the app has its own copy);
   - `api.anthropic.com`, only with Claude chosen, when you ask a question or for a summary;
@@ -209,6 +210,18 @@ of blanking the list.
   online. Only a network that cannot be reached at all switches a scan to offline. When one of
   the two services answers and the other does not, the record gets what is known and `partial`,
   and the next scan asks again; it never replaces details the library already has.
+- **Finding without a number** (`litlib/finding.py`). A title, words with an author's name, or an
+  ISBN (its check digit is tested) is looked up at Crossref, arXiv and INSPIRE, books also at Open
+  Library. Hits are ranked by how many of the typed words they hold and by the likeness of the
+  title; one paper from two services is one hit. A DOI that Crossref does not know is asked of
+  DataCite (`metadata.datacite_work`). Among new PDFs, one of 60 pages or more is identified by the
+  ISBN printed on its first ten pages if the book's title is there too, and others by INSPIRE if
+  the title and the first author are on the first pages (`identify_more`). NASA ADS is not asked:
+  it needs an account of your own.
+- **Kinds of entries** (`litlib/itemtypes.py`). `type` is Crossref's word (`journal-article`,
+  `dissertation`), or our own for what it does not know (`lecture-notes`, `talk`, `document`).
+  Fields that only some kinds have (`editors`, `edition`, `isbn`, `institution`, `degree`, `event`,
+  `version`) are stored only where they are filled in.
 - **Tasks** (`server.Jobs`) run one at a time; additions, downloads and imports wait in line, a
   second rescan is refused. A scan hands over the library's lock while it waits for a service
   (`ScanMixin.unlocked`), so the page can be used; entries changed meanwhile are left alone.
@@ -362,6 +375,7 @@ Built in December 2026, one pull request per feature:
 | [#47](https://github.com/LHKwan/Literature-Library/pull/47) | Highlights and comments into the notes, one at a time or only the new ones (`ui/reader/marks.js`, `ui/js/30-marks.js`, `library/marks.py`): a quote with a link to its page (`#page=5`, or `#page=5&file=…` for a PDF other than the first). What was copied is kept in the record as `noted` (page, rectangle, hash of the comment), matched within 2 points. The words come from pdf.js, or from the page's text where a PDF keeps it inside a form |
 | [#48](https://github.com/LHKwan/Literature-Library/pull/48) | Links between papers in the notes (`ui/js/31-links.js`, `library/links.py`): `[[Key]]` as in Obsidian, a list to pick from while typing, *Mentioned in* in the details. Keys no longer in use lead to their paper through `retired_keys`, which now also keep the id of the entry; notes are never rewritten. A paper opened by a link is a step in the browser's history |
 | [#49](https://github.com/LHKwan/Literature-Library/pull/49) | Errata and retractions (`litlib/updates.py`, `library/notices.py`, `ui/js/32-notices.js`): papers with a notice are labelled, Details links to it and its PDF can be attached. From Crossref, and for the American Physical Society from the titles of its errata (`data/aps-errata.tsv`, `scripts/aps_errata.py`) |
+| [#50](https://github.com/LHKwan/Literature-Library/pull/50) | Entries typed by hand with a form for each kind (`litlib/itemtypes.py`, `ui/js/24-editmeta.js`), and papers found by title and author, books by ISBN, DOIs of DataCite (`litlib/finding.py`) |
 
 ## Limitations
 

@@ -45,13 +45,13 @@ class AddMixin:
         status : str
             Reading status.
         ask : bool
-            With only a title to go by, add nothing: return the paper found, to be confirmed.
+            With only a title or an ISBN to go by, add nothing: return what fits, to choose from.
 
         Returns
         -------
         str or dict
-            Key of the new or existing entry; or, to be confirmed, ``{"found": ...}`` with
-            the ``title``, ``authors``, ``year``, ``venue`` and ``text`` (DOI or arXiv ID).
+            Key of the new or existing entry; or, to choose from, ``{"found": [...]}`` (see
+            :meth:`~litlib.library.handedits.HandEditMixin.find_online`).
         """
         projects = self.check_projects(list(projects))
         if folder not in self.folders():
@@ -59,13 +59,11 @@ class AddMixin:
         ids = ids_from_text(text)
         say(f"Looking up {text} ...")
         State.offline = State.offline_requested
+        if ask and not (ids.get("arxiv") or ids.get("doi")) and not text.startswith("http"):
+            return {"found": self.find_online(text)}
         meta = fetch_metadata(ids, {})
         if not meta:
             raise ValueError("Could not identify that paper: check the link, arXiv ID or DOI.")
-        if ask and not (ids.get("arxiv") or ids.get("doi")):
-            say(f"  found {first_family(meta)} {meta['year']}: {meta['title'][:70]}")
-            return {"found": {"title": meta["title"], "authors": authors_text(meta)[0], "year": meta["year"],
-                              "venue": venue_text(meta), "text": meta.get("doi") or meta.get("arxiv")}}
         with self.lock:
             rec = next((r for r in self.records if r.get("state") in ("ok", "missing")
                         and same_paper(r, meta)), None)

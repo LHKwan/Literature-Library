@@ -100,6 +100,35 @@ def read_pdf(path, pages=2):
     return info
 
 
+def opening_pages(path, pages=10):
+    """Text of a book's first pages, where its ISBN is printed.
+
+    Parameters
+    ----------
+    path : Path
+        PDF file.
+    pages : int
+        How many pages to read.
+
+    Returns
+    -------
+    str
+        The text; "" for a PDF of fewer than 60 pages, or one that cannot be read.
+    """
+    if pdfium is None:
+        return ""
+    try:
+        doc = pdfium.PdfDocument(str(path))
+        try:
+            if len(doc) < 60:
+                return ""
+            return "\n".join(doc[i].get_textpage().get_text_range() for i in range(pages))
+        finally:
+            doc.close()
+    except Exception:  # damaged: the caller has told the user
+        return ""
+
+
 # Annotations people make (links, form fields and the pop-ups of comments are not)
 _MARKS = {"/Highlight", "/Underline", "/StrikeOut", "/Squiggly", "/Text", "/FreeText", "/Ink", "/Caret"}
 

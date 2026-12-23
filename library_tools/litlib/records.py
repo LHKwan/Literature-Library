@@ -7,6 +7,7 @@ import secrets
 import time
 
 from .cleanup import CLEANUP_VERSION, NO_VOLUME_DOI_PREFIXES, doi_starts
+from .itemtypes import EXTRA_FIELDS, NOT_ARTICLES, about, item_kind
 from .settings import BOOK_TYPES, today
 from .text import clean_projects, clean_tags, clean_ws, first_family, name_token, short_title
 
@@ -14,7 +15,7 @@ META_FIELDS = ("title", "authors", "editors_only", "year", "journal", "journal_a
                "publisher", "volume", "issue", "pages", "doi", "type", "arxiv",
                "arxiv_category", "arxiv_latest", "journal_ref", "abstract", "published")
 FIELD_ORDER = ("id", "key", "state", "title", "authors", "year", "journal", "journal_abbr",
-               "publisher", "volume", "issue", "pages", "doi", "arxiv", "arxiv_category",
+               "publisher", *EXTRA_FIELDS, "volume", "issue", "pages", "doi", "arxiv", "arxiv_category",
                "arxiv_latest", "journal_ref", "url", "type", "published", "projects", "tags",
                "reading_status", "starred", "summary", "summary_source", "notes", "abstract",
                "link_only", "locked", "not_paper", "own_key", "meta_v", "partial", "added", "inbox", "checked",
@@ -160,6 +161,8 @@ def venue_text(record, full_journal=False):
     str
         E.g. ``Phys. Rev. X 5, 011022``, ``Springer (book)`` or ``arXiv:2603.29196``.
     """
+    if item_kind(record) in NOT_ARTICLES:
+        return about(record)
     if record.get("published") and record.get("type") in BOOK_TYPES:
         return f"{record.get('publisher') or 'Book'} (book)"
     if record.get("published"):
@@ -167,8 +170,8 @@ def venue_text(record, full_journal=False):
         if record.get("volume"):
             text += f" {record['volume']}"
         if record.get("pages"):
-            text += f", {record['pages']}"
-        return text
+            text += (", " if text else "pp. ") + str(record["pages"])
+        return text.strip()
     if record.get("arxiv"):
         cat = f" [{record['arxiv_category']}]" if record.get("arxiv_category") else ""
         return f"arXiv:{record['arxiv']}{cat}"
@@ -211,6 +214,10 @@ def apply_meta(record, meta):
     """
     for field in META_FIELDS:
         record[field] = meta.get(field, record.get(field))
+    for field in EXTRA_FIELDS:   # of a book, a thesis...: kept only where there is one
+        record.pop(field, None)
+        if meta.get(field):
+            record[field] = meta[field]
     if meta.get("partial"):  # arXiv or Crossref did not answer: the next scan asks again
         record["partial"] = True
     else:

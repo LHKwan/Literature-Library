@@ -168,6 +168,12 @@ function detailsGrid(p, withNotes) {
         el('span', {class: 'small'}, 'DOI'), doi, el('span', {class: 'small'}, 'arXiv'), ax),
       el('div', {class: 'row', style: 'margin-top:6px'}, el('button', {class: 'primary',
         onclick: () => reidentify(p, {doi: doi.value.trim(), arxiv: ax.value.trim()})}, 'Look it up')));
+    if (p.state === 'unidentified') {
+      const words = el('input', {type: 'text', class: 'find', placeholder: 'or its title and author, or an ISBN', value: /\s/.test(p.title) ? p.title : ''});
+      const find = () => findFor(p, words.value);
+      words.addEventListener('keydown', e => { if (e.key === 'Enter') find(); });
+      form.append(el('div', {class: 'row', style: 'margin-top:6px;flex-wrap:nowrap'}, words, el('button', {onclick: find}, 'Find it')));
+    }
     if (p.state === 'unidentified' && p.not_paper) right.append(noIdControls(p));
     else if (p.state === 'unidentified') right.append(el('div', {class: 'field'}, el('div', {class: 'lbl'}, 'Identify this paper'), form, noIdControls(p)));
     else right.append(el('details', {class: 'field small'}, el('summary', {style: 'cursor:pointer;color:var(--accent)'}, 'Wrong paper? Correct its DOI or arXiv ID'), form));

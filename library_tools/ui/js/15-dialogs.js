@@ -19,22 +19,31 @@ function statusSelect(value) {
   const s = el('select', {}, el('option', {value: ''}, '—'), CFG.statuses.map(v => el('option', {value: v}, STATUS_LABEL[v])));
   s.value = value || ''; return s;
 }
-// A title alone finds the closest match, which can be another paper: ask before adding it.
-function confirmFound(found, typed) {
-  openModal('Is this the paper?', el('div', {},
-    el('p', {class: 'intro'}, 'You typed "' + typed.text + '". The closest match is:'),
-    el('div', {class: 'found'}, el('b', {}, found.title),
-      el('div', {class: 'small muted'}, [found.authors, found.year, found.venue].filter(Boolean).join(' · ')))),
-  [el('button', {onclick: () => openAdd(typed)}, 'No, back'),
-    el('button', {class: 'primary', onclick: async () => {
-      closeModal();
-      const {folderChoice, ...body} = typed;
-      await startJob({...body, text: found.text}, 'Adding the paper', async job => {
-        await reload();
-        if (job.state !== 'done' && $('modal').hidden) openAdd(typed);
-      });
-    }}, 'Yes, add it')]);
+// What fits a title, an author's name or an ISBN: pick one, or type the entry yourself.
+// then: {pick(hit), byHand(fields), back()}. A hit without a number fills in the form.
+function foundDialog(hits, typed, then) {
+  const row = hit => el('button', {class: 'pick', onclick: () => hit.number ? then.pick(hit) : then.byHand(hit.fields)},
+    el('b', {}, hit.title), hit.key ? el('span', {class: 'badge', style: 'margin-left:6px'}, 'in your library: ' + hit.key) : null,
+    el('div', {class: 'small muted'}, [hit.authors, hit.year, hit.venue].filter(Boolean).join(' · ')));
+  openModal(hits.length ? 'Which one is it?' : 'Nothing found', el('div', {},
+    el('p', {class: 'intro'}, hits.length ? 'Found for “' + typed + '”:' :
+      'Nothing fits “' + typed + '”. Try fewer words with an author\'s name, or enter it by hand.'),
+    hits.length ? el('div', {class: 'pick-list found-list'}, hits.map(row)) : null),
+  [el('button', {class: 'link', style: 'margin-right:auto', onclick: () => then.byHand({title: /^[\d\s-]+[xX]?$/.test(typed) ? '' : typed})},
+    hits.length ? 'None of these: enter it by hand…' : 'Enter it by hand…'),
+    then.back ? el('button', {onclick: then.back}, 'Back') : null], true);
   typeset($('mbox'));
+}
+// The same for an entry the app could not identify.
+async function findFor(p, text) {
+  if (!text.trim()) { toast('Type a title, an author\'s name or an ISBN first.'); return; }
+  await startJob({type: 'find', text: text.trim()}, 'Looking for ' + text.trim().slice(0, 60), (job, card) => {
+    if (job.state !== 'done') return;
+    card.remove();
+    foundDialog(job.result || [], text.trim(), {
+      pick: hit => { closeModal(); reidentify(p, {doi: hit.doi, arxiv: hit.doi ? '' : hit.arxiv}); },
+      byHand: fields => editMetaDialog(p, fields)});
+  });
 }
 // Look a paper up by another DOI or arXiv number. Nothing changes unless it is found; if it is
 // another paper of the library, the person decides.
@@ -72,7 +81,7 @@ async function reidentify(p, fields, merge) {
 function openAdd(before) {
   // before: what was typed last time, when adding did not work (the dialog comes back with it)
   const was = before || {};
-  const text = el('input', {type: 'text', placeholder: 'e.g. https://arxiv.org/abs/2004.09812, 2004.09812, 10.1103/PhysRevB.102.014303'});
+  const text = el('input', {type: 'text', placeholder: 'e.g. 2004.09812, 10.1103/PhysRevB.102.014303, a link, or a title and author'});
   text.value = was.text || '';
   const pdf = el('input', {type: 'checkbox', checked: was.pdf !== undefined ? was.pdf : true});
   const folder = folderSelect(was.folderChoice !== undefined ? was.folderChoice : S.project && S.project !== '(none)' ? S.project : '');
@@ -93,7 +102,16 @@ function openAdd(before) {
     const started = await startJob(body, 'Adding ' + body.text.slice(0, 60), async (job, card) => {
       await reload();
       if (job.state !== 'done') { if ($('modal').hidden) openAdd(again); return; }
-      if (job.result && job.result.found) { card.remove(); confirmFound(job.result.found, again); return; }
+      if (job.result && job.result.found) {
+        card.remove();
+        foundDialog(job.result.found, again.text, {
+          pick: hit => { closeModal(); startJob({...body, text: hit.number}, 'Adding the paper', async done => {
+            await reload();
+            if (done.state !== 'done' && $('modal').hidden) openAdd(again);
+          }); },
+          byHand: fields => newEntryDialog(fields, again), back: () => openAdd(again)});
+        return;
+      }
       const p = DATA.papers.find(x => x.key && x.key === job.result);   // new, or in the library already
       if (p && listTab() && !showRow(p.id)) toast('Added ' + p.key + '. The filters hide it.');
     });
@@ -103,11 +121,12 @@ function openAdd(before) {
   text.addEventListener('keydown', e => { if (e.key === 'Enter') submit(); });
   openModal('Add a paper', el('div', {},
     el('div', {class: 'form-grid'},
-      el('label', {}, 'Link, arXiv ID or DOI'), text,
+      el('label', {}, 'Link, arXiv ID, DOI, ISBN or title'), text,
       el('label', {}, 'Download PDF'), el('label', {class: 'toggle'}, pdf, 'yes, from arXiv'),
       el('label', {}, 'Project folder'), folder,
       el('label', {}, 'Topics'), topics.node,
       el('label', {}, 'Reading status'), status),
-    note), [go]);
+    note), [el('button', {class: 'link', title: 'A thesis, talk, lecture notes, data set… that no service knows', style: 'margin-right:auto',
+      onclick: () => newEntryDialog({title: text.value.trim()}, {text: text.value, pdf: pdf.checked, folderChoice: folder.value, tags: topics.value, status: status.value})}, 'Enter it by hand…'), go]);
   text.focus();
 }
