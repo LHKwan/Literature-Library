@@ -1,5 +1,5 @@
 // ---------- notes (stored as notes/<key>.md) ----------
-const NOTES_HINT = 'Markdown with LaTeX: $E = mc^2$ inline, $$\\int f\\,dx$$ displayed, # heading, - list, **bold**, | table |, \\$ for a dollar sign. Saved automatically.';
+const NOTES_HINT = 'Markdown with LaTeX: $E = mc^2$ inline, $$\\int f\\,dx$$ displayed, # heading, - list, **bold**, | table |, \\$ for a dollar sign, [[ to link another paper. Saved automatically.';
 function notesBox(p, compact) {
   let body = p.notes || '', version = p.notes_version || '', dirty = false, timer = null, ta = null, saving = 0;
   let offline = false;
@@ -100,6 +100,7 @@ function notesBox(p, compact) {
   }
   function openEditor() {
     ta = el('textarea', {placeholder: NOTES_HINT, rows: compact ? 8 : 18, 'data-keep': 'notes:' + p.id}); ta.value = body;
+    linkPicker(ta, p.id);   // first: its Esc and Enter come before those of the box
     ta.addEventListener('input', () => {
       dirty = true; status.textContent = 'Editing…';
       clearTimeout(timer); timer = setTimeout(() => { show(ta.value); save(); }, 900);

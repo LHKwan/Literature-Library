@@ -70,6 +70,10 @@ function renderNotes(text, p) {
   const inline = t => esc(t)
     .replace(/!\[((?:[^\[\]\n]|\[[^\[\]\n]*\])*)\]\(([^)\s]+)\)/g, image)
     .replace(/`([^`\n]+)`/g, (_, code) => stash('<code>' + code + '</code>'))
+    .replace(LINK_RE, (all, no, name, part, words) => {   // a link to another paper (31-links.js)
+      const a = no ? null : linkHtml(name, part, words, !!p);
+      return a ? stash(a[0]) + (a[2] === null ? all : words ? words : stash(esc(a[2]))) + stash(a[1]) : all;
+    })
     .replace(/\[([^\]\n]+)\]\((https?:\/\/(?:[^()\s]|\([^()\s]*\))+)\)/g, (_, words, url) => anchor(url) + words + '</a>')
     .replace(/\[([^\]\n]+)\]\((#page=\d+(?:&amp;file=[^()\s]+)?)\)/g, (_, words, ref) => (p ? stash('<a href="' + esc(pageHref(p, ref.replace('&amp;', '&'))) +
       '" data-page="' + ref + '" title="Show this page of the PDF">') + words + '</a>' : words))

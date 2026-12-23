@@ -244,7 +244,7 @@ class AttachingMixin:
             if not rec["files"]:  # the entry was only this PDF: it joins the paper
                 self._merge_notes(target, rec)
                 merge_into(target, rec)
-                self._retire_key(rec.get("key"), rec)
+                self._retire_key(rec.get("key"), rec, target)
                 self.records.remove(rec)
             target["files"] = order_files(target["files"] + [entry])
             target["link_only"] = False

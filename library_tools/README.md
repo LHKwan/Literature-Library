@@ -480,6 +480,21 @@ like (maths works), move the line to move the image, or delete it to take the im
 `notes/images/` and stay there when you delete the line; delete the file yourself if you no
 longer want it. Images also show in VS Code's Markdown preview.
 
+**Links between papers.** Type `[[` in the notes and a list of your papers opens. Go on typing a
+key, or words from the title or authors; each paper shows its key, title and the start of its
+summary. Pick one with the arrow keys and Enter (or Tab), or with a click; Esc closes the list. The text
+gets a link such as `[[Wurtz2020]]`.
+
+- A click on the link opens that paper; the browser's Back returns to the one you came from.
+- The linked paper shows **Mentioned in** in its *Details*: the papers whose notes link to it, each
+  with the line of the link.
+- `[[Wurtz2020|their earlier work]]` shows words of your own, and `[[Wurtz2020#page=5]]` opens page 5.
+- If you change a paper's key, or two entries are merged, links with the old key still work here. Your
+  notes are not rewritten, so in other programs such a link leads nowhere until you edit it.
+- A link to a key that no paper has is underlined with dashes. Codes such as `[[7,1,3]]` stay plain text.
+- These are Obsidian's links too: open the `notes` folder in Obsidian and they lead from note to
+  note (a paper without notes has no file there yet).
+
 **The typing box.** *Edit notes* opens it, beside the formatted notes where there is room and
 above them otherwise; it grows with the text. *Hide typing box* (or Esc) leaves only the
 formatted notes.
@@ -496,6 +511,7 @@ numbers. A blank line starts a new paragraph, and this Markdown works:
 | `- [ ] to do`, `- [x] done` | tick boxes (change them in the text) |
 | a line of cells with a bar between them, then a line of dashes and bars, then more cells | a table |
 | `https://...` or `[words](https://...)` | links |
+| `[[Wurtz2020]]` | a link to another paper (see above) |
 | `![caption](images/x.png)` | an image with its caption |
 | `> quote`, `---` | a quotation, a line across |
 
