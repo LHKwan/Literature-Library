@@ -2,6 +2,7 @@
 import pytest
 
 import build_library as b
+from litlib.settings import ConflictError
 
 
 def mark(page=1, x=50.0, note=""):
@@ -50,3 +51,24 @@ def test_going_back_to_a_backup_keeps_what_was_copied(lib):
     lib.add_noted(rec["id"], [mark()])
     lib.restore_backup(name)
     assert [m["page"] for m in lib.find(rec["id"])["noted"]] == [1], "the notes still have it"
+
+
+def test_saved_elsewhere_right_after_the_app_saved(lib, monkeypatch):
+    """The version returned is the one of the app's own text, so the next save notices the other."""
+    from litlib.library import notes
+    rec, save = lib.records[0], notes.save_text
+    path = lib.note_path(rec)
+
+    def and_vs_code(target, text):
+        out = save(target, text)
+        target.write_text(text + "\nfrom VS Code\n", encoding="utf-8")
+        return out
+
+    monkeypatch.setattr(notes, "save_text", and_vs_code)
+    version = lib.write_note(rec, "mine")
+    monkeypatch.undo()
+    with pytest.raises(ConflictError):
+        lib.write_note(rec, "mine, more", version)
+    assert "from VS Code" in path.read_text(encoding="utf-8")
+    body, version = lib.read_note(rec)
+    assert lib.write_note(rec, body + "\nmine", version) == lib.read_note(rec)[1], "no false alarm"
