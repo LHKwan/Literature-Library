@@ -23,6 +23,7 @@ from . import access, aiconfig
 from .ask import MAX_COPY_CHARS, AskError, ask, copy_pages, copy_prompt
 from .messages import plain_error
 from .settings import (
+    PAPERS_DIR,
     MATHJAX_DIR,
     PAGE_TIMEOUT,
     PDFJS_DIR,
@@ -260,6 +261,14 @@ class AppHandler(BaseHTTPRequestHandler):
             inside = any(os.path.commonpath([str(target), str(a)]) == str(a) for a in allowed)
         except (OSError, ValueError):
             return self._send(404, b"Not found", "text/plain")
+        if inside and not target.is_file() and target.suffix.lower() == ".pdf":
+            now = lib.moved_pdf(rel)   # renamed or moved outside the app since the last scan
+            if now:
+                self.send_response(302)
+                self.send_header("Location", "/" + urllib.parse.quote(f"{PAPERS_DIR}/{now}"))
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", "0")
+                return self.end_headers()
         if not inside or not target.is_file():
             return self._send(404, b"Not found", "text/plain")
         ctype = {".pdf": "application/pdf", ".png": "image/png"}.get(target.suffix.lower())

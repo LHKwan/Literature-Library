@@ -64,6 +64,10 @@ def tidy_name(person):
     elif all(_INITIAL_RE.fullmatch(w) for w in given.split(" ")):
         while len(words) > 1 and ascii_fold(words[0]).lower() in _GIVEN:
             given += " " + words.pop(0)
+    if words == ["Sarma"] and given.split(" ")[-1] == "Das":   # Crossref's "S. Das" + "Sarma"
+        given, words = given[:-3].strip(), ["Das", "Sarma"]
+    if re.fullmatch(r"[A-Z]{2,3}", given) and not " ".join(words).isupper():   # "AJ" of "Wakefield AJ"
+        given = " ".join(given)
     return {"given": dot_initials(given), "family": " ".join(words)}
 
 

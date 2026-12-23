@@ -235,7 +235,7 @@ class ScanMixin:
         ids = find_ids(f["name"], info)
         f["version"] = ids["version"]
         if rec.get("state") == "unidentified" and not (rec.get("doi") or rec.get("arxiv")):
-            rec["arxiv"] = ids["arxiv"]
+            rec["arxiv"] = ids["arxiv"] if ids.get("arxiv_trusted", True) else ""
             rec["doi"] = ids["doi"] if ids.get("doi_trusted") else ""
 
     def _identify(self, groups):
@@ -289,7 +289,7 @@ class ScanMixin:
         name, an arXiv stamp, or a DOI among its opening lines (Science prints its
         paper's DOI there), not one from its reference list."""
         doi = (ids.get("doi") or "").lower()
-        return bool(ids.get("doi_trusted") or ids.get("arxiv")
+        return bool(ids.get("doi_trusted") or (ids.get("arxiv") and ids.get("arxiv_trusted", True))
                     or (doi and doi in (info.get("text") or "")[:1500].lower()))
 
     def _file_new(self, twin, loc, info, ids, meta, entries):
@@ -322,7 +322,11 @@ class ScanMixin:
             apply_meta(rec, meta)
             say(f"    {first_family(rec)} {rec['year']}: {rec['title'][:70]}"
                 + ("" if rec["published"] else "  [preprint]"))
-        elif not info.get("damaged"):
+        else:   # not asked yet: at the next scan they are checked against the text again
+            rec["guessed"] = [ids[k] for k in ("doi", "arxiv") if ids[k] and not ids.get(k + "_trusted", True)]
+            if not rec["guessed"]:
+                del rec["guessed"]
+        if not meta and not info.get("damaged"):
             say("    ! not identified: add its DOI or arXiv ID in the app (or in "
                 f"{DB_NAME}) and run again")
         self.records.append(rec)
@@ -343,7 +347,8 @@ class ScanMixin:
 
     def _try_fetch(self, ids, info, label, path=None):
         """:func:`fetch_metadata` that switches to offline mode if the network is down; for a new
-        PDF (``path``), also :func:`identify_more`."""
+        PDF (``path``), also :func:`identify_more`. Numbers only read in the text that were
+        looked up in vain are taken out of ``ids``: they are those of cited papers."""
         if State.offline:
             return None
         try:
@@ -352,6 +357,10 @@ class ScanMixin:
                 if meta is None and path is not None and not ids.get("arxiv") and not looks_like_supplement(
                         info["text"], label, info["title"]):
                     meta = self._try_more(path, info, ids)
+                if meta is None:
+                    for kind in ("doi", "arxiv"):
+                        if ids.get(kind) and not ids.get(kind + "_trusted", True):
+                            ids[kind] = ""
                 return meta
         except ServiceBusyError as err:
             # the network works: only this paper waits, the scan goes on
@@ -414,16 +423,20 @@ class ScanMixin:
             elif pending and not (retry or again):
                 say(f"  checking whether {rec.get('key')} has its volume and pages yet ...")
             stale = stale or pending
-            ids = {"arxiv": rec.get("arxiv", ""), "doi": rec.get("doi", ""), "doi_trusted": True}
+            guessed = rec.get("guessed") or []   # read in the text while offline, not typed
+            ids = {"arxiv": rec.get("arxiv", ""), "doi": rec.get("doi", ""),
+                   "doi_trusted": rec.get("doi") not in guessed, "arxiv_trusted": rec.get("arxiv") not in guessed}
+            asked = (ids["arxiv"], ids["doi"])
             own = [f for f in rec.get("files", []) if not is_attachment(f)]
             info = {"text": self._cached_text(own[0]) if own else ""}  # names with accents
             meta = self._try_fetch(ids, info, rec.get("key") or rec.get("title", ""))
             if rec not in self.records or (rec.get("locked") and not retry) or \
-                    (ids["arxiv"], ids["doi"]) != (rec.get("arxiv", ""), rec.get("doi", "")):
+                    asked != (rec.get("arxiv", ""), rec.get("doi", "")):
                 continue  # changed by hand while the services were asked
             if meta and meta.get("partial") and rec.get("state") == "ok":
                 continue  # what the library has is no worse; asked again at the next scan
             if not meta:
+                rec["arxiv"], rec["doi"] = ids["arxiv"], ids["doi"]   # without those of cited papers
                 if stale and not State.offline:
                     rec["checked"] = today()
                 if tidy and not State.offline:
@@ -438,6 +451,7 @@ class ScanMixin:
             was_newer = self.version_info(rec)["newer"]
             self._keep_arxiv(rec, meta)
             apply_meta(rec, meta)
+            rec.pop("guessed", None)
             rec["checked"] = today()
             note = "  (identified)" if retry else \
                 "  (published version found)" if rec["published"] and not was_published else \
@@ -586,6 +600,8 @@ class ScanMixin:
                 save_text(self.thumb_dir / f"{sha1}.none", "")  # do not retry every run
             if need_comments:
                 self._read_comments(f)
+        for f in (f for r in self.records for f in r["files"] if f["sha1"] in todo):   # identical copies
+            f.update({k: todo[f["sha1"]][0][k] for k in ("marks", "marks_of") if k in todo[f["sha1"]][0]})
         self._fulltext = None
         self._file_versions()
 

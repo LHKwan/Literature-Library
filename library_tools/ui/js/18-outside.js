@@ -39,7 +39,7 @@ function questionParts(q) {
       say('This file no longer looks like “' + q.title + '”.' + (q.like ? ' It looks like ' + q.like + '.' : q.now ? ' It begins with “' + q.now + '”.' : '')),
       buttons(open, answer('keep', 'It is still ' + q.paper), answer('other', q.like ? 'It is ' + q.like : 'It is another paper'))];
     if (q.why === 'older') return [...head,
-      say('An older version has replaced this PDF, so highlights or comments made since then are missing. To get them back, look in OneDrive’s version history of this file, put that version here and press Rescan folder.'),
+      say('Highlights or comments that were in this PDF are missing now: it was changed outside the app, maybe replaced by an older version. To get them back, look in OneDrive’s version history of this file, put that version here and press Rescan folder.'),
       buttons(open, answer('keep', 'Keep this version'))];
     return [...head, say('The new file is damaged. Put a good copy in its place and press Rescan folder.'), buttons(answer('keep', 'Leave it as it is'))];
   }

@@ -24,6 +24,31 @@ _INSPIRE_FIELDS = ("titles,authors.full_name,authors.inspire_roles,collaboration
                    "document_type,imprints,isbns,thesis_info,earliest_date")
 
 
+def _isbn_fits(code):
+    """Whether the last digit of an ISBN (without hyphens) fits the others."""
+    if len(code) == 13 and code.isdigit():
+        return sum(int(c) * (3 if i % 2 else 1) for i, c in enumerate(code)) % 10 == 0
+    return len(code) == 10 and code[:9].isdigit() and \
+        sum((10 if c == "X" else int(c)) * (10 - i) for i, c in enumerate(code)) % 11 == 0
+
+
+def mistyped_isbn(text):
+    """Whether a text is nothing but an ISBN, with a wrong digit in it.
+
+    Parameters
+    ----------
+    text : str
+        What was typed.
+
+    Returns
+    -------
+    bool
+        False for a right ISBN and for any other text.
+    """
+    m = _ISBN.fullmatch(re.sub(r"^isbn[:\s]*", "", clean_ws(text), flags=re.I))
+    return bool(m) and not _isbn_fits(re.sub(r"[- ]", "", m[0]).upper())
+
+
 def isbn_of(text, marked=False):
     """The ISBN in a text, checked by its last digit.
 
@@ -43,11 +68,7 @@ def isbn_of(text, marked=False):
         if marked and "isbn" not in text[max(0, m.start() - 40):m.start()].lower():
             continue
         code = re.sub(r"[- ]", "", m[0]).upper()
-        if len(code) == 13 and code.isdigit():
-            good = sum(int(c) * (3 if i % 2 else 1) for i, c in enumerate(code)) % 10 == 0
-        else:
-            good = len(code) == 10 and sum((10 if c == "X" else int(c)) * (10 - i) for i, c in enumerate(code)) % 11 == 0
-        if good:
+        if _isbn_fits(code):
             return code
     return ""
 
@@ -71,6 +92,23 @@ def _json(url, params, patient=False):
 def _crossref(params):
     items = (_json(CROSSREF_API, params, patient=True).get("message") or {}).get("items") or []
     return [{**from_crossref(i), "published": True} for i in items if i.get("title")]
+
+
+def _one_each(people):
+    """Authors without those named twice: Open Library lists "Christopher Pethick" and "C. J. Pethick"."""
+    def same(a, b):
+        one, other = (re.findall(r"[a-z]+", fold_for_search(p.get("given", ""))) for p in (a, b))
+        return fold_for_search(a.get("family", "")) == fold_for_search(b.get("family", "")) and one and other and \
+            all(x.startswith(y) or y.startswith(x) for x, y in zip(one, other)) and \
+            any(len(x) == 1 for x in one + other)
+    out = []
+    for person in people:
+        twin = next((i for i, p in enumerate(out) if same(p, person)), None)
+        if twin is None:
+            out.append(person)
+        elif len(person["given"].split()) > len(out[twin]["given"].split()):
+            out[twin] = person   # with more initials
+    return out
 
 
 def book_by_isbn(code):
@@ -107,7 +145,7 @@ def book_by_isbn(code):
         return []
     year = re.search(r"\b(1[5-9]|20)\d\d\b", str(book.get("publish_date") or ""))
     title = ": ".join(clean_ws(book[k]) for k in ("title", "subtitle") if book.get(k))
-    return [{"title": title, "authors": [split_name(a["name"]) for a in book.get("authors") or [] if a.get("name")],
+    return [{"title": title, "authors": _one_each([split_name(a["name"]) for a in book.get("authors") or [] if a.get("name")]),
              "publisher": clean_ws(((book.get("publishers") or [{}])[0]).get("name", "")), "type": "book",
              "year": int(year[0]) if year else 0, "isbn": code, "doi": "", "arxiv": "", "published": True}]
 
@@ -178,7 +216,7 @@ def _fit(hit, words, text):
     return sum(w in have for w in words) / max(1, len(words)) + 0.5 * similarity(hit["title"], text) + likely
 
 
-def find_papers(text, limit=8):
+def find_papers(text, limit=8, missed=None):
     """Papers, books and theses that fit a title, some words with an author's name, or an ISBN.
 
     Parameters
@@ -187,6 +225,8 @@ def find_papers(text, limit=8):
         What was typed.
     limit : int
         Most hits to return.
+    missed : list, optional
+        Gets a few words for each service that did not answer ("Crossref is busy").
 
     Returns
     -------
@@ -214,6 +254,8 @@ def find_papers(text, limit=8):
         except NetworkError as err:
             errors.append(err)
             say(f"  {plain_reason(err)}")
+            if missed is not None:
+                missed.append(plain_reason(err))
     if len(errors) == len(services):
         raise errors[0]
     wants_notice = re.search(r"\b(erratum|corrigendum|retraction)\b", text, re.I)

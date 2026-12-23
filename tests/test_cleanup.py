@@ -160,7 +160,7 @@ def test_journals_without_volumes_are_never_pending():
 
 # --- Quantum (an arXiv overlay journal) ----------------------------------------------
 def test_quantum_pdf_counts_as_published():
-    text = "arXiv:1509.04507v6 [quant-ph]\nAccepted in Quantum 2017-05-09, click title to verify 1"
+    text = "arXiv:1509.04507v6 [quant-ph] 23 Apr 2017\nAccepted in Quantum 2017-05-09, click title to verify 1"
     assert find_ids("x.pdf", {"text": text, "doi": "", "subject": "", "title": ""})["version"] == "published"
 
 

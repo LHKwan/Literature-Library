@@ -6,7 +6,7 @@ import re
 from ..bibtex import braces_match, bibtex
 from ..cleanup import abbreviate
 from ..itemtypes import DEGREES, EXTRA_FIELDS, STORED, item_kind
-from ..finding import find_papers
+from ..finding import find_papers, mistyped_isbn
 from ..records import authors_text, new_record, same_paper, venue_text
 from ..settings import DOI_RE, STATUSES, State, say
 from ..text import clean_projects, clean_tags, clean_ws, similarity, split_name
@@ -282,6 +282,9 @@ class HandEditMixin:
                 if not braces_match(new[field]) and new[field] != rec.get(field):
                     raise ValueError(f"In “{new[field]}” the braces {{ }} do not match, which would break "
                                      "library.bib. Correct them, or leave them out.")
+        if new.get("isbn") and new["isbn"] != rec.get("isbn") and mistyped_isbn(new["isbn"]):
+            raise ValueError(f"{new['isbn']} is not a valid ISBN: its last digit does not fit the others. "
+                             "Compare it with the book, or leave it out.")
         if "title" in new and not new["title"]:
             raise ValueError("The title cannot be empty.")
         if "kind" in fields:
@@ -365,19 +368,28 @@ class HandEditMixin:
 
         Returns
         -------
-        list of dict
-            ``title``, ``authors`` (short), ``year``, ``venue``, ``number`` (DOI or arXiv number;
+        dict
+            ``missed``: the services that did not answer, in a few words each; ``hits``: list of
+            dict with ``title``, ``authors`` (short), ``year``, ``venue``, ``number`` (DOI or arXiv number;
             "" if it has none), ``fields`` for the form and ``key`` ("" unless the library has it).
+
+        Raises
+        ------
+        ValueError
+            If it is an ISBN with a typing mistake.
         """
+        if mistyped_isbn(text):
+            raise ValueError(f"{clean_ws(text)} is not a valid ISBN: its last digit does not fit the others. "
+                             "Compare it with the book.")
         State.offline = State.offline_requested
-        out = []
-        for hit in find_papers(text):
+        out, missed = [], []
+        for hit in find_papers(text, missed=missed):
             own = next((r for r in self.records if r.get("state") == "ok" and same_paper(r, hit)), {})
             out.append({"title": hit["title"], "authors": authors_text(hit)[0], "year": hit.get("year") or "",
                         "venue": venue_text(hit), "number": hit.get("doi") or hit.get("arxiv") or "",
                         "doi": hit.get("doi", ""), "arxiv": hit.get("arxiv", ""), "key": own.get("key", ""),
                         "fields": form_fields(hit)})
-        return out
+        return {"hits": out, "missed": missed}
 
     def _typed_doi(self, rec, value):
         """A DOI typed by hand, without "https://doi.org/"; refused if it cannot be one or

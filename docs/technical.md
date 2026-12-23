@@ -202,6 +202,10 @@ of blanking the list.
   fails gives the file its old name back), and get a preview and search text once.
   A file that changes in place keeps its paper even if the new content cannot be identified.
 - **Identification.** arXiv IDs and DOIs are found in the file name, metadata and first pages.
+  An arXiv number counts as the PDF's own only from the stamp in the margin (with its date), the
+  metadata or the file name. One only mentioned on the page may be that of a cited paper: it is
+  accepted if arXiv's title for it is on the page too (a paper added offline keeps such numbers in
+  `guessed` until they can be checked).
   arXiv's Atom API and Crossref's REST API supply metadata; a published version is accepted
   if its title matches the preprint's closely (or less closely when the author lists agree).
   A service that answers "too many requests" (HTTP 429 or 503) is asked again after the wait
@@ -377,6 +381,7 @@ Built in December 2026, one pull request per feature:
 | [#49](https://github.com/LHKwan/Literature-Library/pull/49) | Errata and retractions (`litlib/updates.py`, `library/notices.py`, `ui/js/32-notices.js`): papers with a notice are labelled, Details links to it and its PDF can be attached. From Crossref, and for the American Physical Society from the titles of its errata (`data/aps-errata.tsv`, `scripts/aps_errata.py`) |
 | [#50](https://github.com/LHKwan/Literature-Library/pull/50) | Entries typed by hand with a form for each kind (`litlib/itemtypes.py`, `ui/js/24-editmeta.js`), and papers found by title and author, books by ISBN, DOIs of DataCite (`litlib/finding.py`) |
 | [#51](https://github.com/LHKwan/Literature-Library/pull/51) | Previews of links show the whole target: a figure or table with its caption, the full width of an equation, one reference (`region` in `ui/reader/preview.js`, from the lines and columns of the page's text); guessed links to sections no longer lead to the table of contents |
+| [#52](https://github.com/LHKwan/Literature-Library/pull/52) | The test run after Tier 2: a cited arXiv number is no longer taken for the PDF's own; busy services are named on the page; mistyped ISBNs; a warning when the BibTeX of a retracted paper is copied; entries without a PDF can be deleted; PDFs renamed outside open at once (`moved_pdf`); lost highlights are noticed by counting them (`_marks_lost` in `library/outside.py`; `marks` is now counted for every PDF); going back to a backup leaves each PDF with its entry; references in old PDFs; attachments in the full-text search |
 
 ## Limitations
 

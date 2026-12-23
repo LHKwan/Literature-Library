@@ -18,6 +18,7 @@ from .settings import (
     ARXIV_ID_RE,
     ARXIV_NEW_NAME_RE,
     ARXIV_OLD_NAME_RE,
+    ARXIV_STAMP_END_RE,
     ARXIV_STAMP_RE,
     ARXIV_URL_RE,
     COVER_PAGE_MARKERS,
@@ -493,13 +494,16 @@ def find_ids(filename, info):
     -------
     dict
         ``arxiv``, ``doi``, ``doi_trusted`` (DOI came from metadata or an APS-style name
-        rather than free text), ``version`` ("arxiv", "published" or "unknown") and
+        rather than free text), ``arxiv_trusted`` (the arXiv ID is stamped in the margin, in the
+        metadata or the file's name, not just mentioned like that of a cited paper),
+        ``version`` ("arxiv", "published" or "unknown") and
         ``arxiv_v`` (the arXiv version of this file, e.g. 2 for "v2"; 0 if unknown).
     """
     stem = re.sub(r"\s*\(\d+\)$", "", Path(filename).stem)  # "1208.0928v2 (1)": downloaded twice
-    ids = {"arxiv": "", "doi": "", "doi_trusted": False, "version": "unknown", "arxiv_v": 0}
+    ids = {"arxiv": "", "doi": "", "doi_trusted": False, "arxiv_trusted": True, "version": "unknown", "arxiv_v": 0}
 
-    stamp = ARXIV_STAMP_RE.search(info["text"])
+    mentions = list(ARXIV_STAMP_RE.finditer(info["text"]))
+    stamp = next((m for m in mentions if ARXIV_STAMP_END_RE.match(info["text"], m.end())), None)
     if stamp:
         ids["arxiv"] = stamp.group(1)
         ids["arxiv_v"] = int(stamp.group(2)[1:]) if stamp.group(2) else 0
@@ -519,6 +523,8 @@ def find_ids(filename, info):
             break
         if m and not ids["arxiv"]:
             ids["arxiv"] = _clean_doi(m.group(1)).split("arXiv.", 1)[-1]
+    if not ids["arxiv"] and mentions:   # maybe its own, maybe a reference: to be checked
+        ids["arxiv"], ids["arxiv_trusted"] = mentions[0].group(1), False
     if not ids["doi"]:
         for source in (stem, info["title"]):
             m = APS_RE.search(source)
@@ -533,9 +539,10 @@ def find_ids(filename, info):
                 ids["doi"] = _clean_doi(m.group(1))
                 break
 
-    if ids["arxiv"] and OVERLAY_MARK_RE.search(info["text"]):
+    own = ids["arxiv"] and ids["arxiv_trusted"]
+    if own and OVERLAY_MARK_RE.search(info["text"]):
         ids["version"] = "published"  # an arXiv overlay journal (Quantum) publishes this PDF
-    elif ids["arxiv"] and not ids["doi_trusted"]:
+    elif own and not ids["doi_trusted"]:
         ids["version"] = "arxiv"
     elif ids["doi"]:
         ids["version"] = "published"

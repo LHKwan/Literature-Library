@@ -12,8 +12,9 @@ class CommentsMixin:
     """Part of :class:`Library`: the comments in the PDFs, read once per content of a file."""
 
     def _comments_unread(self, f):
-        """Whether a PDF's comments still have to be read (files only online are left alone)."""
-        if pypdf is None or (self.comment_dir / f"{f['sha1']}.txt").exists():
+        """Whether a PDF's comments still have to be read and its marks counted (files only
+        online are left alone)."""
+        if pypdf is None or f.get("marks_of") == f["sha1"] and (self.comment_dir / f"{f['sha1']}.txt").exists():
             return False
         try:
             info = (self.papers / f["folder"] / f["name"]).stat()
@@ -22,7 +23,9 @@ class CommentsMixin:
         return not getattr(info, "st_file_attributes", 0) & ONLINE_ONLY
 
     def _read_comments(self, f):
-        """Keep the comments of a PDF in the cache."""
+        """Keep the comments of a PDF in the cache, and the number of its marks in its entry (to
+        notice when a file without them takes its place)."""
+        self._count_annotations(f)
         save_text(self.comment_dir / f"{f['sha1']}.txt",
                   pdf_comments(self.papers / f["folder"] / f["name"]))
 

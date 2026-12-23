@@ -142,11 +142,11 @@ def test_when_the_arxiv_number_is_kept(lib, authors, year, kept):
 # --- adding and importing -------------------------------------------------------------------
 def test_a_title_alone_gives_a_choice(lib, monkeypatch, fake_meta):
     fake_meta.papers["10.1111/a"] = ("Smith", 2020, "Spin chains out of equilibrium")
-    monkeypatch.setattr("litlib.library.handedits.find_papers", lambda text: [fake_meta.fetch({"doi": "10.1111/a"}, {})])
-    found = lib.add("Spin chains in equilibrium", ask=True)["found"]
+    monkeypatch.setattr("litlib.library.handedits.find_papers", lambda text, missed: [fake_meta.fetch({"doi": "10.1111/a"}, {})])
+    found = lib.add("Spin chains in equilibrium", ask=True)["found"]["hits"]
     assert found[0]["number"] == "10.1111/a" and found[0]["authors"] == "Smith" and found[0]["key"] == "" and not lib.records
     assert lib.add("10.1111/a", ask=True) == "Smith2020" and len(lib.records) == 1
-    assert lib.add("Spin chains in equilibrium", ask=True)["found"][0]["key"] == "Smith2020"
+    assert lib.add("Spin chains in equilibrium", ask=True)["found"]["hits"][0]["key"] == "Smith2020"
 
 
 def test_import_says_which_papers_were_not_looked_up(lib, monkeypatch, fake_meta):

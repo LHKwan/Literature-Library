@@ -288,8 +288,10 @@ tr.excluded td { opacity: .45; }
 .conflict { background: var(--warn-bg); border-radius: 7px; padding: 7px 10px; margin: 6px 0; font-size: 13.5px; }
 .stopped { position: fixed; inset: 0; background: var(--bg); z-index: 100; display: flex; align-items: center;
            justify-content: center; text-align: center; font-size: 17px; padding: 20px; }
+.narrow-auth { display: none; }
 @media (max-width: 960px) {
   .c-added, .c-auth { display: none; }
+  .narrow-auth { display: block; }
   header, main { padding-left: 12px; padding-right: 12px; }
   .dgrid { grid-template-columns: 1fr; }
   tr.details > td { padding-left: 14px; }
@@ -318,6 +320,7 @@ button.askcopy { padding: 0; }
 .askform button[hidden] { display: none; }
 .aidetail { margin: -4px 0 4px 26px; display: flex; flex-direction: column; gap: 6px; }
 .vnote.bad { color: var(--danger); font-weight: 600; }
+.bibwarn { margin: 0; padding: 10px 16px; color: var(--danger); font-weight: 600; }
 .vnote { margin-top: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; color: var(--muted); }
 .aidetail ol { margin: 0; padding-left: 20px; font-size: 13px; }
 div.setting { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 12px; padding-top: 10px; border-top: 1px solid var(--line); }

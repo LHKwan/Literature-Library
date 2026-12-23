@@ -17,7 +17,7 @@ import shutil
 import time
 from pathlib import Path
 
-from ..pdfs import find_ids, read_pdf, usable_title
+from ..pdfs import count_annotations, find_ids, pdf_comments, read_pdf, usable_title
 from ..settings import DB_NAME, PAPERS_DIR, say, today
 from ..text import clean_ws, first_family, fold_for_search, title_in_text
 from .attaching import _squashed
@@ -109,9 +109,9 @@ class OutsideMixin:
             if not was.get("damaged"):
                 f["damaged"] = info["damaged"]
                 doubt = {"why": "damaged"}
-        elif f["sha1"] in old.get("past", []) or (
-                original and f["size"] < (old.get("size") or 0) and head == original["sha1"]):
-            # seen before; or shorter, while the app only adds to the end of the file
+        elif self._marks_lost(path, f, was, f["sha1"] in old.get("past", []) or bool(
+                # seen before; or shorter, while the app only adds to the end of the file
+                original and f["size"] < (old.get("size") or 0) and head == original["sha1"])):
             doubt = {"why": "older"}
         elif not self._fits(rec, info, self._cached_text(was)):
             like = next((r for r in self.records if r is not rec and self._names(r, info)), None)
@@ -134,7 +134,7 @@ class OutsideMixin:
         if named and len(_squashed(title)) < 30:   # "Quantum simulation" is also a phrase
             named = fold_for_search(first_family(rec)) in fold_for_search(text[:4000])
         return named or bool(
-            (doi and (ids.get("doi") or "").lower() == doi) or (arxiv and ids.get("arxiv") == arxiv))
+            (doi and (ids.get("doi") or "").lower() == doi) or (arxiv and ids.get("arxiv") == arxiv and ids.get("arxiv_trusted", True)))
 
     def _fits(self, rec, info, before):
         """Whether a changed PDF is still the same paper (also if nothing can be told)."""
@@ -203,6 +203,36 @@ class OutsideMixin:
         elif version and path in self._note_cache:   # emptied: nothing to miss
             rec.pop("note_seen", None)
 
+    def _marks_lost(self, path, f, was, earlier):
+        """Whether highlights or comments were lost when a PDF was replaced.
+
+        Parameters
+        ----------
+        path : Path
+            The file now in the folder.
+        f, was : dict
+            Its entry, and the entry before the change.
+        earlier : bool
+            Whether the new file is known to be an earlier version of it.
+
+        Returns
+        -------
+        bool
+            True if an earlier version has fewer marks than there were, or as many with other
+            words. Another file has to lose all of them, or two or more: a single one was more
+            likely deleted in another program.
+        """
+        if was.get("marks_of") != was.get("sha1"):   # not counted yet
+            return earlier
+        before, now = was.get("marks", 0), count_annotations(path)
+        if now != before:
+            return now < before and (earlier or now == 0 or before - now > 1)
+        try:
+            words = (self.comment_dir / f"{was['sha1']}.txt").read_text(encoding="utf-8")
+        except OSError:
+            return earlier and before > 0
+        return earlier and words != pdf_comments(path)
+
     def _spare_notes(self):
         """Notes files that are not the notes of any paper.
 
@@ -247,7 +277,12 @@ class OutsideMixin:
                               and (paper in names or mark == rec["note_seen"]["mark"])), "")
                 used.add(found)
                 out.append((rec, "gone", found))
+        def named(name):
+            """The key that a file without the app's header starts with ("Kitaev2003 (conflicted copy).md")."""
+            fits = [r["key"] for r in self.records if r.get("key") and re.match(re.escape(r["key"]) + r"[^A-Za-z0-9]", name[:-3] + " ", re.I)]
+            return max(fits, key=len, default="")
         for name, paper, _ in spare:
+            paper = paper or named(name)
             rec = next((r for r in self.records if paper and paper in (r.get("key"), r["id"])), None)
             if rec is not None and name not in used and name not in left:
                 out.append((rec, "second", name))

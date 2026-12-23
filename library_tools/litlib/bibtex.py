@@ -95,6 +95,9 @@ def _bib_name(person):
     whole = f"{person.get('given', '')} {person.get('family', '')}".strip()
     if is_group(whole):
         family, given = whole.strip("{}"), ""
+    last, _, suffix = family.rpartition(" ")
+    if given and last and re.fullmatch(r"(?i)(jr|sr)\.?|II|III", suffix):   # BibTeX's own form for "Jr."
+        return f"{last.rstrip(',')}, {suffix}, {given}"
     return f"{family}, {given}" if given else "{" + family + "}"
 
 
@@ -147,13 +150,13 @@ def bibtex(record, full_journal=False, eprint=True, latex=False):
                 "book-chapter": "incollection"}.get(kind_of, "article")
         venue = journal_name(record, full_journal)
         fields.append(("journal" if kind == "article" else "booktitle", _bib_text(venue)))
-        pages = record.get("pages", "")
+        pages = re.sub(r"\s*[\u2010-\u2013]\s*", "-", record.get("pages", ""))
         if re.fullmatch(r"(\w+)-\1", pages):   # "P08024-P08024" is one article number
             pages = pages.split("-")[0]
         if re.fullmatch(r"\w+-\w+", pages):
             pages = pages.replace("-", "--")
         if kind == "incollection":
-            fields += [("editor", people_of("editors")), publisher]
+            fields += [("editor", people_of("editors")), publisher, isbn]
         fields += [("volume", record.get("volume", "")), ("pages", pages), year, doi]
         fields += arxiv if eprint else []
     elif arxiv:

@@ -572,7 +572,7 @@ def fetch_metadata(ids, info):
     Parameters
     ----------
     ids : dict
-        ``arxiv``, ``doi``, ``doi_trusted`` and optionally ``titles`` (title guesses).
+        ``arxiv``, ``doi``, ``doi_trusted``, ``arxiv_trusted`` (True if absent) and optionally ``titles`` (title guesses).
     info : dict
         Output of :func:`read_pdf` (used to check DOIs found in free text), or ``{}``.
 
@@ -596,6 +596,9 @@ def fetch_metadata(ids, info):
             if not ids.get("doi") or State.offline:
                 raise
             missed = err
+        if ax and not ids.get("arxiv_trusted", True) and not (
+                title_in_text(ax["title"], info.get("text", "")) or similarity(ax["title"], info.get("title") or "") >= 0.8):
+            ax, ids = None, {**ids, "arxiv": ""}   # the number of a paper it cites
     try:
         cr = _find_published(ids, info, ax)
     except NetworkError as err:

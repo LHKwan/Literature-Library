@@ -5,7 +5,7 @@ import datetime as _dt
 import json
 
 from ..records import save_text
-from ..settings import RECHECK_DAYS, NetworkError, State, say, today
+from ..settings import RECHECK_DAYS, NetworkError, State, notice, say, today
 from ..updates import BATCH, aps_names, aps_newer, aps_shipped, crossref_notices, days_since
 
 WORDS = {"retraction": "was retracted", "partial": "was retracted in part", "concern": "has an expression of concern",
@@ -54,6 +54,10 @@ class NoticesMixin:
                     found = crossref_notices(sorted({doi for _, doi in chunk}))
             except NetworkError as err:
                 say(f"  ! Crossref could not be reached ({err}); looking for errata again next time")
+                new = sum(not r.get("notices_on") for r in due)
+                if new:
+                    notice(f"Crossref did not answer, so {new} paper{'s are' if new > 1 else ' is'} not checked for errata "
+                           "and retractions yet. The next Rescan folder tries again.")
                 return
             for rec, doi in chunk:
                 if rec.get("notices_for") != (rec.get("doi") or "").lower() or rec["notices_for"] != doi:

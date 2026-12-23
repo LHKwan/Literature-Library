@@ -60,6 +60,7 @@ function editMetaDialog(p, start, more) {
     }
     if (kind.value) rows.push(el('label', {}, 'DOI'), doi, el('label', {}, 'Link'), url);
     if (named) rows.push(el('label', {}, 'BibTeX key'), key);
+    for (let i = 0; i < rows.length; i += 2) rows[i + 1].setAttribute('aria-label', rows[i].textContent);   // for screen readers
     put(own, rows);
   };
   kind.addEventListener('change', draw); draw();

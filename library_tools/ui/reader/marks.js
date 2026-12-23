@@ -24,7 +24,7 @@
     let out = '', gap = '';
     for (const t of items) {
       if (!t.str && !t.hasEOL) continue;
-      const [x, y] = [t.transform[4], t.transform[5]], letters = [...(t.str || '')], step = t.width / (letters.length || 1);
+      const x = t.transform[4], y = t.transform[5] + 0.2 * Math.abs(t.transform[3]), letters = [...(t.str || '')], step = t.width / (letters.length || 1);
       const box = q.filter(b => b[1] < y && y < b[3]);
       const here = letters.filter((_, k) => box.some(b => b[0] < x + (k + 0.5) * step && x + (k + 0.5) * step < b[2])).join('');
       if (here) { out += gap + here; gap = ''; }

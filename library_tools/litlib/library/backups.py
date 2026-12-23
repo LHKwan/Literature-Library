@@ -71,9 +71,18 @@ class BackupMixin:
             notes = {r["id"]: (self.note_path(r), self.read_note(r)[0]) for r in self.records
                      if self.note_path(r).exists()}
             noted = {r["id"]: r["noted"] for r in self.records if r.get("noted")}
+            files = {r["id"]: r["files"] for r in self.records if r["files"]}
             trash, names_by_content = self.db["trash"], {
                 f["sha1"]: {k: f[k] for k in ("app_name", "own_name", "original") if k in f}
                 for r in self.records for f in r["files"]}
+            # the PDFs were not touched: each stays with the entry that has it now (it may have been
+            # annotated or renamed since), if that entry was there already
+            taken = {(f["sha1"], f["folder"], f["name"]) for r in db["papers"] for f in files.get(r["id"], [])}
+            for rec in db["papers"]:
+                if rec["id"] in files and rec.get("state") == "missing":
+                    rec["state"] = self.find(rec["id"])["state"]
+                rec["files"] = files.get(rec["id"]) or [
+                    f for f in rec["files"] if (f["sha1"], f["folder"], f["name"]) not in taken]
             self.db = db
             listed = {t["file"] for t in db["trash"]}   # what is in the trash now can still be restored
             db["trash"] += [t for t in trash if t["file"] not in listed and (self.trash_dir / t["file"]).exists()]

@@ -17,7 +17,7 @@ from .text import ascii_fold, clean_ws, fix_accents
 
 # Raised when the repairs below change: entries made before are repaired once more
 # (library/repairs.py). Those older than REFETCH_VERSION are looked up again instead.
-CLEANUP_VERSION = 5
+CLEANUP_VERSION = 6
 REFETCH_VERSION = 2
 
 # Journals that publish the arXiv preprint itself (arXiv "overlay" journals): a PDF of the
@@ -197,7 +197,8 @@ def accents_from_text(authors, text):
 
 
 def tidy_title(title):
-    """Remove the space a publisher put before punctuation (``Colloquium : ...``).
+    """Remove the space a publisher put before punctuation (``Colloquium : ...``) and the
+    ``RETRACTED ARTICLE:`` it put in front (the page says so by itself, and a reference list has the title).
 
     Parameters
     ----------
@@ -209,7 +210,8 @@ def tidy_title(title):
     str
         The tidied title.
     """
-    return clean_ws(_outside_math(title or "", lambda s: re.sub(r"\s+([:;,.?!])", r"\1", s)))
+    title = re.sub(r"^\s*(?:RETRACTED(?: ARTICLE)?|WITHDRAWN)\s*:\s*(?=\S)", "", title or "", flags=re.I)
+    return clean_ws(_outside_math(title, lambda s: re.sub(r"\s+([:;,.?!])", r"\1", s)))
 
 
 def tidy_journal(name):

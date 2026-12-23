@@ -96,6 +96,12 @@
       return whole(r, n >= 0 ? own[n].y : y - 10);
     }
     if (start < 0) return plain(span);
+    if ((kind === 'ref' || kind == null) && !CAPTION.test(own[start].s)) {
+      // some old PDFs aim at the last line of the entry before, in a list where all have a [number]
+      const numbered = l => /^\s*\[[\w+.-]{1,12}\]/.test(l.s) && l.x0 < span[0] + 0.2 * width;
+      const n = own.findIndex((l, i) => i >= start && numbered(l));
+      if (n > start && y - own[n].y < 3 * own[n].fs && own[start].y - own[n].y > 2 && own.filter(numbered).length > 2) start = n;
+    }
     if (kind === 'ref' && label) {   // a guessed target lies some lines above; its number is known
       const n = own.findIndex((l, i) => i >= start && y - l.y < 5 * l.fs && new RegExp('^\\s*[\\[(]?' + label + '\\b').test(l.s));
       if (n >= 0) start = n;
@@ -213,8 +219,9 @@
       a.removeAttribute('title');       // the small window replaces the browser's own label
       timer = setTimeout(() => show(a), WAIT);
     });
-    for (const type of ['pointerdown', 'wheel', 'keydown']) document.addEventListener(type, hide, {capture: true, passive: true});
+    for (const type of ['pointerdown', 'wheel', 'keydown']) document.addEventListener(type, e => { if (e.key !== 'Escape') hide(); }, {capture: true, passive: true});
+    window.LibraryPreview.close = () => { const shown = !box.hidden; hide(); return shown; };   // for Esc
     document.addEventListener('mouseleave', hide);
   }
-  window.LibraryPreview = {attach};
+  window.LibraryPreview = {attach, close: () => false};
 })();

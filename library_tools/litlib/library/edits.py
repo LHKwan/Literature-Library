@@ -458,6 +458,35 @@ class EditMixin:
                          "in the papers folder. Your highlights are still on the page: put the "
                          "file back (or press Rescan folder) and save again.")
 
+    def moved_pdf(self, rel):
+        """Where a PDF is now that was renamed or moved outside the app since the last scan.
+
+        Parameters
+        ----------
+        rel : str
+            Its address as the page knows it, ``papers/<folder>/<name>``.
+
+        Returns
+        -------
+        str
+            ``<folder>/<name>`` in the papers folder; "" if it is nowhere.
+        """
+        folder, _, name = str(rel).partition("/")[2].rpartition("/")
+        with self.lock:
+            f = next((g for r in self.records for g in [self._same_place(r, folder, name)] if g), None)
+            if f is None or (self.papers / f["folder"] / f["name"]).is_file():
+                return ""
+            sha1 = f["sha1"]
+            try:
+                self._relocate(dict(f))
+            except ValueError:
+                return ""
+            self.quick_sync()
+            self.save()
+            now = next((g for r in self.records for g in r["files"] if g["sha1"] == sha1
+                        and (self.papers / g["folder"] / g["name"]).is_file()), None)
+            return f"{now['folder']}/{now['name']}".lstrip("/") if now else ""
+
     @staticmethod
     def _same_place(rec, folder, name):
         """The file entry of ``rec`` with this folder and name, whatever its content; None if none."""

@@ -50,7 +50,7 @@ class AddMixin:
         Returns
         -------
         str or dict
-            Key of the new or existing entry; or, to choose from, ``{"found": [...]}`` (see
+            Key of the new or existing entry; or, to choose from, ``{"found": {...}}`` (see
             :meth:`~litlib.library.handedits.HandEditMixin.find_online`).
         """
         projects = self.check_projects(list(projects))
@@ -87,6 +87,10 @@ class AddMixin:
             if new:
                 self._check_notices([rec])
                 self.save()
+        if new and re.match(r"(erratum|corrigendum|publisher.s note|author correction|(editorial )?expression of concern"
+                            r"|(article )?retract(ion|ed)( note)?)\b", rec.get("title", ""), re.I):
+            notice(f"{rec.get('key')} is a notice about another paper. To keep it with that paper instead, open the "
+                   "paper's Details, press Attach a PDF and choose Correction.")
         if pdf and not rec.get("arxiv"):
             where = f"{PAPERS_DIR}/{folder + '/' if folder else ''}"
             notice(f"{'Added' if new else 'Already in the library:'} {rec.get('key') or 'the paper'}. It has no arXiv version, so there was no "

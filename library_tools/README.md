@@ -98,7 +98,7 @@ A paper is open in one tab at a time, so that two tabs cannot save over each oth
 open it in a second tab, the first saves its work and says *This paper is now open in another
 tab*; **Read it here instead** brings it back.
 
-**Esc** closes what is open in the PDF first (a menu, the find bar, a highlight or drawing
+**Esc** closes what is open in the PDF first (a menu, the preview of a link, the find bar, a highlight or drawing
 tool, marked text), and then the reader. The PDF takes the keyboard when it opens: arrows, Page
 Down and Ctrl+F work at once.
 
@@ -232,7 +232,8 @@ still being fetched; they wait in line.
 (`Kitaev anyons 2006`), or a book's ISBN. The app asks Crossref, arXiv and INSPIRE (which also
 knows theses and old preprints), and for books Open Library, and lists what fits; click the
 right one. A hit without a DOI or arXiv number opens the form below, filled in, for you to
-check.
+check. If one of them does not answer, the list says so: try again a minute later. An ISBN whose
+last digit does not fit the others is refused, since it has a typing mistake.
 
 **By hand.** *Enter it by hand…* (in *+ Add paper*, or under the list of hits) opens a form for
 what no service knows. Choose the kind first; the form then asks for what its citation needs:
@@ -248,6 +249,9 @@ what no service knows. Choose the kind first; the form then asks for what its ci
 | Talk | conference or seminar, place | `@misc` |
 | Data set or software | where it is kept, version | `@misc` |
 | Other | (title, authors, year, DOI, link) | `@misc` |
+
+To take an entry without a PDF out again, press *Delete entry…* in its Details (its notes go to
+`library_tools/trash/`).
 
 Only the title is needed. To add its PDF, open its Details, press *Attach a PDF…* and choose
 *Paper*. *Correct details…* opens the same form later, so you can also change the kind.
@@ -299,7 +303,7 @@ web addresses, and for the journals of the American Physical Society the short f
 
 The menu beside the box says where to look. For *Year*, `2015-2018`, `2015-` and `>2015` work. *All fields* covers everything but the text of
 the PDFs, and includes the comments, sticky notes and text boxes in them. *Inside the PDFs*
-searches their text and those comments, and shows the place it found. *Clear filters* resets
+searches their text and those comments, also the text of supplementary material and other attachments, and shows the place it found. *Clear filters* resets
 the box and all the menus.
 
 ## Folder layout
@@ -460,7 +464,7 @@ yellow line above the list says so, and **Look…** shows the questions.
 | **PDFs: the app asks** | |
 | Save **another paper** under the name of a PDF | *It is still …* or *It is another paper*. The second gives the file an entry of its own; the old paper waits in *Removed*. |
 | Swap names **and** edit the files | The same question, naming the paper it looks like. |
-| Bring back an **older version** (OneDrive, a copy) | Warns that highlights made since are missing, and where to look for them. |
+| Put a PDF **without your highlights** in place of the one that has them (an older version from OneDrive, a new download) | Warns that highlights or comments are missing now, and where to look for them. |
 | Replace a PDF with a cut-off or damaged one | Warns; put a good copy in its place. |
 | **Notes: go ahead** | |
 | Edit, empty or replace the text of `notes/<Key>.md`, in any editor | Shows the new text. If you typed in the app too, you choose what to keep. |
@@ -625,7 +629,9 @@ project) and copy them all.
 - **Was the paper corrected or retracted?** The app looks for notices when you add a paper and
   about once a month after that, at a rescan. The list shows the gravest one (*retracted*,
   *partly retracted*, *expression of concern*, *erratum*, *correction* or *addendum*), and
-  Details lists them all, with the date and *Open the notice*. To keep an erratum with the
+  Details lists them all, with the date and *Open the notice*. Copying the BibTeX of a paper that was
+  retracted, or has an expression of concern, says so. If Crossref did not answer, Details says that the
+  paper is *not checked yet*. To keep an erratum with the
   paper, save its PDF from the journal and press *Attach its PDF…*; the label then becomes
   *+ correction*. Search for `retracted` or `erratum` to list these papers. "The journal
   corrected this paper online" means there is no separate notice: a PDF downloaded before that
@@ -715,7 +721,7 @@ can hold the database and the notes (not the PDFs, which can be downloaded again
 
 To go back, open *Settings → Backups of the library* and choose a date. Topics, summaries and
 corrections made since then are undone, and so are this library's settings (name, colours, LaTeX
-macros, citations). *Remove my annotations* still works afterwards. PDFs, their names and your notes are not touched, PDFs added since are found again, and the present state is kept as a backup, so you can return to it.
+macros, citations). *Remove my annotations* still works afterwards. PDFs, their names and the text of your notes are not touched. Papers added since then leave the list: those with a PDF are found again as new ones, those without a PDF are not. A paper that has your highlights or a new file name since then keeps its PDF and notes. The present state is kept as a backup, so you can return to it.
 
 A PDF marked read-only in its file properties is never changed: the reader opens it, and says so
 when you try to save highlights in it.
