@@ -82,7 +82,7 @@ Files are moved, never changed or deleted. The first scan looks every paper up o
 shows the new names and asks once; *Settings → File names* changes this later. From then
 on, double-clicking `Open library.bat` (or `./open-library.sh` without a folder) opens your
 library. The app uses the same address each day (`http://127.0.0.1:8765/`, or the next free
-port if that one is busy), so a bookmark keeps working.
+port if that one is busy), so a bookmark keeps working in the browser that the app opened.
 
 ## Everyday use
 
@@ -107,8 +107,8 @@ The [user guide](library_tools/README.md) explains every feature step by step.
 
 ## FAQ
 
-**The browser did not open.** Copy the address the black window (terminal) shows, e.g.
-`http://127.0.0.1:8765/`, into your browser.
+**The browser did not open.** Copy the whole address the black window (terminal) shows, e.g.
+`http://127.0.0.1:8765/?key=...`, into your browser. Without the key the library stays closed.
 
 **What are `library.bib`, `library.html`, `notes/` and `library_tools/` in my folder?**
 The app's outputs and data: every BibTeX entry, a read-only copy of the page, your notes
@@ -194,11 +194,11 @@ those of the `physics` package (`\ket`, `\Tr`, `\expval`, ...) work, also withou
 own `\newcommand`s in *Settings → My LaTeX macros*. For a dollar sign, type `\$`.
 
 **Can other people open my library?**
-Not from another computer. But **on a computer that several people use at the same time** (a
-shared workstation or server), another person logged in there can open your library while the app
-is running, by typing its address (`http://127.0.0.1:8765/`) into their browser, and can read and
-change it. On such a computer, press *Quit* when you are done, or don't run the app there.
-Protection against this is planned. On a computer only you use, this does not matter.
+No. It cannot be reached from another computer, and on a computer that several people use at the
+same time (a shared workstation or server) only the person who started the app gets in: each start
+makes a new secret key, which your browser receives when the app opens it. Others see a page that
+says so. This protects the running app; who can read the *files* depends on where you keep them (see
+the [user guide](library_tools/README.md#on-a-shared-computer)).
 
 **Where is my data, and how do I back it up?**
 In `papers/` (the PDFs), `notes/` (your notes) and `library_tools/library.json` (everything

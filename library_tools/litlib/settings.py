@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import logging
+import os
 import re
 import threading
 from pathlib import Path
@@ -52,6 +53,8 @@ COVER_PAGE_MARKERS = (            # publishers' download cover sheets: the previ
     "full terms & conditions of access and use",                 # Taylor & Francis
     "this content was downloaded from ip address")
 PORT = 8765                       # first port tried by --serve
+START_HINT = ('double-click "Open library" in the program folder' if os.name == "nt"
+              else "run ./open-library.sh in the program folder")   # how to open the app
 CONTACT_EMAIL = ""                # optional: lets Crossref put you in its faster pool
 ANTHROPIC_MODEL = "claude-haiku-5-5"   # writes summaries (well under 1 US cent per paper)
 SUMMARY_CHARS = 180_000           # at most this much of a paper's text is sent (< 100k tokens)

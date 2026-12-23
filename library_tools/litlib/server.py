@@ -19,7 +19,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import aiconfig
+from . import access, aiconfig
 from .ask import MAX_COPY_CHARS, AskError, ask, copy_pages, copy_prompt
 from .messages import plain_error
 from .settings import (
@@ -34,6 +34,7 @@ from .settings import (
     BusyError,
     ConflictError,
     NetworkError,
+    START_HINT,
     _job_local,
     say,
 )
@@ -149,6 +150,7 @@ class AppServer(ThreadingHTTPServer):
         super().__init__(("127.0.0.1", port), AppHandler)
         self.lib = lib
         self.token = secrets.token_urlsafe(24)
+        self.access = access.Access(self.server_address[1])
         self.jobs = Jobs()
         self.pages = {}          # page id -> time it was last heard from
         self.closed_at = None    # when a page last said goodbye
@@ -213,6 +215,27 @@ class AppHandler(BaseHTTPRequestHandler):
         return (self.headers.get("Host") or "").lower() in (f"127.0.0.1:{port}",
                                                             f"localhost:{port}")
 
+    def _let_in(self, url):
+        """Whether the request comes from the person who started the app; answers it if not.
+
+        The link with the secret gives the browser its cookie and leads to the plain address, so
+        that the secret stays out of bookmarks and the address bar.
+        """
+        gate = self.server.access
+        key = urllib.parse.parse_qs(url.query).get("key", [""])[0] if url.path == "/" else ""
+        if key and gate.right(key):
+            self.send_response(302)
+            self.send_header("Location", "/")
+            self.send_header("Set-Cookie", gate.set_cookie())
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return False
+        if gate.allows(self.headers.get("Cookie")):
+            return True
+        self._send(403, access.refused_page(START_HINT).encode("utf-8"), "text/html; charset=utf-8")
+        return False
+
     def _send(self, code, body, ctype):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
@@ -252,6 +275,8 @@ class AppHandler(BaseHTTPRequestHandler):
         lib, srv = self.server.lib, self.server
         if path == "/ping":
             return self._ping()
+        if not self._let_in(url):
+            return None
         if path == "/api/alive":
             if self.headers.get("X-Token") != srv.token:
                 return self._send(403, b"Forbidden", "text/plain")
@@ -315,7 +340,7 @@ class AppHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def _ping(self):
-        body = json.dumps({"library": str(self.server.lib.root)}).encode("utf-8")
+        body = json.dumps({"library": access.library_id(self.server.lib.root)}).encode("utf-8")
         self._send(200, body, "application/json")
 
     def _api_get(self, path, url):
@@ -354,7 +379,8 @@ class AppHandler(BaseHTTPRequestHandler):
         return self._json({"error": "unknown request"}, 404)
 
     def do_POST(self):  # noqa: N802
-        if not self._host_ok() or self.headers.get("X-Token") != self.server.token:
+        if not self._host_ok() or self.headers.get("X-Token") != self.server.token \
+                or not self.server.access.allows(self.headers.get("Cookie")):
             return self._send(403, b"Forbidden", "text/plain")
         length = int(self.headers.get("Content-Length") or 0)
         url = urllib.parse.urlsplit(self.path)
@@ -663,13 +689,15 @@ def reader_extra(kind):
     return m.group(1) if m else ""
 
 
-def open_in_browser(url):
+def open_in_browser(url, shown=""):
     """Open the page in the default browser, with ``xdg-open`` as a second try on Linux.
 
     Parameters
     ----------
     url : str
         The page.
+    shown : str
+        The address to name in the terminal if that fails, when it is another one.
 
     Returns
     -------
@@ -687,7 +715,7 @@ def open_in_browser(url):
         except OSError:
             ok = False
     if not ok:
-        say(f"Could not open a browser by itself: open {url} in your browser.")
+        say(f"Could not open a browser by itself: open {shown or url} in your browser.")
     return ok
 
 
@@ -721,11 +749,16 @@ def serve(lib, port=PORT, open_browser=True, first=None):
     try:  # already running for this library? Then just open it.
         old_port = int(marker.read_text().strip())
         with urllib.request.urlopen(f"http://127.0.0.1:{old_port}/ping", timeout=2) as r:
-            if json.loads(r.read()).get("library") == str(lib.root):
-                url = f"http://127.0.0.1:{old_port}/"
-                say(f"The library app is already running at {url}; opening it.")
+            # (the folder itself is what earlier versions answer)
+            if json.loads(r.read()).get("library") in (access.library_id(lib.root), str(lib.root)):
+                url = access.running_link(lib.root, old_port)
+                if not url:
+                    say("The library app is already running for this library, but not for you: whoever "
+                        "started it must close it first (or you did, with an older version: close that window).")
+                    return
+                say(f"The library app is already running; opening it: {url}")
                 if open_browser:
-                    open_in_browser(url)
+                    open_in_browser(access.launch_target(lib.tools, url), url)
                 return
     except (OSError, ValueError):
         pass
@@ -752,9 +785,10 @@ def serve(lib, port=PORT, open_browser=True, first=None):
     if first:
         _first_task(server, first)
     lib.warm_up()
-    url = f"http://127.0.0.1:{server.server_address[1]}/"
-    say(f"\nLibrary app running at {url}   (if no browser window opens, copy this address "
-        "into your browser)")
+    url = server.access.link
+    say(f"\nLibrary app running at {url}\n(If no browser window opens, copy this whole address into "
+        "your browser. Its key lets in only you; it is new at every start.)")
+    access.remember(lib.root, server.access)
     say("Keep this window open while you use the library. It closes by itself when you "
         "close the library page in your browser (or press Quit, or Ctrl+C here).")
     for path in (marker, last):
@@ -763,7 +797,7 @@ def serve(lib, port=PORT, open_browser=True, first=None):
         except OSError:
             pass
     if open_browser:
-        threading.Timer(0.5, lambda: open_in_browser(url)).start()
+        threading.Timer(0.5, lambda: open_in_browser(access.launch_target(lib.tools, url), url)).start()
     threading.Thread(target=server.watch_pages, daemon=True).start()
     try:
         server.serve_forever()
@@ -771,8 +805,10 @@ def serve(lib, port=PORT, open_browser=True, first=None):
         pass
     finally:
         server.server_close()
-        try:
-            marker.unlink()
-        except OSError:
-            pass
+        access.forget(lib.root)
+        for path in (marker, lib.tools / access.LAUNCH_NAME):
+            try:
+                path.unlink()
+            except OSError:
+                pass
         say("Library app stopped.")

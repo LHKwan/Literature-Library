@@ -1,6 +1,7 @@
 """Helpers shared by the scripts: start a browser and run the app on a demo copy."""
 from __future__ import annotations
 
+import re
 import shutil
 import socket
 import subprocess
@@ -37,7 +38,7 @@ def launch(playwright):
 
 @contextmanager
 def demo_app():
-    """Run the app on a temporary copy of examples/demo; yields (base URL, library folder)."""
+    """Run the app on a temporary copy of examples/demo; yields (base URL, library folder, link that lets a browser in)."""
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp) / "demo"
         shutil.copytree(REPO / "examples" / "demo", root,
@@ -45,10 +46,11 @@ def demo_app():
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             port = s.getsockname()[1]
+        log = Path(tmp) / "app.log"
         proc = subprocess.Popen([sys.executable, str(REPO / "library_tools" / "build_library.py"),
                                  str(root), "--serve", "--no-browser", "--offline",
                                  "--port", str(port)],
-                                stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
+                                stdout=log.open("w"), stderr=subprocess.STDOUT)
         marker = root / "library_tools" / ".app_port"
         try:
             for _ in range(150):
@@ -62,7 +64,7 @@ def demo_app():
                 time.sleep(0.2)
             else:
                 sys.exit("The app did not start.")
-            yield base, root
+            yield base, root, re.findall(r"http://127\.0\.0\.1:\d+/\?key=\S+", log.read_text(encoding="utf-8"))[-1]
         finally:
             proc.terminate()
             proc.wait(10)

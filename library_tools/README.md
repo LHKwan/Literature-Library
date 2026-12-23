@@ -27,8 +27,9 @@ the tab.
 look something up quickly.
 
 The app tries the same address every day (`http://127.0.0.1:8765/`, or the port it used
-last time when 8765 is taken), so a bookmark keeps working. If no browser window opens,
-copy the address shown in the black window into your browser.
+last time when 8765 is taken), so a bookmark keeps working in the browser that the app
+opened. If no browser window opens, copy the whole address shown in the black window, with its
+`?key=...`, into your browser (see [On a shared computer](#on-a-shared-computer)).
 
 **First start with a folder you already have.** Give the app your folder once (drag it onto
 `Open library.bat`, or `./open-library.sh ~/Papers --remember`). If it has no `papers/`
@@ -669,10 +670,18 @@ From the library folder, `python library_tools/build_library.py` with:
 
 ## On a shared computer
 
-The app can only be reached from the computer it runs on. If several people are logged in to that
-computer at the same time (a shared workstation or server), any of them can open your library in
-their browser while the app is running, and read or change it. There, press *Quit* when you are
-done, or don't run the app. Protection against this is planned.
+The app can only be reached from the computer it runs on, and only by the person who started it.
+Each start makes a new secret key. Your browser gets it when the app opens the page, and keeps it as
+a cookie until the browser is closed; after that the plain address and your bookmarks work in that browser.
+Anyone else who types the address sees *This library is open only to the person who started it*.
+
+- **You see that page yourself?** You are in another browser, or the browser was closed in
+  between. Start *Open library* once more: it opens the library that is running. Or copy the whole
+  address, with its `?key=...`, from the app's window.
+- **Don't pass the address with the key on** while the app runs. After *Quit* it is worthless.
+- **Your files are protected by the computer, not by the app.** On a shared computer keep the
+  library in your own home or OneDrive folder. On Linux, `chmod 700` on the library folder shuts others out.
+- Someone who knows your password, or an administrator, can still see everything.
 
 ## Troubleshooting
 

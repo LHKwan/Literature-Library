@@ -43,7 +43,8 @@ def test_a_page_that_fails_says_so(library, scan, fake_meta):
     server = AppServer(0, lib)
     threading.Thread(target=server.handle_request, daemon=True).start()
     with pytest.raises(urllib.error.HTTPError) as err:
-        urllib.request.urlopen(f"http://127.0.0.1:{server.server_address[1]}/", timeout=20)
+        urllib.request.urlopen(urllib.request.Request(
+            f"http://127.0.0.1:{server.server_address[1]}/", headers={"Cookie": server.access.set_cookie()}), timeout=20)
     server.server_close()
     assert err.value.code == 500 and b"Reload this page" in err.value.read()
 
