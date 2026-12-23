@@ -96,7 +96,7 @@ port if that one is busy), so a bookmark keeps working in the browser that the a
 | Copy a highlight into your notes | Select it and press *To notes*; or use the list *Highlights and comments* above the notes, one at a time or all new ones. |
 | Link one paper to another | Type `[[` in the notes and pick the paper. Its *Details* then say *Mentioned in*. |
 | Go back to the list | *← Library*, or the browser's Back button. F5 keeps the paper open at its page, and you can bookmark it. |
-| See where a link in a PDF leads | Hold the mouse over it for a preview of the reference, equation or figure caption. Click to go there, *↩* to come back. |
+| See where a link in a PDF leads | Hold the mouse over it for a preview: the reference, the equation, or the whole figure or table with its caption. Click to go there, *↩* to come back. |
 | Ask a question | In the reader, open the *Ask* tab (first choose an AI in *Settings*, e.g. Gemini with a free key; see the FAQ). |
 | Write a summary | *Details → Summarize with Gemini* (or *with Claude*, or *with claude.ai* by copy and paste: whichever you chose in *Settings*), or *Write a summary* yourself. |
 | Get the newest version | A paper labelled *newer arXiv v3* has a newer version on arXiv: *Details → Get v3* downloads it next to yours; tick the box beside it to put the old version in the trash. |

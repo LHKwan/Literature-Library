@@ -237,6 +237,13 @@
     //    Without fonts (a PDF that hides them) only headings in capitals count.
     const secs = new Map(), thms = new Map();
     let section = null;
+    // the headings listed under "Contents" (without page numbers beside them) give way to the real ones
+    const contents = info.findIndex(pg => /(^|\n)[ \t]*(CONTENTS|(Table of )?Contents)[ \t]*(\n|$)/.test(pg.pt.text));
+    const addSection = (key, at) => {
+      const old = secs.get(key);
+      if (old && !(contents >= 0 && old.page > contents && old.page <= contents + 2)) return;
+      secs.delete(key); secs.set(key, at);
+    };
     // nothing printed just above (headings have extra space before them)
     const spaceAbove = (p, at) => {
       const k = info[p].pt.at[at];
@@ -281,7 +288,7 @@
         if (/(\s|\.)\d{1,4}$/.test(rest) || /\.\s?\.\s?\./.test(rest)) continue;   // "2 Methods . . . 5": contents
         if (!(caps || font) || rest.length > 90 || /[.;,-]$/.test(rest) || !spaceAbove(p, a) || inMargin(p, a)) continue;
         if (!caps && !m[2] && fullLine(p, a, end < 0 ? text.length : end)) continue;   // "3. There is..." in a list
-        if (!secs.has((m[2] ? 'app:' : '') + key)) secs.set((m[2] ? 'app:' : '') + key, place(a, a + 1));
+        addSection((m[2] ? 'app:' : '') + key, place(a, a + 1));
         if (!m[2]) section = key;
       }
       // subsections lettered within a section ("A. The model" in section II is "II A")
@@ -293,7 +300,7 @@
         const sectionAt = [...secs].filter(([k, v]) => !k.startsWith('app:') && !k.includes(' ') && v &&
           (v.page < p + 1 || v.page === p + 1 && v.order < a)).pop();
         const key = sectionAt && sectionAt[0] + ' ' + m[2];
-        if (key && !secs.has(key)) secs.set(key, place(a, a + 1));
+        if (key) addSection(key, place(a, a + 1));
       }
       const thmRe = new RegExp(String.raw`(^|\n)[ \t]*(${THM_WORD.replace(/s\?/g, '')}|[A-Z]{4,13})[ \t]+(${THM_NUMBER})(?=[ \t]*(?:[.:]|\(|\n))`, 'g');
       while ((m = thmRe.exec(text))) {

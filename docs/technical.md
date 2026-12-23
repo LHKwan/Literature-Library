@@ -376,6 +376,7 @@ Built in December 2026, one pull request per feature:
 | [#48](https://github.com/LHKwan/Literature-Library/pull/48) | Links between papers in the notes (`ui/js/31-links.js`, `library/links.py`): `[[Key]]` as in Obsidian, a list to pick from while typing, *Mentioned in* in the details. Keys no longer in use lead to their paper through `retired_keys`, which now also keep the id of the entry; notes are never rewritten. A paper opened by a link is a step in the browser's history |
 | [#49](https://github.com/LHKwan/Literature-Library/pull/49) | Errata and retractions (`litlib/updates.py`, `library/notices.py`, `ui/js/32-notices.js`): papers with a notice are labelled, Details links to it and its PDF can be attached. From Crossref, and for the American Physical Society from the titles of its errata (`data/aps-errata.tsv`, `scripts/aps_errata.py`) |
 | [#50](https://github.com/LHKwan/Literature-Library/pull/50) | Entries typed by hand with a form for each kind (`litlib/itemtypes.py`, `ui/js/24-editmeta.js`), and papers found by title and author, books by ISBN, DOIs of DataCite (`litlib/finding.py`) |
+| [#51](https://github.com/LHKwan/Literature-Library/pull/51) | Previews of links show the whole target: a figure or table with its caption, the full width of an equation, one reference (`region` in `ui/reader/preview.js`, from the lines and columns of the page's text); guessed links to sections no longer lead to the table of contents |
 
 ## Limitations
 
