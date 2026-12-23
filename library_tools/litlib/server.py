@@ -557,6 +557,8 @@ class AppHandler(BaseHTTPRequestHandler):
                     "your answer", lib.answer_pdf, data["id"], data.get("folder", ""), data["name"], data.get("answer"))})
             elif path == "/api/answer_note":
                 lib.answer_note(data["id"], str(data.get("name") or ""), data.get("answer"))
+            elif path == "/api/noted":
+                return self._json({"ok": True, "noted": lib.add_noted(data["id"], data.get("marks"))})
             elif path == "/api/seen_changes":
                 lib.seen_changes()
             elif path == "/api/undo_edits":

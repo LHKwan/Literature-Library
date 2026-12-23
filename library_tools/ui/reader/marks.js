@@ -1,0 +1,116 @@
+// The highlights and comments in the PDF, for copying them into the notes one at a time: the list
+// that the library page shows (ui/js/30-marks.js), and "To notes" beside a selected highlight.
+(function () {
+  'use strict';
+  const TYPES = new Set([1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);   // all that can carry a comment
+  const ON_TEXT = new Set([9, 10, 11, 12]);                                 // highlight, underline, squiggly, strike-out
+  const LIGATURES = {'\ufb00': 'ff', '\ufb01': 'fi', '\ufb02': 'fl', '\ufb03': 'ffi', '\ufb04': 'ffl', '\ufb05': 'st', '\ufb06': 'st'};
+  // old TeX files hold an accent as a letter of its own, before the letter it belongs to
+  const ACCENTS = {'\u00a8': '\u0308', '\u00b4': '\u0301', '\u02c6': '\u0302', '\u02dc': '\u0303', '\u02c7': '\u030c'};
+  const plain = s => String(s || '').replace(/\s+/g, ' ').trim();
+
+  // The marked words as one line. A word broken at the end of a line is joined again; the hyphen
+  // stays when the page also has the word with one ("late-time").
+  function oneLine(text, page) {
+    return plain(text.replace(/[\ufb00-\ufb06]/g, c => LIGATURES[c])
+      .replace(/([\u00a8\u00b4\u02c6\u02dc\u02c7])(\p{L})/gu, (all, a, l) => { const one = (l + ACCENTS[a]).normalize('NFC'); return one.length === 1 ? one : all; })
+      .replace(/([\p{L}\d]+)[-\u2010\u00ad]\n\s*(\p{Ll}+)/gu, (_, a, b) => page.toLowerCase().includes((a + '-' + b).toLowerCase()) ? a + '-' + b : a + b));
+  }
+  // The words under a mark, from the pieces of text on the page: for PDFs whose text is inside a
+  // form, where pdf.js finds none. Within a piece, letters are taken to be equally wide.
+  function under(a, items) {
+    const q = a.quadPoints ? [...Array(a.quadPoints.length / 8).keys()].map(i => Array.from(a.quadPoints.slice(8 * i, 8 * i + 8)))
+      .map(v => [Math.min(v[0], v[2], v[4], v[6]), Math.min(v[1], v[3], v[5], v[7]), Math.max(v[0], v[2], v[4], v[6]), Math.max(v[1], v[3], v[5], v[7])]) : [a.rect];
+    let out = '', gap = '';
+    for (const t of items) {
+      if (!t.str && !t.hasEOL) continue;
+      const [x, y] = [t.transform[4], t.transform[5]], letters = [...(t.str || '')], step = t.width / (letters.length || 1);
+      const box = q.filter(b => b[1] < y && y < b[3]);
+      const here = letters.filter((_, k) => box.some(b => b[0] < x + (k + 0.5) * step && x + (k + 0.5) * step < b[2])).join('');
+      if (here) { out += gap + here; gap = ''; }
+      if (out && t.hasEOL) gap = '\n';
+    }
+    return out;
+  }
+  async function read(doc) {
+    const all = (await doc.getAnnotationsByType(TYPES)).filter(a => a.rect), marks = [], byId = new Map();
+    const text = a => String((a.contentsObj && a.contentsObj.str) || (a.textContent || []).join('\n')).replace(/\r\n?/g, '\n').trim();
+    for (const number of [...new Set(all.map(a => a.pageIndex + 1))].sort((a, b) => a - b)) {
+      const here = all.filter(a => a.pageIndex + 1 === number), words = new Map();
+      const page = await doc.getPage(number), middle = (page.view[0] + page.view[2]) / 2;
+      if (here.some(a => ON_TEXT.has(a.annotationType))) {
+        for (const a of await page.getAnnotations()) if (a.overlaidText) words.set(a.id, a.overlaidText);
+      }
+      const bare = here.filter(a => ON_TEXT.has(a.annotationType) && !words.has(a.id));
+      let whole = '';
+      if (bare.length || [...words.values()].some(w => /[-\u2010\u00ad]\n/.test(w))) {
+        const {items} = await page.getTextContent();
+        for (const a of bare) words.set(a.id, under(a, items));
+        whole = items.map(t => (t.str || '') + (t.hasEOL ? '\n' : '')).join('');
+      }
+      const found = [];
+      for (const a of here.filter(a => !a.inReplyTo)) {
+        const quote = oneLine(words.get(a.id) || '', whole), note = text(a);
+        // some programs put the marked words themselves into the comment
+        const mark = {page: number, rect: a.rect, quote, note: plain(note) === quote ? '' : note, right: a.rect[0] > middle};
+        byId.set(a.id, mark); found.push(mark);
+      }
+      for (const a of here.filter(a => a.inReplyTo)) {   // an answer to a comment goes with it
+        const to = byId.get(a.inReplyTo), note = text(a);
+        if (to && note) { to.note += (to.note ? '\n' : '') + note; byId.set(a.id, to); }
+      }
+      found.sort((a, b) => a.right - b.right || b.rect[3] - a.rect[3]);   // the left column first
+      marks.push(...found);
+    }
+    return marks.filter(m => m.quote || m.note);
+  }
+
+  // file: which file is shown; save: writes finished marks into it and leaves the tool on
+  function attach(app, file, save) {
+    const O = window.PDFViewerApplicationOptions, viewer = document.getElementById('viewerContainer');
+    let saved = null;       // the marks of the file as last saved from here (a promise)
+    const tell = () => { try { parent.libraryMarksChanged?.(window); } catch (e) {} };
+    // What is in the file: pdf.js's open document is still the one from before the last save.
+    async function fromFile() {
+      const {folder, name, sha1} = file();
+      const url = '/papers/' + [...folder.split('/'), name].filter(Boolean).map(encodeURIComponent).join('/') + '?v=' + sha1;
+      const task = window.pdfjsLib.getDocument({url, cMapUrl: O.get('cMapUrl'), cMapPacked: true,
+        standardFontDataUrl: O.get('standardFontDataUrl'), wasmUrl: O.get('wasmUrl')});
+      try { return await read(await task.promise); } finally { task.destroy(); }
+    }
+    window.readerMarks = () => {
+      if (!app.pdfDocument) return Promise.resolve([]);
+      return (saved = saved || read(app.pdfDocument));
+    };
+    app.eventBus.on('documentloaded', () => { saved = null; tell(); });
+
+    // "To notes" beside a selected highlight, text box or drawing
+    async function copy(button, id) {
+      const editor = app.pdfViewer._layerProperties.annotationEditorUIManager.getEditor(id);
+      if (!editor || button.disabled) return;
+      button.disabled = true;
+      try {
+        const page = editor.pageIndex + 1, rect = editor.getPDFRect();
+        if (!(await save())) return;   // the status in the toolbar says why
+        const far = m => m.rect.reduce((sum, v, i) => sum + Math.abs(v - rect[i]), 0);
+        const mark = (await window.readerMarks()).filter(m => m.page === page).sort((a, b) => far(a) - far(b))[0];
+        await parent.libraryMarkToNotes?.(window, mark && far(mark) < 16 ? mark : null);
+      } finally { button.disabled = false; }
+    }
+    new MutationObserver(() => {
+      for (const buttons of viewer.querySelectorAll('.editToolbar > .buttons')) {
+        const editor = buttons.closest('[id^="pdfjs_internal_editor_"]'), bin = buttons.querySelector('.deleteButton');
+        if (!editor || !bin || buttons.querySelector('.libraryToNotes')) continue;
+        const button = document.createElement('button'), line = document.createElement('div');
+        button.type = 'button'; button.className = 'libraryToNotes'; button.tabIndex = 0; button.textContent = 'To notes';
+        button.title = 'Copy these words and your comment into your notes, with a link to this page';
+        button.addEventListener('click', e => { e.stopPropagation(); copy(button, editor.id); });
+        line.className = 'divider';
+        bin.before(button, line);
+      }
+    }).observe(viewer, {childList: true, subtree: true});
+
+    return {saved: () => { saved = fromFile(); saved.catch(() => { saved = null; }); tell(); }};
+  }
+  window.LibraryMarks = {attach};
+})();

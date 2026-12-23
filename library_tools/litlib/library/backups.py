@@ -70,6 +70,7 @@ class BackupMixin:
             names = {(f["sha1"], f["folder"], f["name"]): f for r in self.records for f in r["files"]}
             notes = {r["id"]: (self.note_path(r), self.read_note(r)[0]) for r in self.records
                      if self.note_path(r).exists()}
+            noted = {r["id"]: r["noted"] for r in self.records if r.get("noted")}
             trash, names_by_content = self.db["trash"], {
                 f["sha1"]: {k: f[k] for k in ("app_name", "own_name", "original") if k in f}
                 for r in self.records for f in r["files"]}
@@ -79,6 +80,8 @@ class BackupMixin:
             db["known_names"] = {sha1: names for sha1, names in names_by_content.items() if names}
             for rec in self.records:
                 rec.pop("note_seen", None)   # seen anew: notes deleted since are not missed
+                if rec["id"] in noted:   # the notes stay as they are, so what was copied into them too
+                    rec["noted"] = self._join_noted(rec.get("noted") or [], noted[rec["id"]])
             self._notes_follow(notes)
             self._fulltext = None
             say(f"  went back to {name}")

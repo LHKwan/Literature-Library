@@ -294,15 +294,21 @@ def save_text(path, text):
         Destination.
     text : str
         Content.
+
+    Returns
+    -------
+    os.stat_result
+        Size and time of the file as written here, also if another program changes it right after.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
     with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(text)
+    written = os.stat(tmp)
     for attempt in range(6):  # OneDrive or an editor may hold the file for a moment
         try:
             os.replace(tmp, path)
-            return
+            return written
         except PermissionError:
             if attempt == 5:
                 raise

@@ -37,6 +37,11 @@ def decode_note(data):
             return data.decode("latin-1")
 
 
+def _version(st):
+    """Version tag of a note file, from its time and size."""
+    return f"{int(st.st_mtime * 1000)}-{st.st_size}"
+
+
 class NotesMixin:
     """Part of :class:`Library`: notes: one Markdown file per paper."""
 
@@ -85,7 +90,7 @@ class NotesMixin:
             st = path.stat()
         except OSError:
             return "", ""
-        version = f"{int(st.st_mtime * 1000)}-{st.st_size}"
+        version = _version(st)
         cached = self._note_cache.get(path)
         if cached and cached[0] == version:
             return cached[1], version
@@ -143,10 +148,10 @@ class NotesMixin:
                     path.unlink()
                     rec.pop("note_seen", None)
                 return ""
-            save_text(path, self._front_matter(rec) + body + "\n")
+            version = _version(save_text(path, self._front_matter(rec) + body + "\n"))
             self._old_notes.discard(path)
             self._see_note(rec)
-            return self.read_note(rec)[1]
+            return version   # not that of the file now: another program may have saved it meanwhile
 
     def ensure_note_file(self, rec):
         """Create a paper's note file (header only) if it does not exist; return its path."""
@@ -186,6 +191,8 @@ class NotesMixin:
 
     def _merge_notes(self, keep, other):
         """Append the notes of ``other`` to those of ``keep`` and remove its file."""
+        if other.get("noted"):
+            keep["noted"] = self._join_noted(other["noted"], keep.get("noted") or [])
         body, _ = self.read_note(other)
         if body:
             mine, _ = self.read_note(keep)
