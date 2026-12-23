@@ -241,7 +241,8 @@ list* returns to what you pasted, which stays until its papers are imported.
 
 Type in the search box (`/` jumps to it). All the words must appear, in any order;
 `"skin effect"` in quotes finds that exact phrase. Accents, capitals and the kind of
-apostrophe make no difference: `Diosi` finds *Diósi*. LaTeX in notes and abstracts can be
+apostrophe make no difference: `Diosi` finds *Diósi*, and `Schollwoeck` *Schollwöck*. Initials work
+as in a reference list: `White, S. R.` or `S. White` finds *Steven R. White*. LaTeX in notes and abstracts can be
 typed as it is written (`\chi`, `W^{II}`) or without its commands (`WII`); `CuO2` finds
 CuO₂ however the abstract writes it.
 
@@ -249,7 +250,7 @@ Numbers work too: an arXiv number (`1505.02290`), a DOI or part of it (`PhysRevB
 web addresses, and for the journals of the American Physical Society the short form
 (`PRB 37, 3759`).
 
-The menu beside the box says where to look. *All fields* covers everything but the text of
+The menu beside the box says where to look. For *Year*, `2015-2018`, `2015-` and `>2015` work. *All fields* covers everything but the text of
 the PDFs, and includes the comments, sticky notes and text boxes in them. *Inside the PDFs*
 searches their text and those comments, and shows the place it found. *Clear filters* resets
 the box and all the menus.
@@ -592,12 +593,13 @@ reader are checked to be complete PDFs. The reader itself runs no scripts in PDF
 
 `library.json` (tags, summaries, dates) and `notes/` hold everything that cannot be
 recreated. A cloud folder keeps the version history of both; the app also keeps up to 30
-hourly copies of `library.json` in `library_tools/backups/`; and a private Git repository
+copies of `library.json` in `library_tools/backups/`, at most one an hour (so the changes of the last hour
+may be missing in the newest); and a private Git repository
 can hold the database and the notes (not the PDFs, which can be downloaded again).
 
 To go back, open *Settings → Backups of the library* and choose a date. Topics, summaries and
 corrections made since then are undone, and so are this library's settings (name, colours, LaTeX
-macros, citations). PDFs, their names and your notes are not touched, PDFs added since are found again, and the present state is kept as a backup, so you can return to it.
+macros, citations). *Remove my annotations* still works afterwards. PDFs, their names and your notes are not touched, PDFs added since are found again, and the present state is kept as a backup, so you can return to it.
 
 A PDF marked read-only in its file properties is never changed: the reader opens it, and says so
 when you try to save highlights in it.

@@ -57,6 +57,7 @@ class Library(DatabaseMixin, NotesMixin, NoteImagesMixin, ScanMixin, SummaryMixi
         self._fulltext = None
         self.serving = False
         self._note_cache = {}
+        self._old_notes = set()   # note files moved to another name, deleted once library.json is saved
         self._comment_cache = {}
         self.db = self._load()
         self._migrate_notes()

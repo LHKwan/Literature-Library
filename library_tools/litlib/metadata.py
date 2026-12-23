@@ -418,7 +418,9 @@ def scripts_to_tex(title):
         # raised before a letter is an isotope, a word of its own ("liquid 3He")
         isotope = kind == "sup" and inside.isdigit() and title[m.end():m.end() + 1].isalpha()
         before = " " if "\n" in before and isotope else "" if "\n" in before else before
-        return f"{before}${'_' if kind == 'sub' else '^'}{body}$" + ("" if "\n" in after else after)
+        if "\n" in after:  # as above; but a word after the formula is a word of its own ("CuO4 and")
+            after = " " if re.match(r"[a-z]{2,}", title[m.end():]) else ""
+        return f"{before}${'_' if kind == 'sub' else '^'}{body}$" + after
 
     return re.sub(r"(\s*)<(sub|sup)>(.*?)</\2>(\s*)", tex, title, flags=re.I | re.S)
 
@@ -597,6 +599,8 @@ def _known_doi(ids, ax):
 def _merged(ids, info, ax, cr, partial):
     """One set of metadata from arXiv's and Crossref's (see :func:`fetch_metadata`)."""
     use_cr_title = cr and cr["title"] and not cr["title_has_math"]
+    if use_cr_title and ax and cr["title"].isupper() and not ax["title"].isupper():
+        use_cr_title = False   # printed in capitals by the journal
     meta = {
         "title": cr["title"] if use_cr_title else (ax or cr)["title"],
         "authors": (cr["authors"] if cr and cr["authors"] else ax["authors"]),

@@ -32,8 +32,16 @@ function splitReply(text, papers) {
   flush();
   return Object.assign([...found].map(([pid, summary]) => ({id: pid, summary})), {unknown});
 }
-// The reply without what a chat puts before the summary ("Sure! Here is the summary:", "**Summary:**").
+// The reply without what a chat puts around the summary: "Sure! Here is the summary:", "**Summary:**",
+// the > of a quotation, and "I hope this helps! Would you like a longer one?" at the end.
 function bareSummary(text) {
+  const inner = bareStart(text);
+  const quoted = /^>/.test(inner) ? bareStart(inner.replace(/^[ \t]*>[ \t]?/gm, '')) : inner;
+  const end = /(?:^|\n|[.!?:)*”"]\s)\s*[*_]*(?:(?:i\s+)?hope\s+(?:this|that)\s+helps|let me know (?:if|whether|what)|would you like\b|do you want me to\b|feel free to\b|if you(?:['\u2019]d| would)? (?:like|want|prefer|need)\b[^\n]*\b(?:i can|i could|let me|just))/i.exec(quoted);
+  if (!end || quoted.length - end.index > 400 || !quoted.slice(0, end.index + 1).trim()) return quoted;
+  return quoted.slice(0, end.index + (/^\n/.test(end[0]) ? 0 : 1)).replace(/\n+[-*_]{3,}\s*$/, '').trim();
+}
+function bareStart(text) {
   return text.trim().replace(/^(?:(?:sure|certainly|of course|absolutely)\b[^\n:]*?[!.,]\s*)?(?:here(?:['\u2019]s| is)\b[^\n:]*\bsummary\b[^\n:]*:\s*)/i, '')
     .replace(/^(?:sure|certainly|of course|absolutely)[!.]\s*/i, '')
     .replace(/^[#*_\s]*summary[*_\s]*:[*_]*\s*/i, '').replace(/^#+\s*summary\s*\n+/i, '').trim();

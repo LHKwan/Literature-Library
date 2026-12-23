@@ -198,7 +198,10 @@ table.plain input[type=text] { width: 100%; padding: 4px 7px; }
 tr.excluded td { opacity: .45; }
 /* below an open dialog (50), whose buttons it would cover */
 #job { position: fixed; right: 18px; bottom: 18px; z-index: 45; width: min(470px, calc(100vw - 36px));
-       display: flex; flex-direction: column; gap: 8px; }
+       display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+#job > * { flex: none; }
+#job .closeall { position: sticky; top: 0; z-index: 1; align-self: flex-end; }
+.jobcard.done:not(:last-child) pre { display: none; }
 .jobcard { background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
        box-shadow: 0 10px 30px rgba(0,0,0,.25); padding: 12px 14px; }
 #job .jhead { display: flex; gap: 8px; align-items: center; font-weight: 600; font-size: 14px; }

@@ -51,6 +51,7 @@ class AddMixin:
             Key of the new or existing entry; or, to be confirmed, ``{"found": ...}`` with
             the ``title``, ``authors``, ``year``, ``venue`` and ``text`` (DOI or arXiv ID).
         """
+        projects = self.check_projects(list(projects))
         ids = ids_from_text(text)
         say(f"Looking up {text} ...")
         State.offline = State.offline_requested
@@ -344,6 +345,9 @@ class AddMixin:
         """
         added = updated = 0
         with self.lock:
+            for item in items:
+                if item.get("include", True):
+                    item["projects"] = self.check_projects(list(item.get("projects", [])))
             for item in items:
                 if not item.get("include", True):
                     continue

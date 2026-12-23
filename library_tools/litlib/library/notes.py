@@ -105,6 +105,7 @@ class NotesMixin:
                     path.unlink()
                 return ""
             save_text(path, self._front_matter(rec) + body + "\n")
+            self._old_notes.discard(path)
             return self.read_note(rec)[1]
 
     def ensure_note_file(self, rec):
@@ -125,6 +126,23 @@ class NotesMixin:
                     save_text(self.note_path(rec), self._front_matter(rec) + text.strip() + "\n")
         if moved:
             say(f"  moved notes into {NOTES_DIR}/")
+
+    def _notes_follow(self, before):
+        """Give notes the file names of the present keys, after going back to a backup.
+
+        Parameters
+        ----------
+        before : dict
+            ``{record id: (note file, notes)}`` from just before.
+        """
+        moved = [(rec, *before[rec["id"]]) for rec in self.records
+                 if rec["id"] in before and before[rec["id"]][0] != self.note_path(rec)]
+        old = {path for _, path, _ in moved}
+        for rec, _, body in moved:
+            path = self.note_path(rec)
+            mine = self.read_note(rec)[0] if path.exists() and path not in old else ""
+            self.write_note(rec, "\n\n".join(t for t in (mine, "" if body in mine else body) if t))
+        self._old_notes |= old - {self.note_path(rec) for rec in self.records}
 
     def _merge_notes(self, keep, other):
         """Append the notes of ``other`` to those of ``keep`` and remove its file."""

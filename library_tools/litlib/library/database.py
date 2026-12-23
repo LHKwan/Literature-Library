@@ -22,7 +22,8 @@ class DatabaseMixin:
             raise SystemExit(
                 f"\n{self.db_path} is damaged ({err}).\nNothing was changed. Fix the file "
                 f"(e.g. a missing comma after a hand edit), or replace it with the newest "
-                f"copy in {self.backup_dir}, then start again.")
+                f"copy in {self.backup_dir}, then start again. (A copy is made at most once an "
+                f"hour, so the last changes may be missing in it; PDFs and notes are not affected.)")
         conflicts = [p.name for p in self.tools.glob("library*.json")
                      if p.name != DB_NAME and p.is_file()]
         if conflicts:
@@ -59,6 +60,18 @@ class DatabaseMixin:
                 return rec
         raise ValueError(f"No paper {rid!r} in the library (reload the page).")
 
+    def check_there(self):
+        """Refuse to write when the library folder is gone: that would start a second one there.
+
+        Raises
+        ------
+        ValueError
+            If the folder was moved, renamed or deleted since the app was started.
+        """
+        if not self.root.is_dir():
+            raise ValueError(f"The library folder {self.root} is no longer there (moved or renamed?), so "
+                             "nothing was saved. Close the app and open the library at its new place.")
+
     def save(self, outputs=True):
         """Write library.json (keeping backups) and, by default, the page and .bib.
 
@@ -68,6 +81,7 @@ class DatabaseMixin:
             Also rewrite library.html and library.bib.
         """
         with self.lock:
+            self.check_there()
             for rec in self.records:  # a paper given a topic has been looked at
                 if rec.get("inbox") and rec.get("tags"):
                     del rec["inbox"]
@@ -80,10 +94,12 @@ class DatabaseMixin:
                 if old:
                     self._backup(old)
                 save_text(self.db_path, text)
+            while self._old_notes:
+                self._old_notes.pop().unlink(missing_ok=True)
             if outputs:
                 save_text(self.root / HTML_NAME, self.page("static"))
                 entries = [self.bibtex(r) for r in sorted(self.shown(), key=lambda r: r.get("key", ""))
-                           if r.get("state") == "ok"]
+                           if r.get("state") == "ok" and r.get("key")]
                 save_text(self.root / BIB_NAME, "\n\n".join(entries) + "\n")
 
     def _backup(self, old_text, force=False):

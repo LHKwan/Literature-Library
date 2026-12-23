@@ -49,7 +49,7 @@ class EditMixin:
                 if field == "notes_version":
                     continue
                 if field in ("tags", "projects"):
-                    rec[field] = clean_tags(value) if field == "tags" else clean_projects(value)
+                    rec[field] = clean_tags(value) if field == "tags" else self.check_projects(value)
                 elif field == "notes":
                     out["notes_version"] = self.write_note(rec, value, fields.get("notes_version"))
                 elif field == "reading_status":

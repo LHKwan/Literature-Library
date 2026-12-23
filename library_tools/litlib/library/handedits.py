@@ -114,6 +114,8 @@ class HandEditMixin:
 
     def bibtex(self, rec):
         """A paper's BibTeX entry in the style chosen in Settings."""
+        if not rec.get("key"):   # just identified: the running scan gives it its key at the end
+            return ""
         return bibtex(rec, self.full_journal(), **self.bibtex_style())
 
     def set_macros(self, text):
@@ -233,8 +235,7 @@ class HandEditMixin:
                 if old:
                     self._retire_key(old, rec)  # a key you may have cited is never given to another paper
                 rec["key"], rec["own_key"] = key, True
-                if old:
-                    self._move_note(rec, old)
+                self._move_note(rec, old)   # also from the name it had while it had no key
             self._finalise()
             if key is not None:
                 self._rename(False)  # the PDF's name starts with the key
