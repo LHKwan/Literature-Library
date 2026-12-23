@@ -88,7 +88,7 @@ def test_pick_a_paper_while_typing(ui):
     assert TITLE in menu.inner_text() and menu.locator(".linksum").count() == 1
     box.press("Enter")
     assert box.input_value() == "As in [[Example2024]]" and menu.count() == 0
-    box.press("Control+z")
+    box.press("ControlOrMeta+z")
     assert box.input_value() == "As in [[diffusive toy"
     box.fill("As in [[")
     box.press_sequentially("exa")
