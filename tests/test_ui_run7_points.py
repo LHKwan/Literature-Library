@@ -22,6 +22,21 @@ def test_back_after_the_key_was_changed_leads_to_the_list(demo_library, start_ap
     assert not ui.errors
 
 
+def test_back_just_after_turning_a_page_closes_the_reader(demo_library, start_app, open_page):
+    """The page turned to is written into the address a moment later: not into the list's, which would
+    open the reader again (seen on a slow computer)."""
+    ui = open_page(start_app(demo_library))
+    page = ui.page
+    open_reader(page)
+    page.evaluate("""() => {
+        const frame = document.querySelector('#reader iframe').contentWindow, save = frame.readerLeaving;
+        frame.readerLeaving = () => new Promise(done => setTimeout(done, 1000)).then(save);   // a slow computer
+        window.libraryReaderPage(frame, 2); history.back(); }""")
+    page.wait_for_timeout(2500)
+    assert "#read" not in page.url and page.locator("#reader.on").count() == 0
+    assert not ui.errors
+
+
 def test_esc_shows_the_saved_summary_again(demo_library, start_app, open_page):
     ui = open_page(start_app(demo_library))
     page = ui.page

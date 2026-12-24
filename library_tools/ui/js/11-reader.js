@@ -15,7 +15,7 @@ window.libraryPdfSaved = async (id, sha1, beside) => {
 // Another file of the paper is now the one shown: the address and the choice of PDFs follow.
 function showFile(i) {
   reader.fileIndex = i; reader.drawFiles();
-  if (!leaving) history.replaceState(history.state, '', readerHref(reader.p, i, reader.page));
+  if (!closing) history.replaceState(history.state, '', readerHref(reader.p, i, reader.page));
 }
 // A PDF or note open here may be changed by another program or by OneDrive: look every few
 // seconds, show the new version, and keep what is being typed or drawn here.
@@ -95,7 +95,7 @@ window.libraryReaderPage = (frame, page) => {
   reader.page = page;
   clearTimeout(pageTimer);
   pageTimer = setTimeout(() => {
-    if (reader && !leaving) history.replaceState(history.state, '', readerHref(reader.p, reader.fileIndex, reader.page));
+    if (reader && !closing) history.replaceState(history.state, '', readerHref(reader.p, reader.fileIndex, reader.page));
   }, 400);
 };
 function openReader(p, fileIndex, opts) {
@@ -238,7 +238,7 @@ function leavePlace() {
 }
 // force: close without asking about unsaved highlights (the person was asked already)
 // stay: leave the address alone (another reader follows, or Back has changed it already)
-let closing = null;   // a second click while it closes must not take a second step back
+let closing = null;   // a second click while it closes must not take a second step back, nor may the address change
 function closeReader(force, stay) {
   if (!closing) closing = closeNow(force, stay).finally(() => { closing = null; });
   return closing;
