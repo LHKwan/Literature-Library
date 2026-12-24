@@ -7,7 +7,7 @@ from litlib.bibtex import bibtex
 from litlib.cleanup import keep_doi_case
 from test_entries import entry
 from test_outside import noted
-from test_outside_rules import asked, lib, paper, place  # noqa: F401  (lib is a fixture)
+from test_outside_rules import asked, lib, paper, pdf, place  # noqa: F401  (lib is a fixture)
 
 
 def where(lib, f):  # noqa: F811
@@ -48,6 +48,33 @@ def test_a_clean_file_replaced_by_its_copy_is_no_question(lib, scan):  # noqa: F
     files = {bool(f.get("marks")): where(lib, f) for f in paper(lib, "Anyons")["files"]}
     shutil.copy(files[True], files[False])
     assert asked(scan()) == []
+
+
+def test_a_copy_of_an_attachment_is_not_taken_for_another_paper(lib, scan):  # noqa: F811
+    """The paper has this content already, as a file of its own: nothing to ask."""
+    path = place(lib, "Anyons")
+    path.with_name("second.pdf").write_bytes(noted(path.read_bytes(), "from the tablet"))
+    lib = scan()
+    rec = paper(lib, "Anyons")
+    pdf(lib.papers.parent / "talk.pdf", "Polarons", title="Slides of somebody else")
+    lib.attach_pdf(rec["id"], "other", "talk.pdf", (lib.papers.parent / "talk.pdf").read_bytes())
+    clean = next(f for f in rec["files"] if not f.get("role") and not f.get("marks"))
+    where(lib, clean).write_bytes((lib.papers.parent / "talk.pdf").read_bytes())
+    assert asked(scan()) == []
+
+
+def test_remove_my_annotations_spares_a_comment_the_app_had_not_seen(lib):  # noqa: F811
+    """Highlighted here, commented on elsewhere, and highlighted again before the app noticed."""
+    rec = paper(lib, "Anyons")
+    f, path = rec["files"][0], place(lib, "Anyons")
+    mine = noted(path.read_bytes(), "mine")
+    seen = lib.save_pdf(rec["id"], f["sha1"], f["folder"], mine, f["name"])
+    theirs = noted(mine, "from the tablet")
+    path.write_bytes(theirs)
+    saved = lib.save_pdf(rec["id"], seen, f["folder"], noted(theirs, "mine again"), f["name"])
+    copy = next(g for g in rec["files"] if g["sha1"] == saved)
+    lib.undo_edits(rec["id"], saved, copy["folder"])
+    assert where(lib, copy).read_bytes() == theirs and path.read_bytes() == theirs
 
 
 def test_a_deleted_entry_typed_again_gets_its_key_back(lib):  # noqa: F811

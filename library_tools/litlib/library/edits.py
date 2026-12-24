@@ -633,6 +633,9 @@ class EditMixin:
             n += 1
         copy = {k: v for k, v in f.items() if k not in ("app_name", "own_name", "original", "damaged", "doubt")}
         copy.update(name=name, own_name=True)
+        # "Remove my annotations" goes back to the other program's version if the reader showed that one
+        there = {"size": f["size"], "sha1": f["sha1"]}
+        original = there if _starts_with(data, there) else original
         if _starts_with(data, original):
             copy["original"] = original
         self._write_pdf(folder / name, data)

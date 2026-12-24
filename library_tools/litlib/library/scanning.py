@@ -177,11 +177,14 @@ class ScanMixin:
             for sha1, e in entries.items():
                 locs = by_sha.pop(sha1, [])
                 if locs:
-                    base = {k: v for k, v in e.items() if k not in ("removed_on", "doubt")}
+                    base = {k: v for k, v in e.items() if k != "removed_on"}
                     asked = {(f["folder"], f["name"]): f.get("doubt") for f in rec["files"] if f["sha1"] == sha1}
                     for loc in locs:   # a question is about one file, not about its identical copies
                         doubt = e.get("doubt") if len(asked) == len(locs) == 1 else asked.get((loc["folder"], loc["name"]))
-                        files.append(_own_name({**base, **loc, **({"doubt": doubt} if doubt else {})}))
+                        f = _own_name({**base, **loc, "doubt": doubt})
+                        if not doubt:
+                            del f["doubt"]
+                        files.append(f)
                 else:
                     gone.append((e, e["sha1"] in before))
             pending.append((rec, files, gone))
@@ -211,7 +214,7 @@ class ScanMixin:
                 copy = next((f for f in files if (f["folder"], f["name"].lower()) == place), None) if was_there else None
                 if copy is not None:   # a copy of another PDF of this paper took its place
                     say(f"  ~ {shown_path(e['folder'], e['name'])} was replaced by a copy of another PDF of this paper")
-                    self._question_pdf(rec, copy, e)
+                    self._question_pdf(rec, copy, e, known=True)
                     e = {**e, "removed_on": today()}
                 elif was_there:
                     say(f"  - {shown_path(e['folder'], e['name'])} is no longer in {PAPERS_DIR}/")
