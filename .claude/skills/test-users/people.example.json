@@ -1,0 +1,21 @@
+{
+  "emma": {
+    "folder": "Dropbox/PhD papers",
+    "field": "topological insulators and quantum Hall physics",
+    "papers": [
+      ["1002.3895", "reviews/TI review.pdf", ["Dirac cone", "time reversal"]],
+      ["cond-mat/0506581", "z2.pdf", ["Z2 invariant"]],
+      ["1405.2036", "1405.2036.pdf", []],
+      ["q-2018-08-06-79", "Download (2).pdf", []],
+      ["SciPostPhys.10.2.044", "SciPostPhys_10_2_044.pdf", []]
+    ],
+    "extras": [
+      ["copy", "cond-mat/0506581", "graphene/z2 (1).pdf"],
+      ["v1", "1405.2036", "1405.2036v1.pdf"],
+      ["si", "cond-mat/0506581", "z2 SI.pdf"],
+      ["notes", "reviews/my notes.pdf"],
+      ["cut", "1002.3895", "Download (3).pdf"],
+      ["html", "PhysRevLett.paper.pdf"]
+    ]
+  }
+}
