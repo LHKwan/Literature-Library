@@ -223,10 +223,16 @@ for a PDF that another program changed, as it would take away that program's ann
 
 ## Adding papers
 
-**+ Add paper** takes a link, an arXiv ID or a DOI, and downloads the PDF if arXiv has one.
+**+ Add paper** takes a link, an arXiv ID or a DOI, and downloads the PDF if arXiv or an open-access journal has one.
 DOIs of data sets, software and theses (Zenodo, universities) work as well. A large PDF shows how much has arrived. Papers you download by hand go into `papers/` (a
 sub-folder is a project); then press *Rescan folder*. You can add the next paper while the last one is
 still being fetched; they wait in line.
+
+**A paper without a PDF.** Its *Details* offer *Download PDF from arXiv* or, for a paper that is not
+there, *Find a free PDF*. The app then asks Crossref whether the journal published it under an open
+licence, and Semantic Scholar for copies in archives, checks that the PDF is that paper, and saves it.
+Some journals (those of the American Physical Society, for example) do not give even their free PDFs to
+a program: the app says so, and you open the paper's DOI link, save the PDF and drop it on its *Details*.
 
 **Without a number.** Type a title, some of its words with an author's name
 (`Kitaev anyons 2006`), or a book's ISBN. The app asks Crossref, arXiv and INSPIRE (which also
@@ -793,8 +799,9 @@ the library folder; delete it, so that you do not start it by mistake.
 
 ## Safety of downloads
 
-Every PDF the app downloads (from arXiv) is checked before it is saved: it must come from
-arXiv itself (not a redirect elsewhere), be under 200 MB, be a complete PDF that opens
+Every PDF the app downloads is checked before it is saved: one from arXiv must come from
+arXiv itself (not a redirect elsewhere), a free one from a website over https and name the paper on its
+first pages; it must be under 200 MB, be a complete PDF that opens
 and has pages, and contain no JavaScript, launch actions, attached files, rich media or
 form submission (a paper needs none of these, and some PDF readers would run them). A
 download that fails a check is not saved, and the app says why. PDFs saved from the
@@ -829,7 +836,7 @@ From the library folder, `python library_tools/build_library.py` with:
 | `FOLDER` | Work on the library in `FOLDER` instead of the one around the script, e.g. `build_library.py ~/Papers --serve`. |
 | `FOLDER --remember` | Also open `FOLDER` from now on when no folder is given (giving the program's own folder forgets it). |
 | `--refresh` | Fetch metadata again for every paper not marked `locked` (finds new publications). |
-| `--add ID --to FOLDER --pdf` | Add a paper by link, arXiv ID or DOI; download its arXiv PDF into `papers/FOLDER`. |
+| `--add ID --to FOLDER --pdf` | Add a paper by link, arXiv ID or DOI; download its PDF, from arXiv or an open-access journal, into `papers/FOLDER`. |
 | `--dry-run` | Show what would happen; change nothing. |
 | `--offline` | Use no network. |
 | `--summarize` | Write summaries with the AI chosen in Settings (or the one whose key is set). |
@@ -869,8 +876,8 @@ Anyone else who types the address sees *This library is open only to the person 
   again, put it in place of this one and press *Rescan folder*: the label goes. The reader says the same if it cannot open a PDF.
 - **"... is no longer where the app expected it"**: a file was moved or renamed outside
   the app while the page was open. Press *Rescan folder*, then try again.
-- **"+ Add paper" says there was no PDF to download**: only arXiv papers can be
-  downloaded. The entry is added; save the journal's PDF into the folder it names and press
+- **"+ Add paper" says that no free PDF could be downloaded**: only papers on arXiv and
+  open-access ones can be. The entry is added; save the journal's PDF into the folder it names and press
   *Rescan folder*. If adding fails (offline, a mistyped ID), the dialog comes back with what
   you typed.
 - **A wrong match**: correct its DOI in *Details* (*Look it up* re-identifies it). To stop

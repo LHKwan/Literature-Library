@@ -150,12 +150,7 @@ function detailsGrid(p, withNotes) {
   const vnote = versionNote(p);
   if (vnote) files.append(vnote);
   files.append(...noticeLines(p));
-  if (APP && p.arxiv && !p.files.some(f => f.version === 'arxiv') && !p.files.length) {
-    const sel = folderSelect(projectsOf(p)[0] || '');
-    files.append(el('div', {class: 'row', style: 'margin-top:6px'},
-      el('button', {onclick: () => startJob({type: 'get_pdf', id: p.id, folder: sel.value}, 'Downloading the PDF')}, 'Download PDF from arXiv'),
-      el('span', {class: 'small muted'}, 'into'), sel));
-  }
+  if (APP && !p.files.length) files.append(el('div', {class: 'row', style: 'margin-top:6px'}, downloadPdf(p)));
   if (APP && (p.files.length || p.state === 'ok')) {
     files.append(el('div', {class: 'row', style: 'margin-top:6px'},
       el('button', {class: 'small', title: 'Add supplementary material, a correction, your notes or another PDF to this paper (or drop PDFs here)',
@@ -183,6 +178,17 @@ function detailsGrid(p, withNotes) {
   const meta = metaControls(p);
   if (meta) right.append(meta);
   return el('div', {class: 'dgrid'}, left, right);
+}
+
+// ---------- a PDF for a paper without one: from arXiv, or a free one (litlib/openaccess.py) ----------
+function downloadPdf(p, before) {
+  if (!p.arxiv && !p.doi) return [];
+  const sel = folderSelect(projectsOf(p)[0] || '');
+  const start = (type, label) => () => { if (before) before(); startJob({type, id: p.id, folder: sel.value}, label); };
+  return [p.arxiv ? el('button', {onclick: start('get_pdf', 'Downloading the PDF')}, 'Download PDF from arXiv')
+    : el('button', {onclick: start('get_free_pdf', 'Looking for a free PDF'),
+        title: 'Looks for an open-access copy at the journal, on arXiv and in other archives'}, 'Find a free PDF'),
+    el('span', {class: 'small muted'}, ' into '), sel];
 }
 
 // ---------- is the PDF the newest version? ----------

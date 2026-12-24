@@ -33,7 +33,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import build_library as b  # noqa: E402
 from helpers import FakeMetadata, read_saved  # noqa: E402
-from litlib.library import notices, scanning  # noqa: E402
+from litlib.library import adding, notices, scanning  # noqa: E402
+
+
+def nothing_free(rec):
+    """In the place of ``free_pdf``: no journal or archive is asked for real."""
+    raise ValueError("No free PDF of this paper is known.")
 
 
 @pytest.fixture(autouse=True)
@@ -49,6 +54,7 @@ def _isolated(monkeypatch, tmp_path):
     monkeypatch.setattr(notices, "crossref_notices", lambda dois: {})  # errata: never asked for real
     monkeypatch.setattr(notices, "aps_newer", lambda since: [])
     monkeypatch.setattr(scanning, "identify_more", lambda path, info, ids: None)
+    monkeypatch.setattr(adding, "free_pdf", nothing_free)
 
 
 @pytest.fixture

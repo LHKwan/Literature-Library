@@ -58,7 +58,7 @@ def _read(body):
         raise NetworkError("the answer could not be read") from None
 
 
-def _semantic(papers, fields, patient=True):
+def semantic_fields(papers, fields, patient=True):
     """Some fields of each paper from Semantic Scholar; None for those it does not know."""
     ids = ["ARXIV:" + p["arxiv"] if p.get("arxiv") else "DOI:" + p["doi"] for p in papers]
     try:
@@ -90,7 +90,7 @@ def semantic_references(papers):
         If it cannot be reached or stays busy.
     """
     lists = []
-    for paper in _semantic(papers, _SEMANTIC_FIELDS):
+    for paper in semantic_fields(papers, _SEMANTIC_FIELDS):
         refs = []
         for r in (paper or {}).get("references") or []:
             ids = r.get("externalIds") or {}
@@ -101,7 +101,7 @@ def semantic_references(papers):
     return lists
 
 
-def _crossref(dois, fields, patient=True):
+def crossref_fields(dois, fields, patient=True):
     """Some fields of many papers from Crossref, ``{doi in lower case: work}``."""
     dois = [d for d in dois if re.fullmatch(r"10\.\d{4,9}/[^\s,]+", d)]   # a comma would end the filter
     if not dois:
@@ -116,7 +116,7 @@ def _crossref(dois, fields, patient=True):
         if len(dois) == 1:   # Crossref does not take this one
             return {}
         half = len(dois) // 2
-        return {**_crossref(dois[:half], fields, patient), **_crossref(dois[half:], fields, patient)}
+        return {**crossref_fields(dois[:half], fields, patient), **crossref_fields(dois[half:], fields, patient)}
     return {w.get("DOI", "").lower(): w for w in ((_read(body) or {}).get("message") or {}).get("items") or []}
 
 
@@ -133,7 +133,7 @@ def crossref_references(papers):
     list of list of dict
         The references of each paper, empty where it has none (or no DOI).
     """
-    works = _crossref([p["doi"] for p in papers if p.get("doi")], "reference")
+    works = crossref_fields([p["doi"] for p in papers if p.get("doi")], "reference")
     return [[_reference(r.get("DOI"), "", r.get("article-title") or r.get("volume-title"), _family(r.get("author")),
                         r.get("year"), r.get("journal-title"), r.get("volume"), r.get("first-page"))
              for r in (works.get(p.get("doi")) or {}).get("reference") or []] for p in papers]
@@ -217,12 +217,12 @@ def inspire_descriptions(papers):
 def semantic_descriptions(papers):
     """The same from Semantic Scholar (see :func:`inspire_descriptions`)."""
     return [_described(p.get("title"), _family((p.get("authors") or [{}])[0].get("name")), p.get("year"), p.get("abstract")) if p else {}
-            for p in _semantic(papers, "title,abstract,year,authors", patient=False)]
+            for p in semantic_fields(papers, "title,abstract,year,authors", patient=False)]
 
 
 def crossref_descriptions(papers):
     """The same from Crossref (see :func:`inspire_descriptions`)."""
-    works, out = _crossref([p["doi"] for p in papers if p.get("doi")], "title,author,issued,abstract", patient=False), []
+    works, out = crossref_fields([p["doi"] for p in papers if p.get("doi")], "title,author,issued,abstract", patient=False), []
     for work in (works.get(p.get("doi")) or {} for p in papers):
         year = ((work.get("issued") or {}).get("date-parts") or [[""]])[0][:1]
         out.append(_described((work.get("title") or [""])[0], (work.get("author") or [{}])[0].get("family"),

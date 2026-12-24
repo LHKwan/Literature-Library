@@ -583,6 +583,8 @@ class AppHandler(BaseHTTPRequestHandler):
         elif kind == "get_pdf":
             jid = jobs.enqueue("download", lib.get_pdf, data["id"], data.get("folder", ""),
                                replaces=str(data.get("replaces") or ""))
+        elif kind == "get_free_pdf":
+            jid = jobs.enqueue("download", lib.get_free_pdf, data["id"], data.get("folder", ""))
         elif kind == "arxiv_watch":
             jid = jobs.enqueue("arXiv watch", lib.look_for_new_papers)
         elif kind == "references":

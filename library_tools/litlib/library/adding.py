@@ -5,7 +5,8 @@ import re
 
 from ..files import free_path, shown_path
 from ..metadata import download_arxiv_pdf, fetch_metadata
-from ..pdfs import file_sha1, ids_from_text, title_hints
+from ..openaccess import free_pdf
+from ..pdfs import file_sha1, find_ids, ids_from_text, read_pdf, title_hints
 from ..reading_lists import parse_reading_list
 from ..records import (META_FIELDS, apply_meta, authors_text, file_stem, has_pdf, new_record, same_paper,
                        venue_text)
@@ -41,7 +42,7 @@ class AddMixin:
         folder : str
             Project folder for the PDF (``""`` = ``papers/`` itself).
         pdf : bool
-            Download the arXiv PDF.
+            Download the PDF from arXiv, or an open-access one.
         tags, projects : sequence of str
             Topic and project tags.
         status : str
@@ -97,8 +98,14 @@ class AddMixin:
                    "paper's Details, press Attach a PDF and choose Correction.")
         if pdf and not rec.get("arxiv"):
             where = f"{PAPERS_DIR}/{shown_path(folder, '')}"
-            notice(f"{'Added' if new else 'Already in the library:'} {rec.get('key') or 'the paper'}. It has no arXiv version, so there was no "
-                   f"PDF to download: save the journal's PDF into {where} and press Rescan folder.")
+            try:
+                if not rec.get("doi"):
+                    raise ValueError("there is nowhere to look for one")
+                self.get_free_pdf(rec["id"], folder)
+            except (NetworkError, ValueError) as err:
+                say(f"  {plain_error(err)}")
+                notice(f"{'Added' if new else 'Already in the library:'} {rec.get('key') or 'the paper'}. It has no arXiv version and no free "
+                       f"PDF could be downloaded: save the journal's PDF into {where} and press Rescan folder.")
         elif pdf:
             try:
                 self.get_pdf(rec["id"], folder)
@@ -274,18 +281,51 @@ class AddMixin:
         rec = self.find(rid)
         if not rec.get("arxiv"):
             raise ValueError("this paper has no arXiv version to download")
-        folder = "/".join(p for p in re.split(r"[\\/]+", folder.strip()) if p not in ("", ".", ".."))
-        stem = file_stem(rec) if rec.get("key") else re.sub(r"[^A-Za-z0-9.\-]+", "_", rec["arxiv"])
-        dest = free_path(self.papers / folder, f"{stem}.pdf")
+        folder, dest = self._download_path(rec, folder)
         say(f"Downloading arXiv:{rec['arxiv']} ...")
         State.offline = State.offline_requested
         download_arxiv_pdf(rec["arxiv"], dest)
+        self._keep_download(rid, folder, dest, "arxiv", replaces)
+
+    def get_free_pdf(self, rid, folder=""):
+        """Look for an open-access PDF of a paper that is not on arXiv (see
+        :mod:`litlib.openaccess`), download it into a project folder and attach it.
+
+        Parameters
+        ----------
+        rid, folder : str
+            As for :meth:`get_pdf`.
+        """
+        rec = self.find(rid)
+        if not rec.get("doi"):
+            raise ValueError("this paper has no DOI to look for its PDF with")
+        say(f"Looking for a free PDF of {rec.get('key') or rec['doi']} ...")
+        State.offline = State.offline_requested
+        data, arxiv = free_pdf(dict(rec))
+        folder, dest = self._download_path(rec, folder)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        self._write_pdf(dest, data)
+        version = "arxiv" if arxiv else find_ids("", read_pdf(dest))["version"]
+        with self.lock:
+            rec = self.find(rid)
+            if arxiv and not rec.get("arxiv") and not rec.get("locked"):
+                rec["arxiv"] = arxiv
+        self._keep_download(rid, folder, dest, version)
+
+    def _download_path(self, rec, folder):
+        """The folder under ``papers/``, cleaned, and the path for a paper's downloaded PDF."""
+        folder = "/".join(p for p in re.split(r"[\\/]+", folder.strip()) if p not in ("", ".", ".."))
+        stem = file_stem(rec) if rec.get("key") else re.sub(r"[^A-Za-z0-9.\-]+", "_", rec.get("arxiv") or rec["doi"])
+        return folder, free_path(self.papers / folder, f"{stem}.pdf")
+
+    def _keep_download(self, rid, folder, dest, version, replaces=""):
+        """Attach a PDF just downloaded to ``dest`` (see :meth:`get_pdf`)."""
         with self.lock:
             rec = self.find(rid)  # the record may have been edited during the download
             st = dest.stat()
             rec["files"].append({"name": dest.name, "folder": folder, "sha1": file_sha1(dest),
                                  "size": st.st_size, "mtime": int(st.st_mtime),
-                                 "version": "arxiv", "original_name": dest.name})
+                                 "version": version, "original_name": dest.name})
             rec["files"] = order_files(rec["files"])  # before supplementary material
             has_pdf(rec)
             say(f"  saved {PAPERS_DIR}/{shown_path(folder, dest.name)}")
