@@ -285,6 +285,10 @@ class Page:
         self.page = self.context.new_page()
         self.errors, self.dialogs = [], []
         self.accept_dialogs = True
+        self.waiting = set()   # requests to the app that are not answered yet, in any tab
+        self.context.on("request", lambda r: "/api/" in r.url and self.waiting.add(r))
+        for event in ("requestfinished", "requestfailed"):
+            self.context.on(event, self.waiting.discard)
         self.page.on("pageerror", lambda err: self.errors.append(str(err)))
         self.page.on("dialog", self._dialog)
 
@@ -302,7 +306,12 @@ class Page:
         return self.page
 
     def db(self):
-        """Records of library.json by key, as saved on disk."""
+        """Records of library.json by key, as saved on disk once the app has answered: on a busy
+        computer that can take longer than a test's pause after a click."""
+        for _ in range(100):
+            if not self.waiting:
+                break
+            self.context.pages[0].wait_for_timeout(100)
         path = self.app.root / "library_tools" / "library.json"
         return {r.get("key"): r for r in json.loads(read_saved(path))["papers"]}
 
