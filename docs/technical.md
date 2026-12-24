@@ -175,6 +175,7 @@ Crossref asks for and rewards with faster service), `THUMB_WIDTH`
 - **Network access** happens only when the program contacts:
   - `export.arxiv.org` and `api.crossref.org`, to identify papers and check for published or newer versions, errata and retractions (with `--offline`, never);
   - `inspirehep.net`, `openlibrary.org` and `api.datacite.org`, when you search by title or ISBN, and for a new PDF or DOI that arXiv and Crossref do not know;
+  - `api.semanticscholar.org`, `api.crossref.org` and `inspirehep.net`, for reference lists, titles and abstracts, when you open the *Map* tab: only DOIs and arXiv numbers are sent;
   - `arxiv.org`, to download a PDF you asked for;
   - `cdn.jsdelivr.net`, for MathJax, only from `library.html`, the read-only page (the app has its own copy);
   - `api.anthropic.com`, only with Claude chosen, when you ask a question or for a summary;
@@ -255,6 +256,30 @@ two tables in `server.py`, `ACTIONS` (answered with *ok*) and
   which must then be in the same journal and at most six years older. That list comes with the
   program (`data/aps-errata.tsv`, made by `scripts/aps_errata.py`); once it is `RECHECK_DAYS` old,
   newer ones are asked for in one request and kept in `cache/aps-errata.json`.
+- **Citations** (`litlib/citations.py`, `litlib/library/citing.py`). Semantic Scholar and Crossref are
+  asked for the reference lists of 25 papers per request, and INSPIRE for papers that neither has.
+  Of two lists the one with more DOIs and arXiv numbers is kept, because Semantic Scholar's is cut short for some
+  publishers. Each is a file `cache/references/<id>.json`, asked for again only if
+  it is empty (after `RECHECK_DAYS`), if a service was down (`sure`; the next day), or at once if the paper's
+  numbers were corrected. A worse list never replaces a better one.
+  References are the same paper if they share a DOI, an arXiv number, a title with its first author, or a journal
+  with volume and page; what one list says of a paper (DOI and arXiv number) joins the others. A
+  short title, or one without an author, is not enough: a wrong link is worse than none.
+  Title and abstract of the papers often cited are looked up by DOI or arXiv number and kept in `cache/references/titles.json`:
+  INSPIRE is asked first, then Semantic Scholar and Crossref for what it lacks.
+- **The map** (`ui/js/33-map.js`). Two papers with the sets of references $A$ and $B$ share $|A \cap B|$ of them.
+  That number alone would put a review with 400 references close to everything, so it is divided by the
+  geometric mean of the lengths of the two lists:
+
+  $$s(A, B) = \frac{|A \cap B|}{\sqrt{|A|\,|B|}}$$
+
+  This is the cosine of the angle between two vectors with a 1 for each paper cited: their product is
+  $|A \cap B|$ and their lengths are $\sqrt{|A|}$ and $\sqrt{|B|}$. So $s = 1$ for the same list and 0 for nothing
+  in common. The five closest papers of each paper (with at least two shared references) pull it with a spring
+  of strength $0.4 + 4s$, a citation with one of strength 0.5, each divided by the square root of the number of springs at
+  the less connected end; all papers push each other away as $1/r$, and a weak pull to the middle keeps separate groups in view.
+  Papers drawn before start from where they were, so the map changes little when a paper is added.
+  A filter draws only the papers it finds, starting from their places on the whole map; without it, the whole map is as before.
 - **The page** is a single HTML file with plain JavaScript and no build step. Lists of
   thousands of papers stay fast: the page draws 150 rows at a time and searches prepared keys
   in the browser (about 0.1 s per keystroke with 3,000 papers); full-text search uses an
@@ -407,6 +432,7 @@ Built in December 2026, one pull request per feature:
 | [#54](https://github.com/LHKwan/Literature-Library/pull/54) | Two skills for Claude Code in `.claude/skills`: `verify-change` (compares two versions, random use with outside changes and kills, every button of the page) and `test-users` (simulated users). The program itself is unchanged |
 | [#55](https://github.com/LHKwan/Literature-Library/pull/55) | The test run after the streamlining: a question also when highlights are lost under a copy of another PDF of the paper; a deleted entry typed again by hand gets its key back (`work` in `retired_keys`); *Remove my annotations* spares a comment of another program that the app had not seen yet; the browser's Back after a PDF got a new name, or just after a page was turned (the reader could open again); Esc shows the saved summary again; a prompt pasted in place of Claude's reply is refused; choices in the import preview kept one by one; `^` in titles, DOIs typed in capitals, an arXiv number typed as a DOI |
 | [#56](https://github.com/LHKwan/Literature-Library/pull/56) | Faster tests on GitHub: several at a time, no needless browser downloads on Windows, and only a check of the links (`tests/test_docs.py`) when nothing but documents changed. The app lets more connections wait (`request_queue_size`), as a busy computer could refuse one while the reader loads |
+| [#57](https://github.com/LHKwan/Literature-Library/pull/57) | The *Map* tab: which papers cite each other (`citations.py`, `citing.py`, `33-map.js`), papers that share many references close together, and a list of papers that several of yours cite but you do not have, with title and abstract (suggestions only). The filters choose the papers drawn. *Cites* and *Cited by* in *Details* |
 
 ## Limitations
 

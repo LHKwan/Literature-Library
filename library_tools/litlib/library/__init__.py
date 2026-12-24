@@ -9,6 +9,7 @@ from .adding import AddMixin
 from .attaching import AttachingMixin
 from .attachments import AttachmentMixin
 from .backups import BackupMixin
+from .citing import CitingMixin
 from .comments import CommentsMixin
 from .copies import CopiesMixin
 from .database import DatabaseMixin
@@ -34,7 +35,8 @@ from .versions import VersionMixin
 class Library(DatabaseMixin, NotesMixin, NoteImagesMixin, ScanMixin, SummaryMixin, PageMixin, EditMixin, AddMixin,
               HandEditMixin, SearchMixin, AttachmentMixin, AttachingMixin, VersionMixin,
               CopiesMixin, PlacesMixin, CommentsMixin, ProjectsMixin, RepairMixin,
-              BackupMixin, FilingMixin, OutsideMixin, MarksMixin, LinksMixin, NoticesMixin):
+              BackupMixin, FilingMixin, OutsideMixin, MarksMixin, LinksMixin, NoticesMixin,
+              CitingMixin):
     """One library folder: its PDFs, database, caches and outputs.
 
     Parameters
@@ -63,6 +65,9 @@ class Library(DatabaseMixin, NotesMixin, NoteImagesMixin, ScanMixin, SummaryMixi
         self._note_cache = {}
         self._old_notes = set()   # note files moved to another name, deleted once library.json is saved
         self._comment_cache = {}
+        self.reference_dir = self.tools / CACHE_DIR / "references"  # what each paper cites
+        self._references = None   # those files, once read
+        self._network = (None, None)   # what citations() was made from, and its answer
         self.db = self._load()
         self._migrate_notes()
 

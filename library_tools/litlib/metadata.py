@@ -103,7 +103,7 @@ def _read_body(response, max_bytes=None):
     return b"".join(parts)
 
 
-def http_get(url, host_gap=0.0, retries=3, binary=False, max_bytes=None, hosts=None, patient=True):
+def http_get(url, host_gap=0.0, retries=3, binary=False, max_bytes=None, hosts=None, patient=True, data=None):
     """GET a URL politely, with retries.
 
     Parameters
@@ -122,6 +122,8 @@ def http_get(url, host_gap=0.0, retries=3, binary=False, max_bytes=None, hosts=N
         Refuse a response that, after redirects, comes from another host (domain suffixes).
     patient : bool
         False for what can wait for another day: one try, and at most 20 seconds.
+    data : object, optional
+        Sent as JSON in a POST request instead (Semantic Scholar takes a list of papers so).
 
     Returns
     -------
@@ -154,6 +156,9 @@ def http_get(url, host_gap=0.0, retries=3, binary=False, max_bytes=None, hosts=N
             time.sleep(wait)
         try:
             request = urllib.request.Request(url, headers={"User-Agent": agent})
+            if data is not None:
+                request.data = json.dumps(data).encode("utf-8")
+                request.add_header("Content-Type", "application/json")
             with urllib.request.urlopen(request, timeout=60 if patient else 20) as response:
                 final = urllib.parse.urlparse(response.geturl()).hostname or ""
                 if hosts and not any(final == h or final.endswith("." + h) for h in hosts):

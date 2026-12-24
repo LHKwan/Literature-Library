@@ -125,13 +125,14 @@ function renderTabs() {
         S.tab = id; S.limit = PAGE; rowCache.clear();
       }
       renderAll();
-    }}, label, el('span', {class: 'n' + (alert && n ? ' alert' : '')}, String(n)));
+    }}, label, n === null ? null : el('span', {class: 'n' + (alert && n ? ' alert' : '')}, String(n)));
   put($('tabs'), 
     tab('library', 'Library', live, false, 'All your papers'),
     fresh || S.tab === 'new' ? tab('new', 'New', fresh, false, 'Papers added since you last looked: they stay here until you give them a topic or press Done') : null,
+    APP ? tab('map', 'Map', null, false, 'How your papers cite each other, and papers many of them cite that you do not have') : null,
     tab('removed', 'Removed', removed, false, 'Papers whose PDF was deleted, and PDFs in the trash: confirm or undo here'),
     tab('dups', 'Duplicates', dups, true, 'Papers with more than one PDF: keep both or remove one'));
-  $('filters').style.display = listTab() ? '' : 'none';
+  $('filters').style.display = listTab() || S.tab === 'map' ? '' : 'none';
   syncSel();
   $('count').textContent = live + ' papers';
 }
@@ -144,6 +145,7 @@ function renderAll() {
   keepNotes(() => {
     renderFilters(); renderTabs();
     if (listTab()) renderLibrary();
+    else if (S.tab === 'map') renderMap();
     else if (S.tab === 'removed') renderRemoved();
     else renderDups();
   });

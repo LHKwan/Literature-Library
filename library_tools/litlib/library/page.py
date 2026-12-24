@@ -57,6 +57,7 @@ class PageMixin:
         """
         rows = []
         full_journal = self.full_journal()
+        cites = self.citations()["cites"]
         for rec in self.records:
             notes, notes_version = self.read_note(rec)
             self._see_note(rec)
@@ -102,7 +103,7 @@ class PageMixin:
                 "files": files, "thumb": thumb,
                 "duplicate": len(own) > 1 and bool(more),
                 "volume_pending": volume_pending(rec),
-                "versions": self.version_info(rec), "notices": self.notices(rec),
+                "versions": self.version_info(rec), "notices": self.notices(rec), "cites": cites.get(rec["id"], []),
                 "unchecked": bool(rec.get("state") == "ok" and rec.get("doi") and not rec.get("notices_on")),
                 "bibtex": self.bibtex(rec) if rec.get("state") == "ok" else "",
                 "first_author": first_family(rec),

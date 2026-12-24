@@ -12,10 +12,9 @@ import urllib.parse
 
 from .metadata import (arxiv_entries, crossref_work, from_crossref, http_get, plain_reason)
 from .pdfs import opening_pages
-from .settings import BOOK_TYPES, CROSSREF_API, NetworkError, say
+from .settings import BOOK_TYPES, CROSSREF_API, INSPIRE_API, NetworkError, say
 from .text import clean_ws, first_family, fold_for_search, latex_to_plain, similarity, split_name, squash, strip_tags, title_in_text
 
-INSPIRE_API = "https://inspirehep.net/api/literature"
 OPEN_LIBRARY_API = "https://openlibrary.org/api/books"
 _ISBN = re.compile(r"(?<![\d-])(?:97[89][- ]?)?(?:\d[- ]?){9}[\dXx](?![\d-])")
 _INSPIRE_TYPES = {"article": "journal-article", "book": "book", "proceedings": "book", "book chapter": "book-chapter",

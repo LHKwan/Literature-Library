@@ -102,7 +102,7 @@ def walk(v):
     """The tour: every tab, dialog and editor, by mouse and keyboard."""
     v.view("start")
     papers = v.page.locator("tr.paper").count()
-    for tab in ("New", "Removed", "Duplicates", "Library"):
+    for tab in ("New", "Map", "Removed", "Duplicates", "Library"):
         v.click("#tabs button", tab)
     for i in range(papers):
         v.click("div.more button", nth=i)

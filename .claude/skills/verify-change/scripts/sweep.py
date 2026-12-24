@@ -33,6 +33,7 @@ STATES = {   # name: what to click to get there
     "settings": ["header >> text=Settings"],
     "add": ["header >> text=+ Add paper"],
     "import": ["header >> text=Import list"],
+    "map": ["#tabs >> text=/^Map/"],
     "removed": ["#tabs >> text=/^Removed/"],
     "duplicates": ["#tabs >> text=/^Duplicates/"],
     "reader": [OPEN],
