@@ -456,6 +456,7 @@ Built in December 2026, one pull request per feature:
 | [#57](https://github.com/LHKwan/Literature-Library/pull/57) | The *Map* tab: which papers cite each other (`citations.py`, `citing.py`, `33-map.js`), papers that share many references close together, and a list of papers that several of yours cite but you do not have, with title and abstract (suggestions only). The filters choose the papers drawn. *Cites* and *Cited by* in *Details* |
 | [#58](https://github.com/LHKwan/Literature-Library/pull/58) | arXiv watch, off by default: once a day, new papers with your keywords or authors wait in an *arXiv* tab, to add or dismiss (`watch.py`, `watching.py`, `34-watch.js`) |
 | [#59](https://github.com/LHKwan/Literature-Library/pull/59) | Annotated bibliography of ticked papers or a whole project, as Markdown or as LaTeX that compiles by itself (`annotated.py`, `tex.py`, `annotating.py`, `35-annotated.js`) |
+| [#60](https://github.com/LHKwan/Literature-Library/pull/60) | Import from Zotero, Mendeley or a `.bib` file: papers, PDFs (renamed or not), notes, keywords as topics, groups as projects, citation keys kept or new (`bibfile.py`, `bibimport.py`, `36-bibimport.js`) |
 
 ## Limitations
 
