@@ -59,7 +59,7 @@ def test_a_pdf_renamed_outside_opens_without_a_rescan(demo_library, start_app, o
     old = demo_library / "papers" / f["folder"] / f["name"]
     old.rename(old.with_name("my own name.pdf"))
     open_reader(page)
-    page.wait_for_function("document.querySelector('#reader iframe').src.includes('my%20own%20name.pdf') || document.querySelector('#reader iframe').src.includes('my+own+name.pdf')")
+    page.wait_for_function("new URL(document.querySelector('#reader iframe').contentWindow.location.href).searchParams.get('name') === 'my own name.pdf'")
     page.frame_locator("#reader iframe").locator(".textLayer span").first.wait_for(timeout=30000)
     assert not [e for e in ui.errors if "404" in e]
 

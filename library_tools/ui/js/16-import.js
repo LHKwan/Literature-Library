@@ -25,23 +25,23 @@ function openImport() {
 function showImportPreview(res, before) {
   const map = res.headings.map(h => ({...h}));  // {name, slug, tag, kind}
   const secs = res.sections.map(s => ({...s}));
-  const items = res.items.map(it => ({...it, include: !it.unknown, edited: false, tags: [], projects: [], status: ''}));
+  const items = res.items.map(it => ({...it, include: !it.unknown, edited: {}, tags: [], projects: [], status: ''}));
   if (before) {
     for (const [now, was, key] of [[map, before.map, 'name'], [secs, before.secs, 'name'], [items, before.items, 'url']]) {
       for (const x of now) {
         const old = was.find(y => y[key] === x[key]);
         if (!old) continue;
-        if (key === 'url') { x.include = old.include; if (old.edited) Object.assign(x, {edited: true, tags: old.tags, projects: old.projects, status: old.status}); }
+        if (key === 'url') { x.include = old.include; x.edited = old.edited; for (const k of Object.keys(old.edited)) x[k] = old[k]; }
         else Object.assign(x, old);
       }
     }
   }
-  const derive = it => {
-    if (it.edited) return;
+  const derive = it => {   // what was chosen for this paper itself stays
     const t = [], pr = [];
     for (const h of it.headings) { const m = map.find(x => x.name === h); if (m && m.tag) (m.kind === 'project' ? pr : t).push(m.tag); }
-    it.tags = [...new Set(t)]; it.projects = [...new Set(pr)];
-    const s = secs.find(x => x.name === it.section); it.status = s ? s.status : '';
+    if (!it.edited.tags) it.tags = [...new Set(t)];
+    if (!it.edited.projects) it.projects = [...new Set(pr)];
+    const s = secs.find(x => x.name === it.section); if (!it.edited.status) it.status = s ? s.status : '';
   };
   const body = el('div', {});
   const commit = el('button', {class: 'primary'});
@@ -86,10 +86,10 @@ function showImportPreview(res, before) {
           const cb = el('input', {type: 'checkbox', checked: it.include}); cb.addEventListener('change', () => { it.include = cb.checked; draw(); });
           const importNames = kind => [...new Set(items.flatMap(i => kind === 'project' ? i.projects : i.tags))];
           const tg = tagPicker({kind: 'topic', value: it.tags, extra: importNames('topic'), placeholder: 'add…',
-            onChange: v => { it.edited = true; it.tags = v; }}).node;
+            onChange: v => { it.edited.tags = true; it.tags = v; }}).node;
           const pj = tagPicker({kind: 'project', value: it.projects, extra: importNames('project'), placeholder: 'add…',
-            onChange: v => { it.edited = true; it.projects = v; }}).node;
-          const st = statusSelect(it.status); st.addEventListener('change', () => { it.edited = true; it.status = st.value; });
+            onChange: v => { it.edited.projects = true; it.projects = v; }}).node;
+          const st = statusSelect(it.status); st.addEventListener('change', () => { it.edited.status = true; it.status = st.value; });
           const who = m ? dots((m.authors[0] || {}).family, m.year, m.journal_abbr || m.journal || (m.arxiv ? 'arXiv:' + m.arxiv : '')) : '';
           return el('tr', {class: it.include ? '' : 'excluded'}, el('td', {}, cb),
             el('td', {}, el('div', {style: 'font-weight:600'}, m ? m.title : (it.text || it.url)),

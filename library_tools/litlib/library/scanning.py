@@ -39,11 +39,16 @@ from ..settings import (
     say,
     today,
 )
-from ..text import auto_summary, first_family, name_token
+from ..text import auto_summary, first_family, name_token, squash
 from ..updates import days_since
 from .attachments import KINDS, file_kind, is_attachment, order_files
 from .copies import copy_suffix
 from .notes import join_notes
+
+
+def _work(rec):
+    """What a paper without a number is known by: its title, year and first author."""
+    return "|".join((squash(rec.get("title", "")), str(rec.get("year") or ""), squash(first_family(rec))))
 
 
 def _own_name(f):
@@ -173,7 +178,13 @@ class ScanMixin:
                 locs = by_sha.pop(sha1, [])
                 if locs:
                     base = {k: v for k, v in e.items() if k != "removed_on"}
-                    files += [_own_name({**base, **loc}) for loc in locs]
+                    asked = {(f["folder"], f["name"]): f.get("doubt") for f in rec["files"] if f["sha1"] == sha1}
+                    for loc in locs:   # a question is about one file, not about its identical copies
+                        doubt = e.get("doubt") if len(asked) == len(locs) == 1 else asked.get((loc["folder"], loc["name"]))
+                        f = _own_name({**base, **loc, "doubt": doubt})
+                        if not doubt:
+                            del f["doubt"]
+                        files.append(f)
                 else:
                     gone.append((e, e["sha1"] in before))
             pending.append((rec, files, gone))
@@ -199,7 +210,13 @@ class ScanMixin:
                     files.append(changed)
                     say(f"  ~ {shown_path(e['folder'], e['name'])} has changed (edited in another program?)")
                     continue
-                if was_there:
+                place = (e["folder"], e["name"].lower())
+                copy = next((f for f in files if (f["folder"], f["name"].lower()) == place), None) if was_there else None
+                if copy is not None:   # a copy of another PDF of this paper took its place
+                    say(f"  ~ {shown_path(e['folder'], e['name'])} was replaced by a copy of another PDF of this paper")
+                    self._question_pdf(rec, copy, e, known=True)
+                    e = {**e, "removed_on": today()}
+                elif was_there:
                     say(f"  - {shown_path(e['folder'], e['name'])} is no longer in {PAPERS_DIR}/")
                     e = {**e, "removed_on": today()}
                 removed.append(e)
@@ -524,7 +541,16 @@ class ScanMixin:
         if key:
             self.db.setdefault("retired_keys", {})[key] = {
                 "doi": (ids.get("doi") or "").lower(), "arxiv": ids.get("arxiv") or "",
+                # typed by hand, without a number, and deleted: known by its title when typed again
+                **({"work": _work(ids)} if ids.get("title") and not (now or ids.get("doi") or ids.get("arxiv")) else {}),
                 **({"id": now["id"]} if now else {})}
+
+    @staticmethod
+    def _stood_for(retired, rec):
+        """Whether a retired key (its entry in ``retired_keys``) stood for this paper."""
+        doi, arxiv = (rec.get("doi") or "").lower(), rec.get("arxiv") or ""
+        return bool(retired.get("id") == rec["id"] or (doi and retired.get("doi") == doi) or (arxiv and retired.get("arxiv") == arxiv)
+                    or (retired.get("work") and retired["work"] == _work(rec)))
 
     def _move_note(self, rec, old_key):
         """Move a paper's notes from the file of ``old_key`` to the file of its key.
@@ -578,9 +604,8 @@ class ScanMixin:
                     rec["_old_key"] = key
             if rec.get("state") == "ok" and not rec.get("key"):
                 old_key = rec.pop("_old_key", "")
-                doi, ax = (rec.get("doi") or "").lower(), rec.get("arxiv") or ""
                 back = next((k for k, v in retired.items()
-                             if (doi and v.get("doi") == doi) or (ax and v.get("arxiv") == ax)), None)
+                             if self._stood_for(v, rec)), None)
                 if back is not None:
                     del retired[back]
                     rec["key"] = back

@@ -42,8 +42,8 @@ def blank_pdf(path, doi="", keywords=""):
     return path
 
 
-def read_saved(path):
-    """Text of a file the app may be replacing at this moment.
+def read_saved(path, binary=False):
+    """Content of a file the app may be replacing at this moment.
 
     Windows refuses to open a file while it is being replaced, for a few milliseconds.
 
@@ -51,18 +51,21 @@ def read_saved(path):
     ----------
     path : Path
         The file.
+    binary : bool
+        Return its bytes instead of its text.
 
     Returns
     -------
-    str
-        Its text.
+    str or bytes
+        Its content.
     """
+    read = path.read_bytes if binary else lambda: path.read_text(encoding="utf-8")
     for _ in range(40):
         try:
-            return path.read_text(encoding="utf-8")
+            return read()
         except PermissionError:
             time.sleep(0.05)
-    return path.read_text(encoding="utf-8")
+    return read()
 
 
 def _escape(text):

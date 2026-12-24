@@ -74,7 +74,7 @@ class OutsideMixin:
         if sha1:
             f["past"] = [s for s in f.get("past", []) if s != sha1][-(PAST_VERSIONS - 1):] + [sha1]
 
-    def _question_pdf(self, rec, f, old):
+    def _question_pdf(self, rec, f, old, known=False):
         """Note in a changed file's entry whether its new content is in doubt.
 
         Parameters
@@ -85,6 +85,8 @@ class OutsideMixin:
             Its entry, already with the new ``sha1`` and ``size``.
         old : dict
             Its entry before the change.
+        known : bool
+            Whether the paper has another PDF with this content: then only lost highlights count.
         """
         was = (old.get("doubt") or {}).get("was") or \
             {k: v for k, v in old.items() if k not in ("doubt", "removed_on")}
@@ -108,7 +110,7 @@ class OutsideMixin:
                 # seen before; or shorter, while the app only adds to the end of the file
                 original and f["size"] < (old.get("size") or 0) and head == original["sha1"])):
             doubt = {"why": "older"}
-        elif not self._fits(rec, info, self._cached_text(was)):
+        elif not known and not self._fits(rec, info, self._cached_text(was)):
             like = next((r for r in self.records if r is not rec and self._names(r, info)), None)
             doubt = {"why": "other", "now": _headline(info), **({"like": like["id"]} if like else {})}
         if doubt:

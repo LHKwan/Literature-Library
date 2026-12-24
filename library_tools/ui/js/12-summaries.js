@@ -62,7 +62,10 @@ async function chatSummary(p, all) {
   // how the pasted summary will look: shown once there is one
   const shown = el('div', {style: 'margin-top:8px', hidden: true}, many ? null : el('div', {class: 'lbl'}, 'Preview'), preview);
   const save = el('button', {class: 'primary', disabled: true}, many ? 'Save summaries' : 'Save summary');
-  const parse = () => many ? splitReply(ta.value, j.papers) : (bareSummary(ta.value) ? [{id: j.papers[0].id, summary: bareSummary(ta.value)}] : []);
+  const start = text => text.replace(/\s+/g, ' ').trim().slice(0, 200);
+  const isPrompt = () => !!ta.value.trim() && start(ta.value) === start(j.prompt);   // pasted before Claude's reply was copied
+  const own = () => bareSummary(ta.value.replace(/^\s*[#*_\s]*={3,}[^\n]*(?:\n|$)/, ''));   // without a line "=== key"
+  const parse = () => isPrompt() ? [] : many ? splitReply(ta.value, j.papers) : own() ? [{id: j.papers[0].id, summary: own()}] : [];
   let timer = null;
   const which = many ? 'all' : p.id;
   ta.addEventListener('input', () => {
@@ -70,13 +73,15 @@ async function chatSummary(p, all) {
     clearTimeout(timer);
     timer = setTimeout(() => {
       const found = parse(); save.disabled = !found.length; shown.hidden = !ta.value.trim();
-      if (many) {
+      if (isPrompt()) {
+        put(preview, 'This is the prompt, not Claude’s reply. Send it to Claude first, then copy the reply and paste it here.');
+      } else if (many) {
         const got = new Set(found.map(x => x.id)), missing = j.papers.filter(x => !got.has(x.id)).map(x => x.key);
         save.textContent = 'Save ' + plural(found.length, 'summary', 'summaries');
         put(preview, ta.value.trim() ? found.length + ' of ' + j.papers.length + ' summaries found' +
           (missing.length ? '; missing: ' + missing.slice(0, 8).join(', ') + (missing.length > 8 ? ', …' : '') + ' (ask Claude for these, then save again)' : '.') +
           ((found.unknown || []).length ? ' Left out, as no paper here has this key: ' + found.unknown.slice(0, 8).join(', ') + '.' : '') : '');
-      } else { preview.innerHTML = renderNotes(bareSummary(ta.value)); typeset(preview); }
+      } else { preview.innerHTML = renderNotes(own()); typeset(preview); }
     }, 200);
   });
   save.addEventListener('click', async () => {

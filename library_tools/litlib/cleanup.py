@@ -313,11 +313,12 @@ def keep_doi_case(doi, *others):
     -------
     str
         The first of ``others`` equal to ``doi`` ignoring case and with more capitals,
-        else ``doi``.
+        else ``doi``. One typed all in capitals (``PHYSREVX``, not ``JHEP04``) does not count.
     """
     caps = lambda text: sum(c.isupper() for c in text)  # noqa: E731
     for other in others:
-        if other and other.lower() == (doi or "").lower() and caps(other) > caps(doi):
+        if other and other.lower() == (doi or "").lower() and caps(other) > caps(doi) \
+                and (other != other.upper() or not re.search(r"[A-Z]{5}", other)):
             return other
     return doi
 
