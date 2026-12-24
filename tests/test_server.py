@@ -251,3 +251,10 @@ def test_many_connections_at_once_wait_their_turn():
             s.close()
         server.server_close()
     assert len(waiting) == 30
+
+
+def test_a_refused_upload_still_gets_its_answer(app):
+    """The body is read before the connection closes; otherwise Windows breaks it off (error 10053)."""
+    for _ in range(5):
+        status, _ = app.call("/api/ai", {"gemini_key": "x" * 3_000_000}, token="wrong")
+        assert status == 403

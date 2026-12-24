@@ -393,9 +393,22 @@ class AppHandler(BaseHTTPRequestHandler):
                 return self._json({"body": body, "version": version})
         return self._json({"error": "unknown request"}, 404)
 
+    def _skip_body(self):
+        """Read what a refused request still sends, and forget it: closed with it unread, Windows
+        breaks the connection off, and the page sees no answer instead of the refusal."""
+        length = self.headers.get("Content-Length") or ""
+        left = min(int(length), 50_000_000) if length.isdecimal() else 0
+        self.connection.settimeout(5)   # it may announce more than it sends
+        try:
+            while left > 0 and (got := len(self.rfile.read(min(left, 1 << 16)))):
+                left -= got
+        except OSError:
+            self.close_connection = True
+
     def do_POST(self):  # noqa: N802
         if not self._host_ok() or self.headers.get("X-Token") != self.server.token \
                 or not self.server.access.allows(self.headers.get("Cookie")):
+            self._skip_body()
             return self._send(403, b"Forbidden", "text/plain")
         length = int(self.headers.get("Content-Length") or 0)
         url = urllib.parse.urlsplit(self.path)

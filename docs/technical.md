@@ -458,7 +458,7 @@ Built in December 2026, one pull request per feature:
 | [#58](https://github.com/LHKwan/Literature-Library/pull/58) | arXiv watch, off by default: once a day, new papers with your keywords or authors wait in an *arXiv* tab, to add or dismiss (`watch.py`, `watching.py`, `34-watch.js`) |
 | [#59](https://github.com/LHKwan/Literature-Library/pull/59) | Annotated bibliography of ticked papers or a whole project, as Markdown or as LaTeX that compiles by itself (`annotated.py`, `tex.py`, `annotating.py`, `35-annotated.js`) |
 | [#60](https://github.com/LHKwan/Literature-Library/pull/60) | Import from Zotero, Mendeley or a `.bib` file: papers, PDFs (renamed or not), notes, keywords as topics, groups as projects, citation keys kept or new (`bibfile.py`, `bibimport.py`, `36-bibimport.js`) |
-| [#61](https://github.com/LHKwan/Literature-Library/pull/61) | *Recently read* in the reading status menu: papers opened in the last 30 days, the latest first, with the time and page (`last_read` in `places.py`, `37-recent.js`) |
+| [#61](https://github.com/LHKwan/Literature-Library/pull/61) | *Recently read* in the reading status menu: papers opened in the last 30 days, the latest first, with the time and page (`last_read` in `places.py`, `37-recent.js`); a refused request is read to its end first, so that Windows does not cut off the answer |
 
 ## Limitations
 
