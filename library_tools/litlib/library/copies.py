@@ -6,7 +6,7 @@ the one with your annotations, else the journal version, else the newest arXiv v
 from __future__ import annotations
 
 from ..pdfs import count_annotations
-from .attachments import is_attachment
+from .attachments import is_attachment, own_files
 
 VERSION_RANK = {"published": 0, "unknown": 1, "arxiv": 2}
 
@@ -82,13 +82,13 @@ class CopiesMixin:
     def _count_annotations(self, f):
         """Look for annotations in a PDF, once per content."""
         if f.get("marks_of") != f["sha1"]:
-            f["marks"] = count_annotations(self.papers / f["folder"] / f["name"])
+            f["marks"] = count_annotations(self.pdf_path(f))
             f["marks_of"] = f["sha1"]
 
     def _order_copies(self):
         """Put the best copy of every paper first, before its attachments."""
         for rec in self.records:
-            own = [f for f in rec["files"] if not is_attachment(f)]
+            own = own_files(rec)
             if len(own) < 2:
                 continue
             for f in own:

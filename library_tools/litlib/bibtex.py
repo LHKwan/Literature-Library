@@ -7,9 +7,8 @@ import unicodedata
 from .records import journal_name
 from .itemtypes import NOT_ARTICLES, bib_kind, item_kind
 from .settings import BOOK_TYPES
-from .text import is_group
+from .text import is_group, outside_math
 
-_MATH_RE = re.compile(r"(\$\$?)(?:\\.|[^\\$])+?\1")
 _ACCENTS = {"\u0300": "`", "\u0301": "'", "\u0302": "^", "\u0303": "~", "\u0304": "=", "\u0306": "u",
             "\u0307": ".", "\u0308": '"', "\u030a": "r", "\u030b": "H", "\u030c": "v", "\u0323": "d",
             "\u0327": "c", "\u0328": "k"}
@@ -55,13 +54,8 @@ def to_latex(text):
     str
         E.g. ``Schollw{\\"o}ck`` or ``bulk--boundary``. Maths in ``$...$`` is unchanged.
     """
-    out, last = [], 0
-    convert = lambda s: "".join(c if c.isascii() else _latex_char(c)  # noqa: E731
-                                for c in unicodedata.normalize("NFC", s))
-    for m in _MATH_RE.finditer(text):
-        out += [convert(text[last:m.start()]), m.group()]
-        last = m.end()
-    return "".join(out) + convert(text[last:])
+    return outside_math(text, lambda s: "".join(c if c.isascii() else _latex_char(c)
+                                                for c in unicodedata.normalize("NFC", s)))
 
 
 def _math_text(text):
@@ -74,12 +68,7 @@ def _math_text(text):
 
 def _bib_text(text):
     """Escape characters that break BibTeX/LaTeX outside maths."""
-    out, last = [], 0
-    outside = lambda s: re.sub(r"(?<!\\)([$_])", r"\\\1", s)  # noqa: E731  a price, "RuCl_3"
-    for m in _MATH_RE.finditer(text):
-        out += [outside(text[last:m.start()]), _math_text(m.group())]
-        last = m.end()
-    text = "".join(out) + outside(text[last:])
+    text = outside_math(text, lambda s: re.sub(r"(?<!\\)([$_])", r"\\\1", s), _math_text)   # a price, "RuCl_3"
     return _balanced(re.sub(r"(?<!\\)([&%#])", r"\\\1", text))
 
 

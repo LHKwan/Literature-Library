@@ -1,10 +1,9 @@
 // ---------- changes made outside the app: what was found, and questions the app does not answer itself ----------
-const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
 // The yellow line above the list: questions first, then what else there is to know.
 function showOutside() {
   const b = $('banner'), out = DATA.outside || [], asked = DATA.questions || [], c = DATA.changes || {};
   const lines = [];
-  if (asked.length) lines.push(el('div', {class: 'asks'}, el('b', {}, plural(asked.length, 'change', 'changes') + ' made outside the app ' +
+  if (asked.length) lines.push(el('div', {class: 'asks'}, el('b', {}, plural(asked.length, 'change') + ' made outside the app ' +
     (asked.length === 1 ? 'needs' : 'need') + ' your answer. '), el('button', {onclick: openQuestions}, 'Look…')));
   const said = [[c.new, 'new'], [c.moved, 'moved or renamed'], [c.changed, 'changed'], [c.gone, 'gone (see Removed)'], [c.back, 'back']]
     .filter(([n]) => n).map(([n, what]) => n + ' ' + what);
@@ -12,7 +11,7 @@ function showOutside() {
     el('button', {class: 'link', onclick: e => { e.target.parentNode.remove(); seenChanges(); b.hidden = !b.children.length; }}, 'OK')));
   if (out.length) {
     const n = out.reduce((a, o) => a + o[1], 0);
-    lines.push(el('div', {}, plural(n, 'PDF', 'PDFs') + ' in ' + out.map(o => o[0] + '/').join(', ') +
+    lines.push(el('div', {}, plural(n, 'PDF') + ' in ' + out.map(o => o[0] + '/').join(', ') +
       ' ' + (n === 1 ? 'is' : 'are') + ' outside the ' + CFG.papersDir + ' folder, so not in the library. To add them, move them into ' +
       CFG.papersDir + '/ and press Rescan folder.'));
   }

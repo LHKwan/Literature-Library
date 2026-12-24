@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from ..supplements import looks_like_supplement, title_fit
-from ..records import merge_into, new_record, save_text
+from ..files import save_text
+from ..records import merge_into, new_record
 from ..settings import say
 
 
@@ -23,6 +24,11 @@ def file_kind(f):
 def is_attachment(f):
     """Whether a file entry is kept with the paper but is not the paper itself."""
     return file_kind(f) != "main"
+
+
+def own_files(rec):
+    """A paper's own PDFs: its files without the attachments."""
+    return [f for f in rec.get("files", []) if not is_attachment(f)]
 
 
 def is_supplement(f):
@@ -76,6 +82,11 @@ class AttachmentMixin:
                 pass
         return ""
 
+    def _own_text(self, rec):
+        """Opening text of a paper's own PDF, "" if it has none."""
+        own = own_files(rec)
+        return self._cached_text(own[0]) if own else ""
+
     def _find_supplements(self):
         """Put supplements with their papers.
 
@@ -103,7 +114,7 @@ class AttachmentMixin:
             say(f"  {rec['files'][0]['name']} is supplementary material of "
                 f"{paper.get('key') or paper.get('title', '')[:60]}")
         for rec in self.records:
-            main = [f for f in rec["files"] if not is_attachment(f)]
+            main = own_files(rec)
             if len(main) < 2:
                 continue
             found = []

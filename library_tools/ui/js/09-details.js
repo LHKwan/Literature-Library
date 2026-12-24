@@ -28,37 +28,38 @@ function offerMove(p, project, where) {
     await reload(); toast('Moved into papers/' + project + '/');
   }}, 'Move it into papers/' + project + '/'));
 }
-function editBox(p, field, label, hint, rows) {
+// A paper's summary, with its editor (the notes have their own: 10-notes.js).
+function summaryBox(p) {
   const box = el('div', {class: 'field'});
-  const value = field === 'summary' && p.summary_auto ? '' : (p[field] || '');
-  const shown = field === 'summary' ? p.summary : value;
+  const value = p.summary_auto ? '' : (p.summary || '');
   const rendered = el('div', {class: 'rendered'});
   const show = text => {
-    rendered.innerHTML = text ? renderNotes(text) : '<span class="muted small">' + (field === 'notes' ? 'No notes yet.' : 'No summary yet.') + '</span>';
+    rendered.innerHTML = text ? renderNotes(text) : '<span class="muted small">No summary yet.</span>';
     typeset(rendered);
   };
-  show(shown);
-  const who = field !== 'summary' || p.summary_auto ? '' : p.summary_by ? ' · by ' + p.summary_by : '';
-  const head = el('div', {class: 'row', style: 'justify-content:space-between'}, el('span', {class: 'lbl'}, label, who ? el('span', {class: 'lbl-note'}, who) : null));
+  show(p.summary);
+  const by = p.summary_auto ? '' : p.summary_by ? ' · by ' + p.summary_by : '';
+  const head = el('div', {class: 'row', style: 'justify-content:space-between'}, el('span', {class: 'lbl'},
+    'Summary' + (p.summary_auto && p.summary ? ' (currently the start of the abstract)' : ''), by ? el('span', {class: 'lbl-note'}, by) : null));
   box.append(head, rendered);
   if (!APP) return box;
-  const editBtn = el('button', {class: 'link small'}, field === 'notes' ? (value ? 'Edit notes' : 'Add notes') : (value ? 'Edit summary' : 'Write a summary'));
-  if (field === 'summary') {
-    const who = summaryAI();
-    // with no AI chosen (Settings) nothing here offers one
-    const claudeBtn = !who && aiChosen() === 'none' ? null : el('button', {class: 'link small', title: who === 'Gemini'
-        ? 'Gemini reads the paper and writes two or three sentences on what it does and finds (free, with your Gemini key)'
-        : who ? 'Claude reads the paper and writes two or three sentences on what it does and finds (uses your Anthropic API key)'
-        : 'Copies a prompt with the paper for a claude.ai chat; paste Claude’s reply back here',
-      onclick: () => claudeSummary(p, false)}, who ? 'Summarize with ' + who : 'Summarize with claude.ai');
-    head.append(el('span', {class: 'row', style: 'gap:12px'}, claudeBtn, editBtn));
-    const waiting = DATA.papers.filter(q => q.state === 'ok' && q.summary_auto).length;
-    if (claudeBtn && p.summary_auto && waiting > 1) box.append(el('div', {class: 'hint'},
-      el('button', {class: 'link small', onclick: () => claudeSummary(p, true)},
-        'Summarize all ' + waiting + ' papers with a summary “from abstract”' + (who ? '' : ' in one claude.ai chat'))));
-  } else head.append(editBtn);
+  const editBtn = el('button', {class: 'link small'}, value ? 'Edit summary' : 'Write a summary');
+  const who = summaryAI();
+  // with no AI chosen (Settings) nothing here offers one
+  const claudeBtn = !who && aiChosen() === 'none' ? null : el('button', {class: 'link small', title: who === 'Gemini'
+      ? 'Gemini reads the paper and writes two or three sentences on what it does and finds (free, with your Gemini key)'
+      : who ? 'Claude reads the paper and writes two or three sentences on what it does and finds (uses your Anthropic API key)'
+      : 'Copies a prompt with the paper for a claude.ai chat; paste Claude’s reply back here',
+    onclick: () => claudeSummary(p, false)}, who ? 'Summarize with ' + who : 'Summarize with claude.ai');
+  head.append(el('span', {class: 'row', style: 'gap:12px'}, claudeBtn, editBtn));
+  const waiting = DATA.papers.filter(q => q.state === 'ok' && q.summary_auto).length;
+  if (claudeBtn && p.summary_auto && waiting > 1) box.append(el('div', {class: 'hint'},
+    el('button', {class: 'link small', onclick: () => claudeSummary(p, true)},
+      'Summarize all ' + waiting + ' papers with a summary “from abstract”' + (who ? '' : ' in one claude.ai chat'))));
   editBtn.addEventListener('click', () => {
-    const ta = el('textarea', {rows: rows || 5, placeholder: hint, 'data-keep': field + ':' + p.id});
+    const ta = el('textarea', {rows: 3,
+      placeholder: 'Two or three sentences: what the paper does and its key finding. Leave empty to use the start of the abstract.',
+      'data-keep': 'summary:' + p.id});
     const draft = summaryDrafts.get(p.id);
     ta.value = draft === undefined ? value : draft;
     const save = el('button', {class: 'primary'}, 'Save');
@@ -67,7 +68,7 @@ function editBox(p, field, label, hint, rows) {
     summaryOpen.add(p.id);
     ta.addEventListener('input', () => {
       if (ta.value !== value) summaryDrafts.set(p.id, ta.value); else summaryDrafts.delete(p.id);   // kept when the page is redrawn
-      clearTimeout(timer); timer = setTimeout(() => show(ta.value || (field === 'summary' ? p.summary : '')), 250);
+      clearTimeout(timer); timer = setTimeout(() => show(ta.value || p.summary), 250);
     });
     ta.addEventListener('keydown', e => {
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save.click(); }
@@ -82,10 +83,10 @@ function editBox(p, field, label, hint, rows) {
     save.addEventListener('click', async () => {
       summaryOpen.delete(p.id);
       const typed = ta.value;
-      if (!(await update(p, {[field]: typed}, 'Saved'))) summaryOpen.add(p.id);
+      if (!(await update(p, {summary: typed}, 'Saved'))) summaryOpen.add(p.id);
       else if (summaryDrafts.get(p.id) === typed) summaryDrafts.delete(p.id);
     });
-    cancel.addEventListener('click', () => { summaryDrafts.delete(p.id); summaryOpen.delete(p.id); editor.remove(); editBtn.hidden = false; show(shown); });
+    cancel.addEventListener('click', () => { summaryDrafts.delete(p.id); summaryOpen.delete(p.id); editor.remove(); editBtn.hidden = false; show(p.summary); });
     const editor = el('div', {}, ta, el('div', {class: 'row', style: 'margin:6px 0'}, save, cancel,
       el('span', {class: 'hint'}, (draft === undefined ? '' : 'Your text from before, not saved yet. ') + 'Ctrl+Enter saves. Esc closes without saving, and keeps your text for next time. Preview below.')));
     editBtn.hidden = true;
@@ -93,7 +94,7 @@ function editBox(p, field, label, hint, rows) {
     ta.focus();
     if (draft !== undefined) show(draft || p.summary);
   });
-  if (field === 'summary' && summaryOpen.has(p.id)) editBtn.click();   // it was open before the page was drawn again
+  if (summaryOpen.has(p.id)) editBtn.click();   // it was open before the page was drawn again
   return box;
 }
 const summaryOpen = new Set();     // papers whose summary is being written
@@ -106,8 +107,7 @@ function buildDetails(p) {
 function detailsGrid(p, withNotes) {
   const left = el('div', {});
   if (withNotes) left.append(notesBox(p, true).node);
-  left.append(editBox(p, 'summary', 'Summary' + (p.summary_auto && p.summary ? ' (currently the start of the abstract)' : ''),
-    'Two or three sentences: what the paper does and its key finding. Leave empty to use the start of the abstract.', 3));
+  left.append(summaryBox(p));
   if (p.abstract) {
     const ab = el('details', {class: 'field'}, el('summary', {class: 'small', style: 'cursor:pointer;color:var(--accent)'}, 'Abstract'),
       el('p', {class: 'small', style: 'margin:6px 0 0'}, p.abstract));
@@ -134,7 +134,7 @@ function detailsGrid(p, withNotes) {
   for (const f of p.files) {
     files.append(el('div', {class: 'file'},
       el('a', {href: pdfHref(f), target: '_blank', rel: 'noopener'}, 'Open'),
-      el('code', {class: 'nomath'}, 'papers/' + (f.folder ? f.folder + '/' : '') + f.name),
+      el('code', {class: 'nomath'}, 'papers/' + inPapers(f)),
       isAttachment(f) ? el('span', {class: 'badge', title: 'Kept with this paper; not the paper itself'}, KIND_BADGE[f.role]) : null,
       f.version === 'arxiv' && !isAttachment(f) ? arxivBadge(p, f) : null,
       f.same_as ? el('span', {class: 'badge warn', title: 'This paper already has ' + f.same_as + ', which looks the same. Move one to the trash if you do not need both.'}, 'same as ' + f.same_as.split('/').pop()) : null,

@@ -33,6 +33,8 @@ from __future__ import annotations
 
 import re
 
+from .text import squash
+
 _PHRASE = re.compile(
     r"\b(?:supplement(?:al|ary)\s+(?:materials?|information|info|notes?|data|text|figures?"
     r"|methods|files?)|supporting\s+(?:information|materials?|online\s+material)"
@@ -177,11 +179,6 @@ def looks_like_supplement(text, name="", title=""):
 _NAMING = re.compile(_PHRASE.pattern + r"(?:\s*(?:for|to)\b)?", re.I)
 
 
-def _squash(s):
-    from .text import fold_for_search
-    return re.sub(r"[^a-z0-9]", "", fold_for_search(s))
-
-
 def title_fit(title, text, lines=40):
     """How well a paper's title fills a heading of a supplement's first page.
 
@@ -204,10 +201,10 @@ def title_fit(title, text, lines=40):
     -------
     bool
     """
-    t = _squash(title)
+    t = squash(title)
     if len(t) < 16:
         return False
-    head = [_squash(_NAMING.sub(" ", line)) for line in _lines(text)[:lines]]
+    head = [squash(_NAMING.sub(" ", line)) for line in _lines(text)[:lines]]
     for i in range(len(head)):
         window = ""
         for h in head[i:i + 4]:

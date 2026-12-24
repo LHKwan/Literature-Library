@@ -14,7 +14,7 @@ function backupSettings() {
     put(list, found.map(b => {
       const when = new Date(b.date).toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'});
       return el('div', {class: 'backup'}, el('span', {}, when),
-        el('span', {class: 'small muted'}, b.papers === null ? 'cannot be read' : b.papers + (b.papers === 1 ? ' paper' : ' papers')),
+        el('span', {class: 'small muted'}, b.papers === null ? 'cannot be read' : plural(b.papers, 'paper')),
         b.papers === null ? null : el('button', {class: 'link small', onclick: () => restoreBackup(b, when)}, 'Go back to this'));
     }));
   });

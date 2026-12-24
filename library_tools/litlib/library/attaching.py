@@ -7,16 +7,17 @@ import re
 import shutil
 from pathlib import Path
 
+from ..files import free_path, shown_path
 from ..metadata import check_pdf
 from ..pdfs import file_sha1, read_pdf
 from ..records import merge_into
 from ..settings import say
-from ..text import fold_for_search
-from .attachments import KIND_WORDS, KINDS, file_kind, is_attachment, order_files
+from ..text import pieces, squash
+from .attachments import KIND_WORDS, KINDS, file_kind, is_attachment, order_files, own_files
 
 
 def _squashed(text, chars=4000):
-    return re.sub(r"[^a-z0-9]", "", fold_for_search((text or "")[:chars]))
+    return squash((text or "")[:chars])
 
 
 def same_text(a, b):
@@ -32,7 +33,7 @@ def same_text(a, b):
     if a == b:
         return True
     # share of 8-letter pieces in common (fast, and a stamped date or page number barely counts)
-    sa, sb = ({s[i:i + 8] for i in range(0, len(s) - 7)} for s in (a, b))
+    sa, sb = pieces(a), pieces(b)
     return len(sa & sb) >= 0.9 * len(sa | sb)
 
 
@@ -80,12 +81,12 @@ class AttachingMixin:
             return ""
         for g in rec["files"]:
             if g is not f and (g["sha1"] == f["sha1"] or g["sha1"] == f.get("similar_to")):
-                return (g["folder"] + "/" if g["folder"] else "") + g["name"]
+                return shown_path(g["folder"], g["name"])
         return ""
 
     def _paper_folder(self, rec):
         """Folder of a paper's own PDF (where its attachments go)."""
-        own = [g for g in rec["files"] if not is_attachment(g)] or rec["files"]
+        own = own_files(rec) or rec["files"]
         return own[0]["folder"] if own else ""
 
     def _forget_removed(self, sha1, keep=None):
@@ -98,7 +99,7 @@ class AttachingMixin:
     @staticmethod
     def _notice(rec, kind, twin):
         word = KIND_WORDS.get(kind, "an attachment")
-        where = (twin["folder"] + "/" if twin["folder"] else "") + twin["name"]
+        where = shown_path(twin["folder"], twin["name"])
         same = "the same file" if twin.get("_identical") else "what looks like the same file"
         return (f"Note: {rec.get('key') or rec.get('title', '')[:60]} already has {same} "
                 f"({where}); this one was added as {word} too. Move one to the trash if you "
@@ -144,15 +145,13 @@ class AttachingMixin:
                         "paper\u201d in that entry's Details to move it here.")
             same = next((g for g in rec["files"] if g["sha1"] == sha1), None)
             if same is not None:  # nothing to add
-                where = (same["folder"] + "/" if same["folder"] else "") + same["name"]
+                where = shown_path(same["folder"], same["name"])
                 return {"notice": f"This paper already has this file ({where}): nothing was added."}
             folder = self._paper_folder(rec)
             target = self.papers / folder
             target.mkdir(parents=True, exist_ok=True)
-            fname, n = _safe_name(name), 2
-            while (target / fname).exists():
-                fname, n = f"{_safe_name(name)[:-4]}_{n}.pdf", n + 1
-            path = target / fname
+            path = free_path(target, _safe_name(name))
+            fname = path.name
             self._write_pdf(path, data)
             try:
                 text = read_pdf(path)["text"]
@@ -224,14 +223,12 @@ class AttachingMixin:
             dest = self._paper_folder(target)
             if dest != f["folder"]:  # into the paper's own folder, beside it (first: may fail)
                 (self.papers / dest).mkdir(parents=True, exist_ok=True)
-                name, n = f["name"], 2
-                while (self.papers / dest / name).exists():
-                    name, n = f"{Path(f['name']).stem}_{n}.pdf", n + 1
+                path = free_path(self.papers / dest, f["name"])
                 try:
-                    shutil.move(str(self.papers / f["folder"] / f["name"]), str(self.papers / dest / name))
+                    shutil.move(str(self.pdf_path(f)), str(path))
                 except OSError as err:
                     raise ValueError(f"Could not move {f['name']} (open in another program?): {err}")
-                entry["folder"], entry["name"] = dest, name
+                entry["folder"], entry["name"] = dest, path.name
                 entry.pop("app_name", None)  # moved by the app: the next rename names it
             rec["files"].remove(f)
             notice = ""

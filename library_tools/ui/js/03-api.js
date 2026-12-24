@@ -42,7 +42,7 @@ async function reload() {
   if (APP) showOutside();
   rowCache.clear(); S.ft = null; renderAll();
   if (reader) {  // keep the reader's Details tab up to date (e.g. a new summary)
-    const q = DATA.papers.find(x => x.id === reader.p.id);
+    const q = byId(reader.p.id);
     if (q) { reader.p = q; if (reader.tab === 'Details') keepCursor(() => reader.showTab('Details')); }
   }
   if (S.field === 'fulltext' && S.q.trim()) runFulltext();

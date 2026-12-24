@@ -92,7 +92,7 @@ function fillSelect(sel, first, options, value) {
   return sel.value;
 }
 function renderFilters() {
-  const live = DATA.papers.filter(p => p.state !== 'missing');
+  const live = livePapers();
   const projects = new Map(), topics = new Map();
   for (const f of DATA.folders) { const top = f.split('/')[0]; if (!projects.has(top)) projects.set(top, 0); }
   for (const p of live) {
@@ -113,8 +113,8 @@ function renderTabs() {
   // as the tab lists them: papers whose PDF is gone, and PDFs in the trash not of those papers
   const goneIds = new Set(DATA.papers.filter(p => p.state === 'missing').map(p => p.id));
   const removed = goneIds.size + DATA.trash.filter(t => !goneIds.has(t.record)).length;
-  const dups = DATA.papers.filter(p => p.duplicate && p.state !== 'missing').length;
-  const live = DATA.papers.filter(p => p.state !== 'missing').length;
+  const dups = livePapers().filter(p => p.duplicate).length;
+  const live = livePapers().length;
   const fresh = APP ? DATA.papers.filter(p => p.new).length : 0;
   if (S.tab === 'new' && !APP) S.tab = 'library';
   const tab = (id, label, n, alert, tip) => el('button', {class: 'tab' + (S.tab === id ? ' on' : ''), title: tip,

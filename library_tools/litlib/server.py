@@ -223,14 +223,9 @@ class AppHandler(BaseHTTPRequestHandler):
         that the secret stays out of bookmarks and the address bar.
         """
         gate = self.server.access
-        key = urllib.parse.parse_qs(url.query).get("key", [""])[0] if url.path == "/" else ""
+        key = self._query(url).get("key", "") if url.path == "/" else ""
         if key and gate.right(key):
-            self.send_response(302)
-            self.send_header("Location", "/")
-            self.send_header("Set-Cookie", gate.set_cookie())
-            self.send_header("Cache-Control", "no-store")
-            self.send_header("Content-Length", "0")
-            self.end_headers()
+            self._redirect("/", ("Set-Cookie", gate.set_cookie()))
             return False
         if gate.allows(self.headers.get("Cookie")):
             return True
@@ -245,6 +240,18 @@ class AppHandler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
         self.wfile.write(body)
+
+    def _redirect(self, to, *headers):
+        """Send the browser to another address, with more ``(name, value)`` headers if given."""
+        self.send_response(302)
+        for header in (("Location", to), *headers, ("Cache-Control", "no-store"), ("Content-Length", "0")):
+            self.send_header(*header)
+        self.end_headers()
+
+    @staticmethod
+    def _query(url):
+        """The fields of an address's query, the first value of each."""
+        return {k: v[0] for k, v in urllib.parse.parse_qs(url.query).items()}
 
     def _json(self, obj, code=200):
         self._send(code, json.dumps(obj, ensure_ascii=False).encode("utf-8"),
@@ -264,11 +271,7 @@ class AppHandler(BaseHTTPRequestHandler):
         if inside and not target.is_file() and target.suffix.lower() == ".pdf":
             now = lib.moved_pdf(rel)   # renamed or moved outside the app since the last scan
             if now:
-                self.send_response(302)
-                self.send_header("Location", "/" + urllib.parse.quote(f"{PAPERS_DIR}/{now}"))
-                self.send_header("Cache-Control", "no-store")
-                self.send_header("Content-Length", "0")
-                return self.end_headers()
+                return self._redirect("/" + urllib.parse.quote(f"{PAPERS_DIR}/{now}"))
         if not inside or not target.is_file():
             return self._send(404, b"Not found", "text/plain")
         ctype = {".pdf": "application/pdf", ".png": "image/png"}.get(target.suffix.lower())
@@ -289,7 +292,7 @@ class AppHandler(BaseHTTPRequestHandler):
         if path == "/api/alive":
             if self.headers.get("X-Token") != srv.token:
                 return self._send(403, b"Forbidden", "text/plain")
-            page = urllib.parse.parse_qs(url.query).get("page", [""])[0][:64]
+            page = self._query(url).get("page", "")[:64]
             if page:
                 srv.page_alive(page)
             return self._json({"ok": True})
@@ -353,7 +356,7 @@ class AppHandler(BaseHTTPRequestHandler):
         self._send(200, body, "application/json")
 
     def _api_get(self, path, url):
-        lib, srv = self.server.lib, self.server
+        lib, srv, q = self.server.lib, self.server, self._query(url)
         if path == "/api/library":
             with lib.lock:
                 return self._json(lib.rows())
@@ -365,19 +368,16 @@ class AppHandler(BaseHTTPRequestHandler):
             job = srv.jobs.jobs.get(path.rsplit("/", 1)[-1])
             return self._json(job) if job else self._json({"error": "unknown job"}, 404)
         if path == "/api/search":
-            query = urllib.parse.parse_qs(url.query).get("q", [""])[0]
-            return self._json(lib.search_fulltext(query))
+            return self._json(lib.search_fulltext(q.get("q", "")))
         if path == "/api/place":  # where a PDF was last left in the reader
-            q = {k: v[0] for k, v in urllib.parse.parse_qs(url.query).items()}
             return self._json({"place": lib.place(q.get("id", ""), q.get("pdf", ""))})
         if path == "/api/pdf_state":  # was the PDF in the reader changed by another program?
-            q = {k: v[0] for k, v in urllib.parse.parse_qs(url.query).items()}
             try:
                 return self._json(lib.pdf_state(q.get("id", ""), q.get("sha1", ""), q.get("folder", ""), q.get("name", "")))
             except ValueError as err:
                 return self._json({"error": str(err)}, 404)
         if path == "/api/note":
-            rid = urllib.parse.parse_qs(url.query).get("id", [""])[0]
+            rid = q.get("id", "")
             with lib.lock:
                 try:
                     rec = lib.find(rid)
@@ -396,7 +396,7 @@ class AppHandler(BaseHTTPRequestHandler):
         if url.path in ("/api/save_pdf", "/api/attach_pdf", "/api/note_image"):
             if length > 500_000_000:
                 return self._json({"error": "file too large"}, 413)
-            q = {k: v[0] for k, v in urllib.parse.parse_qs(url.query).items()}
+            q = self._query(url)
             lib = self.server.lib
             try:
                 body = self.rfile.read(length)
@@ -425,7 +425,7 @@ class AppHandler(BaseHTTPRequestHandler):
         if not isinstance(data, dict):
             return self._json({"error": "bad request"}, 400)
         lib, jobs = self.server.lib, self.server.jobs
-        path = urllib.parse.urlsplit(self.path).path
+        path = url.path
         if path == "/api/bye":
             self.server.page_closed(str(data.get("page", ""))[:64])
             return self._json({"ok": True})
@@ -496,7 +496,13 @@ class AppHandler(BaseHTTPRequestHandler):
         return self._json({"ok": True, **out})
 
     def _dispatch(self, path, data, lib, jobs):
+        """Do what the page asks for (see :data:`ACTIONS` and :data:`ANSWERS`) and answer it."""
         try:
+            if path in ACTIONS:
+                ACTIONS[path](lib, data)
+                return self._json({"ok": True})
+            if path in ANSWERS:
+                return self._json({"ok": True, **ANSWERS[path](lib, data)})
             if path == "/api/update":
                 fields = dict(data.get("fields") or {})
                 if "doi" in fields or "arxiv" in fields:   # looked up first, changed only if found
@@ -509,118 +515,26 @@ class AppHandler(BaseHTTPRequestHandler):
                 if job:
                     out["job"] = job
                 return self._json({"ok": True, **out})
-            if path == "/api/set_color":
-                return self._json({"ok": True, "colors": lib.set_color(data.get("kind"), data.get("name"),
-                                                                       data.get("color", ""))})
-            if path == "/api/edit_meta":
-                return self._json({"ok": True, **lib.edit_meta(data["id"], data.get("fields", {}))})
-            if path == "/api/new_entry":
-                return self._json({"ok": True, **lib.new_entry(dict(data.get("fields") or {}), data.get("tags", []),
-                                                               data.get("projects", []), data.get("status", ""))})
-            if path == "/api/set_renaming":
-                return self._json({"ok": True, "renaming": lib.set_renaming(data.get("policy", ""))})
-            if path == "/api/set_bibtex_style":
-                return self._json({"ok": True, "bibtex": lib.set_bibtex_style(data.get("changes"))})
-            if path == "/api/set_macros":
-                return self._json({"ok": True, "macros": lib.set_macros(data.get("macros"))})
-            if path == "/api/set_journal_names":
-                return self._json({"ok": True, "full": lib.set_journal_names(data.get("style", ""))})
-            if path == "/api/rename_project":
-                return self._json({"ok": True, "name": lib.rename_project(data.get("name", ""), data.get("to", ""))})
-            if path == "/api/set_title":
-                return self._json({"ok": True, "title": lib.set_title(data.get("title", ""))})
-            if path == "/api/update_many":
-                return self._json({"ok": True, **lib.update_many(data.get("ids"),
-                                                                  data.get("changes"))})
-            if path in ("/api/note_file", "/api/open_note"):
-                rec = lib.find(data["id"])
-                note = lib.ensure_note_file(rec)
-                if path == "/api/open_note":
-                    open_with_default_app(note)
-                url_path = urllib.parse.quote(note.resolve().as_posix(), safe="/:")
-                rel = os.path.relpath(note, lib.root).replace(os.sep, "/")
-                return self._json({"ok": True, "path": str(note), "rel": rel,
-                                   "vscode": "vscode://file/" + url_path if vscode_installed() else ""})
-            if path == "/api/forget":
-                lib.forget(data["id"])
-            elif path == "/api/keep_link":
-                lib.keep_as_link(data["id"])
-            elif path == "/api/keep_both":
-                lib.keep_both(data["id"])
-            elif path == "/api/trash":
-                lib.trash_file(data["id"], data["sha1"], data.get("folder", ""), str(data.get("name") or ""))
-            elif path == "/api/file_role":
-                lib.set_file_role(data["id"], data["sha1"], data.get("folder", ""), data["role"])
-            elif path == "/api/attach_to":
-                return self._json({"ok": True, **lib.attach_to(
-                    data["id"], data["sha1"], data.get("folder", ""), data["target"], data["kind"])})
-            elif path == "/api/separate_file":
-                return self._json({"ok": True, **lib.separate_file(
-                    data["id"], data["sha1"], data.get("folder", ""))})
-            elif path == "/api/summary_prompt":
-                return self._json({"ok": True, **lib.chat_prompt(data.get("ids"))})
-            elif path == "/api/set_summaries":
+            if path == "/api/set_summaries":
                 items = data.get("items")
                 if not isinstance(items, list):
                     return self._json({"error": "bad request"}, 400)
                 return self._json({"ok": True, "saved": lib.set_summaries(items)})
-            elif path == "/api/answer_pdf":
+            if path == "/api/answer_pdf":
                 return self._json({"ok": True, "job": jobs.enqueue(
                     "your answer", lib.answer_pdf, data["id"], data.get("folder", ""), data["name"], data.get("answer"))})
-            elif path == "/api/answer_note":
-                lib.answer_note(data["id"], str(data.get("name") or ""), data.get("answer"))
-            elif path == "/api/noted":
-                return self._json({"ok": True, "noted": lib.add_noted(data["id"], data.get("marks"))})
-            elif path == "/api/seen_changes":
-                lib.seen_changes()
-            elif path == "/api/undo_edits":
-                lib.undo_edits(data["id"], data["sha1"], data.get("folder", ""))
-            elif path == "/api/restore":
-                return self._json({"ok": True, "name": lib.restore_trash(data["file"])})
-            elif path == "/api/purge":
-                names = data["files"] if isinstance(data.get("files"), list) else [data["file"]]
-                lib.purge_trash(*map(str, names))
-            elif path == "/api/move_file":
-                return self._json({"ok": True, "path": lib.move_to_project(
-                    data["id"], data["sha1"], data.get("folder", ""), data["project"])})
-            elif path == "/api/restore_backup":
+            if path == "/api/restore_backup":
                 if jobs.busy():  # it would go on with the entries of before
                     raise BusyError(f"busy with: {jobs.busy()}")
                 lib.restore_backup(data["name"])
-            elif path == "/api/job":
-                kind = data.get("type")
-                if kind == "rescan":
-                    jid = jobs.start("rescan", lib.scan, refresh=bool(data.get("refresh")),
-                                     rename=not data.get("keep_names"))
-                elif kind == "add":
-                    jid = jobs.enqueue("add", lib.add, data["text"], folder=data.get("folder", ""), ask=True,
-                                     pdf=bool(data.get("pdf")), tags=data.get("tags", []),
-                                     projects=data.get("projects", []),
-                                     status=data.get("status", ""))
-                elif kind == "find":
-                    jid = jobs.enqueue("find", lib.find_online, str(data["text"]))
-                elif kind == "get_pdf":
-                    jid = jobs.enqueue("download", lib.get_pdf, data["id"], data.get("folder", ""),
-                                     replaces=str(data.get("replaces") or ""))
-                elif kind == "import_preview":
-                    jid = jobs.enqueue("import", lib.import_preview, data["text"], data.get("known"))
-                elif kind == "import_commit":
-                    jid = jobs.enqueue("import", lib.import_commit, data["items"])
-                elif kind == "summarize":
-                    ids = data.get("ids")
-                    if ids != "placeholders" and not (isinstance(ids, list) and ids):
-                        return self._json({"error": "no papers given"}, 400)
-                    jid = jobs.start("summarize", lib.summarize, ids)  # the AI chosen in Settings
-                else:
-                    return self._json({"error": "unknown task"}, 400)
-                return self._json({"ok": True, "job": jid})
-            elif path == "/api/quit":
+                return self._json({"ok": True})
+            if path == "/api/job":
+                return self._start_job(data, lib, jobs)
+            if path == "/api/quit":
                 self._json({"ok": True})
                 threading.Thread(target=self.server.shutdown, daemon=True).start()
                 return None
-            else:
-                return self._json({"error": "unknown request"}, 404)
-            return self._json({"ok": True})
+            return self._json({"error": "unknown request"}, 404)
         except BusyError as err:
             return self._json({"error": f"Please wait: the app is {err}."}, 409)
         except ConflictError as err:
@@ -632,6 +546,84 @@ class AppHandler(BaseHTTPRequestHandler):
         except Exception as err:  # never drop the connection without an answer
             traceback.print_exc()
             return self._json({"error": plain_error(err)}, 500)
+
+    def _start_job(self, data, lib, jobs):
+        """Start a long task, or put it after the one that is running; the answer has its id."""
+        kind = data.get("type")
+        if kind == "rescan":
+            jid = jobs.start("rescan", lib.scan, refresh=bool(data.get("refresh")), rename=not data.get("keep_names"))
+        elif kind == "add":
+            jid = jobs.enqueue("add", lib.add, data["text"], folder=data.get("folder", ""), ask=True,
+                               pdf=bool(data.get("pdf")), tags=data.get("tags", []),
+                               projects=data.get("projects", []), status=data.get("status", ""))
+        elif kind == "find":
+            jid = jobs.enqueue("find", lib.find_online, str(data["text"]))
+        elif kind == "get_pdf":
+            jid = jobs.enqueue("download", lib.get_pdf, data["id"], data.get("folder", ""),
+                               replaces=str(data.get("replaces") or ""))
+        elif kind == "import_preview":
+            jid = jobs.enqueue("import", lib.import_preview, data["text"], data.get("known"))
+        elif kind == "import_commit":
+            jid = jobs.enqueue("import", lib.import_commit, data["items"])
+        elif kind == "summarize":
+            ids = data.get("ids")
+            if ids != "placeholders" and not (isinstance(ids, list) and ids):
+                return self._json({"error": "no papers given"}, 400)
+            jid = jobs.start("summarize", lib.summarize, ids)  # the AI chosen in Settings
+        else:
+            return self._json({"error": "unknown task"}, 400)
+        return self._json({"ok": True, "job": jid})
+
+
+def _the_file(d):
+    """Which PDF a request is about: ``id`` of the paper, content hash and folder."""
+    return d["id"], d["sha1"], d.get("folder", "")
+
+
+def _note_file(lib, d, show=False):
+    """Where a paper's notes file is (made if needed); ``show`` also opens it in its editor."""
+    note = lib.ensure_note_file(lib.find(d["id"]))
+    if show:
+        open_with_default_app(note)
+    return {"path": str(note), "rel": os.path.relpath(note, lib.root).replace(os.sep, "/"),
+            "vscode": "vscode://file/" + urllib.parse.quote(note.resolve().as_posix(), safe="/:") if vscode_installed() else ""}
+
+
+# Requests of the page by address, as functions of the library and the request's fields. A missing
+# field (KeyError) or a refusal (ValueError) becomes an error message in AppHandler._dispatch.
+ACTIONS = {   # answered with "ok" alone
+    "/api/forget": lambda lib, d: lib.forget(d["id"]),
+    "/api/keep_link": lambda lib, d: lib.keep_as_link(d["id"]),
+    "/api/keep_both": lambda lib, d: lib.keep_both(d["id"]),
+    "/api/trash": lambda lib, d: lib.trash_file(*_the_file(d), str(d.get("name") or "")),
+    "/api/file_role": lambda lib, d: lib.set_file_role(*_the_file(d), d["role"]),
+    "/api/undo_edits": lambda lib, d: lib.undo_edits(*_the_file(d)),
+    "/api/purge": lambda lib, d: lib.purge_trash(
+        *map(str, d["files"] if isinstance(d.get("files"), list) else [d["file"]])),
+    "/api/answer_note": lambda lib, d: lib.answer_note(d["id"], str(d.get("name") or ""), d.get("answer")),
+    "/api/seen_changes": lambda lib, d: lib.seen_changes(),
+}
+ANSWERS = {   # answered with "ok" and these fields
+    "/api/set_color": lambda lib, d: {"colors": lib.set_color(d.get("kind"), d.get("name"), d.get("color", ""))},
+    "/api/set_title": lambda lib, d: {"title": lib.set_title(d.get("title", ""))},
+    "/api/set_renaming": lambda lib, d: {"renaming": lib.set_renaming(d.get("policy", ""))},
+    "/api/set_bibtex_style": lambda lib, d: {"bibtex": lib.set_bibtex_style(d.get("changes"))},
+    "/api/set_macros": lambda lib, d: {"macros": lib.set_macros(d.get("macros"))},
+    "/api/set_journal_names": lambda lib, d: {"full": lib.set_journal_names(d.get("style", ""))},
+    "/api/rename_project": lambda lib, d: {"name": lib.rename_project(d.get("name", ""), d.get("to", ""))},
+    "/api/edit_meta": lambda lib, d: lib.edit_meta(d["id"], d.get("fields", {})),
+    "/api/new_entry": lambda lib, d: lib.new_entry(dict(d.get("fields") or {}), d.get("tags", []),
+                                                   d.get("projects", []), d.get("status", "")),
+    "/api/update_many": lambda lib, d: lib.update_many(d.get("ids"), d.get("changes")),
+    "/api/note_file": _note_file,
+    "/api/open_note": lambda lib, d: _note_file(lib, d, show=True),
+    "/api/noted": lambda lib, d: {"noted": lib.add_noted(d["id"], d.get("marks"))},
+    "/api/attach_to": lambda lib, d: lib.attach_to(*_the_file(d), d["target"], d["kind"]),
+    "/api/separate_file": lambda lib, d: lib.separate_file(*_the_file(d)),
+    "/api/move_file": lambda lib, d: {"path": lib.move_to_project(*_the_file(d), d["project"])},
+    "/api/restore": lambda lib, d: {"name": lib.restore_trash(d["file"])},
+    "/api/summary_prompt": lambda lib, d: lib.chat_prompt(d.get("ids")),
+}
 
 
 def vscode_installed():

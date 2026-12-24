@@ -10,7 +10,7 @@ from ..finding import find_papers, mistyped_isbn
 from ..names import tidy_name
 from ..records import authors_text, new_record, same_paper, venue_text
 from ..settings import DOI_RE, STATUSES, State, say
-from ..text import clean_projects, clean_tags, clean_ws, is_group, similarity, split_name
+from ..text import bare_doi, clean_projects, clean_tags, clean_ws, is_group, similarity, split_name
 
 KEY_RE = re.compile(r"[A-Za-z][A-Za-z0-9_:.+\-]*")
 RENAMING = ("keep_mine", "all", "off")
@@ -410,7 +410,7 @@ class HandEditMixin:
     def _typed_doi(self, rec, value):
         """A DOI typed by hand, without "https://doi.org/"; refused if it cannot be one or
         belongs to another paper."""
-        doi = re.sub(r"^(https?://(dx\.)?doi\.org/|doi:\s*)", "", clean_ws(str(value or "")), flags=re.I)
+        doi = bare_doi(value)
         if doi and not DOI_RE.fullmatch(doi):
             raise ValueError(f"“{doi}” is not a DOI: it should look like 10.1103/PhysRevB.102.014303.")
         twin = next((r for r in self.records if doi and r is not rec

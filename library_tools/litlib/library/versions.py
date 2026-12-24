@@ -9,13 +9,12 @@ version (see ``ScanMixin._retry``).
 """
 from __future__ import annotations
 
-import datetime as _dt
-
 from ..cleanup import OVERLAY_DOI_PREFIXES, doi_starts
 from ..metadata import arxiv_entries
 from ..pdfs import arxiv_version
 from ..settings import RECHECK_DAYS, NetworkError, State, say, today
-from .attachments import is_attachment
+from ..updates import days_since
+from .attachments import is_attachment, own_files
 
 BATCH = 50   # arXiv IDs per request to the arXiv API
 
@@ -57,16 +56,11 @@ class VersionMixin:
         """
         if State.offline:
             return
-        now = _dt.date.today()
 
         def due(rec):
-            try:
-                last = _dt.date.fromisoformat(rec.get("versions_checked") or "2000-01-01")
-            except ValueError:
-                last = _dt.date(2000, 1, 1)
             return (rec.get("state") == "ok" and rec.get("published") and rec.get("arxiv")
                     and any(f.get("version") == "arxiv" and not is_attachment(f) for f in rec["files"])
-                    and (now - last).days >= RECHECK_DAYS)
+                    and days_since(rec.get("versions_checked")) >= RECHECK_DAYS)
 
         todo = [r for r in self.records if due(r)]
         if not todo:
@@ -108,7 +102,7 @@ class VersionMixin:
             ``arxiv_only``: the paper is published but every PDF here is an arXiv version
             (not said of journals such as Quantum that publish the newest arXiv version).
         """
-        own = [f for f in rec.get("files", []) if not is_attachment(f)]
+        own = own_files(rec)
         arxiv = [f for f in own if f.get("version") == "arxiv"]
         have = max((f.get("arxiv_v") or 0 for f in arxiv), default=0)
         latest = rec.get("arxiv_latest") or 0

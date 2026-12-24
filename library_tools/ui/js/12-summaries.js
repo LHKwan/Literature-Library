@@ -72,7 +72,7 @@ async function chatSummary(p, all) {
       const found = parse(); save.disabled = !found.length; shown.hidden = !ta.value.trim();
       if (many) {
         const got = new Set(found.map(x => x.id)), missing = j.papers.filter(x => !got.has(x.id)).map(x => x.key);
-        save.textContent = 'Save ' + found.length + ' summar' + (found.length === 1 ? 'y' : 'ies');
+        save.textContent = 'Save ' + plural(found.length, 'summary', 'summaries');
         put(preview, ta.value.trim() ? found.length + ' of ' + j.papers.length + ' summaries found' +
           (missing.length ? '; missing: ' + missing.slice(0, 8).join(', ') + (missing.length > 8 ? ', …' : '') + ' (ask Claude for these, then save again)' : '.') +
           ((found.unknown || []).length ? ' Left out, as no paper here has this key: ' + found.unknown.slice(0, 8).join(', ') + '.' : '') : '');
@@ -81,7 +81,7 @@ async function chatSummary(p, all) {
   });
   save.addEventListener('click', async () => {
     const found = parse(); if (!found.length) return;
-    const r = await act('/api/set_summaries', {items: found}, 'Saved ' + found.length + ' summar' + (found.length === 1 ? 'y' : 'ies'));
+    const r = await act('/api/set_summaries', {items: found}, 'Saved ' + plural(found.length, 'summary', 'summaries'));
     if (r) { chatReplies.delete(which); closeModal(); await reload(); }
   });
   openModal(many ? 'Summaries from claude.ai' : 'Summary from claude.ai', el('div', {},
@@ -101,8 +101,8 @@ async function chatSummary(p, all) {
 
 async function trashFile(p, f) {
   const n = f.marks || 0;
-  const marked = !annotated(f) ? '' : 'This copy has ' + (n ? n + ' annotation' + (n === 1 ? '' : 's') : 'annotations') +
+  const marked = !annotated(f) ? '' : 'This copy has ' + (n ? plural(n, 'annotation') : 'annotations') +
     ' (highlights, comments or drawings). They go to the trash with it.\n\n';
-  if (!confirm('Move "papers/' + (f.folder ? f.folder + '/' : '') + f.name + '" to the trash?\n\n' + marked + 'Nothing is deleted yet: you can restore it or delete it for good in the Removed tab.')) return;
+  if (!confirm('Move "papers/' + inPapers(f) + '" to the trash?\n\n' + marked + 'Nothing is deleted yet: you can restore it or delete it for good in the Removed tab.')) return;
   if (await act('/api/trash', {id: p.id, sha1: f.sha1, folder: f.folder, name: f.name}, 'Moved to the trash')) reload();
 }

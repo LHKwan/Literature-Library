@@ -21,13 +21,18 @@ class SummaryMixin:
     def _paper_text(self, rec):
         """A paper's full text from the search cache (or its PDF), or "" if it has none."""
         for f in order_files(rec["files"]):  # the paper's own PDF, not its supplement
-            cached = self.text_dir / f"{f['sha1']}.txt"
-            if cached.exists():
-                return tidy_pdf_text(cached.read_text(encoding="utf-8"))
-            path = self.papers / f["folder"] / f["name"]
-            if path.exists():
-                return full_text(path)
+            text = self._whole_text(f)
+            if text is not None:
+                return text
         return ""
+
+    def _whole_text(self, f):
+        """A PDF's full text from the search cache, else from the PDF; None if neither is there."""
+        cached = self.text_dir / f"{f['sha1']}.txt"
+        if cached.exists():
+            return tidy_pdf_text(cached.read_text(encoding="utf-8"))
+        path = self.pdf_path(f)
+        return full_text(path) if path.exists() else None
 
     def file_text(self, rid, sha1=""):
         """The text of one of a paper's PDFs (by default its own one), for questions about it.
@@ -47,11 +52,7 @@ class SummaryMixin:
         rec = self.find(rid)
         for f in rec["files"]:
             if sha1 and f["sha1"] == sha1:
-                cached = self.text_dir / f"{sha1}.txt"
-                if cached.exists():
-                    return rec, tidy_pdf_text(cached.read_text(encoding="utf-8"))
-                path = self.papers / f["folder"] / f["name"]
-                return rec, full_text(path) if path.exists() else ""
+                return rec, self._whole_text(f) or ""
         return rec, self._paper_text(rec)
 
     def file_pages(self, rid, sha1=""):
@@ -64,7 +65,7 @@ class SummaryMixin:
         """
         rec = self.find(rid)
         files = [f for f in rec["files"] if f["sha1"] == sha1] or order_files(rec["files"])[:1]
-        path = self.papers / files[0]["folder"] / files[0]["name"] if files else None
+        path = self.pdf_path(files[0]) if files else None
         return [tidy_pdf_text(t) for t in page_texts(path)] if path and path.exists() else []
 
     def _summary_targets(self, ids):

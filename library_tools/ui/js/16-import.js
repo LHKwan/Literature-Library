@@ -48,13 +48,13 @@ function showImportPreview(res, before) {
   const draw = () => {
     items.forEach(derive);
     const n = items.filter(i => i.include).length;
-    commit.textContent = 'Import ' + n + ' paper' + (n === 1 ? '' : 's'); commit.disabled = !n;
+    commit.textContent = 'Import ' + plural(n, 'paper'); commit.disabled = !n;
     const known = items.filter(i => i.existing).length;
-    const parts = [el('p', {class: 'intro'}, items.length + (items.length === 1 ? ' paper found' : ' papers found') + (known ? ', ' + known + ' already in your library (they only get the tags and status)' : '') + '. ' +
+    const parts = [el('p', {class: 'intro'}, plural(items.length, 'paper') + ' found' + (known ? ', ' + known + ' already in your library (they only get the tags and status)' : '') + '. ' +
       (items.length ? 'Untick anything you do not want.' : ''))];
     const failed = items.filter(i => i.failed);
     if (failed.length) parts.push(el('div', {class: 'jnotice', id: 'lookupfailed'},
-      (failed.length === 1 ? '1 paper' : failed.length + ' papers') + ' could not be looked up. ' + failed[0].failed + ' ',
+      plural(failed.length, 'paper') + ' could not be looked up. ' + failed[0].failed + ' ',
       el('button', {onclick: () => lookUpList(Object.fromEntries(items.filter(i => i.meta).flatMap(i => i.urls.map(u => [u, i.meta]))), {map, secs, items})}, 'Try again')));
     if (res.unused.length) parts.push(el('div', {class: 'section-title'}, 'Lines not used'),
       el('table', {class: 'plain', id: 'unused'}, el('tbody', {}, res.unused.map(u =>
@@ -90,7 +90,7 @@ function showImportPreview(res, before) {
           const pj = tagPicker({kind: 'project', value: it.projects, extra: importNames('project'), placeholder: 'add…',
             onChange: v => { it.edited = true; it.projects = v; }}).node;
           const st = statusSelect(it.status); st.addEventListener('change', () => { it.edited = true; it.status = st.value; });
-          const who = m ? [(m.authors[0] || {}).family, m.year, m.journal_abbr || m.journal || (m.arxiv ? 'arXiv:' + m.arxiv : '')].filter(Boolean).join(' · ') : '';
+          const who = m ? dots((m.authors[0] || {}).family, m.year, m.journal_abbr || m.journal || (m.arxiv ? 'arXiv:' + m.arxiv : '')) : '';
           return el('tr', {class: it.include ? '' : 'excluded'}, el('td', {}, cb),
             el('td', {}, el('div', {style: 'font-weight:600'}, m ? m.title : (it.text || it.url)),
               el('div', {class: 'small muted'}, m ? who : it.failed ? 'Not looked up yet: if you import it now, the next rescan fills in its details'

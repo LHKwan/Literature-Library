@@ -13,7 +13,7 @@ from ..records import authors_text, venue_text, volume_pending
 from ..settings import CACHE_DIR, MATHJAX_WEB, PAPERS_DIR, PROGRAM_DIR, START_HINT, STATUSES, UI_DIR, pdfium
 from ..text import first_family
 from ..version import program_version
-from .attachments import file_kind, is_attachment
+from .attachments import file_kind, is_attachment, own_files
 from .copies import annotation_count
 from .handedits import form_fields
 
@@ -72,7 +72,7 @@ class PageMixin:
                                      key=str.lower)
             # duplicates: several PDFs of the paper itself (supplements do not count), not
             # all of them accepted with "Keep all copies"
-            own = [f for f in rec["files"] if not is_attachment(f)]
+            own = own_files(rec)
             # a copy added after "Keep all copies" counts, also one identical to a kept one
             more = Counter(f"{f['sha1']}:{f['folder']}" for f in own) - Counter(rec.get("keep_both") or [])
             thumb = ""

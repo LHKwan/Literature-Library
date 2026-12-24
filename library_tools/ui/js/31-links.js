@@ -21,7 +21,7 @@ function linkHtml(name, part, words, live) {
   const p = paperOfKey(name), key = name.trim();
   if (!p) return /^[a-z][\w:.+\/-]{2,}$/i.test(key) ? ['<span class="nolink" title="No paper here has the key ' + key + '">', '</span>', null] : null;
   const page = linkPage(part), text = words || p.key + (page ? ', p. ' + page : '');
-  const about = esc([plain(p.title), p.authors, p.year].filter(Boolean).join(' · '));
+  const about = esc(dots(plain(p.title), p.authors, p.year));
   return live ? ['<a class="paperlink" href="' + esc(linkHref(p, page)) + '" data-link="' + esc(p.id) + '" data-at="' + page + '" title="' + about + '">', '</a>', text]
     : ['<span class="paperlink" title="' + about + '">', '</span>', text];
 }
@@ -30,7 +30,7 @@ function linkHtml(name, part, words, live) {
 async function openPaper(p, page) {
   p = byId(p.id) || p;
   const wide = !!(reader && reader.wide), from = !!reader;
-  if (reader && reader.p.id === p.id) { if (page && reader.fileIndex === 0) { try { reader.frame.contentWindow.readerGoTo(page); } catch (e) {} } return; }
+  if (reader && reader.p.id === p.id) { if (page && reader.fileIndex === 0) inFrame('readerGoTo', page); return; }
   const inReader = p.files.length || p.arxiv;
   if (reader && !(await closeReader(false, !!inReader))) return;
   p = byId(p.id) || p;
@@ -84,7 +84,7 @@ function linkPicker(ta, own) {
   }
   function find(q) {
     const terms = searchTerms(q), low = fold(q).trim();
-    const found = DATA.papers.filter(p => p.key && p.id !== own && p.state !== 'missing' &&
+    const found = livePapers().filter(p => p.key && p.id !== own &&
       terms.every(t => fold(p.key).includes(t) || holds(p._t, t) || holds(p._a, t) || String(p.year) === t));
     const rank = p => (fold(p.key).startsWith(low) ? 0 : fold(p.key).includes(low) ? 1 : p._t.startsWith(low) ? 2 : 3);
     if (!low) return found.sort((a, b) => (b.added || '').localeCompare(a.added || '')).slice(0, 30);
@@ -107,16 +107,10 @@ function linkPicker(ta, own) {
           el('div', {class: 'nomath'}, el('b', {}, p.key), el('span', {class: 'linktitle'}, plain(p.title)),
             p.summary ? el('span', {class: 'linksum'}, plain(p.summary)) : null));
         row.addEventListener('mousedown', e => { e.preventDefault(); pick(p); });
-        row.addEventListener('mousemove', () => { if (active !== i) { active = i; mark(); } });
+        row.addEventListener('mousemove', () => { if (active !== i) { active = i; markItem(menu, i); } });
         return row;
       }));
     menu.scrollTop = 0; place();
-  }
-  function mark() {
-    if (!menu) return;
-    const rows = menu.querySelectorAll('.tp-item');
-    rows.forEach((r, i) => r.classList.toggle('active', i === active));
-    if (rows[active]) rows[active].scrollIntoView({block: 'nearest'});
   }
   // below the line of the link: a copy of the text box tells where that is
   function place() {
@@ -147,7 +141,7 @@ function linkPicker(ta, own) {
   ta.addEventListener('keydown', e => {
     if (!menu || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
     if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && items.length && !e.shiftKey) {
-      active = e.key === 'ArrowDown' ? (active + 1) % items.length : (active <= 0 ? items.length - 1 : active - 1); mark();
+      active = nextItem(e.key, active, items.length); markItem(menu, active);
     } else if ((e.key === 'Enter' || e.key === 'Tab') && !e.shiftKey && items[active]) pick(items[active]);
     else if (e.key === 'Escape') { closedAt = at; close(); }
     else return;

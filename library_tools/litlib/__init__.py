@@ -5,6 +5,7 @@
 ==================  ==========================================================
 ``settings``        folder names, limits, optional packages
 ``text``            text helpers: cleaning, names, matching titles, progress
+``files``           file helpers: a free name, a file in use, safe writing
 ``pdfs``            reading PDFs: identifiers, text, previews
 ``metadata``        Crossref / arXiv / DataCite, downloads, PDF safety, summaries
 ``records``         library records, citation keys, file names, BibTeX

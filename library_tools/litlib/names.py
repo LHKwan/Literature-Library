@@ -14,6 +14,9 @@ _INITIAL_RE = re.compile(r"[A-Z]\.?(?:-[A-Z]\.?)?")   # with or without dots
 _GIVEN = {"angel", "antonio", "carlos", "eduardo", "enrique", "fernando", "francisco", "guillermo",
           "ignacio", "javier", "joaquin", "jose", "juan", "luis", "manuel", "maria", "pablo",
           "rafael", "ricardo", "sergio"}
+# Surnames of two words without a hyphen that Crossref and arXiv cut in two ("S. Das" + "Sarma").
+# No rule can tell them from a middle name, so each one is listed: (end of the given names, surname).
+_CUT_SURNAMES = {("Das", "Sarma")}
 
 
 def dot_initials(given):
@@ -64,8 +67,9 @@ def tidy_name(person):
     elif all(_INITIAL_RE.fullmatch(w) for w in given.split(" ")):
         while len(words) > 1 and ascii_fold(words[0]).lower() in _GIVEN:
             given += " " + words.pop(0)
-    if words == ["Sarma"] and given.split(" ")[-1] == "Das":   # Crossref's "S. Das" + "Sarma"
-        given, words = given[:-3].strip(), ["Das", "Sarma"]
+    first, _, last = given.rpartition(" ")
+    if (last, " ".join(words)) in _CUT_SURNAMES:
+        given, words = first, [last, *words]
     if re.fullmatch(r"[A-Z]{2,3}", given) and not " ".join(words).isupper():   # "AJ" of "Wakefield AJ"
         given = " ".join(given)
     return {"given": dot_initials(given), "family": " ".join(words)}

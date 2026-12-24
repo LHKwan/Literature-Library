@@ -1,10 +1,8 @@
 """Library records: fields, citation keys, file names and BibTeX."""
 from __future__ import annotations
 
-import os
 import re
 import secrets
-import time
 
 from .cleanup import CLEANUP_VERSION, NO_VOLUME_DOI_PREFIXES, doi_starts
 from .itemtypes import EXTRA_FIELDS, NOT_ARTICLES, about, item_kind
@@ -268,6 +266,14 @@ def same_paper(rec, meta):
                 (ax and rec.get("arxiv") == ax))
 
 
+def has_pdf(rec):
+    """Mark an entry as having a PDF (again), after one was added to it."""
+    rec["link_only"] = False
+    if rec.get("state") == "missing":
+        rec["state"] = "ok"
+        rec.pop("removed_on", None)
+
+
 def merge_into(keep, other):
     """Merge a record into another one describing the same paper (in place).
 
@@ -286,37 +292,4 @@ def merge_into(keep, other):
     keep["starred"] = bool(keep.get("starred") or other.get("starred"))
     keep["reading_status"] = keep.get("reading_status") or other.get("reading_status", "")
     if keep["files"]:
-        keep["link_only"] = False
-        if keep.get("state") == "missing":
-            keep["state"] = "ok"
-            keep.pop("removed_on", None)
-
-
-def save_text(path, text):
-    """Write a text file atomically (temporary file, then replace).
-
-    Parameters
-    ----------
-    path : Path
-        Destination.
-    text : str
-        Content.
-
-    Returns
-    -------
-    os.stat_result
-        Size and time of the file as written here, also if another program changes it right after.
-    """
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".tmp")
-    with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(text)
-    written = os.stat(tmp)
-    for attempt in range(6):  # OneDrive or an editor may hold the file for a moment
-        try:
-            os.replace(tmp, path)
-            return written
-        except PermissionError:
-            if attempt == 5:
-                raise
-            time.sleep(0.5)
+        has_pdf(keep)

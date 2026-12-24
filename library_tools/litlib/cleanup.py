@@ -13,7 +13,7 @@ import re
 import unicodedata
 
 from .names import fuller_given, tidy_name
-from .text import ascii_fold, clean_ws, fix_accents
+from .text import ascii_fold, clean_ws, fix_accents, outside_math
 
 # Raised when the repairs below change: entries made before are repaired once more
 # (library/repairs.py). Those older than REFETCH_VERSION are looked up again instead.
@@ -81,18 +81,6 @@ JOURNAL_ABBREVIATIONS = {
     "scipost physics core": "SciPost Phys. Core",
     "scipost physics lecture notes": "SciPost Phys. Lect. Notes",
 }
-
-_MATH_RE = re.compile(r"(\$\$?)(?:\\.|[^\\$])+?\1")   # $...$ and $$...$$
-
-
-def _outside_math(text, func):
-    """Apply ``func`` to the parts of ``text`` that are not inside ``$...$``."""
-    out, last = [], 0
-    for m in _MATH_RE.finditer(text):
-        out += [func(text[last:m.start()]), m.group()]
-        last = m.end()
-    out.append(func(text[last:]))
-    return "".join(out)
 
 
 def _name_key(name):
@@ -213,7 +201,7 @@ def tidy_title(title):
         The tidied title.
     """
     title = re.sub(r"^\s*(?:RETRACTED(?: ARTICLE)?|WITHDRAWN)\s*:\s*(?=\S)", "", title or "", flags=re.I)
-    return clean_ws(_outside_math(title, lambda s: re.sub(r"\s+([:;,.?!])", r"\1", s)))
+    return clean_ws(outside_math(title, lambda s: re.sub(r"\s+([:;,.?!])", r"\1", s)))
 
 
 def tidy_journal(name):
@@ -308,7 +296,7 @@ def tex_to_text(text):
     str
         E.g. ``the {\\it XXZ} chain -- exactly`` becomes ``the XXZ chain – exactly``.
     """
-    return clean_ws(_outside_math(text or "", _plain))
+    return clean_ws(outside_math(text or "", _plain))
 
 
 def keep_doi_case(doi, *others):

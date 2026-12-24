@@ -42,7 +42,7 @@ async function saveAllText(what) {
   await Promise.all(unsavedNotes().map(nb => nb.flush()));
   const left = unsavedNotes().map(nb => 'notes on “' + nb.title + '”');
   for (const id of summaryDrafts.keys()) {
-    const p = DATA.papers.find(q => q.id === id);
+    const p = byId(id);
     if (p) left.push('summary of “' + p.title + '”');
   }
   if (!left.length) return true;

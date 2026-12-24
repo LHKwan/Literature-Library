@@ -2,13 +2,13 @@
 from __future__ import annotations
 
 import hashlib
-import datetime as _dt
 import os
 import shutil
 from contextlib import contextmanager
 from pathlib import Path
 
 from ..cleanup import CLEANUP_VERSION, REFETCH_VERSION, clean_meta
+from ..files import free_path, save_text, shown_path
 from ..finding import identify_more
 from ..firststart import outside_pdfs
 from ..messages import plain_error
@@ -18,11 +18,10 @@ from ..supplements import looks_like_supplement
 from ..records import (
     apply_meta,
     file_stem,
+    has_pdf,
     make_key,
     merge_into,
     new_record,
-    same_paper,
-    save_text,
     volume_pending,
 )
 from ..settings import (
@@ -41,8 +40,10 @@ from ..settings import (
     today,
 )
 from ..text import auto_summary, first_family, name_token
+from ..updates import days_since
 from .attachments import KINDS, file_kind, is_attachment, order_files
 from .copies import copy_suffix
+from .notes import join_notes
 
 
 def _own_name(f):
@@ -95,9 +96,7 @@ class ScanMixin:
         if not dry_run:
             self.papers.mkdir(exist_ok=True)
         for path in strays:
-            target, n = self.papers / path.name, 2
-            while target.exists():
-                target, n = self.papers / f"{path.stem}_{n}{path.suffix}", n + 1
+            target = free_path(self.papers, path.name, path.suffix)
             say(f"  moving {path.name} into {PAPERS_DIR}/")
             if not dry_run:
                 try:
@@ -187,7 +186,7 @@ class ScanMixin:
             for e, was_there in gone:
                 loc = unknown.pop((e["folder"], e["name"].lower()), None) if was_there else None
                 if loc is None and was_there:   # moved or renamed, and edited, since the last scan
-                    at = next((k for k, u in unknown.items() if self._continues(e, self.papers / u["folder"] / u["name"], texts)), None)
+                    at = next((k for k, u in unknown.items() if self._continues(e, self.pdf_path(u), texts)), None)
                     loc = unknown.pop(at, None)
                 if loc is not None:
                     by_sha[loc["sha1"]].remove(loc)
@@ -198,12 +197,10 @@ class ScanMixin:
                     self._reread(rec, changed)
                     self._question_pdf(rec, changed, e)
                     files.append(changed)
-                    where = f"{e['folder']}/" if e["folder"] else ""
-                    say(f"  ~ {where}{e['name']} has changed (edited in another program?)")
+                    say(f"  ~ {shown_path(e['folder'], e['name'])} has changed (edited in another program?)")
                     continue
                 if was_there:
-                    where = f"{e['folder']}/" if e["folder"] else ""
-                    say(f"  - {where}{e['name']} is no longer in {PAPERS_DIR}/")
+                    say(f"  - {shown_path(e['folder'], e['name'])} is no longer in {PAPERS_DIR}/")
                     e = {**e, "removed_on": today()}
                 removed.append(e)
             rec["files"] = order_files(files)
@@ -264,7 +261,7 @@ class ScanMixin:
         f.pop("original", None)  # "Remove my annotations" would take away the other program's too
         if not f.get("damaged"):
             return
-        info = read_pdf(self.papers / f["folder"] / f["name"])
+        info = read_pdf(self.pdf_path(f))
         if info.get("damaged"):
             f["damaged"] = info["damaged"]
             return
@@ -286,10 +283,9 @@ class ScanMixin:
         later = []  # supplements whose paper may be among the PDFs still to come
         for n, locs in enumerate(groups, 1):
             loc = locs[0]
-            path = self.papers / loc["folder"] / loc["name"]
-            where = f"{loc['folder']}/" if loc["folder"] else ""
+            path = self.pdf_path(loc)
             progress(n, len(groups), "identifying new PDFs")
-            say(f"  + ({n} of {len(groups)}) {where}{loc['name']}" if len(groups) > 1 else f"  + {where}{loc['name']}")
+            say("  + " + (f"({n} of {len(groups)}) " if len(groups) > 1 else "") + shown_path(loc["folder"], loc["name"]))
             info = read_pdf(path)
             ids = find_ids(loc["name"], info)
             meta = self._try_fetch(ids, info, loc["name"], path)
@@ -311,8 +307,7 @@ class ScanMixin:
                     # nor a record of the paper it cites, now or when retried later
                     meta, ids = None, {**ids, "doi": ""}
             if twin is None and meta:
-                twin = next((r for r in self.records if r.get("state") in ("ok", "missing")
-                             and same_paper(r, meta)), None)
+                twin = self._known(meta)
             if twin is None and si and not meta:
                 later.append((loc, info, ids, meta, entries))
                 continue
@@ -343,10 +338,7 @@ class ScanMixin:
                         e["similar_to"] = same["sha1"]
                     say(f"    ! {loc['name']} looks like {same['name']}, already with this paper")
             twin["files"] = order_files(twin["files"] + entries)
-            twin["link_only"] = False
-            if twin.get("state") == "missing":
-                twin["state"] = "ok"
-                twin.pop("removed_on", None)
+            has_pdf(twin)
             what = "supplementary material of" if entries[0].get("role") == "si" else "belongs to"
             say(f"    {loc['name']}: {what} {twin.get('key') or twin['title'][:60]}")
             return
@@ -428,7 +420,6 @@ class ScanMixin:
         often register a paper before it is in an issue), and with ``refresh`` re-fetch
         all metadata."""
         self._repair_details()
-        now = _dt.date.today()
         todo = []
         for rec in list(self.records):
             if any(f.get("doubt") for f in rec["files"]):
@@ -439,14 +430,11 @@ class ScanMixin:
             tidy = (rec.get("state") == "ok" and not rec.get("locked") and (rec.get("doi") or rec.get("arxiv"))
                     and (rec.get("meta_v") or 1) < REFETCH_VERSION)
             again = again or tidy or (rec.get("partial") and rec.get("state") == "ok" and not rec.get("locked"))
-            try:
-                last = _dt.date.fromisoformat(rec.get("checked") or rec.get("added") or "2000-01-01")
-            except ValueError:
-                last = _dt.date(2000, 1, 1)
+            age = days_since(rec.get("checked") or rec.get("added"))
             stale = (rec.get("state") == "ok" and not rec.get("published") and not rec.get("locked")
-                     and rec.get("arxiv") and (now - last).days >= RECHECK_DAYS)
+                     and rec.get("arxiv") and age >= RECHECK_DAYS)
             pending = (rec.get("state") == "ok" and volume_pending(rec) and not rec.get("locked")
-                       and (now - last).days >= PENDING_RECHECK_DAYS)
+                       and age >= PENDING_RECHECK_DAYS)
             if retry or again or stale or pending:
                 todo.append((rec, retry, again, tidy, stale, pending))
         for n, (rec, retry, again, tidy, stale, pending) in enumerate(todo, 1):
@@ -464,8 +452,7 @@ class ScanMixin:
             ids = {"arxiv": rec.get("arxiv", ""), "doi": rec.get("doi", ""),
                    "doi_trusted": rec.get("doi") not in guessed, "arxiv_trusted": rec.get("arxiv") not in guessed}
             asked = (ids["arxiv"], ids["doi"])
-            own = [f for f in rec.get("files", []) if not is_attachment(f)]
-            info = {"text": self._cached_text(own[0]) if own else ""}  # names with accents
+            info = {"text": self._own_text(rec)}  # names with accents
             meta = self._try_fetch(ids, info, rec.get("key") or rec.get("title", ""))
             if rec not in self.records or (rec.get("locked") and not retry) or \
                     asked != (rec.get("arxiv", ""), rec.get("doi", "")):
@@ -479,8 +466,7 @@ class ScanMixin:
                 if tidy and not State.offline:
                     rec["meta_v"] = CLEANUP_VERSION  # tried once: not again at every scan
                 continue
-            twin = next((r for r in self.records if r is not rec and
-                         r.get("state") in ("ok", "missing") and same_paper(r, meta)), None)
+            twin = self._known(meta, but=rec)
             if twin is not None and retry:
                 self._absorb(twin, rec)
                 continue
@@ -558,7 +544,7 @@ class ScanMixin:
         mine = self.read_note(rec)[0] if new_path.exists() and new_path not in self._old_notes else ""
         self._old_notes.discard(new_path)
         if body and body not in mine:
-            self.write_note(rec, "\n\n".join(t for t in (mine, body) if t))
+            self.write_note(rec, join_notes(mine, body))
         self._old_notes.add(old_path)
         rec.pop("note_seen", None)
         self._see_note(rec)
@@ -630,7 +616,7 @@ class ScanMixin:
         say(f"  preparing previews and search text for {len(todo)} file(s)")
         for n, (sha1, (f, need_text, need_thumb, need_comments)) in enumerate(todo.items(), 1):
             progress(n, len(todo), "preparing previews and search text")
-            path = self.papers / f["folder"] / f["name"]
+            path = self.pdf_path(f)
             if need_text:
                 save_text(self.text_dir / f"{sha1}.txt", full_text(path))
             if need_thumb and not make_thumbnail(path, self.thumb_dir / f"{sha1}.png"):
@@ -697,8 +683,7 @@ class ScanMixin:
         if not plan:
             return
         if self._fresh and "renaming" not in self.db and self.ask_rename and not dry_run:
-            answer = self.ask_rename([f"{f['folder'] + '/' if f['folder'] else ''}{f['name']}  ->  "
-                                      f"{f['folder'] + '/' if f['folder'] else ''}{name}"
+            answer = self.ask_rename([f"{shown_path(f['folder'], f['name'])}  ->  {shown_path(f['folder'], name)}"
                                       + ("  (damaged)" if f.get("damaged") else "")
                                       for f, name in plan])
             self.db["renaming"] = "off" if answer is False else "keep_mine"
@@ -711,8 +696,7 @@ class ScanMixin:
         # byte-identical copies, and nothing is ever renamed onto an existing file.
         staged = []
         for i, (f, name) in enumerate(plan):
-            where = f"{f['folder']}/" if f["folder"] else ""
-            say(f"    {where}{f['name']}  ->  {name}")
+            say(f"    {shown_path(f['folder'], f['name'])}  ->  {name}")
             if dry_run:
                 continue
             folder = self.papers / f["folder"]
@@ -725,9 +709,7 @@ class ScanMixin:
             except OSError as err:
                 say(f"    ! could not rename {f['name']} (open elsewhere?): {err}")
         for f, name, tmp in staged:
-            target, n = tmp.parent / name, 2
-            while target.exists():
-                target, n = tmp.parent / f"{Path(name).stem}_{n}.pdf", n + 1
+            target = free_path(tmp.parent, name)
             try:
                 tmp.rename(target)
             except OSError as err:

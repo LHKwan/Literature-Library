@@ -3,10 +3,9 @@
 // automatically), a correction, your notes or anything else (set by hand).
 const KIND_LABEL = {main: 'Paper', si: 'Supplementary', correction: 'Correction', notes: 'My notes', other: 'Other'};
 const KIND_BADGE = {si: 'supplementary', correction: 'correction', notes: 'my notes', other: 'attachment'};
-function isSI(f) { return f.role === 'si'; }
 function isAttachment(f) { return !!f.role && f.role !== 'main'; }
 function mainCount(p) { return p.files.filter(f => !isAttachment(f)).length; }
-function fileLabel(f) { return (f.folder ? f.folder + '/' : '') + f.name + (isAttachment(f) ? '  (' + KIND_BADGE[f.role] + ')' : ''); }
+function fileLabel(f) { return inPapers(f) + (isAttachment(f) ? '  (' + KIND_BADGE[f.role] + ')' : ''); }
 function kindSelect(value) {
   const s = el('select', {}, Object.entries(KIND_LABEL).map(([k, v]) => el('option', {value: k}, v)));
   s.value = value || 'main'; return s;
@@ -40,7 +39,7 @@ async function withReaderClosed(p, run) {
   if (open >= 0 && !(await closeReader())) return;
   const done = await run();
   await reload();
-  const q = DATA.papers.find(x => x.id === p.id);
+  const q = byId(p.id);
   if (open >= 0 && q) {
     const i = q.files.findIndex(x => x.sha1 === sha1);
     if (i >= 0) openReader(q, i, {wide}); else if (q.files.length) openReader(q, 0, {wide});
@@ -115,7 +114,7 @@ function moveFileDialog(p, f) {
   const q = el('input', {type: 'search', placeholder: 'Title, author or key of the paper it belongs to', autocomplete: 'off'});
   const kind = kindSelect(isAttachment(f) ? f.role : 'si');
   const list = el('div', {class: 'pick-list'});
-  const others = DATA.papers.filter(x => x.id !== p.id && x.state !== 'missing');
+  const others = livePapers().filter(x => x.id !== p.id);
   const draw = () => {
     const words = fold(q.value).split(/\s+/).filter(Boolean);
     const hits = words.length ? others.filter(x => {

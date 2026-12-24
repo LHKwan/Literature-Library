@@ -14,7 +14,7 @@ function clearSel() { S.sel.clear(); S.selAnchor = null; syncSel(); }
 const selPapers = () => DATA.papers.filter(p => S.sel.has(p.id)).sort(cmp);
 // Bring the ticks, the header box and the selection bar in line with S.sel.
 function syncSel() {
-  const live = new Set(DATA.papers.filter(p => p.state !== 'missing').map(p => p.id));
+  const live = new Set(livePapers().map(p => p.id));
   for (const id of [...S.sel]) if (!live.has(id)) S.sel.delete(id);  // removed since
   if (S.tab === 'new') for (const p of DATA.papers) if (!p.new) S.sel.delete(p.id);  // left the tab
   for (const box of document.querySelectorAll('input.sel')) {
@@ -84,7 +84,7 @@ async function markDone(ids) {
 async function bulk(changes) {
   const j = await act('/api/update_many', {ids: [...S.sel], changes});
   if (!j) return false;
-  toast(j.changed ? 'Changed ' + j.changed + ' paper' + (j.changed > 1 ? 's' : '') : 'Nothing to change');
+  toast(j.changed ? 'Changed ' + plural(j.changed, 'paper') : 'Nothing to change');
   if (j.changed) await reload();
   return true;
 }
@@ -111,7 +111,7 @@ function openSelTopics() {
     go.disabled = true;
     if (await bulk(changes)) closeModal(); else go.disabled = false;
   }}, 'Apply');
-  openModal('Topics of ' + papers.length + ' paper' + (papers.length > 1 ? 's' : ''), el('div', {},
+  openModal('Topics of ' + plural(papers.length, 'paper'), el('div', {},
     // current topics first: the suggestion menu of the add box opens below it and would cover them
     el('div', {class: 'small muted', style: 'margin-bottom:5px'}, 'Topics they have now (× removes it from all of them)'), list,
     el('div', {class: 'small muted', style: 'margin:14px 0 5px'}, 'Add to all of them'), add.node),

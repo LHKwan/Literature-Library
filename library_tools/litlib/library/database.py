@@ -5,7 +5,8 @@ import datetime as _dt
 import json
 import time
 
-from ..records import normalise_record, ordered, save_text
+from ..files import free_path, save_text
+from ..records import normalise_record, ordered
 from ..settings import BACKUP_EVERY, BIB_NAME, DB_NAME, HTML_NAME, KEEP_BACKUPS, say
 
 
@@ -109,10 +110,8 @@ class DatabaseMixin:
         if not force and backups and time.time() - backups[-1].stat().st_mtime < BACKUP_EVERY:
             return
         stamp = _dt.datetime.now().strftime("%Y%m%d-%H%M%S")
-        path, n = self.backup_dir / f"library_{stamp}.json", 2
-        while path.exists():  # two restores in one second
-            path, n = self.backup_dir / f"library_{stamp}_{n}.json", n + 1
-        save_text(path, old_text)
+        # numbered after two restores in one second
+        save_text(free_path(self.backup_dir, f"library_{stamp}.json", ".json"), old_text)
         backups = sorted(self.backup_dir.glob("library_*.json"))
         for old in backups[:-KEEP_BACKUPS]:
             try:

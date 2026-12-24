@@ -9,6 +9,15 @@ function tagPool(kind, extra) {
   return [...n.values()];
 }
 let tpOpen = null;  // the one suggestion menu that may be open
+// In a suggestion menu: the item that an arrow key goes to (round at the ends), and showing which one is chosen.
+const nextItem = (key, i, n) => key === 'ArrowDown' ? (i + 1) % n : i <= 0 ? n - 1 : i - 1;
+function markItem(menu, chosen) {
+  if (!menu) return;
+  menu.querySelectorAll('.tp-item').forEach((r, i) => {
+    r.classList.toggle('active', i === chosen);
+    if (i === chosen) r.scrollIntoView({block: 'nearest'});
+  });
+}
 // A field of chips plus a text box; typing or focusing shows matching names to pick.
 function tagPicker({kind, value, fixed, onChange, placeholder, extra, autofocus}) {
   let tags = (value || []).slice();
@@ -81,19 +90,14 @@ function tagPicker({kind, value, fixed, onChange, placeholder, extra, autofocus}
         el('span', {class: 'dot', style: it.type === 'pick' && tagColor(kind, it.name)
           ? 'background:' + tagColor(kind, it.name) + ';border-color:' + tagColor(kind, it.name) + ';opacity:1' : null}),
         el('span', {class: 'name'}, it.type === 'create' ? ['Create “', it.name, '”'] : hl(it.name)),
-        it.type === 'pick' ? el('span', {class: 'cnt'}, it.n ? it.n + (it.n === 1 ? ' paper' : ' papers') : 'folder') : null);
+        it.type === 'pick' ? el('span', {class: 'cnt'}, it.n ? plural(it.n, 'paper') : 'folder') : null);
       row.addEventListener('mousedown', e => { e.preventDefault(); add(it.name, true); });
-      row.addEventListener('mousemove', () => { if (active !== i) { active = i; mark(); } });
+      row.addEventListener('mousemove', () => { if (active !== i) { active = i; markItem(menu, i); } });
       return row;
     });
     const head = !q ? el('div', {class: 'tp-head'}, (kind === 'project' ? 'Projects' : 'Topics') + ' in your library') : null;
     put(menu, head, rows.length ? rows : el('div', {class: 'tp-empty'}, q ? 'Already added.' : 'No ' + noun + 's yet: type a name to create one.'));
     place();
-  }
-  function mark() {
-    if (!menu) return;
-    menu.querySelectorAll('.tp-item').forEach((r, i) => r.classList.toggle('active', i === active));
-    const a = menu.querySelectorAll('.tp-item')[active]; if (a) a.scrollIntoView({block: 'nearest'});
   }
   inp.addEventListener('focus', refresh);
   inp.addEventListener('click', () => { if (!menu) refresh(); });
@@ -105,7 +109,7 @@ function tagPicker({kind, value, fixed, onChange, placeholder, extra, autofocus}
   inp.addEventListener('keydown', e => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault(); if (!menu) refresh(); if (!items.length) return;
-      active = e.key === 'ArrowDown' ? (active + 1) % items.length : (active <= 0 ? items.length - 1 : active - 1); mark();
+      active = nextItem(e.key, active, items.length); markItem(menu, active);
     } else if (e.key === 'Enter') {
       e.preventDefault(); e.stopPropagation();
       if (active >= 0 && items[active]) add(items[active].name, true); else if (inp.value.trim()) add(inp.value, true);

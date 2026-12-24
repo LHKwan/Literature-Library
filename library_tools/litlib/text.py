@@ -278,6 +278,16 @@ def similarity(a, b):
     return difflib.SequenceMatcher(None, a, b).ratio()
 
 
+def squash(text):
+    """A text's letters and digits only, folded: compares texts whatever their spacing and signs."""
+    return re.sub(r"[^a-z0-9]", "", fold_for_search(text))
+
+
+def pieces(squashed, size=8):
+    """All runs of ``size`` characters of a :func:`squash`-ed text, to compare two texts fast."""
+    return {squashed[i:i + size] for i in range(len(squashed) - size + 1)}
+
+
 def title_in_text(title, text):
     """Whether a title appears (ignoring spacing and punctuation) in a page's text.
 
@@ -293,7 +303,6 @@ def title_in_text(title, text):
     bool
         True if the squashed title is a substring of the squashed text.
     """
-    squash = lambda s: re.sub(r"[^a-z0-9]", "", fold_for_search(s))  # noqa: E731
     t = squash(title)
     return len(t) > 15 and t in squash(text)
 
@@ -317,6 +326,39 @@ def fix_accents(name):
     name = re.sub("([\u00b4\u00a8\u02dc\u02c6])\\s?([A-Za-z])",
                   lambda m: m.group(2) + _LOOSE_ACCENTS[m.group(1)], name or "")
     return unicodedata.normalize("NFC", name)
+
+
+MATH_RE = re.compile(r"(\$\$?)(?:\\.|[^\\$])+?\1")   # $...$ and $$...$$
+
+
+def outside_math(text, func, inside=str):
+    """Apply a function to the parts of a text that are not maths.
+
+    Parameters
+    ----------
+    text : str
+        Text with ``$...$`` or ``$$...$$``.
+    func : callable
+        Applied to the text between the formulas.
+    inside : callable
+        Applied to each formula, dollar signs included (by default it stays as it is).
+
+    Returns
+    -------
+    str
+        The parts put together again.
+    """
+    out, last = [], 0
+    for m in MATH_RE.finditer(text):
+        out += [func(text[last:m.start()]), inside(m.group())]
+        last = m.end()
+    out.append(func(text[last:]))
+    return "".join(out)
+
+
+def bare_doi(value):
+    """A typed DOI without its web address or "doi:"."""
+    return re.sub(r"^(https?://(dx\.)?doi\.org/|doi:\s*)", "", clean_ws(str(value or "")), flags=re.I)
 
 
 _GROUP_RE = re.compile(r"\b(?:collaborations?|consortium|group|team)$", re.I)

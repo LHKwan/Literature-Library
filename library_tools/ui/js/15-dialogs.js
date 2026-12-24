@@ -36,7 +36,7 @@ function foundDialog({hits, missed}, typed, then) {
     '. Try again in a minute.') : null;
   const row = hit => el('button', {class: 'pick', onclick: () => hit.number ? then.pick(hit) : then.byHand(hit.fields)},
     el('b', {}, hit.title), hit.key ? el('span', {class: 'badge', style: 'margin-left:6px'}, 'in your library: ' + hit.key) : null,
-    el('div', {class: 'small muted'}, [hit.authors, hit.year, hit.venue].filter(Boolean).join(' · ')));
+    el('div', {class: 'small muted'}, dots(hit.authors, hit.year, hit.venue)));
   openModal(hits.length ? 'Which one is it?' : missed.length ? 'Nothing found yet' : 'Nothing found', el('div', {},
     el('p', {class: 'intro'}, hits.length ? 'Found for “' + typed + '”:' :
       'Nothing fits “' + typed + '”. Try fewer words with an author\'s name, or enter it by hand.'),
@@ -71,7 +71,7 @@ async function reidentify(p, fields, merge) {
       openModal('Is this the right paper?', el('div', {},
         el('p', {class: 'intro'}, 'That number belongs to:'),
         el('div', {class: 'found'}, el('b', {}, other.title),
-          el('div', {class: 'small muted'}, [other.authors, other.year, other.venue].filter(Boolean).join(' · '))),
+          el('div', {class: 'small muted'}, dots(other.authors, other.year, other.venue))),
         el('p', {}, p.files.length ? 'Its title is not on the first pages of the PDF here, so the number may have a typing mistake.' :
           'The entry here is “' + p.title + '”.')),
       [el('button', {onclick: closeModal}, 'Change nothing'),
@@ -82,7 +82,7 @@ async function reidentify(p, fields, merge) {
     openModal('This paper is in the library already', el('div', {},
       el('p', {class: 'intro'}, 'That number belongs to:'),
       el('div', {class: 'found'}, el('b', {}, twin.title),
-        el('div', {class: 'small muted'}, [twin.key, twin.authors, twin.year, twin.venue].filter(Boolean).join(' · '))),
+        el('div', {class: 'small muted'}, dots(twin.key, twin.authors, twin.year, twin.venue))),
       el('p', {}, 'Merge the two only if they are the same paper: the PDFs, notes and topics of “' + p.title + '” then move to ' + twin.key + ', and ' +
         (p.key ? 'its own key ' + p.key + ' leaves library.bib.' : 'its own entry goes.'))),
     [el('button', {onclick: closeModal}, 'Leave both as they are'),

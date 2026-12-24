@@ -13,7 +13,7 @@ import urllib.parse
 from .metadata import (arxiv_entries, crossref_work, from_crossref, http_get, plain_reason)
 from .pdfs import opening_pages
 from .settings import BOOK_TYPES, CROSSREF_API, NetworkError, say
-from .text import clean_ws, first_family, fold_for_search, latex_to_plain, similarity, split_name, strip_tags, title_in_text
+from .text import clean_ws, first_family, fold_for_search, latex_to_plain, similarity, split_name, squash, strip_tags, title_in_text
 
 INSPIRE_API = "https://inspirehep.net/api/literature"
 OPEN_LIBRARY_API = "https://openlibrary.org/api/books"
@@ -263,7 +263,7 @@ def find_papers(text, limit=8, missed=None):
     for hit in sorted(hits, key=lambda h: -_fit(h, words, text)):
         if not wants_notice and re.match(r"(erratum|corrigendum|publisher.s note|cheminform abstract)", hit["title"], re.I):
             continue
-        name = re.sub(r"[^a-z0-9]", "", fold_for_search(latex_to_plain(hit["title"])))
+        name = squash(latex_to_plain(hit["title"]))
         same = {x for x in ((hit.get("doi") or "").lower(), hit.get("arxiv") or "", name + "|" + fold_for_search(first_family(hit))) if x}
         if same & seen or _fit(hit, words, text) < 0.6:
             seen |= same

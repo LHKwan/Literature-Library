@@ -59,6 +59,28 @@ def _request(path, key, body=None, timeout=120):
     request = urllib.request.Request(
         base_url() + path, data=json.dumps(body).encode() if body is not None else None,
         headers={"x-goog-api-key": key, "content-type": "application/json"})
+    return _reply(request, timeout, "Gemini", _explain)
+
+
+def _reply(request, timeout, who, explain):
+    """The JSON reply to a request.
+
+    Parameters
+    ----------
+    request : urllib.request.Request
+        The request.
+    timeout : float
+        Seconds to wait.
+    who : str
+        "Gemini" or "Claude", for the messages.
+    explain : callable
+        Makes the :class:`AskError` for an error reply from its code and its ``error`` field.
+
+    Raises
+    ------
+    AskError
+        If there is no reply, or an error.
+    """
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             return json.loads(response.read().decode("utf-8"))
@@ -67,15 +89,16 @@ def _request(path, key, body=None, timeout=120):
             error = json.loads(err.read().decode("utf-8")).get("error", {})
         except Exception:
             error = {}
-        raise _explain(err.code, error.get("status", ""), error.get("message", "")) from None
+        raise explain(err.code, error if isinstance(error, dict) else {}) from None
     except (urllib.error.URLError, OSError) as err:
-        raise AskError(f"Could not reach Gemini (no internet connection?): {err}", "network") from None
+        raise AskError(f"Could not reach {who} (no internet connection?): {err}", "network") from None
     except ValueError:
-        raise AskError("Gemini sent an answer that could not be read.") from None
+        raise AskError(f"{who} sent an answer that could not be read.") from None
 
 
-def _explain(code, status, detail):
+def _explain(code, error):
     """An :class:`AskError` for an error reply of the Gemini API."""
+    status, detail = error.get("status", ""), error.get("message", "")
     low = detail.lower()
     if "api key" in low and ("not valid" in low or "invalid" in low or "expired" in low) \
             or status in ("UNAUTHENTICATED",) or code == 401:
@@ -189,25 +212,22 @@ def ask(question, record, text, key, history=(), model="auto", provider="gemini"
     if not question.strip():
         raise AskError("Type a question first.")
     paper = (text or "")[:MAX_PAPER_CHARS] or "(No text could be read from this PDF.)"
+    said = [str(turn[k]) for turn in list(history)[-MAX_HISTORY:] if turn.get("q") and turn.get("a") for k in "qa"]
+    said.append(question.strip() + "\n\n--- The paper ---\n" + paper)   # question, answer, question, ...
     if provider == "claude":
-        messages = []
-        for turn in list(history)[-MAX_HISTORY:]:
-            if turn.get("q") and turn.get("a"):
-                messages += [{"role": "user", "content": str(turn["q"])},
-                             {"role": "assistant", "content": str(turn["a"])}]
-        messages.append({"role": "user", "content": question.strip() + "\n\n--- The paper ---\n" + paper})
-        name = model if model and model != "auto" else ANTHROPIC_MODEL
+        messages = [{"role": ("user", "assistant")[n % 2], "content": text} for n, text in enumerate(said)]
+        name = _claude_model(model)
         return {"answer": claude(messages, key, name, system=instructions(record)), "model": name}
-    contents = []
-    for turn in list(history)[-MAX_HISTORY:]:
-        if turn.get("q") and turn.get("a"):
-            contents += [{"role": "user", "parts": [{"text": str(turn["q"])}]},
-                         {"role": "model", "parts": [{"text": str(turn["a"])}]}]
-    contents.append({"role": "user", "parts": [{"text": question.strip() + "\n\n--- The paper ---\n" + paper}]})
+    contents = [{"role": ("user", "model")[n % 2], "parts": [{"text": text}]} for n, text in enumerate(said)]
     body = {"systemInstruction": {"parts": [{"text": instructions(record)}]}, "contents": contents,
             "generationConfig": {"maxOutputTokens": 4096}}
     answer, name = generate(body, key, model)
     return {"answer": answer, "model": name}
+
+
+def _claude_model(model):
+    """The Claude model to use: the one named, or the default for "auto"."""
+    return model if model and model != "auto" else ANTHROPIC_MODEL
 
 
 def generate(body, key, model="auto"):
@@ -280,8 +300,7 @@ def summary(record, text, key, model="auto", provider="gemini"):
         If the AI could not write it.
     """
     if provider == "claude":
-        name = model if model and model != "auto" else ANTHROPIC_MODEL
-        return clean_ws(claude([{"role": "user", "content": make_summary_prompt(record, text)}], key, name))
+        return clean_ws(claude([{"role": "user", "content": make_summary_prompt(record, text)}], key, _claude_model(model)))
     body = {"contents": [{"role": "user", "parts": [{"text": make_summary_prompt(record, text)}]}],
             "generationConfig": {"maxOutputTokens": 4096}}
     return clean_ws(generate(body, key, model)[0])
@@ -319,19 +338,7 @@ def claude(messages, key, model=ANTHROPIC_MODEL, system=""):
         os.environ.get("ANTHROPIC_BASE_URL", ANTHROPIC_URL).rstrip("/") + "/v1/messages",
         data=json.dumps(body).encode(),
         headers={"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"})
-    try:
-        with urllib.request.urlopen(request, timeout=300) as response:
-            reply = json.loads(response.read().decode("utf-8"))
-    except urllib.error.HTTPError as err:
-        try:
-            detail = json.loads(err.read().decode("utf-8")).get("error", {}).get("message", "")
-        except Exception:
-            detail = ""
-        raise _explain_claude(err.code, detail) from None
-    except (urllib.error.URLError, OSError) as err:
-        raise AskError(f"Could not reach Claude (no internet connection?): {err}", "network") from None
-    except ValueError:
-        raise AskError("Claude sent an answer that could not be read.") from None
+    reply = _reply(request, 300, "Claude", _explain_claude)
     if reply.get("stop_reason") == "refusal":
         raise AskError("Claude declined to answer this question.")
     answer = "".join(b.get("text", "") for b in reply.get("content", []) if b.get("type") == "text").strip()
@@ -340,8 +347,9 @@ def claude(messages, key, model=ANTHROPIC_MODEL, system=""):
     return answer
 
 
-def _explain_claude(code, detail):
+def _explain_claude(code, error):
     """An :class:`AskError` for an error reply of the Anthropic API."""
+    detail = error.get("message", "")
     low = detail.lower()
     if code == 401:
         return AskError("Anthropic did not accept the API key. It may have been deleted: make a new "
