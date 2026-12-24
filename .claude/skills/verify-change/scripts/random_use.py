@@ -265,6 +265,12 @@ def arxiv_watch(u, rnd):
         u.post("dismiss", {"papers": rnd.sample([a for _, _, a in u.services.papers if a], 3), "back": rnd.random() < .3})
 
 
+@action()
+def annotated_bibliography(u, rnd):
+    u.post("annotated", {"ids": [p["id"] for p in rnd.sample(u.now["papers"], min(3, len(u.now["papers"])))], "form": rnd.choice(["markdown", "latex"]), "whole": rnd.random() < .5,
+                         "parts": rnd.sample(["summary", "notes", "abstract"], rnd.randint(0, 3)), "title": rnd.choice(["", "a/b: c", "x" * 300])})
+
+
 @action(3)
 def save_pdf(u, rnd):
     if not u.on_disk:

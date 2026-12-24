@@ -408,7 +408,7 @@ it has papers. Papers found by the very first scan of a library do not count as 
 **Several papers at once.** Tick the box at the left of a row to select it; Shift+click a
 second box to tick (or untick) every row between them, and the box in the header ticks all
 papers shown. A bar then offers *Copy BibTeX*, *Topics…* (add topics to all of them, or
-remove one from all), *Set status…* and *Star* (and *Done* in the *New* tab). Ticks stay while you change the filters, so
+remove one from all), *Set status…*, *Star*, *Bibliography…* (see *Citations*) and, in the *New* tab, *Done*. Ticks stay while you change the filters, so
 you can collect papers from several searches; the bar says how many are hidden by the
 current filters. *Clear* or Esc unticks all. The read-only `library.html` can tick and copy
 BibTeX too.
@@ -617,6 +617,20 @@ of the rows and press *Copy BibTeX* in the bar that appears (see *Several papers
 above). The box in the header ticks every paper listed, so you can filter first (e.g. a
 project) and copy them all.
 `library.bib` holds every entry.
+
+**Annotated bibliography.** Tick papers and press *Bibliography…*, or choose a project in the
+*All projects* menu and press *Annotated bibliography…* for all its papers. You get one file with
+each paper's reference, key, summary and notes, in the order of the list; abstracts can be added. A
+preview shows the text, then *Copy* or *Download* it:
+
+- **Markdown** for Obsidian, VS Code or GitHub. Headings of your notes go below the paper's title,
+  and links that work only in the app (`[[Key]]`, `[p. 5](#page=5)`) become plain words.
+- **LaTeX**, a document that compiles by itself, also on Overleaf. It has your macros from
+  *Settings* and loads the packages that your formulas need. A formula that is not complete (say, a
+  missing brace) is printed as you typed it. GIF and WebP images are only named, since LaTeX cannot show them.
+
+If the notes have images, *Download* gives a ZIP file with the text and the images, which Overleaf
+takes as it is (*New project → Upload project*). Nothing in the library changes.
 
 - Keys are `FamilyYear`; a second paper by the same first author in the same year gets
   `FamilyYearb`, then `c`, ... (its notes file is `notes/FamilyYearb.md`).

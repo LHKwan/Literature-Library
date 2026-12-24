@@ -112,6 +112,7 @@ port if that one is busy), so a bookmark keeps working in the browser that the a
 | Rename a project | Choose it in the *All projects* menu and press *Rename project…*; its folder is renamed too. |
 | Rename the library, colour labels | *Settings → Library name*, and *Settings → Colours of reading statuses, projects and topics*. |
 | Cite | Press *BibTeX* on a row, or tick several papers and copy all their entries. *Settings* chooses full or short journal names, arXiv numbers for published papers, and accents as LaTeX commands. |
+| Write an annotated bibliography | Tick papers and press *Bibliography…*, or choose a project and press *Annotated bibliography…*: the papers with their summaries and notes, as Markdown or LaTeX. |
 | Correct an entry | *Details → Correct details…*: title, authors, journal, DOI, key and so on. Rescans keep what you type. |
 | Find a paper | Type in the search box, with quotes for an exact phrase (`"skin effect"`); choose *Inside the PDFs* to search their full text. |
 

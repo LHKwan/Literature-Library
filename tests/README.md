@@ -90,6 +90,7 @@ tests on Windows, macOS and Linux for every push and pull request
 | `test_links.py`, `test_ui_links.py` | Links between papers in the notes: drawn, opened, Back, picked while typing, Mentioned in, old keys, merged and removed papers |
 | `test_notices.py` | Errata and retractions: Crossref's records, the titles of Physical Review's errata, asked once a month, quiet when busy or offline, labels and links on the page |
 | `test_watch.py`, `test_ui_watch.py` | arXiv watch: off by default, what arXiv is asked, authors with the same initial, days already covered, dismissed papers, a damaged file, arXiv down; its dialog and tab |
+| `test_annotated.py`, `test_ui_annotated.py` | Annotated bibliography: notes as LaTeX (compiled, where pdfLaTeX is installed) and Markdown, images in a ZIP file, notes that cannot be read; the dialog for ticked papers and for a project |
 | `test_citations.py`, `test_ui_citations.py` | Reference lists: the better one kept, fetched once, busy services asked later, a corrected DOI; which references are the same paper, and which are not; the map with its lines, filters, drag and zoom, suggestions with title and abstract, *Cites* and *Cited by* |
 | `test_entries.py`, `test_ui_entries.py` | Entries typed by hand: every kind with its fields, list line and BibTeX, refusals, a change of kind; the form, what was found, unidentified PDFs |
 | `test_finding.py` | Search by title and author, ISBN, DataCite; books by their printed ISBN and INSPIRE-only papers among new PDFs; services that do not answer |

@@ -6,6 +6,7 @@ from pathlib import Path
 
 from ..settings import BACKUP_DIR, CACHE_DIR, DB_NAME, NOTES_DIR, PAPERS_DIR, TRASH_DIR
 from .adding import AddMixin
+from .annotating import AnnotatingMixin
 from .attaching import AttachingMixin
 from .attachments import AttachmentMixin
 from .backups import BackupMixin
@@ -37,7 +38,7 @@ class Library(DatabaseMixin, NotesMixin, NoteImagesMixin, ScanMixin, SummaryMixi
               HandEditMixin, SearchMixin, AttachmentMixin, AttachingMixin, VersionMixin,
               CopiesMixin, PlacesMixin, CommentsMixin, ProjectsMixin, RepairMixin,
               BackupMixin, FilingMixin, OutsideMixin, MarksMixin, LinksMixin, NoticesMixin,
-              CitingMixin, WatchMixin):
+              CitingMixin, WatchMixin, AnnotatingMixin):
     """One library folder: its PDFs, database, caches and outputs.
 
     Parameters

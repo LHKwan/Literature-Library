@@ -57,7 +57,8 @@ function renderSelBar(bar) {
     const allStarred = papers.every(p => p.starred);
     parts.push(el('button', {onclick: openSelTopics, title: 'Add or remove topics on the ticked papers'}, 'Topics…'), status,
       el('button', {onclick: () => bulk({starred: !allStarred}), title: allStarred ? 'Unstar the ticked papers' : 'Star the ticked papers'},
-        allStarred ? '☆ Unstar' : '★ Star'));
+        allStarred ? '☆ Unstar' : '★ Star'),
+      el('button', {onclick: () => openAnnotated(selPapers()), title: 'The ticked papers with their summaries and notes, as Markdown or LaTeX'}, 'Bibliography…'));
   }
   if (APP && S.tab === 'new') parts.push(el('button', {onclick: () => markDone([...S.sel]), title: 'Take the ticked papers out of the New tab'}, 'Done'));
   parts.push(el('button', {class: 'link small', onclick: clearSel, title: 'Untick all (Esc)'}, 'Clear'));
