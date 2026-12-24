@@ -751,7 +751,9 @@ names without their accents (taken from arXiv or the PDF's first page), "Commun.
 Phys.", "Colloquium : ...", TeX such as `{\it ...}` in abstracts, a missing volume for AIP
 Conference Proceedings, DOIs in lower case, initials without dots ("A Yu"), a given name
 filed under the surname ("Ignacio Cirac, J."), a middle initial that only arXiv has, and
-abbreviations such as "Nat Commun". Papers already in your library are repaired once, at
+abbreviations such as "Nat Commun", names in capitals or with a second spelling in Chinese
+characters (which LaTeX cannot print), and JHEP and JCAP papers registered with the year as the
+volume (they are cited as JHEP **05** (2011) 036). Papers already in your library are repaired once, at
 the next start or rescan, except those you corrected by hand.
 
 Anything else you correct by hand: Details → *Correct details…* (next to the BibTeX key)

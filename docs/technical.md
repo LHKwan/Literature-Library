@@ -88,7 +88,9 @@ you use as your library does not commit your papers.
   as an initial only among undotted single letters. Two lists there name words instead of
   following a rule, because the services' data does not hold the answer: `_GIVEN` (20 Spanish
   given names) and `_CUT_SURNAMES` (surnames cut in two, so far only "S. Das" + "Sarma");
-  a name missing from them stays as registered and can be corrected by hand in *Details*. A name in braces, or one that ends with
+  a name missing from them stays as registered and can be corrected by hand in *Details*. JHEP and
+  JCAP papers get volume (the month), page and year from their DOI (`monthly_numbers`), and a title keeps the
+  formulas that arXiv or an imported `.bib` file has when it otherwise reads the same (`title_with_maths`). A name in braces, or one that ends with
   "Collaboration", "Consortium", "Group" or "Team", is one family name (`text.is_group`). Records carry `meta_v`; those below
   `CLEANUP_VERSION` (unlocked) are repaired once by the next scan (`library/repairs.py`,
   asking arXiv for 50 author lists at a time), and those below `REFETCH_VERSION` are fetched
@@ -467,6 +469,7 @@ Built in December 2026, one pull request per feature:
 | [#60](https://github.com/LHKwan/Literature-Library/pull/60) | Import from Zotero, Mendeley or a `.bib` file: papers, PDFs (renamed or not), notes, keywords as topics, groups as projects, citation keys kept or new (`bibfile.py`, `bibimport.py`, `36-bibimport.js`) |
 | [#61](https://github.com/LHKwan/Literature-Library/pull/61) | *Recently read* in the reading status menu: papers opened in the last 30 days, the latest first, with the time and page (`last_read` in `places.py`, `37-recent.js`); a refused request is read to its end first, so that Windows does not cut off the answer |
 | [#62](https://github.com/LHKwan/Literature-Library/pull/62) | *Find a free PDF* for a published paper that is not on arXiv: from an open-access journal, arXiv or another archive (`openaccess.py`, `get_free_pdf` in `adding.py`) |
+| [#63](https://github.com/LHKwan/Literature-Library/pull/63) | Citations after the test users of 25 December: JHEP and JCAP, article numbers, a preprint made an article by hand, names with Chinese characters or in capitals, formulas in titles (`cleanup.py`) |
 
 ## Limitations
 

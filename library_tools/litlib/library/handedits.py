@@ -251,7 +251,7 @@ class HandEditMixin:
                 if not rec.get(field):
                     rec.pop(field, None)
             if "kind" in fields:
-                rec["published"] = item_kind(rec) != "preprint"
+                rec["published"] = fields["kind"] != "preprint"
             elif "journal" in changed:
                 rec["published"] = bool(rec.get("journal")) or bool(rec.get("published") and rec.get("doi"))
                 if rec["published"] and rec.get("type") in (None, "", "preprint"):

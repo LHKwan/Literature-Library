@@ -17,7 +17,7 @@ from .text import ascii_fold, clean_ws, fix_accents, outside_math
 
 # Raised when the repairs below change: entries made before are repaired once more
 # (library/repairs.py). Those older than REFETCH_VERSION are looked up again instead.
-CLEANUP_VERSION = 6
+CLEANUP_VERSION = 7
 REFETCH_VERSION = 2
 
 # Journals that publish the arXiv preprint itself (arXiv "overlay" journals): a PDF of the
@@ -28,6 +28,10 @@ OVERLAY_DOI_PREFIXES = ("10.22331/", "10.46298/", "10.19086/")
 OVERLAY_MARK_RE = re.compile(r"(Accepted|Published) in\s+Quantum\b|quantum-journal\.org/papers/")
 # Series whose papers have an article number but no volume: never "volume pending".
 NO_VOLUME_DOI_PREFIXES = ("10.21468/scipostphyslectnotes.", "10.21468/scipostphyscodeb.")
+# JHEP and JCAP number their papers anew every month and are cited as "JHEP 05 (2011) 036", but
+# Crossref has the year as the volume and often "36" or "1-9" as the page. Their DOIs say it right.
+_MONTHLY_RE = re.compile(r"10\.1007/jhep(?P<month>\d\d)\((?P<year>\d{4})\)(?P<paper>\d{3})"
+                         r"|10\.1088/(?:1126-6708|1475-7516)/(?P<year2>\d{4})/(?P<month2>\d\d)/(?P<paper2>\d{3})", re.I)
 
 # Usual abbreviations of journals for which Crossref often has none (lower-case keys).
 JOURNAL_ABBREVIATIONS = {
@@ -40,7 +44,8 @@ JOURNAL_ABBREVIATIONS = {
     "communications in mathematical physics": "Commun. Math. Phys.",
     "communications physics": "Commun. Phys.",
     "europhysics letters": "EPL",
-    "journal of high energy physics": "J. High Energy Phys.",
+    "journal of cosmology and astroparticle physics": "JCAP",
+    "journal of high energy physics": "JHEP",
     "journal of mathematical physics": "J. Math. Phys.",
     "journal of physics a: mathematical and theoretical": "J. Phys. A",
     "journal of physics a: mathematical and general": "J. Phys. A",
@@ -94,11 +99,28 @@ def _has_accents(text):
     return any(ord(c) > 127 for c in text)
 
 
+# Chinese, Japanese and Korean characters
+_EAST_ASIAN_RE = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff]+")
+
+
+def _printed_name(person):
+    """A name as a reference list prints it: "He 贺, Peng-Zhang 鹏璋" without the second spelling, which
+    LaTeX cannot print, and "MATHUR, SAMIR D." without the capitals."""
+    given, family = person.get("given", ""), person.get("family", "")
+    if re.search(r"[A-Za-z]", _EAST_ASIAN_RE.sub("", family)):
+        given, family = (clean_ws(re.sub(r"\(\s*\)", "", _EAST_ASIAN_RE.sub(" ", s))) for s in (given, family))
+    # a whole word in capitals in both parts: "J. D." or "LIGO" alone say nothing
+    if (given + family).isupper() and re.search(r"[^\W\d_]{3}", given) and re.search(r"[^\W\d_]{3}", family):
+        given, family = (re.sub(r"[^\W\d_]{2,}", lambda m: m[0].capitalize(), s) for s in (given, family))
+    return {"given": given, "family": family}
+
+
 def merge_authors(crossref, arxiv, proceedings=True):
     """Authors for the library from Crossref's and arXiv's lists.
 
-    Crossref's list is used (it has the published names), with two repairs taken from
-    arXiv's list of the same paper:
+    Crossref's list is used (it has the published names), without a second spelling in Chinese
+    characters and without capitals throughout, and with two repairs taken from arXiv's list of
+    the same paper:
 
     * people appended after arXiv's authors are dropped: some proceedings deposit the
       volume's editors as authors (Kitaev's "Periodic table" lists Lebedev and
@@ -121,7 +143,7 @@ def merge_authors(crossref, arxiv, proceedings=True):
     list of dict
         The authors to keep.
     """
-    crossref = [tidy_name(a) for a in crossref or []]
+    crossref = [tidy_name(_printed_name(a)) for a in crossref or []]
     arxiv = [tidy_name(a) for a in arxiv or []]
     if not crossref:
         return arxiv
@@ -204,6 +226,49 @@ def tidy_title(title):
     return clean_ws(outside_math(title, lambda s: re.sub(r"\s+([:;,.?!])", r"\1", s)))
 
 
+def _title_key(title):
+    """A title's letters and digits, without its TeX."""
+    return re.sub(r"[\W_]", "", re.sub(r"\\[A-Za-z]+", "", title)).lower()
+
+
+def title_with_maths(title, *others):
+    """The title with its formulas, if another source has them and this one lost them.
+
+    Parameters
+    ----------
+    title : str
+        Title in use, e.g. ``AdS4/CFT3`` or ``AdS_2n gravity``.
+    *others : str
+        The same paper's title elsewhere, e.g. ``AdS$_{4}$/CFT$_{3}$``.
+
+    Returns
+    -------
+    str
+        The first of ``others`` with a formula that otherwise reads the same, else ``title``.
+    """
+    if "$" in title:
+        return title
+    return next((o for o in others if o and re.search(r"\$[^$]+\$", o) and _title_key(o) == _title_key(title)), title)
+
+
+def monthly_numbers(doi):
+    """Volume, page and year of a paper in JHEP or JCAP, as these journals are cited.
+
+    Parameters
+    ----------
+    doi : str
+        E.g. ``10.1007/JHEP05(2011)036``.
+
+    Returns
+    -------
+    dict
+        E.g. ``{"volume": "05", "issue": "", "pages": "036", "year": 2011}``; empty for any other DOI.
+    """
+    m = _MONTHLY_RE.fullmatch(doi or "")
+    return {"volume": m["month"] or m["month2"], "issue": "", "pages": m["paper"] or m["paper2"],
+            "year": int(m["year"] or m["year2"])} if m else {}
+
+
 def tidy_journal(name):
     """Add the missing space in abbreviations such as ``Commun.Math. Phys.``.
 
@@ -237,6 +302,8 @@ def abbreviate(journal, abbr=""):
     """
     journal, abbr = clean_ws(journal), tidy_journal(abbr)
     usual = JOURNAL_ABBREVIATIONS.get(journal.lower(), "")
+    if usual in ("JHEP", "JCAP"):   # never "J. High Energ. Phys."
+        return usual
     if not abbr or abbr == journal:  # none, or the full name again
         return usual or abbr
     if usual and re.fullmatch(r"[A-Za-z]+\.?", abbr):  # letters only: "QIC.", "ApJ"
@@ -392,6 +459,8 @@ def clean_meta(meta, cr_authors=None, ax_authors=None, text="", known_dois=(), u
         if not meta.get("volume"):
             meta["volume"] = find_volume(meta.get("pages", ""), meta.get("journal_ref", ""), url)
     meta["pages"] = re.sub(r"^(\w+)[-\u2013]\1$", r"\1", str(meta.get("pages") or ""))   # "1396-1396"
+    if meta.get("published"):
+        meta.update(monthly_numbers(meta.get("doi")))
     meta["abstract"] = tex_to_text(meta.get("abstract", ""))
     if meta.get("doi"):
         meta["doi"] = keep_doi_case(meta["doi"], *known_dois)
