@@ -112,3 +112,8 @@ which runs the app on a test library.
 
 - `python scripts/md2pdf.py README.md README.pdf` renders a README to PDF;
 - `python scripts/shots.py` regenerates `docs/screenshots` from the demo library.
+
+Longer checks before a pull request (comparing the behaviour with an earlier version, random use
+with `kill -9`, pressing every button) are in
+[`.claude/skills/verify-change`](../.claude/skills/verify-change/SKILL.md). They use `helpers.py`
+and the `App` class of `conftest.py`, so run them after changing either.

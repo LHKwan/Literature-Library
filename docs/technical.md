@@ -330,6 +330,16 @@ Crossref, Anthropic, Gemini) are replaced by local stand-ins. Browser tests driv
 with Playwright. GitHub Actions ([`.github/workflows/tests.yml`](../.github/workflows/tests.yml))
 runs them on Windows, macOS and Linux, with Python 3.10 and 3.12, and once more in Edge.
 
+Two skills for Claude Code are kept in [`.claude/skills`](../.claude/skills): saved instructions,
+with their scripts, that Claude follows when the job comes up or when asked with `/name`.
+
+- [`verify-change`](../.claude/skills/verify-change/SKILL.md): the tests, a comparison of the
+  behaviour with an earlier version, and random use that looks for lost files, notes and page
+  errors. Its scripts also run without Claude, for example
+  `python .claude/skills/verify-change/scripts/compare.py --old origin/main`.
+- [`test-users`](../.claude/skills/test-users/SKILL.md): how a run of simulated test users is
+  planned, asked for, carried out and reported.
+
 The screenshots in `docs/screenshots` are taken from the demo library by
 `python scripts/shots.py` (it shows the Ask tab with a stand-in for Gemini, so no key is needed).
 
@@ -392,6 +402,7 @@ Built in December 2026, one pull request per feature:
 | [#51](https://github.com/LHKwan/Literature-Library/pull/51) | Previews of links show the whole target: a figure or table with its caption, the full width of an equation, one reference (`region` in `ui/reader/preview.js`, from the lines and columns of the page's text); guessed links to sections no longer lead to the table of contents |
 | [#52](https://github.com/LHKwan/Literature-Library/pull/52) | The test run after Tier 2: a cited arXiv number is no longer taken for the PDF's own; busy services are named on the page; mistyped ISBNs; a warning when the BibTeX of a retracted paper is copied; entries without a PDF can be deleted; PDFs renamed outside open at once (`moved_pdf`); lost highlights are noticed by counting them (`_marks_lost` in `library/outside.py`; `marks` is now counted for every PDF); going back to a backup leaves each PDF with its entry; references in old PDFs; attachments in the full-text search; a PDF moved and edited at once is followed (`_continues`); names typed as "Daley AJ"; Greek letters and `_` in titles |
 | [#53](https://github.com/LHKwan/Literature-Library/pull/53) | The code streamlined, with the same behaviour: helpers that existed several times are written once (`litlib/files.py`, `text.py`, `ui/js/01-helpers.js`), short requests are tables in `server.py`, and names handled one by one are lists of their own (`_CUT_SURNAMES`). Compared with the version before on random use, on the functions one by one and in the browser |
+| [#54](https://github.com/LHKwan/Literature-Library/pull/54) | Two skills for Claude Code in `.claude/skills`: `verify-change` (compares two versions, random use with outside changes and kills, every button of the page) and `test-users` (simulated users). The program itself is unchanged |
 | [#55](https://github.com/LHKwan/Literature-Library/pull/55) | The test run after the streamlining: a question also when highlights are lost under a copy of another PDF of the paper; a deleted entry typed again by hand gets its key back (`work` in `retired_keys`); the browser's Back after a PDF got a new name; Esc shows the saved summary again; a prompt pasted in place of Claude's reply is refused; choices in the import preview kept one by one; `^` in titles, DOIs typed in capitals, an arXiv number typed as a DOI |
 
 ## Limitations
