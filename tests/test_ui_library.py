@@ -110,6 +110,7 @@ def test_removed_tab_after_pdf_disappears_and_returns(ui, tmp_path):
     page.wait_for_timeout(800)
     assert "Removed1" in page.inner_text("#tabs").replace("\n", "").replace(" ", "")
     shutil.move(tmp_path / "away.pdf", pdf)
+    page.evaluate("document.querySelectorAll('#job .jobcard.done').forEach(c => c.remove())")   # only the next one counts
     page.click("text=Rescan folder")
     wait_job(page)
     page.wait_for_timeout(800)

@@ -289,6 +289,8 @@ class Page:
         self.context.on("request", lambda r: "/api/" in r.url and self.waiting.add(r))
         for event in ("requestfinished", "requestfailed"):
             self.context.on(event, self.waiting.discard)
+        self._pause = self.page.wait_for_timeout
+        self.page.wait_for_timeout = self.pause   # used by the tests after a click
         self.page.on("pageerror", lambda err: self.errors.append(str(err)))
         self.page.on("dialog", self._dialog)
 
@@ -305,13 +307,24 @@ class Page:
         self.page.wait_for_selector("tr.paper")
         return self.page
 
+    def pause(self, ms):
+        """Wait ``ms`` milliseconds, and longer if the app has not answered the page yet."""
+        self._pause(ms)
+        self.settle()
+
+    def settle(self, limit=5000):
+        """Wait until no request to the app is unanswered for 100 ms (at most ``limit`` ms)."""
+        quiet = 0
+        for _ in range(limit // 50):
+            quiet = 0 if self.waiting else quiet + 1
+            if quiet > 2:
+                break
+            self._pause(50)
+
     def db(self):
         """Records of library.json by key, as saved on disk once the app has answered: on a busy
         computer that can take longer than a test's pause after a click."""
-        for _ in range(100):
-            if not self.waiting:
-                break
-            self.context.pages[0].wait_for_timeout(100)
+        self.settle()
         path = self.app.root / "library_tools" / "library.json"
         return {r.get("key"): r for r in json.loads(read_saved(path))["papers"]}
 
