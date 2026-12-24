@@ -353,6 +353,13 @@ def arxiv_search(target):
     return None
 
 
+def _person(a):
+    """An author or editor as Crossref has them; an organisation has only a ``name``."""
+    if not a.get("family"):
+        return {"given": "", "family": fix_accents(clean_ws(a.get("name", "")))}
+    return split_whole({"given": fix_accents(clean_ws(a.get("given", ""))), "family": fix_accents(clean_ws(a["family"]))})
+
+
 def from_crossref(msg):
     """Normalise a Crossref ``work`` message.
 
@@ -386,10 +393,7 @@ def from_crossref(msg):
         "doi": pretty_doi(msg.get("DOI", "")),
         "title": strip_tags(scripts_to_tex(raw_title)),
         "title_has_math": "<mml:" in raw_title or "<math" in raw_title,
-        "authors": [split_whole({"given": fix_accents(clean_ws(a.get("given", ""))),
-                                 "family": fix_accents(clean_ws(a["family"]))}) if a.get("family") else
-                    {"given": "", "family": fix_accents(clean_ws(a.get("name", "")))}   # an organisation
-                    for a in people],
+        "authors": [_person(a) for a in people],
         "editors_only": not msg.get("author") and bool(msg.get("editor")),
         "journal": strip_tags(venues[0]),
         "journal_abbr": strip_tags(short[0]),
@@ -403,8 +407,7 @@ def from_crossref(msg):
         "isbn": (msg.get("ISBN") or [""])[0].rsplit("/", 1)[-1] if kind in BOOK_TYPES else "",
         "edition": str(msg.get("edition-number") or "") if kind in BOOK_TYPES else "",
         "institution": clean_ws((msg.get("institution") or [{}])[0].get("name", "")) if kind == "dissertation" else "",
-        "editors": [split_whole({"given": fix_accents(clean_ws(a.get("given", ""))), "family": fix_accents(clean_ws(a["family"]))})
-                    for a in msg.get("editor") or [] if a.get("family")] if kind == "book-chapter" and msg.get("author") else [],
+        "editors": [_person(a) for a in msg.get("editor") or [] if a.get("family")] if kind == "book-chapter" and msg.get("author") else [],
         "url": ((msg.get("resource") or {}).get("primary") or {}).get("URL", ""),
     }
 
@@ -678,12 +681,7 @@ def _merged(ids, info, ax, cr, partial):
         "authors": (cr["authors"] if cr and cr["authors"] else ax["authors"]),
         "editors_only": bool(cr and cr.get("editors_only")),
         "year": (cr["year"] if cr and cr["year"] else (ax["year"] if ax else 0)),
-        "journal": cr["journal"] if cr else "",
-        "journal_abbr": cr["journal_abbr"] if cr else "",
-        "publisher": cr["publisher"] if cr else "",
-        "volume": cr["volume"] if cr else "",
-        "issue": cr["issue"] if cr else "",
-        "pages": cr["pages"] if cr else "",
+        **{k: cr[k] if cr else "" for k in ("journal", "journal_abbr", "publisher", "volume", "issue", "pages")},
         "doi": cr["doi"] if cr else _known_doi(ids, ax) if partial else "",
         "type": cr["type"] if cr else "preprint",
         "arxiv": ax["arxiv"] if ax else ids.get("arxiv", "") if partial else "",

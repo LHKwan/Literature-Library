@@ -4,7 +4,7 @@ from __future__ import annotations
 import datetime as _dt
 import json
 
-from ..records import save_text
+from ..files import save_text
 from ..settings import RECHECK_DAYS, NetworkError, State, notice, say, today
 from ..updates import BATCH, aps_names, aps_newer, aps_shipped, crossref_notices, days_since
 

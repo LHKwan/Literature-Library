@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import re
 
+from ..files import free_path, shown_path
 from ..metadata import download_arxiv_pdf, fetch_metadata
 from ..pdfs import file_sha1, ids_from_text, title_hints
 from ..reading_lists import parse_reading_list
-from ..records import (META_FIELDS, apply_meta, authors_text, file_stem, new_record, same_paper,
+from ..records import (META_FIELDS, apply_meta, authors_text, file_stem, has_pdf, new_record, same_paper,
                        venue_text)
 from ..messages import plain_error
 from ..settings import (NO_TAG_HEADINGS, PAPERS_DIR, STATUS_WORDS, STATUSES, NetworkError,
@@ -15,7 +16,7 @@ from ..text import (clean_projects, clean_tags, first_family, fold_for_search, s
                     title_in_text)
 from ..updates import APS_PREFIX, aps_targets
 from .projects import check_folder_name
-from .attachments import is_attachment, order_files
+from .attachments import order_files, own_files
 from .copies import has_annotations
 
 
@@ -66,8 +67,7 @@ class AddMixin:
         if not meta:
             raise ValueError("Could not identify that paper: check the link, arXiv ID or DOI.")
         with self.lock:
-            rec = next((r for r in self.records if r.get("state") in ("ok", "missing")
-                        and same_paper(r, meta)), None)
+            rec = self._known(meta)
             new = rec is None
             if new:
                 rec = self._new_entry(meta, url=text if text.startswith("http") else "")
@@ -75,8 +75,7 @@ class AddMixin:
                 say(f"  added {first_family(rec)} {rec['year']}: {rec['title'][:70]}")
             else:
                 say(f"  already in the library as {rec.get('key')}")
-                if pdf and any(not is_attachment(f) and (self.papers / f["folder"] / f["name"]).is_file()
-                               for f in rec["files"]):
+                if pdf and any(self.pdf_path(f).is_file() for f in own_files(rec)):
                     say("  it already has its PDF: nothing downloaded")
                     pdf = False
             rec["tags"] = clean_tags(rec["tags"] + list(tags))
@@ -97,7 +96,7 @@ class AddMixin:
             notice(f"{rec.get('key')} is a notice about another paper. To keep it with that paper instead, open the "
                    "paper's Details, press Attach a PDF and choose Correction.")
         if pdf and not rec.get("arxiv"):
-            where = f"{PAPERS_DIR}/{folder + '/' if folder else ''}"
+            where = f"{PAPERS_DIR}/{shown_path(folder, '')}"
             notice(f"{'Added' if new else 'Already in the library:'} {rec.get('key') or 'the paper'}. It has no arXiv version, so there was no "
                    f"PDF to download: save the journal's PDF into {where} and press Rescan folder.")
         elif pdf:
@@ -208,8 +207,7 @@ class AddMixin:
         rec = self.find(rid)
         what = " and ".join(filter(None, (doi and f"the DOI {doi}", arxiv and f"the arXiv number {arxiv}")))
         say(f"Looking up {what} ...")
-        own = [f for f in rec.get("files", []) if not is_attachment(f)]
-        info = {"text": self._cached_text(own[0]) if own else ""}  # names with accents
+        info = {"text": self._own_text(rec)}  # names with accents
         State.offline = State.offline_requested
         try:
             meta = fetch_metadata({"doi": doi, "arxiv": arxiv, "doi_trusted": True}, info)
@@ -226,8 +224,7 @@ class AddMixin:
         with self.lock:
             rec = self.find(rid)
             known = rec.get("state") != "unidentified"
-            twin = next((r for r in self.records if r is not rec
-                         and r.get("state") in ("ok", "missing") and same_paper(r, meta)), None)
+            twin = self._known(meta, but=rec)
             if twin is not None and known and not merge:
                 return {"twin": {"key": twin.get("key", ""), "title": twin["title"], "year": twin.get("year"),
                                  "authors": authors_text(twin)[0], "venue": venue_text(twin)}}
@@ -277,9 +274,7 @@ class AddMixin:
             raise ValueError("this paper has no arXiv version to download")
         folder = "/".join(p for p in re.split(r"[\\/]+", folder.strip()) if p not in ("", ".", ".."))
         stem = file_stem(rec) if rec.get("key") else re.sub(r"[^A-Za-z0-9.\-]+", "_", rec["arxiv"])
-        dest, n = self.papers / folder / f"{stem}.pdf", 2
-        while dest.exists():
-            dest, n = self.papers / folder / f"{stem}_{n}.pdf", n + 1
+        dest = free_path(self.papers / folder, f"{stem}.pdf")
         say(f"Downloading arXiv:{rec['arxiv']} ...")
         State.offline = State.offline_requested
         download_arxiv_pdf(rec["arxiv"], dest)
@@ -290,11 +285,8 @@ class AddMixin:
                                  "size": st.st_size, "mtime": int(st.st_mtime),
                                  "version": "arxiv", "original_name": dest.name})
             rec["files"] = order_files(rec["files"])  # before supplementary material
-            rec["link_only"] = False
-            if rec.get("state") == "missing":
-                rec["state"] = "ok"
-                rec.pop("removed_on", None)
-            say(f"  saved {PAPERS_DIR}/{folder + '/' if folder else ''}{dest.name}")
+            has_pdf(rec)
+            say(f"  saved {PAPERS_DIR}/{shown_path(folder, dest.name)}")
             self._caches()        # reads the arXiv version printed on the PDF
             self._order_copies()  # looks for annotations
             old = next((f for f in rec["files"] if f["sha1"] == replaces), None) if replaces else None
@@ -305,10 +297,18 @@ class AddMixin:
             self._rename(False)
             self.save()
 
-    def _known(self, ids):
-        """The paper of the library with these identifiers, if any (without asking online)."""
-        return next((r for r in self.records if r.get("state") in ("ok", "missing")
-                     and same_paper(r, ids)), None)
+    def _known(self, meta, but=None):
+        """The library's entry of a paper, if any (without asking online).
+
+        Parameters
+        ----------
+        meta : dict
+            Its metadata, or only its identifiers.
+        but : dict, optional
+            An entry that does not count.
+        """
+        return next((r for r in self.records if r is not but and r.get("state") in ("ok", "missing")
+                     and same_paper(r, meta)), None)
 
     def import_preview(self, text, known=None):
         """Look up every link of a pasted reading list (nothing is saved).
@@ -374,8 +374,7 @@ class AddMixin:
                     other["section"] = item["section"]
                 continue
             item["urls"] = [item["url"]]
-            existing = next((r for r in self.records if meta and r.get("state") in
-                             ("ok", "missing") and same_paper(r, meta)), None)
+            existing = self._known(meta) if meta else None
             item["existing"] = ({"id": existing["id"], "key": existing.get("key", ""),
                                  "tags": existing["tags"], "projects": existing["projects"]}
                                 if existing else None)
@@ -417,8 +416,7 @@ class AddMixin:
                 if item.get("existing"):
                     rec = next((r for r in self.records if r["id"] == item["existing"]["id"]), None)
                 if rec is None and meta:
-                    rec = next((r for r in self.records if r.get("state") in ("ok", "missing")
-                                and same_paper(r, meta)), None)
+                    rec = self._known(meta)
                 if rec is None:
                     title = (title_hints(item.get("text", "")) or [item["url"]])[0]
                     rec = self._new_entry(meta, url=item["url"], title=title)

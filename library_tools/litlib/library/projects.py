@@ -3,8 +3,8 @@ from __future__ import annotations
 
 import os
 import re
-import time
 
+from ..files import patiently
 from ..settings import PAPERS_DIR, say
 from ..text import clean_projects, clean_ws
 
@@ -122,15 +122,11 @@ class ProjectsMixin:
 
     def _move_folder(self, old, new):
         """Rename a folder of ``papers/`` (retries while a program holds a file in it)."""
-        for attempt in range(4):
-            try:
-                os.rename(self.papers / old, self.papers / new)
-                return
-            except PermissionError:
-                if attempt == 3:
-                    raise ValueError(f"The folder {PAPERS_DIR}/{old} cannot be renamed now: a PDF in it is "
-                                     "open in another program. Close it and try again.") from None
-                time.sleep(0.5)
-            except OSError as err:
-                raise ValueError(f"The folder {PAPERS_DIR}/{old} could not be renamed: "
-                                 f"{err.strerror or err}.") from None
+        try:
+            patiently(os.rename, self.papers / old, self.papers / new, tries=4)
+        except PermissionError:
+            raise ValueError(f"The folder {PAPERS_DIR}/{old} cannot be renamed now: a PDF in it is "
+                             "open in another program. Close it and try again.") from None
+        except OSError as err:
+            raise ValueError(f"The folder {PAPERS_DIR}/{old} could not be renamed: "
+                             f"{err.strerror or err}.") from None

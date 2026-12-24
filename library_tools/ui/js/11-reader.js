@@ -1,5 +1,8 @@
 // ---------- reader (PDF + notes side by side) ----------
 let reader = null;
+// Call a function of the PDF's frame; undefined if there is no PDF, or it is not loaded yet.
+function inFrame(name, ...args) { try { return reader.frame.contentWindow[name](...args); } catch (e) { return undefined; } }
+const fromReader = frame => !!(reader && reader.frame && reader.frame.contentWindow === frame);   // a message from the open PDF
 // Highlights were saved. beside: the PDF had been changed by another program meanwhile, so they are
 // in a second PDF, which the reader goes on with.
 window.libraryPdfSaved = async (id, sha1, beside) => {
@@ -20,7 +23,7 @@ const LOOK_EVERY = 4000;
 let looking = false;
 async function lookOutside(first) {
   for (const nb of noteBoxes) if (nb.node.isConnected) nb.refresh(); else noteBoxes.delete(nb);
-  const shown = () => { try { return reader.frame.contentWindow.readerFile(); } catch (e) { return null; } };
+  const shown = () => inFrame('readerFile');
   const s = shown(), r = reader;
   if (looking || !s || s.busy) return;
   looking = true;
@@ -61,7 +64,7 @@ const readerHref = (p, fileIndex, page) => '#read=' + encodeURIComponent(p.id) +
 function readAddress() {
   const m = /^#read=([^&]+)(?:&file=(\d+))?(?:&page=(\d+))?$/.exec(location.hash);
   let p = null;
-  try { p = m && DATA.papers.find(x => x.id === decodeURIComponent(m[1])); } catch (e) {}
+  try { p = m && byId(decodeURIComponent(m[1])); } catch (e) {}
   if (!APP || !p || !(p.files.length || p.arxiv)) return null;
   const i = Number(m[2]) || 0;
   return {p, file: i < p.files.length ? i : 0, page: Number(m[3]) || 0};
@@ -87,7 +90,7 @@ window.addEventListener('popstate', async () => {
 // The page shown, told by the PDF frame: into the address (browsers limit how often)
 let pageTimer = null;
 window.libraryReaderPage = (frame, page) => {
-  if (!reader || !reader.frame || reader.frame.contentWindow !== frame) return;
+  if (!fromReader(frame)) return;
   reader.page = page;
   clearTimeout(pageTimer);
   pageTimer = setTimeout(() => {
@@ -211,7 +214,7 @@ async function parkReader() {
       el('p', {class: 'muted'}, 'A paper is open in one tab at a time, so that highlights and notes are not saved over each other. Everything you did here is saved.'),
       el('p', {}, el('button', {class: 'primary', onclick: async () => {
         await reload();   // the notes and highlights made in the other tab
-        const q = DATA.papers.find(x => x.id === p.id);
+        const q = byId(p.id);
         if (!q) { closeReader(); return; }
         reader = null;
         openReader(q, fileIndex < q.files.length ? fileIndex : 0, {wide});
@@ -227,15 +230,10 @@ async function savePdfNow() {
     return await w.readerSaveNow();
   } catch (e) { return false; }
 }
-function pdfDirty() {
-  try { return !!(reader && reader.frame && reader.frame.contentWindow.readerIsDirty && reader.frame.contentWindow.readerIsDirty()); }
-  catch (e) { return false; }
-}
+const pdfDirty = () => !!inFrame('readerIsDirty');
 // The PDF frame saves the page and zoom it is at; wait for it (not for long) before removing the frame.
 function leavePlace() {
-  let saving = null;
-  try { saving = reader.frame.contentWindow.readerLeaving(); } catch (e) {}
-  return Promise.race([saving, new Promise(done => setTimeout(done, 1500))]);
+  return Promise.race([inFrame('readerLeaving'), new Promise(done => setTimeout(done, 1500))]);
 }
 // force: close without asking about unsaved highlights (the person was asked already)
 // stay: leave the address alone (another reader follows, or Back has changed it already)
@@ -272,10 +270,10 @@ async function closeNow(force, stay) {
 window.libraryReaderEscape = () => { if (reader && $('modal').hidden) closeReader(); };
 // The PDF takes the keys (arrows, Page Down, Ctrl+F) once it is open, unless something is being typed.
 window.libraryReaderReady = () => !!reader && $('modal').hidden && !inTextBox(document.activeElement);
-const readerEscape = () => { try { return reader.frame.contentWindow.readerEscape(); } catch (e) { return false; } };
+const readerEscape = () => inFrame('readerEscape');
 // Alt+Left and the mouse's back button: back to where a link in the PDF was followed from,
 // never away from the library page while the reader is open.
-const readerBack = () => { try { reader.frame.contentWindow.readerBack(); } catch (e) {} };
+const readerBack = () => inFrame('readerBack');
 // On a Mac, Option+Left in a text box moves the cursor by a word: leave it to the text box.
 // Elsewhere Alt+Left is the browser's Back everywhere, which would leave the library page.
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform);
@@ -290,9 +288,7 @@ document.addEventListener('keydown', e => {
 document.addEventListener('keydown', e => {
   if (!reader || e.key !== 'Backspace' || e.altKey || e.shiftKey || e.ctrlKey || e.metaKey) return;
   if (inTextBox(e.target) || (e.target && e.target.tagName === 'SELECT')) return;
-  let can = false;
-  try { can = reader.frame.contentWindow.readerCanGoBack(); } catch (err) {}
-  if (can) { e.preventDefault(); readerBack(); }
+  if (inFrame('readerCanGoBack')) { e.preventDefault(); readerBack(); }
 });
 document.addEventListener('mousedown', e => { if (reader && e.button === 3) e.preventDefault(); });
 document.addEventListener('mouseup', e => { if (reader && e.button === 3) { e.preventDefault(); readerBack(); } });
@@ -325,6 +321,6 @@ async function undoEdits(p, f) {
   if (open >= 0 && !(await closeReader())) return;
   if (!(await act('/api/undo_edits', {id: p.id, sha1: f.sha1, folder: f.folder}, 'Annotations removed'))) return;
   await reload();
-  const q = DATA.papers.find(x => x.id === p.id);
+  const q = byId(p.id);
   if (open >= 0 && q) openReader(q, open, {wide});
 }

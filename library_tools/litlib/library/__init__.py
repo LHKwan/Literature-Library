@@ -65,3 +65,7 @@ class Library(DatabaseMixin, NotesMixin, NoteImagesMixin, ScanMixin, SummaryMixi
         self._comment_cache = {}
         self.db = self._load()
         self._migrate_notes()
+
+    def pdf_path(self, f):
+        """Where the PDF of a file entry (anything with ``folder`` and ``name``) is."""
+        return self.papers / f["folder"] / f["name"]

@@ -85,7 +85,10 @@ you use as your library does not commit your papers.
   arXiv's journal reference, and the DOI keeps the capitals of the PDF or arXiv. Names are
   repaired in `litlib/names.py`: a given name is moved out of the surname only if it is on a
   short list of names that are not surnames ("J." + "García Ripoll" stays), and "Yu" counts
-  as an initial only among undotted single letters. A name in braces, or one that ends with
+  as an initial only among undotted single letters. Two lists there name words instead of
+  following a rule, because the services' data does not hold the answer: `_GIVEN` (20 Spanish
+  given names) and `_CUT_SURNAMES` (surnames cut in two, so far only "S. Das" + "Sarma");
+  a name missing from them stays as registered and can be corrected by hand in *Details*. A name in braces, or one that ends with
   "Collaboration", "Consortium", "Group" or "Team", is one family name (`text.is_group`). Records carry `meta_v`; those below
   `CLEANUP_VERSION` (unlocked) are repaired once by the next scan (`library/repairs.py`,
   asking arXiv for 50 author lists at a time), and those below `REFETCH_VERSION` are fetched
@@ -187,7 +190,7 @@ Crossref asks for and rewards with faster service), `THUMB_WIDTH`
 ## How it works
 
 `build_library.py` starts the program, whose code is the package `litlib/` (standard library
-plus `pypdf` and `pypdfium2`, one module per job: settings, text, PDFs, metadata, records,
+plus `pypdf` and `pypdfium2`, one module per job: settings, text, files, PDFs, metadata, records,
 the `Library` class split by area in `litlib/library/`, the web server, the command line).
 It is both a command-line tool and, with `--serve`, a local web server for the page kept in
 `ui/` (`page.html`, `style.css` and one script per area in `ui/js/`; joined into one
@@ -195,6 +198,12 @@ self-contained page when served or written as `library.html`). The scripts are j
 name order and `99-start.js`, which draws the page, comes last, so that every other script
 has run first; a paper whose row cannot be drawn shows a one-line error in its place instead
 of blanking the list.
+
+Small things that several modules need are written once: `text.py` (`squash`, `outside_math`,
+`bare_doi`), `files.py` (`free_path`, `patiently`, `save_text`), `own_files`, `pdf_path` and
+`_known` of the library, and `ui/js/01-helpers.js` for the page. Short requests of the page are
+two tables in `server.py`, `ACTIONS` (answered with *ok*) and
+`ANSWERS` (*ok* and some fields): a new one is one line there.
 
 - **Scanning.** Files are identified by SHA-1 hash, with a cache of sizes and modification
   times so that unchanged files are never read again. New files are identified, renamed in
@@ -382,6 +391,7 @@ Built in December 2026, one pull request per feature:
 | [#50](https://github.com/LHKwan/Literature-Library/pull/50) | Entries typed by hand with a form for each kind (`litlib/itemtypes.py`, `ui/js/24-editmeta.js`), and papers found by title and author, books by ISBN, DOIs of DataCite (`litlib/finding.py`) |
 | [#51](https://github.com/LHKwan/Literature-Library/pull/51) | Previews of links show the whole target: a figure or table with its caption, the full width of an equation, one reference (`region` in `ui/reader/preview.js`, from the lines and columns of the page's text); guessed links to sections no longer lead to the table of contents |
 | [#52](https://github.com/LHKwan/Literature-Library/pull/52) | The test run after Tier 2: a cited arXiv number is no longer taken for the PDF's own; busy services are named on the page; mistyped ISBNs; a warning when the BibTeX of a retracted paper is copied; entries without a PDF can be deleted; PDFs renamed outside open at once (`moved_pdf`); lost highlights are noticed by counting them (`_marks_lost` in `library/outside.py`; `marks` is now counted for every PDF); going back to a backup leaves each PDF with its entry; references in old PDFs; attachments in the full-text search; a PDF moved and edited at once is followed (`_continues`); names typed as "Daley AJ"; Greek letters and `_` in titles |
+| [#53](https://github.com/LHKwan/Literature-Library/pull/53) | The code streamlined, with the same behaviour: helpers that existed several times are written once (`litlib/files.py`, `text.py`, `ui/js/01-helpers.js`), short requests are tables in `server.py`, and names handled one by one are lists of their own (`_CUT_SURNAMES`). Compared with the version before on random use, on the functions one by one and in the browser |
 
 ## Limitations
 

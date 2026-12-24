@@ -17,11 +17,12 @@ import shutil
 import time
 from pathlib import Path
 
+from ..files import free_path
 from ..pdfs import count_annotations, find_ids, pdf_comments, read_pdf, usable_title
 from ..settings import DB_NAME, PAPERS_DIR, say, today
-from ..text import clean_ws, first_family, fold_for_search, title_in_text
+from ..text import clean_ws, first_family, fold_for_search, pieces, title_in_text
 from .attaching import _squashed
-from .notes import decode_note
+from .notes import decode_note, join_notes, note_body
 
 LEAST_TEXT = 200   # letters needed to compare two texts
 PAST_VERSIONS = 50   # earlier contents remembered for each file
@@ -44,7 +45,7 @@ def shared_text(a, b):
     a, b = _squashed(a), _squashed(b)
     if min(len(a), len(b)) < LEAST_TEXT:
         return None
-    sa, sb = ({s[i:i + 8] for i in range(len(s) - 7)} for s in (a, b))
+    sa, sb = pieces(a), pieces(b)
     return len(sa & sb) / min(len(sa), len(sb))
 
 
@@ -53,12 +54,6 @@ def _headline(info):
     lines = [clean_ws(line) for line in (info.get("text") or "").splitlines()]
     first = next((line for line in lines if len(re.findall(r"[^\W\d_]{3,}", line)) >= 3), "")
     return (usable_title(info.get("title")) or first)[:140]
-
-
-def _body(text):
-    """A note without the header the app writes."""
-    m = re.match(r"---\n.*?\n---[ \t]*\n", text, re.S)
-    return (text[m.end():] if m else text).strip("\n")
 
 
 def _mark(body):
@@ -96,7 +91,7 @@ class OutsideMixin:
         f.pop("doubt", None)
         if f["sha1"] == was["sha1"]:
             return   # the right file is back
-        path = self.papers / f["folder"] / f["name"]
+        path = self.pdf_path(f)
         original = old.get("original")
         try:
             with open(path, "rb") as fh:
@@ -254,8 +249,8 @@ class OutsideMixin:
             except OSError:
                 continue
             m = re.match(r"---\npaper: (.+)\n", text)
-            if _body(text).strip():
-                out.append((stamp, path.name, m.group(1).strip() if m else "", _mark(_body(text))))
+            if note_body(text).strip():
+                out.append((stamp, path.name, m.group(1).strip() if m else "", _mark(note_body(text))))
         return [t[1:] for t in sorted(out, reverse=True)]
 
     def _note_questions(self):
@@ -328,14 +323,11 @@ class OutsideMixin:
             self._see_note(rec)
             return
         mine, version = self.read_note(rec)
-        body = _body(decode_note(path.read_bytes()).replace("\r\n", "\n"))
+        body = note_body(decode_note(path.read_bytes()).replace("\r\n", "\n"))
         if body not in mine:
-            self.write_note(rec, "\n\n".join(t for t in (mine, body) if t), version)
+            self.write_note(rec, join_notes(mine, body), version)
         self.trash_dir.mkdir(parents=True, exist_ok=True)
-        kept, n = self.trash_dir / f"notes_{path.name}", 2
-        while kept.exists():
-            kept, n = self.trash_dir / f"notes_{path.stem}_{n}.md", n + 1
-        shutil.move(str(path), str(kept))
+        shutil.move(str(path), str(free_path(self.trash_dir, f"notes_{path.name}", ".md")))
 
     # --- for the page ----------------------------------------------------------------
     def questions(self):

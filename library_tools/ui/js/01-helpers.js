@@ -23,12 +23,16 @@ function fold(s) { return (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g,
   .replace(/[øłđıßæœ]/g, c => ({ø: 'o', ł: 'l', đ: 'd', ı: 'i', ß: 'ss', æ: 'ae', œ: 'oe'}[c])); }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const enc = path => path.split('/').filter(Boolean).map(encodeURIComponent).join('/');
-const pdfHref = f => enc(CFG.papersDir + '/' + (f.folder ? f.folder + '/' : '')) + '/' + encodeURIComponent(f.name);
+const inPapers = f => (f.folder ? f.folder + '/' : '') + f.name;   // a PDF's place in the papers folder
+const pdfHref = f => enc(CFG.papersDir + '/' + inPapers(f));
 const thumbHref = sha1 => enc(CFG.thumbDir) + '/' + sha1 + '.png';
 const onlineHref = p => p.doi ? 'https://doi.org/' + p.doi : p.arxiv ? 'https://arxiv.org/abs/' + p.arxiv : (p.url || '');
 const paperHref = p => p.files.length ? pdfHref(p.files[0]) : onlineHref(p);
 const projectsOf = p => [...new Set([...p.folder_projects, ...p.projects])];
 const byId = id => DATA.papers.find(p => p.id === id);
+const livePapers = () => DATA.papers.filter(p => p.state !== 'missing');   // all but those in the Removed tab
+const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many || one + 's');
+const dots = (...parts) => parts.filter(Boolean).join(' · ');   // "Kitaev · 2003 · Ann. Phys.", without what is missing
 function toast(msg, ms) {
   // long messages stay longer: about 60 ms a character, at least 2.2 s
   const t = $('toast'); t.textContent = msg; t.classList.add('show');

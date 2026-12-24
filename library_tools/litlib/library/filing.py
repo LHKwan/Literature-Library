@@ -1,8 +1,7 @@
 """Moving a PDF into a project's folder from the app."""
 from __future__ import annotations
 
-from pathlib import Path
-
+from ..files import free_path
 from ..settings import PAPERS_DIR, say
 from .attachments import order_files
 from .projects import check_folder_name
@@ -41,9 +40,7 @@ class FilingMixin:
             project = next((d for d in self.folders() if d.lower() == project.lower()), project)
             target_dir = self.papers / project
             target_dir.mkdir(parents=True, exist_ok=True)
-            target, n = target_dir / f["name"], 2
-            while target.exists():
-                target, n = target_dir / f"{Path(f['name']).stem}_{n}.pdf", n + 1
+            target = free_path(target_dir, f["name"])
             (self.papers / folder / f["name"]).rename(target)
             if rec.get("keep_both"):
                 rec["keep_both"] = sorted(f"{sha1}:{project}" if x == f"{sha1}:{folder}" else x

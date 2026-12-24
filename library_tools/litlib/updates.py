@@ -15,7 +15,7 @@ import urllib.parse
 
 from .metadata import http_get
 from .settings import CROSSREF_API, PROGRAM_DIR, NetworkError
-from .text import clean_ws, fold_for_search, latex_to_plain, strip_tags
+from .text import clean_ws, latex_to_plain, squash, strip_tags
 
 APS_PREFIX = "10.1103/"
 APS_FILE = PROGRAM_DIR / "data" / "aps-errata.tsv"
@@ -50,7 +50,7 @@ def _journal(name):
 
 def _squeezed(title):
     """A title's letters and digits only."""
-    return re.sub(r"[^a-z0-9]", "", fold_for_search(latex_to_plain(strip_tags(title or ""))))
+    return squash(latex_to_plain(strip_tags(title or "")))
 
 
 def aps_targets(doi, title):

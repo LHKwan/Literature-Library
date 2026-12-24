@@ -35,13 +35,13 @@ function cmp(a, b) {
   return 0;
 }
 const listTab = () => S.tab === 'library' || S.tab === 'new';
-const visiblePapers = () => DATA.papers.filter(p => p.state !== 'missing' && (S.tab !== 'new' || p.new)).filter(matches).sort(cmp);
+const visiblePapers = () => livePapers().filter(p => (S.tab !== 'new' || p.new) && matches(p)).sort(cmp);
 
 function renderLibrary() {
   const list = visiblePapers();
   shownIds = list.map(p => p.id);
   const main = $('main');
-  const live = DATA.papers.filter(p => p.state !== 'missing').length;
+  const live = livePapers().length;
   if (!live) {
     put(main, el('div', {class: 'empty'}, 'No papers yet. ',
       APP ? 'Put PDFs into the papers folder and press Rescan folder, or use + Add paper.' : 'Put PDFs into the papers folder and run the app.'));

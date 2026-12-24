@@ -6,7 +6,8 @@ import json
 import re
 import time
 
-from ..records import authors_text, save_text
+from ..files import save_text
+from ..records import authors_text
 from ..settings import NOTES_DIR, ConflictError, say
 
 
@@ -40,6 +41,17 @@ def decode_note(data):
 def _version(st):
     """Version tag of a note file, from its time and size."""
     return f"{int(st.st_mtime * 1000)}-{st.st_size}"
+
+
+def note_body(text):
+    """A note's text without the header the app writes."""
+    m = re.match(r"---\n.*?\n---[ \t]*\n", text, re.S)
+    return (text[m.end():] if m else text).strip("\n")
+
+
+def join_notes(*texts):
+    """Notes put together, one after the other."""
+    return "\n\n".join(t for t in texts if t)
 
 
 class NotesMixin:
@@ -104,8 +116,7 @@ class NotesMixin:
         except OSError:   # e.g. OneDrive has not downloaded it: write_note leaves it alone
             self._note_cache.pop(path, None)
             return "", version
-        m = re.match(r"---\n.*?\n---[ \t]*\n", text, re.S)
-        body = (text[m.end():] if m else text).strip("\n")
+        body = note_body(text)
         self._note_cache[path] = (version, body)
         return body, version
 
@@ -186,7 +197,7 @@ class NotesMixin:
         for rec, _, body in moved:
             path = self.note_path(rec)
             mine = self.read_note(rec)[0] if path.exists() and path not in old else ""
-            self.write_note(rec, "\n\n".join(t for t in (mine, "" if body in mine else body) if t))
+            self.write_note(rec, join_notes(mine, "" if body in mine else body))
         self._old_notes |= old - {self.note_path(rec) for rec in self.records}
 
     def _merge_notes(self, keep, other):
@@ -197,7 +208,7 @@ class NotesMixin:
         if body:
             mine, _ = self.read_note(keep)
             if body not in mine:
-                self.write_note(keep, "\n\n".join(t for t in (mine, body) if t))
+                self.write_note(keep, join_notes(mine, body))
         path = self.note_path(other)
         if path.exists() and path != self.note_path(keep):
             path.unlink()

@@ -28,7 +28,7 @@ function followPageLink(p, ref) {
   const {page, i, name} = pageOf(p, ref);
   if (i < 0) { toast(name ? 'The PDF of this link is no longer with this paper: ' + name : 'This paper has no PDF here'); return; }
   if (reader && reader.p.id === p.id && reader.frame && reader.fileIndex === i) {
-    try { reader.frame.contentWindow.readerGoTo(page); } catch (e) {}
+    inFrame('readerGoTo', page);
     return;
   }
   openAt(p, i, page);
@@ -78,7 +78,7 @@ function marksPanel(p, notes) {
       fresh.length ? el('button', {class: 'link small', disabled: busy, title: 'Copy those that are not in your notes yet; what you wrote stays as it is',
         onclick: () => add(fresh)}, 'Add ' + fresh.length + ' new to notes') : el('span', {class: 'hint'}, 'all in your notes')),
     open ? el('div', {class: 'marklist'}, marks.map((m, i) => el('div', {class: 'mark'},
-      el('button', {class: 'link small', title: 'Show it in the PDF', onclick: () => { try { reader.frame.contentWindow.readerGoTo(m.page, m.rect); } catch (e) {} }}, 'p. ' + m.page),
+      el('button', {class: 'link small', title: 'Show it in the PDF', onclick: () => inFrame('readerGoTo', m.page, m.rect)}, 'p. ' + m.page),
       el('div', {class: 'nomath'}, m.quote ? el('div', {class: 'markquote', title: m.quote}, m.quote) : null, m.note ? el('div', {class: 'marknote', title: m.note}, m.note) : null),
       el('button', {class: 'link small' + (states[i] === 'in' ? ' done' : ''), disabled: busy,
         title: states[i] === 'in' ? 'Copied before. Click to copy it again' : states[i] === 'comment' ? 'Copied before; its comment is new. Click to add the comment' : 'Copy it into your notes, with a link to its page',
@@ -96,10 +96,10 @@ function marksPanel(p, notes) {
   return {node: box, update, draw, add};
 }
 // told by the PDF frame: a document was opened or saved
-window.libraryMarksChanged = frame => { if (reader && reader.marks && reader.frame && reader.frame.contentWindow === frame) reader.marks.update(); };
+window.libraryMarksChanged = frame => { if (fromReader(frame) && reader.marks) reader.marks.update(); };
 // "To notes" beside a highlight in the PDF
 window.libraryMarkToNotes = async (frame, mark) => {
-  if (!reader || !reader.marks || !reader.frame || reader.frame.contentWindow !== frame) return;
+  if (!fromReader(frame) || !reader.marks) return;
   if (!mark) { toast('There is no text under this mark to copy (a scanned page or a figure?). Add a comment to it and copy that.'); return; }
   await reader.marks.add([mark]);
 };

@@ -10,7 +10,7 @@ import math
 import threading
 import time
 
-from ..records import save_text
+from ..files import save_text
 from ..settings import PLACES_NAME
 
 _LOCK = threading.Lock()  # its own: a place can be saved while a rescan holds the library's

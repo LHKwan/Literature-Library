@@ -6,13 +6,19 @@ import os
 import re
 import shutil
 import stat
-import time
 from pathlib import Path
 
+from ..files import free_path, patiently
 from ..metadata import check_pdf
 from ..pdfs import file_sha1
 from ..settings import ARXIV_ID_RE, ARXIV_URL_RE, LIBRARY_TITLE, STATUSES, say, today
-from ..text import clean_projects, clean_tags, clean_ws
+from ..text import bare_doi, clean_projects, clean_tags, clean_ws
+
+
+def _starts_with(data, original):
+    """Whether a PDF begins with an earlier version (``size`` and ``sha1``): the reader only adds to the end."""
+    return bool(original) and len(data) >= original["size"] and \
+        hashlib.sha1(data[:original["size"]]).hexdigest() == original["sha1"]
 
 
 class EditMixin:
@@ -87,7 +93,7 @@ class EditMixin:
         """A typed DOI or arXiv number without its web address or "doi:"."""
         value = clean_ws(str(value or ""))
         if field == "doi":
-            return re.sub(r"^(https?://(dx\.)?doi\.org/|doi:\s*)", "", value, flags=re.I)
+            return bare_doi(value)
         m = ARXIV_URL_RE.search(value) or ARXIV_ID_RE.match(value)
         return m.group(1) if m else value
 
@@ -249,13 +255,27 @@ class EditMixin:
                 raise ValueError("That PDF is no longer there. Reload the page.")
             self.trash_dir.mkdir(parents=True, exist_ok=True)
             target = self.trash_dir / f"{sha1[:12]}_{f['name']}"
-            shutil.move(str(self.papers / folder / f["name"]), str(target))
-            self.db["trash"].append({"file": target.name, "name": f["name"], "folder": folder,
-                                     "sha1": sha1, "record": rec["id"], "title": rec["title"],
-                                     "key": rec.get("key", ""), "date": today()})
+            shutil.move(str(self.pdf_path(f)), str(target))
+            self._list_in_trash(target, rec, f)
             say(f"  moved {f['name']} to the trash")
             self.quick_sync()
             self.save()
+
+    def _list_in_trash(self, path, rec, f, **more):
+        """Add a file now in the trash folder to the list of the Removed tab.
+
+        Parameters
+        ----------
+        path : Path
+            The file in the trash folder.
+        rec, f : dict
+            Its paper, and its entry there.
+        **more
+            Other fields, such as ``note``, or another ``sha1`` than the one of the entry.
+        """
+        self.db["trash"].append({"file": path.name, "name": f["name"], "folder": f["folder"], "sha1": f["sha1"],
+                                 "record": rec["id"], "title": rec["title"], "key": rec.get("key", ""),
+                                 "date": today(), **more})
 
     def restore_trash(self, name):
         """Put a trashed PDF back where it was.
@@ -276,9 +296,7 @@ class EditMixin:
                 raise ValueError("That file is no longer in the trash. Reload the page.")
             folder = self.papers / t["folder"]
             folder.mkdir(parents=True, exist_ok=True)
-            target, n = folder / t["name"], 2
-            while target.exists():
-                target, n = folder / f"{Path(t['name']).stem}_{n}.pdf", n + 1
+            target = free_path(folder, t["name"])
             shutil.move(str(self.trash_dir / name), str(target))
             self.db["trash"].remove(t)
             say(f"  restored {target.name}")
@@ -329,10 +347,7 @@ class EditMixin:
             note = self.note_path(rec)
             if note.exists():
                 self.trash_dir.mkdir(parents=True, exist_ok=True)
-                target, n = self.trash_dir / f"notes_{note.name}", 2
-                while target.exists():
-                    target, n = self.trash_dir / f"notes_{note.stem}_{n}.md", n + 1
-                shutil.move(str(note), str(target))
+                shutil.move(str(note), str(free_path(self.trash_dir, f"notes_{note.name}", ".md")))
             self._retire_key(rec.get("key"), rec)
             self.records.remove(rec)
             say(f"  forgot {rec.get('key') or rec['title'][:60]}")
@@ -385,16 +400,12 @@ class EditMixin:
         tmp.write_bytes(data)
         if path.exists():
             shutil.copymode(path, tmp)
-        for attempt in range(6):
-            try:
-                os.replace(tmp, path)
-                return
-            except PermissionError:
-                if attempt == 5:
-                    tmp.unlink()
-                    raise ValueError("Could not save: the PDF is open in another program, "
-                                     "or this computer does not allow changing it.")
-                time.sleep(0.5)
+        try:
+            patiently(os.replace, tmp, path)
+        except PermissionError:
+            tmp.unlink()
+            raise ValueError("Could not save: the PDF is open in another program, "
+                             "or this computer does not allow changing it.")
 
     def _file_changed(self, rec, f, folder, old_sha1):
         """Record a PDF's new content after the app changed it."""
@@ -474,7 +485,7 @@ class EditMixin:
         folder, _, name = str(rel).partition("/")[2].rpartition("/")
         with self.lock:
             f = next((g for r in self.records for g in [self._same_place(r, folder, name)] if g), None)
-            if f is None or (self.papers / f["folder"] / f["name"]).is_file():
+            if f is None or self.pdf_path(f).is_file():
                 return ""
             sha1 = f["sha1"]
             try:
@@ -482,13 +493,13 @@ class EditMixin:
             except ValueError:   # edited too? only files the library does not know are looked at
                 here = {(g["folder"], g["name"]) for r in self.records for g in r["files"]}
                 texts = {}
-                if not any(self._continues(f, self.papers / u["folder"] / u["name"], texts) for u in self._walk()
+                if not any(self._continues(f, self.pdf_path(u), texts) for u in self._walk()
                            if (u["folder"], u["name"]) not in here):
                     return ""
             self.quick_sync()
             self.save()
             now = next((g for r in self.records for g in r["files"] if sha1 in (g["sha1"], *g.get("past", []))
-                        and (self.papers / g["folder"] / g["name"]).is_file()), None)
+                        and self.pdf_path(g).is_file()), None)
             return f"{now['folder']}/{now['name']}".lstrip("/") if now else ""
 
     @staticmethod
@@ -543,7 +554,7 @@ class EditMixin:
             True if the content was new. False also while the file is missing or only
             partly written: it is then looked at again later.
         """
-        path = self.papers / f["folder"] / f["name"]
+        path = self.pdf_path(f)
         try:
             st = path.stat()
             if st.st_size == f.get("size") and int(st.st_mtime) == f.get("mtime"):
@@ -622,7 +633,7 @@ class EditMixin:
             n += 1
         copy = {k: v for k, v in f.items() if k not in ("app_name", "own_name", "original", "damaged", "doubt")}
         copy.update(name=name, own_name=True)
-        if original and hashlib.sha1(data[:original["size"]]).hexdigest() == original["sha1"]:
+        if _starts_with(data, original):
             copy["original"] = original
         self._write_pdf(folder / name, data)
         self._file_changed(rec, copy, f["folder"], "")
@@ -668,7 +679,7 @@ class EditMixin:
                 or next((g for g in rec["files"] if g["sha1"] == sha1), None) \
                 or self._same_place(rec, folder, name) \
                 or self._find_file(rec, sha1, folder)   # none: says the PDF has changed
-            path = self.papers / f["folder"] / f["name"]
+            path = self.pdf_path(f)
             if not path.is_file():  # renamed or moved outside the app while it was open
                 path = self._relocate(f)
             self._check_writable(path)   # before anything is kept in the trash or recorded
@@ -682,14 +693,10 @@ class EditMixin:
                                  "so nothing was saved. Close the reader and open the paper again.")
             folder = f["folder"]
 
-            def starts_with(o):
-                return bool(o) and len(data) >= o["size"] and \
-                    hashlib.sha1(data[:o["size"]]).hexdigest() == o["sha1"]
-
             original = f.get("original")
-            if not starts_with(original):  # first edit
+            if not _starts_with(data, original):  # first edit
                 current = {"size": path.stat().st_size, "sha1": file_sha1(path)}
-                original = current if starts_with(current) else None
+                original = current if _starts_with(data, current) else None
             if original is None:  # the save rewrote the file: keep the old version in the trash
                 self.trash_dir.mkdir(parents=True, exist_ok=True)
                 backup = self.trash_dir / f"{sha1[:12]}_{f['name']}"
@@ -702,10 +709,7 @@ class EditMixin:
                     for t in self.db["trash"])
                 if not done:
                     shutil.copy2(str(path), str(backup))
-                    self.db["trash"].append({"file": backup.name, "name": f["name"], "folder": folder,
-                                             "sha1": sha1, "record": rec["id"], "title": rec["title"],
-                                             "key": rec.get("key", ""), "date": today(),
-                                             "note": "version before your edits"})
+                    self._list_in_trash(backup, rec, f, sha1=sha1, note="version before your edits")
                     rec.setdefault("removed_files", []).append({**f, "removed_on": today()})
                 f.pop("original", None)
             else:
@@ -746,14 +750,13 @@ class EditMixin:
             if hashlib.sha1(data).hexdigest() != sha1:
                 raise ValueError("This PDF was changed by another program, so its annotations are not only "
                                  "yours: the app leaves it as it is. Press Rescan folder to see the new version.")
-            head = data[:original["size"]]
-            if len(data) < original["size"] or hashlib.sha1(head).hexdigest() != original["sha1"]:
+            if not _starts_with(data, original):
                 f.pop("original", None)
                 self.save()
                 raise ValueError("The original can no longer be recovered from this file (another "
                                  "program has rewritten it). OneDrive's version history may still "
                                  "have it.")
-            self._write_pdf(path, head)
+            self._write_pdf(path, data[:original["size"]])
             f.pop("original", None)
             new_sha1 = self._file_changed(rec, f, folder, sha1)
             say(f"  removed your annotations from {f['name']}")
