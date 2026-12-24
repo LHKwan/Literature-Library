@@ -175,7 +175,7 @@ Crossref asks for and rewards with faster service), `THUMB_WIDTH`
 - **Network access** happens only when the program contacts:
   - `export.arxiv.org` and `api.crossref.org`, to identify papers and check for published or newer versions, errata and retractions (with `--offline`, never);
   - `inspirehep.net`, `openlibrary.org` and `api.datacite.org`, when you search by title or ISBN, and for a new PDF or DOI that arXiv and Crossref do not know;
-  - `api.semanticscholar.org`, `api.crossref.org` and `inspirehep.net`, for reference lists, when you open the *Map* tab: only DOIs and arXiv numbers of your papers are sent;
+  - `api.semanticscholar.org`, `api.crossref.org` and `inspirehep.net`, for reference lists, when you open the *Map* tab: only DOIs and arXiv numbers are sent;
   - `arxiv.org`, to download a PDF you asked for;
   - `cdn.jsdelivr.net`, for MathJax, only from `library.html`, the read-only page (the app has its own copy);
   - `api.anthropic.com`, only with Claude chosen, when you ask a question or for a summary;
@@ -429,6 +429,7 @@ Built in December 2026, one pull request per feature:
 | [#54](https://github.com/LHKwan/Literature-Library/pull/54) | Two skills for Claude Code in `.claude/skills`: `verify-change` (compares two versions, random use with outside changes and kills, every button of the page) and `test-users` (simulated users). The program itself is unchanged |
 | [#55](https://github.com/LHKwan/Literature-Library/pull/55) | The test run after the streamlining: a question also when highlights are lost under a copy of another PDF of the paper; a deleted entry typed again by hand gets its key back (`work` in `retired_keys`); *Remove my annotations* spares a comment of another program that the app had not seen yet; the browser's Back after a PDF got a new name, or just after a page was turned (the reader could open again); Esc shows the saved summary again; a prompt pasted in place of Claude's reply is refused; choices in the import preview kept one by one; `^` in titles, DOIs typed in capitals, an arXiv number typed as a DOI |
 | [#56](https://github.com/LHKwan/Literature-Library/pull/56) | Faster tests on GitHub: several at a time, no needless browser downloads on Windows, and only a check of the links (`tests/test_docs.py`) when nothing but documents changed. The app lets more connections wait (`request_queue_size`), as a busy computer could refuse one while the reader loads |
+| [#57](https://github.com/LHKwan/Literature-Library/pull/57) | The *Map* tab: which papers cite each other (`citations.py`, `citing.py`, `33-map.js`), papers that share many references close together, and a list of papers that several of yours cite but you do not have (suggestions only). *Cites* and *Cited by* in *Details* |
 
 ## Limitations
 
