@@ -363,7 +363,7 @@ tr.paper.added > td { background: var(--accent-bg); transition: background .4s; 
 .qbuttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
 /* the map of citations, and beside it the paper picked or the papers often cited */
-.map { display: grid; grid-template-columns: minmax(0, 1fr) 330px; height: calc(100vh - 175px); min-height: 380px;
+.map { display: grid; grid-template-columns: minmax(0, 1fr) 330px; height: calc(100vh - var(--above, 175px)); min-height: 380px;
        background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .mapview { position: relative; min-width: 0; min-height: 0; }
 .mapview svg { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; user-select: none; }

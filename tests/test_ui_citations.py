@@ -125,6 +125,15 @@ def test_pointing_at_a_paper_marks_its_lines(ui):
     assert page.locator(".map line.to, .map line.from").count() == 0
 
 
+def test_the_map_fits_the_window_below_two_lines_of_filters(ui):
+    ui.page.set_viewport_size({"width": 1000, "height": 700})
+    page = open_map(ui)
+    page.fill("#q", "a")
+    page.wait_for_timeout(300)
+    box = page.locator(".map").bounding_box()
+    assert 660 < box["y"] + box["height"] <= 700
+
+
 def test_drag_wheel_and_fit(ui):
     page = open_map(ui)
     at = lambda: float(dot(ui, "Mock2022").get_attribute("cx"))  # noqa: E731

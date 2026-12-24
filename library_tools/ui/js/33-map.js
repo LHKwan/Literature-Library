@@ -37,6 +37,7 @@ function renderMap() {
   hidePop();
   const live = livePapers(), shown = live.filter(matches), all = shown.length === live.length;
   $('count').textContent = (all ? '' : shown.length + ' of ') + live.length + ' papers';
+  main.style.setProperty('--above', Math.round(main.getBoundingClientRect().top + window.scrollY + 38) + 'px');   // the filters can take two lines
   const g = mapGraph(MAP.data, shown);
   if (MAP.on && !byId(MAP.on)) MAP.on = null;
   const side = el('div', {class: 'mapside'});
