@@ -288,6 +288,33 @@ PDFs are downloaded. If arXiv or Crossref does not answer, the preview says how 
 could not be looked up; *Try again* asks for those only and keeps your choices. *Back to the
 list* returns to what you pasted, which stays until its papers are imported.
 
+### From Zotero, Mendeley or a .bib file
+
+The same *Import list* dialog takes over a whole library of another program, with its PDFs, notes and keywords.
+
+- **Zotero**: *File → Export Library…* (or right-click a collection → *Export Collection…*), format *BibTeX*, tick
+  *Export Files* (and *Export Notes* if you have notes). Zotero makes a folder with a `.bib` file and the PDFs. In the app,
+  press *Choose the exported folder…*. The browser may ask whether to "upload" the files: they only go to the app on
+  your computer.
+- **Mendeley Desktop**: select the papers, *File → Export…*, type BibTeX, then *Choose a .bib file…* in the app. It copies the
+  PDFs from where Mendeley keeps them. Newer versions (Mendeley Reference Manager) write no PDFs into the file: attach those by hand.
+- **JabRef** and other programs: *Choose a .bib file…*, or the folder that has it if the PDFs are beside it. You can also
+  paste BibTeX entries into the box.
+
+A preview shows the papers, whether their PDFs were found and which papers you have already. You choose:
+
+- **PDF names**: *Rename* gives them the library's names (`Kitaev2003_Fault-Tolerant_….pdf`), *Keep their names* leaves
+  them as they are, also at later rescans. If *Settings → File names* renames all PDFs or none, that holds here too.
+- **Citation keys**: keep those of the file, so that your LaTeX documents still compile, or get new ones such as `Kitaev2003`.
+- **Project** for all the papers; the PDFs go into its folder. *Groups* of Mendeley or JabRef can become projects.
+  Zotero does not write its collections into a `.bib` file: export one collection at a time and give each its project.
+- **Topics**: click the keywords that you want as topics. Only tags you gave yourself in Mendeley are chosen beforehand.
+
+The papers appear at once with what the file says. Then arXiv and Crossref are asked about those with a DOI or an arXiv number, a few
+seconds each; you can go on working. The others stay as in the file, like entries typed by hand. Papers you have already keep
+their data and only get the topics, projects, notes and PDF that they lack, so importing the same file again does no harm.
+Your files in Zotero or Mendeley are only read. The `note` field and links to web pages saved by Zotero are not taken over.
+
 ### New papers on arXiv
 
 The app can look for new papers for you. This is off until you set it up: *Settings → arXiv watch →

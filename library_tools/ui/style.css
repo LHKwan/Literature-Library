@@ -96,6 +96,12 @@ tr.paper.sel > td { background: var(--accent-bg); }
 .chip:hover { border-color: var(--accent); }
 .chip.project { background: var(--accent-bg); border-color: transparent; color: var(--accent); font-weight: 600;
                 border-radius: 4px; }  /* projects: square corners; topics: outlined pills; statuses: solid pills */
+#bibchooser { margin-top: 22px; }
+#bibchoices { margin-top: 10px; }
+#bibchoices td { vertical-align: middle; }
+#bibchoices select { max-width: 100%; }
+.pickchips { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.chip[aria-pressed=true] { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); font-weight: 600; }
 .chip .x { border: none; background: none; padding: 0 0 0 2px; font-size: 13px; line-height: 1; color: inherit; cursor: pointer; }
 /* tag picker: chips and a text box in one field, with a suggestion menu */
 .tp { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; min-height: 36px; padding: 4px 6px;
@@ -209,7 +215,7 @@ tr.excluded td { opacity: .45; }
 .jobcard { background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
        box-shadow: 0 10px 30px rgba(0,0,0,.25); padding: 12px 14px; }
 #job .jhead { display: flex; gap: 8px; align-items: center; font-weight: 600; font-size: 14px; }
-#job .jnotice, #lookupfailed { margin: 8px 0 0; padding: 8px 10px; border-radius: 6px; background: var(--bg); font-size: 13.5px; line-height: 1.4; }
+#job .jnotice, #lookupfailed, #bibpreview .jnotice { margin: 8px 0 0; padding: 8px 10px; border-radius: 6px; background: var(--bg); font-size: 13.5px; line-height: 1.4; }
 .found { padding: 10px 12px; border-radius: 8px; background: var(--bg); }
 #job pre { margin: 8px 0 0; max-height: 160px; overflow: auto; font: 12px/1.4 ui-monospace, Consolas, monospace;
            white-space: pre-wrap; color: var(--muted); }

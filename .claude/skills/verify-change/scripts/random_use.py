@@ -35,7 +35,7 @@ ROUTES = ("update edit_meta new_entry set_renaming set_bibtex_style set_macros s
           "rename_project set_title set_color update_many note_file open_note forget keep_link keep_both "
           "trash file_role attach_to separate_file summary_prompt set_summaries answer_pdf answer_note "
           "noted undo_edits restore purge move_file restore_backup job place ask ask_prompt ai "
-          "nothing bye").split()
+          "nothing bye bib_preview bib_import").split()
 
 
 def action(weight=1):
@@ -405,6 +405,27 @@ def import_list(u, rnd):
         u.job("import_commit", items=[
             {**item, "tags": ["imported"], "projects": rnd.choice([[], ["proj"], ["a?b"]]),
              "status": "next", "include": rnd.random() < .8} for item in found["items"]])
+
+
+@action()
+def import_bib(u, rnd):
+    entries = [f"@article{{{rnd.choice([f'own{rnd.randrange(9)}', '9x', ''])},\n title = {{{{{title}}}}}, author = {{Smith, A. and M{{\\\"u}}ller, B.}}, "
+               f"year = {rnd.randint(1990, 2025)}, doi = {{{doi}}}, eprint = {{{arxiv}}}, archiveprefix = {{arXiv}}, keywords = {{a b, c}}, "
+               f"mendeley-groups = {{G/1}}, annote = {{Note {n}}}, file = {{PDF:files/{n}.pdf:application/pdf;:{u.disk}:PDF}}\n}}"
+               for n, (title, doi, arxiv) in enumerate(rnd.sample(u.services.papers, 3))]
+    text = "\n".join([*entries, f"@book{{b, title={{A book {rnd.randrange(3)}}}, year=2001}}", "@misc{broken, title={x"])
+    found = u.post("bib_preview", {"text": text})
+    if not found.get("items"):
+        return
+    out = u.post("bib_import", {"text": text, "choices": {
+        "skip": [i for i in range(len(found["items"])) if rnd.random() < .2], "topics": ["a-b"], "groups": rnd.random() < .5,
+        "projects": rnd.choice([[], ["proj"], ["a?b"]]), "own_keys": rnd.random() < .5}})
+    for f in out.get("files") or []:
+        if not f["here"] and rnd.random() < .7:
+            values = {"id": f["id"], "name": f["name"], "about": rnd.choice(["Full Text PDF", "Supplementary"]), **rnd.choice([{}, {"keep": 1}])}
+            u.ask("POST", "/api/attach_imported?" + urlencode(values), raw=u.pdf(u.tmp / "up.pdf", rnd.choice([None, 3])).read_bytes())
+    if rnd.random() < .8:   # else the page was closed before it came to this
+        u.job("complete_import", files=[f for f in out.get("files") or [] if f["here"]], keep_names=rnd.random() < .5)
 
 
 @action(2)
