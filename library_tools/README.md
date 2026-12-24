@@ -603,7 +603,7 @@ project) and copy them all.
   `FamilyYearb`, then `c`, ... (its notes file is `notes/FamilyYearb.md`).
 - A key always means the same paper, so citations in your old `.tex` files stay right:
   keys never change, and a deleted paper's key is never given to another paper (adding
-  that paper again gives it back). The one exception: if you correct a wrong match
+  that paper again gives it back; one typed by hand is known by its title, first author and year). The one exception: if you correct a wrong match
   (*Wrong paper?*), the paper gets a key for its real first author and year, and the app
   tells you. A key you chose yourself stays.
 - Published papers give `@article` (author, title, journal, volume, pages, year, DOI),

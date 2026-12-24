@@ -68,7 +68,8 @@ def _math_text(text):
 
 def _bib_text(text):
     """Escape characters that break BibTeX/LaTeX outside maths."""
-    text = outside_math(text, lambda s: re.sub(r"(?<!\\)([$_])", r"\\\1", s), _math_text)   # a price, "RuCl_3"
+    text = outside_math(text, lambda s: re.sub(r"(?<!\\)\^", r"\\^{}", re.sub(r"(?<!\\)([$_])", r"\\\1", s)),
+                        _math_text)   # a price, "RuCl_3", "x^2"
     return _balanced(re.sub(r"(?<!\\)([&%#])", r"\\\1", text))
 
 

@@ -92,7 +92,7 @@ def test_two_pdfs_swap_names_while_one_is_open(ui):
     other.rename(mine)
     mine.with_suffix(".tmp").rename(other)
     page.wait_for_function("name => { const f = document.querySelector('#reader iframe'); return f && "
-                           "new URL(f.src).searchParams.get('name') === name; }", arg=other.name, timeout=15000)
+                           "new URL(f.contentWindow.location.href).searchParams.get('name') === name; }", arg=other.name, timeout=15000)
     page.wait_for_timeout(1500)
     frame.locator(".textLayer span", has_text=LINE).first.wait_for()
     frame.locator("#editorHighlightButton").click()

@@ -10,8 +10,8 @@ from ..reading_lists import parse_reading_list
 from ..records import (META_FIELDS, apply_meta, authors_text, file_stem, has_pdf, new_record, same_paper,
                        venue_text)
 from ..messages import plain_error
-from ..settings import (NO_TAG_HEADINGS, PAPERS_DIR, STATUS_WORDS, STATUSES, NetworkError,
-                        ServiceBusyError, State, notice, progress, say, today)
+from ..settings import (ARXIV_ID_RE, ARXIV_URL_RE, NO_TAG_HEADINGS, PAPERS_DIR, STATUS_WORDS, STATUSES,
+                        NetworkError, ServiceBusyError, State, notice, progress, say, today)
 from ..text import (clean_projects, clean_tags, first_family, fold_for_search, similarity, slug,
                     title_in_text)
 from ..updates import APS_PREFIX, aps_targets
@@ -139,6 +139,8 @@ class AddMixin:
         """
         rec = self.find(rid)
         doi, arxiv = self._bare_id("doi", doi), self._bare_id("arxiv", arxiv)
+        if ARXIV_ID_RE.match(doi) or ARXIV_URL_RE.search(doi):   # an arXiv number in the DOI's box
+            doi, arxiv = "", self._bare_id("arxiv", doi)
         if not doi and not arxiv:
             raise ValueError("Type a DOI or an arXiv ID first: with both boxes empty nothing was changed.")
         same_doi, same_arxiv = doi == (rec.get("doi") or ""), arxiv == (rec.get("arxiv") or "")

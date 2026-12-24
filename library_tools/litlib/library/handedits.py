@@ -426,10 +426,8 @@ class HandEditMixin:
         low = key.lower()
         if any(r is not rec and (r.get("key") or "").lower() == low for r in self.records):
             raise ValueError(f"{key} is already the key of another paper.")
-        doi, ax = (rec.get("doi") or "").lower(), rec.get("arxiv") or ""
         for k, ids in (self.db.get("retired_keys") or {}).items():
-            mine = (doi and ids.get("doi") == doi) or (ax and ids.get("arxiv") == ax)
-            if k.lower() == low and not mine:
+            if k.lower() == low and not self._stood_for(ids, rec):
                 raise ValueError(f"{key} was the key of another paper (you may have cited it): "
                                  "choose another.")
         note = self.notes_dir / f"{key}.md"
