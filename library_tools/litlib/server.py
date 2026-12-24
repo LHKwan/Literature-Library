@@ -363,6 +363,9 @@ class AppHandler(BaseHTTPRequestHandler):
         if path == "/api/library":
             with lib.lock:
                 return self._json(lib.rows())
+        if path == "/api/map":  # how the papers cite each other
+            with lib.lock:
+                return self._json(lib.map())
         if path == "/api/backups":
             return self._json({"backups": lib.backups()})
         if path == "/api/job/current":  # for a page opened while a task runs
@@ -564,6 +567,8 @@ class AppHandler(BaseHTTPRequestHandler):
         elif kind == "get_pdf":
             jid = jobs.enqueue("download", lib.get_pdf, data["id"], data.get("folder", ""),
                                replaces=str(data.get("replaces") or ""))
+        elif kind == "references":
+            jid = jobs.enqueue("reference lists", lib.fetch_references)
         elif kind == "import_preview":
             jid = jobs.enqueue("import", lib.import_preview, data["text"], data.get("known"))
         elif kind == "import_commit":

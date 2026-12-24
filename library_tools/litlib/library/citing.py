@@ -1,0 +1,194 @@
+"""What the papers cite: their reference lists, and how the library hangs together."""
+from __future__ import annotations
+
+import json
+
+from ..citations import BATCH, crossref_references, describe, inspire_references, names_of, network, semantic_references
+from ..files import patiently, save_text
+from ..settings import RECHECK_DAYS, NetworkError, State, notice, progress, say, today
+from ..text import first_family
+from ..updates import days_since
+
+TITLES = "titles"   # beside the lists: title, author and year of papers to suggest, from Crossref
+
+
+def _worth(refs):
+    """How good a reference list is: how many papers it names by number, then its length."""
+    return sum("doi" in r or "arxiv" in r for r in refs), len(refs)
+
+
+class CitingMixin:
+    """Part of :class:`Library`: reference lists, one file per paper in ``cache/references``.
+
+    A list is fetched once. It is asked for again only if there was none (after ``RECHECK_DAYS``) or
+    if a service that may have a better one did not answer (``"sure"`` is false: the next day).
+    """
+
+    def _reference_files(self):
+        """The reference lists kept here: ``{record id: {"doi", "arxiv", "asked", "refs"}}``."""
+        if self._references is None:
+            self._references = {}
+            for path in self.reference_dir.glob("*.json"):
+                try:
+                    kept = json.loads(path.read_text(encoding="utf-8"))
+                    if path.stem == TITLES or isinstance(kept["refs"], list):
+                        self._references[path.stem] = kept
+                except (OSError, ValueError, KeyError, TypeError):
+                    continue   # half synchronised or damaged: fetched again
+        return self._references
+
+    def _references_of(self, rec):
+        """What is kept of a paper's references; None if nothing, or if it was another paper."""
+        kept = self._reference_files().get(rec["id"])
+        if kept and any(kept.get(k) and kept[k] == (rec.get(k) or "").lower() for k in ("doi", "arxiv")):
+            return kept
+        return None
+
+    def _without_references(self):
+        """Papers whose reference list is to be asked for."""
+        out = []
+        for rec in self.records:
+            if rec.get("state") == "ok" and (rec.get("doi") or rec.get("arxiv")):
+                kept = self._references_of(rec)
+                wait = 0 if kept is None else 1 if not kept.get("sure") else None if kept["refs"] else RECHECK_DAYS
+                if wait is not None and (kept is None or days_since(kept.get("asked")) >= wait):
+                    out.append(rec)
+        return out
+
+    def fetch_references(self):
+        """Fetch the reference lists that are missing (a long task).
+
+        Returns
+        -------
+        int
+            Number of papers whose list was found.
+
+        Raises
+        ------
+        NetworkError
+            If no service could be reached.
+        """
+        with self.lock:
+            here = {r["id"] for r in self.records}
+            for rid in [r for r in self._reference_files() if r not in here and r != TITLES]:
+                patiently((self.reference_dir / f"{rid}.json").unlink, True)
+                del self._references[rid]
+            todo = [(r["id"], {k: (r.get(k) or "").lower() for k in ("doi", "arxiv")}) for r in self._without_references()]
+            found, waiting, down = 0, 0, set()
+            for start in range(0, len(todo), BATCH):
+                chunk = todo[start:start + BATCH]
+                progress(start + 1, len(todo), "papers")
+                with self.unlocked():
+                    lists = self._ask_references([paper for _, paper in chunk], down)
+                for (rid, paper), refs in zip(chunk, lists):
+                    if refs is None:
+                        waiting += 1
+                        continue
+                    old = self._reference_files().get(rid) or {}
+                    if any(paper[k] and paper[k] == old.get(k) for k in paper):   # never a worse list than before
+                        refs = max(refs, old["refs"], key=_worth)
+                    found += bool(refs)
+                    self._keep_references(rid, {**paper, "asked": today(), "sure": not down, "refs": refs})
+                if len(down) == 3:
+                    break
+            if down and not found and waiting:
+                raise NetworkError("the services with reference lists could not be reached; try again later")
+            progress(0, 0, "")
+            left = len(self._without_references())
+            say(f"  reference lists of {found} paper(s) found")
+            if waiting:
+                notice(f"{' and '.join(sorted(down))} did not answer, so {left} paper{'s' if left > 1 else ''} "
+                       "will be asked for again when you next open the map.")
+            self._name_outsiders()
+            self.save()
+            return found
+
+    @staticmethod
+    def _ask_references(papers, down):
+        """The best reference list of each of a few papers.
+
+        Parameters
+        ----------
+        papers : list of dict
+            ``doi`` and ``arxiv``, in lower case or empty.
+        down : set of str
+            Services that do not answer, left out; those that fail here are added.
+
+        Returns
+        -------
+        list
+            One list of references per paper, or None if none was found and a service was down.
+        """
+        lists = [[] for _ in papers]
+        for name, get in (("Semantic Scholar", semantic_references), ("Crossref", crossref_references),
+                          ("INSPIRE", inspire_references)):
+            asked = [i for i in range(len(papers)) if name != "INSPIRE" or not lists[i]]
+            if name in down or not asked:
+                continue
+            try:
+                for i, refs in zip(asked, get([papers[i] for i in asked])):
+                    lists[i] = max(lists[i], [r for r in refs if r], key=_worth)
+            except NetworkError as err:
+                say(f"  ! {name}: {err}")
+                down.add(name)
+        return [refs or (None if down else []) for refs in lists]
+
+    def _keep_references(self, stem, content):
+        """Save one file of ``cache/references``."""
+        self._reference_files()[stem] = content
+        self._network = (None, None)
+        save_text(self.reference_dir / f"{stem}.json", json.dumps(content, ensure_ascii=False))
+
+    def _name_outsiders(self):
+        """Look up title, author and year of the papers to suggest: some lists give only journal
+        and page, others the year of the preprint."""
+        titles = dict(self._reference_files().get(TITLES) or {})
+        dois = [e["doi"] for e in self.citations()["outside"] if e.get("doi") and e["doi"] not in titles][:4 * BATCH]
+        for start in range(0, len(dois), BATCH):
+            try:
+                with self.unlocked():
+                    titles.update(describe(dois[start:start + BATCH]))
+            except NetworkError as err:
+                say(f"  ! titles could not be looked up ({err})")
+                break
+        if dois:
+            self._keep_references(TITLES, titles)
+
+    def citations(self):
+        """How the papers cite each other (see :func:`..citations.network`), made anew only when
+        papers or lists changed.
+
+        Returns
+        -------
+        dict
+            ``cites``, ``near`` and ``outside``.
+        """
+        names = {}
+        for rec in self.records:
+            if rec.get("state") != "ok":
+                continue
+            ref = {"doi": rec.get("doi"), "arxiv": rec.get("arxiv"), "title": rec.get("title"), "author": first_family(rec),
+                   "volume": rec.get("volume"), "page": (rec.get("pages") or "").split("-")[0].split("\u2013")[0]}
+            names[rec["id"]] = [n for journal in dict.fromkeys((rec.get("journal_abbr"), rec.get("journal")))
+                                for n in names_of({**ref, "venue": journal})]
+        if self._network[0] != names:
+            kept = {r["id"]: self._references_of(r) for r in self.records if r["id"] in names}
+            out = network(names, {rid: k["refs"] for rid, k in kept.items() if k})
+            titles = self._reference_files().get(TITLES) or {}
+            out["outside"] = [{**e, **titles.get(e.get("doi"), {})} for e in out["outside"]]
+            self._network = (names, out)
+        return self._network[1]
+
+    def map(self):
+        """What the Map tab draws.
+
+        Returns
+        -------
+        dict
+            ``near`` and ``outside`` of :meth:`citations`, ``due`` (number of papers whose list is
+            still to be fetched), ``offline`` and ``unlisted`` (ids of papers without a list).
+        """
+        out = self.citations()
+        return {"near": out["near"], "outside": out["outside"], "due": len(self._without_references()), "offline": State.offline,
+                "unlisted": [r["id"] for r in self.records
+                             if r.get("state") == "ok" and not (self._references_of(r) or {}).get("refs")]}

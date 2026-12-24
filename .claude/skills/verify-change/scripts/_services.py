@@ -115,7 +115,7 @@ class Services:
             if name.startswith("litlib") and hasattr(module, "http_get"):
                 module.http_get = self.get
 
-    def get(self, url, host_gap=0., retries=3, binary=False, max_bytes=None, hosts=None, patient=True):
+    def get(self, url, host_gap=0., retries=3, binary=False, max_bytes=None, hosts=None, patient=True, data=None):
         """Answer as the real ``http_get`` would; one request in twenty fails."""
         s = self._settings
         if s.State.offline:
@@ -130,6 +130,8 @@ class Services:
             raise s.NetworkError(f"{host}: timed out")
         if binary:
             return self.any_pdf
+        if data is not None:   # Semantic Scholar: the reference lists of these papers
+            return json.dumps([self._cited(number.split(":", 1)[1]) for number in data["ids"]])
         query = {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(url).query).items()}
         if url.startswith(s.CROSSREF_API + "/"):
             record = self.crossref.get(urllib.parse.unquote(url[len(s.CROSSREF_API) + 1:]).lower())
@@ -145,6 +147,16 @@ class Services:
         if "datacite" in url:
             return json.dumps(DATACITE) if "zenodo" in url else None
         return "{}"
+
+    def _cited(self, number):
+        """What a paper cites: a few of the made-up papers, and some that are not in any library."""
+        rnd = random.Random(number)
+        if rnd.random() < .2:
+            return None
+        known = [{"externalIds": {k: v for k, v in (("DOI", doi), ("ArXiv", arxiv)) if v}, "title": title}
+                 for title, doi, arxiv in rnd.sample(self.papers, min(4, len(self.papers)))]
+        return {"references": known + [{"externalIds": {"DOI": f"10.5555/old{i}"}, "title": f"An old classic, number {i}",
+                                        "year": 1970 + i, "authors": [{"name": "A. Elder"}]} for i in rnd.sample(range(8), 5)]}
 
     def _find(self, query):
         wanted = _words(query.get("query.bibliographic", query.get("query.title", "")))

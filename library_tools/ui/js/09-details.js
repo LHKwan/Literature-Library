@@ -115,6 +115,7 @@ function detailsGrid(p, withNotes) {
   }
   const mentions = mentionedIn(p);
   if (mentions) left.append(mentions);
+  left.append(...citationLines(p));
   const right = el('div', {});
   const seg = el('div', {class: 'seg'});
   for (const s of ['', ...CFG.statuses]) {

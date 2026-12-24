@@ -249,6 +249,11 @@ def summary(u, rnd):
     u.update(summary=rnd.choice(["", "mine "]))
 
 
+@action()
+def references(u, rnd):
+    u.job("references") if rnd.random() < .6 else u.ask("GET", "/api/map")
+
+
 @action(3)
 def save_pdf(u, rnd):
     if not u.on_disk:

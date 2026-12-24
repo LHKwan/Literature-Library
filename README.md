@@ -106,6 +106,7 @@ port if that one is busy), so a bookmark keeps working in the browser that the a
 | Write a summary | *Details → Summarize with Gemini* (or *with Claude*, or *with claude.ai* by copy and paste: whichever you chose in *Settings*), or *Write a summary* yourself. |
 | Get the newest version | A paper labelled *newer arXiv v3* has a newer version on arXiv: *Details → Get v3* downloads it next to yours; tick the box beside it to put the old version in the trash. |
 | See errata and retractions | A paper labelled *retracted* or *erratum* has a notice: *Details* links to it, and *Attach its PDF…* keeps the notice with the paper. Search for `retracted` or `erratum` to list them. |
+| See how papers are connected | The *Map* tab draws which of your papers cite each other, and lists papers that several of yours cite but you do not have. *Details* names the papers a paper cites and is cited by. |
 | Sort out copies | The *Duplicates* tab shows each copy's version, size and date, and which one has your annotations. Move the ones you don't need to the trash. |
 | Rename a project | Choose it in the *All projects* menu and press *Rename project…*; its folder is renamed too. |
 | Rename the library, colour labels | *Settings → Library name*, and *Settings → Colours of reading statuses, projects and topics*. |

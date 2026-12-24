@@ -648,6 +648,28 @@ project) and copy them all.
   *Physical Review B* instead, in BibTeX, `library.bib` and the Journal column.
 - PDFs from Quantum, which publishes the arXiv version itself, count as the published paper.
 
+### The map of citations
+
+The *Map* tab shows how your papers hang together.
+
+- **A line** joins two papers when one cites the other. Papers that share many references lie close
+  together, also without a line. **The larger a dot**, the more of your papers cite it. A dot has
+  the colour of its project, if you gave it one in *Settings*.
+- **Click a dot** to see what it cites (blue) and what cites it (orange), and its closest papers by
+  shared references. *Open* opens it. Click it again, or *← Back*, to see the whole map.
+- Drag to move the map, turn the mouse wheel to look closer: more names appear. *Fit* shows all of it.
+- The search box and the menus above fade the papers they leave out.
+- **Often cited, not in your library** lists papers that at least 3 of yours cite (or 3 of the papers shown,
+  when you choose a project). They are suggestions: nothing is added unless you press *Add…*.
+
+When you open the tab, the app fetches the reference lists it does not have yet, 25 papers at a time; a
+list is fetched only once. They come from Semantic Scholar, Crossref and INSPIRE, which are asked by DOI or arXiv
+number. A free service can be busy: the app then uses the others, and asks it again when you open the map on another day.
+A few papers have no list anywhere (the tab says which), and lists can miss a reference, so a missing line
+does not prove that a paper is not cited.
+
+*Details* of a paper has the same links, under *Cites* and *Cited by*, also in `library.html`.
+
 ### When the details are wrong
 
 The details come from Crossref (the publishers' registry) and arXiv, and some publishers
