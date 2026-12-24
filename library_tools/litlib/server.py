@@ -146,6 +146,9 @@ class AppServer(ThreadingHTTPServer):
     """
 
     daemon_threads = True
+    # Connections that may wait to be accepted. Python's 5 is fewer than a page opens at once: on
+    # a busy computer Windows then refuses one, and part of the reader fails to load.
+    request_queue_size = 64
 
     def __init__(self, port, lib):
         super().__init__(("127.0.0.1", port), AppHandler)

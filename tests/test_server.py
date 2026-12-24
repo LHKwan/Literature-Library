@@ -3,6 +3,7 @@
 Each test starts ``build_library.py --serve`` on a copy of examples/demo.
 """
 import json
+import socket
 import time
 import urllib.error
 import urllib.parse
@@ -236,3 +237,17 @@ def test_ai_settings_need_the_token_and_never_return_a_key(app):
     assert status == 200 and "AIza-mine" not in json.dumps(out) and out["ai"]["gemini"]["end"] == "3456"
     assert "AIza-mine" not in json.dumps(app.call("/api/library")[1])
     assert app.call("/api/ai", {"provider": "chatgpt"})[0] == 400
+
+
+def test_many_connections_at_once_wait_their_turn():
+    """A page opens more connections at once than Python's default queue of 5 holds."""
+    from litlib.server import AppServer
+    server, waiting = AppServer(0, None), []   # never accepts: a computer too busy to answer yet
+    try:
+        for _ in range(30):
+            waiting.append(socket.create_connection(server.server_address, timeout=3))
+    finally:
+        for s in waiting:
+            s.close()
+        server.server_close()
+    assert len(waiting) == 30
