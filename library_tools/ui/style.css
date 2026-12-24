@@ -47,6 +47,7 @@ h1 { font-size: 20px; font-weight: 650; margin: 0; letter-spacing: -0.01em; }
           cursor: pointer; user-select: none; }
 .tabrow { display: flex; align-items: flex-end; gap: 8px; margin-top: 10px; padding-bottom: 6px; }
 .tabs { display: flex; gap: 4px; margin-bottom: -7px; }
+@media (min-width: 860px) { .tabs { flex: none; } }   /* the bar for ticked papers takes two lines, not the tabs */
 .tab { border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none;
        padding: 7px 12px; color: var(--muted); }
 .tab:hover:not(:disabled) { background: none; color: var(--fg); }

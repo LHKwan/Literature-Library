@@ -299,6 +299,11 @@ two tables in `server.py`, `ACTIONS` (answered with *ok*) and
   its initial, since arXiv has both "A. Kitaev" and "Alexei Kitaev"; papers by others that arXiv finds with these words are left out afterwards. The search goes back to 7 days
   before the last one, because papers can appear some days after they were submitted, and at most 60 days; known papers are not
   listed twice. Other keywords start a new list, but what was dismissed stays so for 90 days. `library.html` holds nothing of it.
+- **Annotated bibliography** (`litlib/annotated.py`, `litlib/tex.py`, `litlib/library/annotating.py`, `ui/js/35-annotated.js`).
+  `tex.py` reads notes by the same rules as `renderNotes` of the page (`ui/js/02-mathjax.js`): change both together. Finished
+  LaTeX is put aside behind a mark, so that the rules for text never touch it. Maths with an open brace, `\left` or
+  environment would break everything after it, so it is printed as typed. Packages are loaded only for commands that occur
+  (`_PACKAGES`); your macros replace commands of the same name, as MathJax does. Letters unknown to pdfLaTeX print their number.
 - **Reading lists** (`litlib/reading_lists.py`). A bare old arXiv ID must start with a real
   archive's name and a new one have a possible month, so that page and phone numbers are not
   taken for papers. Papers already in the library are recognised by DOI or arXiv ID without

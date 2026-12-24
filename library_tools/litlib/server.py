@@ -620,6 +620,7 @@ ANSWERS = {   # answered with "ok" and these fields
     "/api/set_bibtex_style": lambda lib, d: {"bibtex": lib.set_bibtex_style(d.get("changes"))},
     "/api/set_watch": lambda lib, d: {"watch": lib.set_watch(d.get("on"), d)},
     "/api/dismiss": lambda lib, d: {"watch": lib.dismiss([str(n) for n in d["papers"]], back=bool(d.get("back")))},
+    "/api/annotated": lambda lib, d: lib.annotated(d.get("ids"), d.get("form", ""), d.get("parts") or [], d.get("title", ""), bool(d.get("whole"))),
     "/api/set_macros": lambda lib, d: {"macros": lib.set_macros(d.get("macros"))},
     "/api/set_journal_names": lambda lib, d: {"full": lib.set_journal_names(d.get("style", ""))},
     "/api/rename_project": lambda lib, d: {"name": lib.rename_project(d.get("name", ""), d.get("to", ""))},

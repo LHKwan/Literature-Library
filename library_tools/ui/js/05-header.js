@@ -57,6 +57,7 @@ function setupHeader() {
     q.value = ''; field.value = 'all'; $('f-star').checked = false; renderAll();
   });
   $('renameproject').addEventListener('click', renameProject);
+  $('annotateproject').addEventListener('click', () => openAnnotated(livePapers().filter(p => projectsOf(p).includes(S.project)).sort(cmp), S.project));
   // in a text box or menu (a ticked checkbox keeps the focus but takes no typing)
   const isTyping = () => {
     const a = document.activeElement;
@@ -107,7 +108,7 @@ function renderFilters() {
   S.status = fillSelect($('f-status'), 'Any reading status',
     [...CFG.statuses.map(s => [s, STATUS_LABEL[s] + ' (' + (counts[s] || 0) + ')']), ['none', 'No status (' + (counts.none || 0) + ')']], S.status);
   $('clear').hidden = !(S.q || S.project || S.topic || S.status || S.starred || S.field !== 'all');
-  $('renameproject').hidden = !APP || !S.project || S.project === '(none)';
+  $('renameproject').hidden = $('annotateproject').hidden = !APP || !S.project || S.project === '(none)';
 }
 function renderTabs() {
   // as the tab lists them: papers whose PDF is gone, and PDFs in the trash not of those papers
