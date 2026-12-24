@@ -85,9 +85,14 @@ def test_a_conflict_met_in_the_reader_is_kept_too(ui):
 
 
 def test_hiding_details_saves_at_once(ui):
+    """Hiding saves by itself: the save after a pause in typing (900 ms) is switched off here, since
+    a busy computer can need longer than that to write the file."""
+    ui.page.evaluate("() => { const real = window.setTimeout; window.setTimeout = (f, ms, ...a) => ms === 900 ? 0 : real(f, ms, ...a); }")
     edit_notes(ui).type("short")
+    ui.page.wait_for_timeout(1300)
+    assert not file(ui).exists(), "the pause alone saves nothing now"
     row(ui).locator("text=Hide details").click()
-    saved(ui, "short", 700)
+    saved(ui, "short")
     row(ui).locator("text=Details, notes & tags").click()
     assert ui.page.locator("tr.details .notes textarea").count() == 0, "saved and closed"
 
