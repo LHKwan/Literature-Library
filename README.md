@@ -21,7 +21,7 @@ Everything is plain files in one folder, so it syncs with OneDrive or Dropbox.
   a screenshot), one file per paper, linked to each other with `[[Key]]`. Two- or three-sentence
   summaries written by Gemini (free) or Claude.
 - **Cite.** Copy BibTeX for one paper or for every paper you tick. Keys are stable (`Family2024`).
-- **Organise.** Folders are projects, topics are tags; filter by reading status and stars;
+- **Organise.** Folders are projects, topics are tags; filter by reading status, stars and what you read recently;
   search titles, notes, the comments in your PDFs and their full text. New papers wait in a *New* tab.
   Statuses, projects and topics each have their own shape, and any of them can have a colour
   of your choice.

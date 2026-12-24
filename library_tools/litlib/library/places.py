@@ -1,4 +1,4 @@
-"""Where each PDF was last left in the reader: page, position and zoom.
+"""Where each PDF was last left in the reader: page, position and zoom; and when.
 
 Kept in ``places.json`` next to ``library.json``, so it moves with the library to another
 computer or browser. It has a file of its own because it changes whenever a paper is read.
@@ -23,7 +23,7 @@ def clean_place(place):
     ----------
     place : dict
         ``page`` (from 1), ``top`` and ``left`` (PDF units) and ``scale`` (a number such as
-        1.25, or a name such as ``"page-width"``).
+        1.25, or a name such as ``"page-width"``); ``pages`` (how many the PDF has), if known.
 
     Returns
     -------
@@ -43,6 +43,8 @@ def clean_place(place):
             out["scale"] = scale
         elif scale and 0.1 <= float(scale) <= 25:
             out["scale"] = str(round(float(scale), 3))
+        if int(place.get("pages") or 0) >= page:
+            out["pages"] = int(place["pages"])
     except (KeyError, TypeError, ValueError, OverflowError):
         return None
     return out if 1 <= page <= 100_000 else None
@@ -78,6 +80,26 @@ class PlacesMixin:
             place = self._read_places().get(rid, {}).get(pdf)
         return clean_place(place) if isinstance(place, dict) else None
 
+    def last_read(self):
+        """When each paper was last open in the reader, and at which page.
+
+        Returns
+        -------
+        dict
+            Record id -> ``{"at": "2026-12-24 16:40", "page": 3, "pages": 12}``, of the PDF read last
+            (``pages`` 0 if unknown; earlier versions noted only the day).
+        """
+        with _LOCK:
+            places = self._read_places()
+        out = {}
+        for rid, pdfs in places.items():
+            seen = [(p["at"], clean_place(p)) for p in pdfs.values() if isinstance(p, dict) and isinstance(p.get("at"), str)]
+            seen = [(at, p) for at, p in seen if p]
+            if seen:
+                at, place = max(seen, key=lambda s: s[0])
+                out[rid] = {"at": at, "page": place["page"], "pages": place.get("pages", 0)}
+        return out
+
     def set_place(self, rid, pdf, place):
         """Remember where a PDF was left; places of papers no longer in the library go.
 
@@ -99,8 +121,8 @@ class PlacesMixin:
             raise ValueError("not a place in a paper of this library")
         with _LOCK:
             places = {k: v for k, v in self._read_places().items() if k in known}
-            old = places.setdefault(rid, {}).get(pdf) or {}
-            if {k: v for k, v in old.items() if k != "at"} == place:
+            new = {**place, "at": time.strftime("%Y-%m-%d %H:%M")}
+            if places.setdefault(rid, {}).get(pdf) == new:
                 return
-            places[rid][pdf] = {**place, "at": time.strftime("%Y-%m-%d")}
+            places[rid][pdf] = new
             save_text(self.tools / PLACES_NAME, json.dumps(places, indent=0, sort_keys=True))

@@ -51,7 +51,7 @@ Literature/                     (any name)
     ├── README.md               the user manual
     ├── library.json            the database: entries, tags, summaries, dates, the
     │                           library's name (title) and label colours (colors)
-    ├── places.json             last page and zoom of each PDF
+    ├── places.json             last page and zoom of each PDF, and when it was open
     ├── cache/                  previews, search text and the comments in PDFs
     │                           (rebuilt if deleted)
     ├── backups/                hourly copies of library.json (up to 30)
@@ -331,7 +331,8 @@ two tables in `server.py`, `ACTIONS` (answered with *ok*) and
   address as you scroll. The last place is stored per record and PDF (by the PDF's own ID,
   which saving annotations does not change) in `places.json`, 2.5 s after you stop scrolling
   and when the reader closes; it is a file of its own so that reading does not rewrite
-  `library.json`. The scripts in `ui/reader/` are served as `/reader-NAME.js`. For PDFs without links to their own
+  `library.json`. `last_read` takes from it when each paper was open, for *Recently read* (`ui/js/37-recent.js`);
+  a reader left open without scrolling keeps the time of its opening. The scripts in `ui/reader/` are served as `/reader-NAME.js`. For PDFs without links to their own
   pages, `ui/reader/links.js` finds equation numbers (set apart at the right of a line), the
   numbered reference list (a run of consecutive "[n]" opening lines), captions, headings (short
   lines in capitals or their own font, with space above, not in the margins or the contents)

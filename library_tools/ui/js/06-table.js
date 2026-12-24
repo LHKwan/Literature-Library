@@ -6,7 +6,8 @@ const lazyMath = new IntersectionObserver(entries => {
 const rowCache = new Map();
 function matches(p) {
   if (S.starred && !p.starred) return false;
-  if (S.status && (S.status === 'none' ? p.reading_status : p.reading_status !== S.status)) return false;
+  if (S.status === 'recent') { if (!recentlyRead(p)) return false; }
+  else if (S.status && (S.status === 'none' ? p.reading_status : p.reading_status !== S.status)) return false;
   if (S.project) { const pr = projectsOf(p); if (S.project === '(none)' ? pr.length : !pr.includes(S.project)) return false; }
   if (S.topic && !p.tags.includes(S.topic)) return false;
   const q = S.q.trim();
@@ -27,7 +28,8 @@ const sortKey = {
   author: p => [p._f, Number(p.year) || 0],
   title: p => [p._t],
   journal: p => [fold(p.venue || p.journal), Number(p.year) || 0],
-  added: p => [p.added, p._f]
+  added: p => [p.added, p._f],
+  read: p => [p.read ? p.read.at : '', p._f]
 };
 function cmp(a, b) {
   const ka = sortKey[S.sort](a), kb = sortKey[S.sort](b);
@@ -155,7 +157,8 @@ function buildRow(p) {
   }
   main.append(el('div', {class: 'more'}, el('button', {class: 'link', onclick: e => { e.stopPropagation(); toggleDetails(p); }},
     S.open.has(p.id) ? 'Hide details' : (APP ? 'Details, notes & tags' : 'Details & notes')),
-    p.notes ? el('span', {class: 'muted small'}, '  ·  has notes') : null));
+    p.notes ? el('span', {class: 'muted small'}, '  ·  has notes') : null,
+    S.status === 'recent' ? el('span', {class: 'muted small'}, '  ·  ' + whenRead(p)) : null));
   const jour = el('td', {class: 'c-jour'}, el('div', {}, p.venue || '—'),
     el('div', {class: 'links'},
       p.doi ? el('a', {href: 'https://doi.org/' + p.doi, target: '_blank', rel: 'noopener', title: 'Journal page'}, 'DOI') : null,

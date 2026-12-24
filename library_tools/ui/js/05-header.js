@@ -106,7 +106,9 @@ function renderFilters() {
   S.topic = fillSelect($('f-topic'), 'All topics', sorted(topics).map(([k, n]) => [k, k + ' (' + n + ')']), S.topic);
   const counts = {}; for (const p of live) counts[p.reading_status || 'none'] = (counts[p.reading_status || 'none'] || 0) + 1;
   S.status = fillSelect($('f-status'), 'Any reading status',
-    [...CFG.statuses.map(s => [s, STATUS_LABEL[s] + ' (' + (counts[s] || 0) + ')']), ['none', 'No status (' + (counts.none || 0) + ')']], S.status);
+    [...CFG.statuses.map(s => [s, STATUS_LABEL[s] + ' (' + (counts[s] || 0) + ')']), ['none', 'No status (' + (counts.none || 0) + ')'],
+    ...recentOption(live)], S.status);
+  sortRecent();
   $('clear').hidden = !(S.q || S.project || S.topic || S.status || S.starred || S.field !== 'all');
   $('renameproject').hidden = $('annotateproject').hidden = !APP || !S.project || S.project === '(none)';
 }

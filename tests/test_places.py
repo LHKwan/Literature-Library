@@ -4,6 +4,7 @@ import json
 import pytest
 
 import build_library as b
+from litlib.library import places
 from helpers import blank_pdf
 from litlib.library.places import clean_place
 
@@ -23,6 +24,18 @@ def test_place_is_kept_and_read_back(lib):
     again = b.Library(lib.root, lib.tools)
     assert again.place(rid, "pdf1") == {"page": 3, "top": 700, "left": 0, "scale": "page-width"}
     assert again.place(rid, "another file") is None
+
+
+def test_when_a_paper_was_read_last(lib, monkeypatch):
+    rec = lib.records[0]
+    row = lambda: lib.rows()["papers"][0]["read"]  # noqa: E731
+    assert row() is None
+    for now, pdf, place in (("2026-12-20 09:00", "pdf1", {"page": 3, "pages": 12}), ("2026-12-24 16:40", "pdf2", {"page": 5}),
+                            ("2026-12-24 18:05", "pdf1", {"page": 3, "pages": 12})):   # opened again, left at the same page
+        monkeypatch.setattr(places.time, "strftime", lambda f, now=now: now)
+        lib.set_place(rec["id"], pdf, place)
+        assert row() == {"at": now, "page": place["page"], "pages": place.get("pages", 0)}
+    assert '"read": ' not in lib.page("static"), "library.html can be shared"
 
 
 def test_places_of_removed_papers_go(lib):
