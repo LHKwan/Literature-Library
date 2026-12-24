@@ -234,6 +234,7 @@ def arxiv_entries(params, patient=True):
             "authors": [split_name(a.findtext("a:name", default="", namespaces=ATOM_NS))
                         for a in entry.findall("a:author", ATOM_NS)],
             "year": int(get("a:published")[:4] or 0),
+            "submitted": get("a:published")[:10],
             "doi": get("x:doi"),
             "journal_ref": get("x:journal_ref"),
             "arxiv_category": category.get("term", "") if category is not None else "",

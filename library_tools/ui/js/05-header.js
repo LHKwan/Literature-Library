@@ -130,6 +130,7 @@ function renderTabs() {
     tab('library', 'Library', live, false, 'All your papers'),
     fresh || S.tab === 'new' ? tab('new', 'New', fresh, false, 'Papers added since you last looked: they stay here until you give them a topic or press Done') : null,
     APP ? tab('map', 'Map', null, false, 'How your papers cite each other, and papers many of them cite that you do not have') : null,
+    APP && DATA.watch.on ? tab('arxiv', 'arXiv', DATA.watch.new.length, false, 'New papers on arXiv for your keywords and authors: add or dismiss them') : null,
     tab('removed', 'Removed', removed, false, 'Papers whose PDF was deleted, and PDFs in the trash: confirm or undo here'),
     tab('dups', 'Duplicates', dups, true, 'Papers with more than one PDF: keep both or remove one'));
   $('filters').style.display = listTab() || S.tab === 'map' ? '' : 'none';
@@ -146,6 +147,7 @@ function renderAll() {
     renderFilters(); renderTabs();
     if (listTab()) renderLibrary();
     else if (S.tab === 'map') renderMap();
+    else if (S.tab === 'arxiv') renderWatch();
     else if (S.tab === 'removed') renderRemoved();
     else renderDups();
   });

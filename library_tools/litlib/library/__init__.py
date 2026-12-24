@@ -30,13 +30,14 @@ from .scanning import ScanMixin
 from .search import SearchMixin
 from .summaries import SummaryMixin
 from .versions import VersionMixin
+from .watching import WatchMixin
 
 
 class Library(DatabaseMixin, NotesMixin, NoteImagesMixin, ScanMixin, SummaryMixin, PageMixin, EditMixin, AddMixin,
               HandEditMixin, SearchMixin, AttachmentMixin, AttachingMixin, VersionMixin,
               CopiesMixin, PlacesMixin, CommentsMixin, ProjectsMixin, RepairMixin,
               BackupMixin, FilingMixin, OutsideMixin, MarksMixin, LinksMixin, NoticesMixin,
-              CitingMixin):
+              CitingMixin, WatchMixin):
     """One library folder: its PDFs, database, caches and outputs.
 
     Parameters
@@ -68,6 +69,8 @@ class Library(DatabaseMixin, NotesMixin, NoteImagesMixin, ScanMixin, SummaryMixi
         self.reference_dir = self.tools / CACHE_DIR / "references"  # what each paper cites
         self._references = None   # those files, once read
         self._network = (None, None)   # what citations() was made from, and its answer
+        self.watch_path = self.tools / CACHE_DIR / "arxiv-watch.json"  # new papers on arXiv
+        self._watch = None   # that file, once read
         self.db = self._load()
         self._migrate_notes()
 
