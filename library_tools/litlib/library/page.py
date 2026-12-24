@@ -58,6 +58,7 @@ class PageMixin:
         rows = []
         full_journal = self.full_journal()
         cites = self.citations()["cites"]
+        last_read = self.last_read()
         for rec in self.records:
             notes, notes_version = self.read_note(rec)
             self._see_note(rec)
@@ -112,7 +113,7 @@ class PageMixin:
                                  for a in rec.get("authors", [])],
                 "volume": rec.get("volume", ""), "pages": rec.get("pages", ""),
                 "form": form_fields(rec),
-                "not_paper": bool(rec.get("not_paper")),
+                "not_paper": bool(rec.get("not_paper")), "read": last_read.get(rec["id"]),
             })
         trash = []
         for t in self.db["trash"]:
@@ -155,8 +156,10 @@ class PageMixin:
             "startHint": START_HINT,
         }
         rows = self.rows()
-        if mode != "app":   # library.html can be shared: what you look for on arXiv stays here
+        if mode != "app":   # library.html can be shared: what you look for on arXiv, and what you read when, stays here
             del rows["watch"]
+            for row in rows["papers"]:
+                del row["read"]
         safe = lambda obj: json.dumps(obj, ensure_ascii=False).replace("</", "<\\/")  # noqa: E731
         # the app brings its own MathJax; library.html may be opened anywhere, so it uses the web's
         template = template.replace("__MATHJAX__", "/mathjax" if mode == "app" else MATHJAX_WEB)

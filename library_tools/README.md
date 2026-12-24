@@ -419,6 +419,11 @@ project called `to-learn` (their PDFs in `papers/to-learn/`).
 **Reading status.** `someday` → `next` → `reading` → `read`, or none for papers that are
 not on your reading list. Stars mark papers you find useful.
 
+**Recently read.** The app remembers when you last had each paper open, and at which page. Choose *Recently read* at the end
+of the *Any reading status* menu to see the papers of the last 30 days, the latest first, each with the time and page. It appears
+once you have opened a paper, and can be combined with the other filters. A paper opens again at the page where you left it.
+Nothing of this is in the read-only `library.html`.
+
 **Shapes and colours.** The three kinds of label differ in shape: a reading status is a
 solid pill, a project a square-cornered tag, a topic an outlined pill. To give any of them
 a colour of its own, open **Settings → Colours of reading statuses, projects and topics**

@@ -47,7 +47,7 @@
       if (!location || !pdf) return;
       const v = app.pdfViewer, name = v.currentScaleValue;
       now = {page: location.pageNumber, top: location.top, left: location.left,
-             scale: isNaN(name) ? name : String(v.currentScale)};
+             scale: isNaN(name) ? name : String(v.currentScale), pages: v.pagesCount};
       tell(v.currentPageNumber);
       clearTimeout(timer); timer = setTimeout(save, SAVE_AFTER);
     });
