@@ -399,7 +399,7 @@ class AppHandler(BaseHTTPRequestHandler):
             return self._send(403, b"Forbidden", "text/plain")
         length = int(self.headers.get("Content-Length") or 0)
         url = urllib.parse.urlsplit(self.path)
-        if url.path in ("/api/save_pdf", "/api/attach_pdf", "/api/note_image"):
+        if url.path in ("/api/save_pdf", "/api/attach_pdf", "/api/attach_imported", "/api/note_image"):
             if length > 500_000_000:
                 return self._json({"error": "file too large"}, 413)
             q = self._query(url)
@@ -409,6 +409,9 @@ class AppHandler(BaseHTTPRequestHandler):
                 lib.check_there()
                 if url.path == "/api/note_image":
                     return self._json({"ok": True, "path": lib.save_note_image(q.get("id", ""), body)})
+                if url.path == "/api/attach_imported":
+                    return self._json({"ok": True, **lib.attach_imported(
+                        q.get("id", ""), q.get("name", ""), q.get("about", ""), body, bool(q.get("keep")))})
                 if url.path == "/api/attach_pdf":
                     return self._json({"ok": True, **lib.attach_pdf(
                         q.get("id", ""), q.get("kind", ""), q.get("name", ""), body)})
@@ -575,6 +578,8 @@ class AppHandler(BaseHTTPRequestHandler):
             jid = jobs.enqueue("import", lib.import_preview, data["text"], data.get("known"))
         elif kind == "import_commit":
             jid = jobs.enqueue("import", lib.import_commit, data["items"])
+        elif kind == "complete_import":
+            jid = jobs.enqueue("import", lib.complete_import, data.get("files") or [], bool(data.get("keep_names")))
         elif kind == "summarize":
             ids = data.get("ids")
             if ids != "placeholders" and not (isinstance(ids, list) and ids):
@@ -621,6 +626,8 @@ ANSWERS = {   # answered with "ok" and these fields
     "/api/set_watch": lambda lib, d: {"watch": lib.set_watch(d.get("on"), d)},
     "/api/dismiss": lambda lib, d: {"watch": lib.dismiss([str(n) for n in d["papers"]], back=bool(d.get("back")))},
     "/api/annotated": lambda lib, d: lib.annotated(d.get("ids"), d.get("form", ""), d.get("parts") or [], d.get("title", ""), bool(d.get("whole"))),
+    "/api/bib_preview": lambda lib, d: lib.bib_preview(str(d["text"])),
+    "/api/bib_import": lambda lib, d: lib.bib_import(str(d["text"]), d.get("choices") or {}),
     "/api/set_macros": lambda lib, d: {"macros": lib.set_macros(d.get("macros"))},
     "/api/set_journal_names": lambda lib, d: {"full": lib.set_journal_names(d.get("style", ""))},
     "/api/rename_project": lambda lib, d: {"name": lib.rename_project(d.get("name", ""), d.get("to", ""))},

@@ -1,0 +1,380 @@
+"""Importing a ``.bib`` file of Zotero, Mendeley or another program, with its PDFs and notes."""
+from __future__ import annotations
+
+import hashlib
+import ntpath
+import posixpath
+import re
+from pathlib import Path
+
+from ..bibfile import describe, read_bib
+from ..cleanup import CLEANUP_VERSION
+from ..itemtypes import STORED
+from ..messages import plain_error
+from ..metadata import fetch_metadata
+from ..records import apply_meta, authors_text, file_stem, has_pdf, make_key, new_record, venue_text
+from ..settings import NetworkError, ServiceBusyError, State, notice, progress, say, today
+from ..supplements import looks_like_supplement, supplement_name
+from ..text import clean_projects, clean_tags, first_family, norm_title, similarity, slug, title_in_text
+from .attachments import own_files
+from .notes import join_notes
+from .projects import check_folder_name
+
+SAVE_EVERY = 10   # papers looked up between two savings of library.json
+
+
+def _absolute(path):
+    """Whether a path starts at a disk or at ``/``, on whatever system it was written."""
+    return bool(re.match(r"[A-Za-z]:[\\/]|[\\/]", path))
+
+
+def _same(meta):
+    """What two descriptions of one paper have in common: DOI, arXiv number, or title and first author."""
+    out = [("doi", meta["doi"].lower())] if meta.get("doi") else []
+    out += [("arxiv", meta["arxiv"])] if meta.get("arxiv") else []
+    title = norm_title(meta.get("title", ""))
+    return out + ([("title", title, first_family(meta).lower())] if len(title) > 8 else [])
+
+
+def _agree(a, b):
+    """Whether two descriptions with the same title and first author are one paper: another DOI,
+    or years far apart, say no (an erratum, a second edition)."""
+    different = a.get("doi") and b.get("doi") and a["doi"].lower() != b["doi"].lower()
+    years = a.get("year") and b.get("year") and abs(a["year"] - b["year"]) > 2
+    return not different and not years
+
+
+class _Index:
+    """Papers by what identifies them, for a file with thousands of them."""
+
+    def __init__(self, papers=()):
+        self.found = {}
+        for paper in papers:
+            self.add(paper, paper)
+
+    def add(self, meta, paper):
+        for key in _same(meta):
+            self.found.setdefault(key, (meta, paper))
+
+    def get(self, meta):
+        for key in _same(meta):
+            if key in self.found and (key[0] != "title" or _agree(meta, self.found[key][0])):
+                return self.found[key][1]
+        return None
+
+
+def _project(name):
+    """A group of Mendeley or JabRef as the name of a project (a folder); "" if it cannot be one."""
+    try:
+        return check_folder_name(re.sub(r'[\\/:*?"<>|,\s]+', " ", name).strip(" .")[:100])
+    except ValueError:
+        return ""
+
+
+class BibImportMixin:
+    """Part of :class:`Library`: papers from a ``.bib`` file."""
+
+    def _bib_papers(self, text):
+        """The papers of a ``.bib`` file, each once.
+
+        Returns
+        -------
+        tuple of (list of dict, list of str)
+            Output of :func:`~litlib.bibfile.describe`, with ``rec`` (the library's entry or None),
+            ``topics`` (keyword -> topic), ``projects`` and ``times`` (how often the file has it);
+            and the entries that cannot be read.
+        """
+        entries, unread = read_bib(text)
+        have = _Index(r for r in self.records if r.get("state") in ("ok", "missing"))
+        papers, seen = [], _Index()
+        for paper in map(describe, entries):
+            meta = paper["meta"]
+            if not meta["title"] and not meta["doi"] and not meta["arxiv"]:
+                unread.append(f"{paper['key'] or 'An entry'}: no title, DOI or arXiv number")
+                continue
+            twin = seen.get(meta)
+            if twin:
+                twin["times"] += 1
+                for name in ("doi", "arxiv"):
+                    meta[name] = twin["meta"][name] = twin["meta"][name] or meta[name]
+                for name in ("keywords", "own_keywords", "groups"):
+                    twin[name] = list(dict.fromkeys(twin[name] + paper[name]))
+                twin["files"] += [f for f in paper["files"] if f not in twin["files"]]
+                if paper["notes"] not in twin["notes"]:
+                    twin["notes"] = join_notes(twin["notes"], paper["notes"])
+                seen.add(meta, twin)
+                continue
+            papers.append({**paper, "times": 1})
+            seen.add(meta, papers[-1])
+        for paper in papers:
+            paper["rec"] = have.get(paper["meta"])
+            paper["topics"] = {k: slug(k) or k for k in paper["keywords"]}
+            paper["projects"] = list(filter(None, map(_project, paper["groups"])))
+        return papers, unread
+
+    @staticmethod
+    def _on_disk(f):
+        """The PDF of an attachment that the file gives a full path for, or None."""
+        for path in f["paths"]:
+            try:
+                if _absolute(path) and Path(path).is_file():
+                    return Path(path)
+            except (OSError, ValueError):
+                pass
+        return None
+
+    def bib_preview(self, text):
+        """What importing a ``.bib`` file would add. Nothing is saved and no service is asked.
+
+        Parameters
+        ----------
+        text : str
+            The file.
+
+        Returns
+        -------
+        dict
+            ``items`` (one per paper, in the order of the file: ``title``, ``authors``, ``year``,
+            ``venue``, ``key``, ``usual`` (the key it would get otherwise), ``name`` (its PDF's
+            name if renamed), ``topics``, ``own`` (topics you
+            gave it yourself), ``projects``, ``notes``, ``times``, ``existing`` and ``files``),
+            and ``unread`` (what cannot be read).
+        """
+        papers, unread = self._bib_papers(text)
+        items = []
+        for p in papers:
+            meta = {**p["meta"], "type": STORED[p["kind"]]}
+            rec = p["rec"]
+            items.append({
+                "title": meta["title"] or meta["doi"] or meta["arxiv"], "authors": authors_text(meta)[0], "year": meta["year"] or "",
+                "venue": venue_text(meta), "key": p["key"], "name": file_stem(meta), "usual": make_key(meta, set()),
+                "topics": list(dict.fromkeys(p["topics"].values())), "own": [p["topics"][k] for k in p["own_keywords"]],
+                "projects": p["projects"], "notes": bool(p["notes"]), "times": p["times"],
+                "existing": rec and {"key": rec.get("key", ""), "pdf": self._has_own_pdf(rec)},
+                "files": [{"paths": f["paths"], "here": bool(self._on_disk(f)), "full": _absolute(f["paths"][0])} for f in p["files"]]})
+        return {"items": items, "unread": unread}
+
+    def _has_own_pdf(self, rec):
+        return any(self.pdf_path(f).is_file() for f in own_files(rec))
+
+    def bib_import(self, text, choices):
+        """Add the papers chosen in the preview, as the file describes them.
+
+        A paper that the library has already keeps its data and only gets the topics, projects,
+        notes and PDF that it lacks. The PDFs follow with :meth:`attach_imported`, and
+        :meth:`complete_import` looks the new papers up.
+
+        Parameters
+        ----------
+        text : str
+            The file.
+        choices : dict
+            ``skip`` (places in the preview not to import), ``topics`` (those to take over),
+            ``projects`` (for every paper), ``groups`` (whether groups become projects) and
+            ``own_keys`` (whether the citation keys of the file are kept).
+
+        Returns
+        -------
+        dict
+            ``added``, ``known`` (counts); ``rekeyed`` (keys of the file that could not be kept);
+            ``files``: per PDF ``id`` and ``paper`` (whose it is), ``about``, ``name``, ``paths`` and ``here``
+            (whether the app can copy it itself).
+        """
+        skip, topics = set(choices.get("skip") or []), set(choices.get("topics") or [])
+        with self.lock:
+            everywhere = self.check_projects(list(choices.get("projects") or []))
+            papers, _ = self._bib_papers(text)
+            added, known, rekeyed, files, new = 0, 0, [], [], []
+            for n, p in enumerate(papers):
+                if n in skip:
+                    continue
+                rec = p["rec"]
+                if rec is None:
+                    rec = p["rec"] = self._from_bib(p)
+                    self.records.append(rec)
+                    new.append(rec)
+                    if choices.get("own_keys") and p["key"] and not self._keep_key(rec, p["key"]):
+                        rekeyed.append(p["key"])
+                    added += 1
+                else:
+                    known += 1
+                rec["tags"] = clean_tags(rec["tags"] + [t for t in p["topics"].values() if t in topics])
+                rec["projects"] = clean_projects(rec["projects"] + everywhere + (p["projects"] if choices.get("groups") else []))
+            self._finalise()   # keys, which name the notes
+            unsaved = []
+            for n, p in enumerate(papers):
+                if n in skip:
+                    continue
+                try:
+                    self._add_bib_notes(p["rec"], p["notes"])
+                except (OSError, ValueError) as err:
+                    unsaved.append(f"{p['rec'].get('key')}: {plain_error(err)}")
+                if not self._has_own_pdf(p["rec"]):
+                    files += [{"id": p["rec"]["id"], "paper": p["rec"].get("key") or p["rec"]["title"][:60], "about": f["about"],
+                               "name": ntpath.basename(posixpath.basename(f["paths"][0])), "paths": f["paths"],
+                               "here": bool(self._on_disk(f))} for f in p["files"]]
+            self.save()
+        return {"added": added, "known": known, "rekeyed": rekeyed, "unsaved": unsaved, "files": files}
+
+    @staticmethod
+    def _from_bib(paper):
+        """A new record with what the file says; ``imported`` until its DOI or arXiv number is looked up."""
+        meta = paper["meta"]
+        rec = new_record(state="ok", link_only=True, type=STORED[paper["kind"]], checked=today(), meta_v=CLEANUP_VERSION,
+                         **{**meta, "title": meta["title"] or meta["doi"] or meta["arxiv"]})
+        if meta["doi"] or meta["arxiv"]:
+            rec["imported"] = True
+        else:
+            rec["locked"] = True   # like one typed by hand
+        return rec
+
+    def _keep_key(self, rec, key):
+        """Give a new record the key it had in the file; False if it cannot be used here."""
+        try:
+            self._check_key(rec, key)
+        except ValueError:
+            return False
+        retired = self.db.setdefault("retired_keys", {})
+        for k in [k for k in retired if k.lower() == key.lower()]:
+            del retired[k]
+        rec["key"], rec["own_key"] = key, "imported"   # kept, but it does not name the PDF
+        return True
+
+    def _add_bib_notes(self, rec, notes):
+        """Put the file's notes after those of the paper, once: also if you changed them since."""
+        mark = hashlib.sha1(notes.encode("utf-8")).hexdigest()[:12]
+        if not notes or mark in rec.get("bib_notes", []):
+            return
+        mine, version = self.read_note(rec)
+        if notes not in mine:
+            self.write_note(rec, join_notes(mine, notes), base=version)
+        rec["bib_notes"] = rec.get("bib_notes", []) + [mark]
+
+    def attach_imported(self, rid, name, about, data, keep_name=False):
+        """Copy a PDF of the import to its paper (into the folder of its first project).
+
+        Parameters
+        ----------
+        rid : str
+            Record id.
+        name : str
+            Its file name.
+        about : str
+            What the other program calls it, e.g. "Supplementary material".
+        data : bytes
+            The PDF.
+        keep_name : bool
+            Keep its name instead of naming it after the paper.
+
+        Raises
+        ------
+        ValueError
+            As :meth:`~litlib.library.attaching.AttachingMixin.attach_pdf`.
+        """
+        rec = self.find(rid)
+        sha1 = hashlib.sha1(data).hexdigest()
+        folder = _project((rec.get("projects") or [""])[0])
+
+        def kind(text):
+            if supplement_name(name) or looks_like_supplement(text, name, about):
+                return "si"
+            return "other" if own_files(rec) and not title_in_text(rec["title"], text) else "main"
+        with self.lock:
+            other = next((r for r in self.records if r.get("state") == "unidentified" and len(r["files"]) == 1
+                          and r["files"][0]["sha1"] == sha1), None)
+            if other:   # the library had this PDF, and now knows what it is
+                f = other["files"][0]
+                out = self.attach_to(other["id"], sha1, f["folder"], rid, kind(self._cached_text(f)))
+            else:
+                out = self.attach_pdf(rid, kind, name, data, folder=folder, keep_name=keep_name)
+            has_pdf(rec)
+        return out
+
+    def complete_import(self, files=(), keep_names=False):
+        """Copy the PDFs that the app finds itself, then look the new papers up.
+
+        Parameters
+        ----------
+        files : list of dict
+            Those of :meth:`bib_import` with ``here``.
+        keep_names : bool
+            Keep the names of the PDFs.
+        """
+        failed = []
+        for n, f in enumerate(files, 1):
+            progress(n, len(files), "copying PDFs")
+            path = self._on_disk(f)
+            try:
+                if path is None:
+                    raise ValueError("it is not there any more")
+                self.attach_imported(f["id"], path.name, f.get("about", ""), path.read_bytes(), keep_names)
+            except (OSError, ValueError) as err:
+                failed.append(f"{path.name if path else f['paths'][0]}: {plain_error(err)}")
+                say(f"  ! {failed[-1]}")
+        if failed:
+            notice(f"{len(failed)} PDF(s) could not be copied. " + " ".join(failed[:5]) + (" ..." if len(failed) > 5 else ""))
+        with self.lock:
+            State.offline = State.offline_requested
+            self._look_up_imported()
+            self._finalise()
+            self._rename(False)
+            self._caches()
+            self._order_copies()
+            self.save()
+
+    @staticmethod
+    def _is_it(rec, meta):
+        """Whether the paper found is the one of the file: a like title, or the same first author and
+        about the same year (the file may leave out a subtitle)."""
+        return rec["title"] in (rec.get("doi"), rec.get("arxiv")) or similarity(rec["title"], meta["title"]) >= 0.5 or (
+            first_family(rec).lower() == first_family(meta).lower() and abs((rec.get("year") or 0) - (meta.get("year") or 0)) <= 2)
+
+    def _look_up_imported(self):
+        """Ask arXiv and Crossref about the papers that only a ``.bib`` file has described so far
+        (with the lock held). Those that no service answers for wait for the next rescan."""
+        todo, done = [r for r in self.records if r.get("imported")], []
+        for n, rec in enumerate(todo, 1):
+            if State.offline:
+                break
+            if rec not in self.records:
+                continue
+            if rec.get("locked"):   # corrected by hand meanwhile
+                rec.pop("imported")
+                continue
+            progress(n, len(todo), "looking the papers up")
+            asked = {"doi": rec.get("doi", ""), "arxiv": rec.get("arxiv", ""), "doi_trusted": True}
+            try:
+                with self.unlocked():
+                    meta = fetch_metadata(asked, {})
+            except ServiceBusyError as err:
+                say(f"    ! {plain_error(err)} {rec.get('key')} is looked up at the next Rescan folder.")
+                continue
+            except NetworkError as err:
+                notice(f"{plain_error(err)} The papers are there as the file describes them; the next Rescan folder "
+                       "looks them up.")
+                State.offline = True
+                break
+            if rec not in self.records or rec.get("locked") or (asked["doi"], asked["arxiv"]) != (rec.get("doi", ""), rec.get("arxiv", "")):
+                continue   # changed by hand meanwhile
+            rec.pop("imported", None)
+            twin = self._known(meta, but=rec) if meta else None
+            if not meta:
+                say(f"  {rec.get('key')}: no paper has its DOI or arXiv number, so it stays as in the file")
+            elif not self._is_it(rec, meta):
+                notice(f"{rec.get('key')} stays as in the file: its number there ({asked['doi'] or asked['arxiv']}) belongs to "
+                       f"“{meta['title'][:80]}”.")
+                rec["locked"] = True
+            elif twin is not None:
+                self._absorb(twin, rec)
+                continue
+            else:
+                if rec.get("published") and not meta.get("published"):   # its DOI is unknown there
+                    meta = {**{k: rec.get(k) for k in meta}, **{k: meta[k] for k in ("arxiv", "arxiv_category", "arxiv_latest", "abstract")}}
+                meta["abstract"] = meta.get("abstract") or rec.get("abstract", "")
+                apply_meta(rec, meta)
+                say(f"  {rec.get('key')}: {rec['title'][:70]}")
+            done.append(rec)
+            if len(done) % SAVE_EVERY == 0:
+                self.save()
+        if done:
+            self._check_notices([r for r in done if r in self.records])

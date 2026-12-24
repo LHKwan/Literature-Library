@@ -10,6 +10,7 @@ from .annotating import AnnotatingMixin
 from .attaching import AttachingMixin
 from .attachments import AttachmentMixin
 from .backups import BackupMixin
+from .bibimport import BibImportMixin
 from .citing import CitingMixin
 from .comments import CommentsMixin
 from .copies import CopiesMixin
@@ -38,7 +39,7 @@ class Library(DatabaseMixin, NotesMixin, NoteImagesMixin, ScanMixin, SummaryMixi
               HandEditMixin, SearchMixin, AttachmentMixin, AttachingMixin, VersionMixin,
               CopiesMixin, PlacesMixin, CommentsMixin, ProjectsMixin, RepairMixin,
               BackupMixin, FilingMixin, OutsideMixin, MarksMixin, LinksMixin, NoticesMixin,
-              CitingMixin, WatchMixin, AnnotatingMixin):
+              CitingMixin, WatchMixin, AnnotatingMixin, BibImportMixin):
     """One library folder: its PDFs, database, caches and outputs.
 
     Parameters

@@ -441,6 +441,8 @@ class ScanMixin:
         for rec in list(self.records):
             if any(f.get("doubt") for f in rec["files"]):
                 continue   # asked about on the page first
+            if rec.get("imported"):
+                continue   # from a .bib file: _look_up_imported does it
             retry = rec.get("state") == "unidentified" and (rec.get("doi") or rec.get("arxiv"))
             again = refresh and rec.get("state") == "ok" and not rec.get("locked")
             # identified before the metadata repairs of litlib/cleanup.py: fetch once more
@@ -782,6 +784,7 @@ class ScanMixin:
             if new and not dry_run:
                 self.db["scanned"] = True  # from now on, PDFs found are new papers
             self._retry(refresh)
+            self._look_up_imported()
             self._finalise()
             if summarize and not dry_run:
                 self.summarize("placeholders")

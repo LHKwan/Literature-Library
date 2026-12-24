@@ -16,7 +16,7 @@ FIELD_ORDER = ("id", "key", "state", "title", "authors", "year", "journal", "jou
                "publisher", *EXTRA_FIELDS, "volume", "issue", "pages", "doi", "arxiv", "arxiv_category",
                "arxiv_latest", "journal_ref", "url", "type", "published", "projects", "tags",
                "reading_status", "starred", "summary", "summary_source", "notes", "abstract",
-               "link_only", "locked", "not_paper", "own_key", "meta_v", "partial", "added", "inbox", "checked",
+               "link_only", "locked", "not_paper", "own_key", "meta_v", "partial", "imported", "added", "inbox", "checked",
                "versions_checked", "notices", "notices_for", "notices_on", "removed_on", "keep_both", "files", "removed_files")
 
 
@@ -106,7 +106,7 @@ def make_key(record, taken):
 
 def file_stem(record):
     """Standard file-name stem ``FamilyYear_Short_Title``; a key typed by hand takes the
-    place of ``FamilyYear``.
+    place of ``FamilyYear`` (one that came with a ``.bib`` file does not).
 
     Parameters
     ----------
@@ -119,7 +119,7 @@ def file_stem(record):
         The stem.
     """
     start = f"{name_token(first_family(record))}{record.get('year') or ''}"
-    if record.get("own_key") and record.get("key"):
+    if record.get("own_key") is True and record.get("key"):
         start = re.sub(r"[^A-Za-z0-9_\-]+", "-", record["key"]).strip("-")
     return f"{start}_{short_title(record.get('title', ''))}"
 

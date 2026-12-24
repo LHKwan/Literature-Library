@@ -33,7 +33,7 @@ function setupHeader() {
   if (APP) {
     bar.append(
       el('button', {class: 'primary', onclick: openAdd, title: 'Add a paper from an arXiv link or ID, a DOI or a journal link'}, '+ Add paper'),
-      ' ', el('button', {onclick: openImport, title: 'Paste a reading list (e.g. from Obsidian) and add all its papers'}, 'Import list'),
+      ' ', el('button', {onclick: openImport, title: 'Add many papers at once: from a pasted reading list, or from Zotero, Mendeley or a .bib file'}, 'Import list'),
       ' ', el('button', {onclick: rescan,
         title: 'Look for PDFs you added, moved or deleted in the papers folder'}, 'Rescan folder'),
       ' ', el('button', {onclick: openSettings, title: 'Settings'}, 'Settings'),

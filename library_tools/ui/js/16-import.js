@@ -15,10 +15,13 @@ function openImport() {
   ta.value = importText;
   ta.addEventListener('input', () => { importText = ta.value; });
   const go = el('button', {class: 'primary'}, 'Look up the papers');
-  go.addEventListener('click', () => { if (ta.value.trim()) lookUpList(); else ta.focus(); });
+  go.addEventListener('click', () => {
+    if (/^\s*@\s*[a-z]+\s*[{(]/im.test(ta.value)) previewBib(ta.value);   // BibTeX entries, pasted
+    else if (ta.value.trim()) lookUpList(); else ta.focus();
+  });
   openModal('Import a reading list', el('div', {},
     el('p', {class: 'intro', style: 'margin-bottom:10px'}, 'Paste a list of papers: links, DOIs or arXiv IDs, one or more per line. Headings become topics; a line "Now" or "Someday" sets the reading status of the papers under it, up to the next heading. You will see a preview before anything is added; no PDFs are downloaded.'),
-    ta), [go], true);
+    ta, bibChooser()), [go], true);
   ta.focus();
 }
 // before: the choices made in an earlier preview of the same list ("Try again" keeps them)

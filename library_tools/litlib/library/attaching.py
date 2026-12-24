@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import re
 import shutil
+import unicodedata
 from pathlib import Path
 
 from ..files import free_path, shown_path
@@ -43,6 +44,13 @@ def _safe_name(name):
     stem = re.sub(r"\.pdf$", "", stem, flags=re.I)
     stem = re.sub(r"[^\w\- .()]+", "_", stem).strip(" ._") or "attachment"
     return stem[:120] + ".pdf"
+
+
+def _kept_name(name):
+    """A file's name as it is, without what Windows does not allow in one."""
+    stem = re.sub(r"\.pdf$", "", str(name or ""), flags=re.I)
+    stem = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', "_", unicodedata.normalize("NFC", stem)).strip(" .")
+    return (stem[:150].rstrip(" .") or "attachment") + ".pdf"
 
 
 class AttachingMixin:
@@ -105,19 +113,24 @@ class AttachingMixin:
                 f"({where}); this one was added as {word} too. Move one to the trash if you "
                 f"do not need both.")
 
-    def attach_pdf(self, rid, kind, name, data):
+    def attach_pdf(self, rid, kind, name, data, folder="", keep_name=False):
         """Add a PDF from your computer to a paper, as one of its attachments.
 
         Parameters
         ----------
         rid : str
             Record id of the paper.
-        kind : str
-            A key of :data:`KINDS`, or ``"main"`` for another copy of the paper itself.
+        kind : str or callable
+            A key of :data:`KINDS`, or ``"main"`` for another copy of the paper itself; or a
+            function that tells it from the file's opening text.
         name : str
             The file's name on your computer.
         data : bytes
             Its content.
+        folder : str
+            Folder under ``papers/`` for a paper without files; otherwise the paper's own.
+        keep_name : bool
+            Keep the file's name rather than naming it after the paper.
 
         Returns
         -------
@@ -131,7 +144,7 @@ class AttachingMixin:
         ValueError
             For a file that is not a safe PDF, or one the library has under another paper.
         """
-        if kind != "main" and kind not in KINDS:
+        if not callable(kind) and kind != "main" and kind not in KINDS:
             raise ValueError(f"unknown kind {kind!r}")
         check_pdf(data, "The file", active=False)  # your own file, as it would be in papers/
         sha1 = hashlib.sha1(data).hexdigest()
@@ -147,10 +160,10 @@ class AttachingMixin:
             if same is not None:  # nothing to add
                 where = shown_path(same["folder"], same["name"])
                 return {"notice": f"This paper already has this file ({where}): nothing was added."}
-            folder = self._paper_folder(rec)
+            folder = self._paper_folder(rec) if rec["files"] else folder
             target = self.papers / folder
             target.mkdir(parents=True, exist_ok=True)
-            path = free_path(target, _safe_name(name))
+            path = free_path(target, _kept_name(name) if keep_name else _safe_name(name))
             fname = path.name
             self._write_pdf(path, data)
             try:
@@ -160,10 +173,13 @@ class AttachingMixin:
                 path.unlink(missing_ok=True)  # no stray copy for the next scan to find
                 raise
             self._keep_head(sha1, text)
+            kind = kind(text) if callable(kind) else kind
             twin = self._similar_file(rec, text, kind, sha1)
             entry = {"name": fname, "folder": folder, "sha1": file_sha1(path), "size": st.st_size,
                      "mtime": int(st.st_mtime), "version": "unknown", "original_name": fname,
                      "role": kind}
+            if keep_name:
+                entry["own_name"] = True
             notice = ""
             if twin is not None:
                 if twin["sha1"] != sha1:

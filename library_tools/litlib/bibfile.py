@@ -1,0 +1,416 @@
+"""Reading ``.bib`` files as Zotero, Mendeley, JabRef and other programs write them."""
+from __future__ import annotations
+
+import re
+import unicodedata
+
+from .bibtex import braces_match
+from .cleanup import abbreviate, tex_to_text, tidy_journal, tidy_title
+from .finding import mistyped_isbn
+from .names import tidy_name
+from .pdfs import ids_from_text, is_arxiv_doi
+from .settings import ARXIV_ID_RE, ARXIV_URL_RE, DOI_RE
+from .text import bare_doi, clean_ws, split_name
+
+_START = re.compile(r"@\s*([A-Za-z]+)\s*([{(])")
+_LINE_START = re.compile(r"^[ \t]*@\s*[A-Za-z]+\s*[{(]", re.M)
+_FIELD = re.compile(r"\s*([^\s=,{}\"#]+)\s*=\s*")
+_MONTHS = {m: m for m in "jan feb mar apr may jun jul aug sep oct nov dec".split()}
+
+# --- TeX ------------------------------------------------------------------------------------
+_MARKS = {"'": "\u0301", "`": "\u0300", '"': "\u0308", "^": "\u0302", "~": "\u0303", "=": "\u0304",
+          ".": "\u0307", "c": "\u0327", "v": "\u030c", "u": "\u0306", "H": "\u030b", "r": "\u030a",
+          "d": "\u0323", "k": "\u0328", "b": "\u0331"}
+_SIGNS = {"ss": "ß", "o": "ø", "O": "Ø", "l": "ł", "L": "Ł", "ae": "æ", "AE": "Æ", "oe": "œ", "OE": "Œ",
+          "aa": "å", "AA": "Å", "i": "ı", "j": "ȷ", "dh": "ð", "DH": "Ð", "th": "þ", "TH": "Þ", "dj": "đ",
+          "DJ": "Đ", "S": "§", "P": "¶", "ldots": "…", "dots": "…", "textellipsis": "…", "textendash": "–",
+          "textemdash": "—", "textquoteright": "’", "textquoteleft": "‘", "textquotedblleft": "“",
+          "textquotedblright": "”", "textquotesingle": "'", "textquotedbl": '"', "guillemotleft": "«",
+          "guillemotright": "»", "textdegree": "°", "textmu": "µ", "textperiodcentered": "·", "textbullet": "•",
+          "copyright": "©", "textregistered": "®", "texttrademark": "™", "pounds": "£", "textless": "<",
+          "textgreater": ">", "textbar": "|", "slash": "/", "quad": " ", "qquad": " ", "newline": " ", "par": " "}
+# signs that TeX, or tex_to_text, would read as something else: put in at the very end
+_LATER = {"textbackslash": "\\", "backslash": "\\", "textasciitilde": "~", "textasciicircum": "^",
+          "textunderscore": "_", "textdollar": "$", "{": "{", "}": "}", "$": "$", "~": "~"}
+_HELD = {name: chr(0xE000 + i) for i, name in enumerate(_LATER)}   # private characters stand for them
+_FORMULA = re.compile(r"(?<!\\)(\$\$?)((?:\\.|[^\\$])+?)\1", re.S)
+_ACCENT = re.compile(r"\\(?:([\'`\"^~=.])\s*|([cvuHrdkb])(?![A-Za-z])\s*)(?:\{\s*(?:\\([ij])(?![A-Za-z])\s*|([A-Za-z]))\s*\}|\\([ij])(?![A-Za-z])\s*|([A-Za-z]))")
+_GREEK = ("alpha|beta|gamma|delta|epsilon|zeta|eta|theta|kappa|lambda|mu|nu|xi|pi|rho|sigma|tau|upsilon|phi|chi|psi|omega")
+_COMMAND = re.compile(r"\\([A-Za-z]+)\*?\s*(\{\})?")
+
+
+def _accent(m):
+    letter = m[3] or m[4] or m[5] or m[6]
+    return unicodedata.normalize("NFC", letter + _MARKS[m[1] or m[2]])
+
+
+def _words(text):
+    """A piece of TeX without formulas as plain text."""
+    text = re.sub(r"\\(?:url|path)\s*\{([^{}]*)\}", r"\1", text)
+    text = re.sub(r"\\href\s*\{[^{}]*\}\s*\{([^{}]*)\}", r"\1", text)
+    text = re.sub(r"\\([{}$~])(?!\{\})", lambda m: _HELD[m[1]] if m[1] != "~" else m[0], text)
+    text = _ACCENT.sub(_accent, text)
+    text = re.sub(r"\\([~^])\{\}", lambda m: _HELD["~" if m[1] == "~" else "textasciicircum"], text)
+    text = re.sub(r"\\[,;: ]|\\\\", " ", re.sub(r"\\[-/!]", "", text))
+
+    def command(m):
+        name = m[1]
+        if name in _LATER:
+            return _HELD[name]
+        if name in _SIGNS:
+            return _SIGNS[name]
+        if re.fullmatch("text(" + _GREEK + ")", name, re.I):   # {\\textalpha}
+            return "\\" + name[4:] + "\ue101"
+        return m[0]
+    text = _COMMAND.sub(command, text)
+    text = tex_to_text("\ue100" + text + "\ue100").strip("\ue100")   # styles, dashes, quotation marks (its ends keep their spaces)
+    text = re.sub(r"\\[A-Za-z]+\*?\s*(?=\{)", "", text)         # another command: what it is applied to
+    text = re.sub(r"(\\[A-Za-z]+)\ue101?", r"$\1$", text)   # a sign without its dollars: \alpha-RuCl3
+    return re.sub(r"[{}]", "", text)
+
+
+def _outside(text, func):
+    out, last = [], 0
+    for m in _FORMULA.finditer(text):
+        out += [func(text[last:m.start()]), m[0]]
+        last = m.end()
+    return "".join([*out, func(text[last:])])
+
+
+def plain(value, lines=False):
+    """The text of a BibTeX field.
+
+    Parameters
+    ----------
+    value : str
+        The field as in the file.
+    lines : bool
+        Keep the line breaks (for notes).
+
+    Returns
+    -------
+    str
+        With accented letters and signs instead of commands, without the braces that protect
+        capitals; formulas in ``$...$`` stay.
+    """
+    if lines:
+        text = str(value).replace("\r\n", "\n")
+        return re.sub(r"\n{3,}", "\n\n", "\n".join(plain(line) for line in text.split("\n"))).strip()
+    text = re.sub(r"\\text(sub|super)script\s*\{([^{}]*)\}", lambda m: f"${'_' if m[1] == 'sub' else '^'}{{{m[2]}}}$", str(value))
+    text = _outside(text, _words)
+    for name, held in _HELD.items():
+        text = text.replace(held, _LATER[name])
+    return clean_ws(text)
+
+
+def _split(text, at):
+    """Pieces of a text at a pattern, where it is not inside braces."""
+    out, depth, last = [], 0, 0
+    for m in re.finditer(r"\\.|[{}]|" + at, text, re.S):
+        if m[0] == "{":
+            depth += 1
+        elif m[0] == "}":
+            depth -= 1
+        elif m[0][0] != "\\" and depth <= 0:
+            out.append(text[last:m.start()])
+            last = m.end()
+    return [p.strip() for p in [*out, text[last:]] if p.strip()]
+
+
+# --- the file -------------------------------------------------------------------------------
+class _Broken(ValueError):
+    """An entry that ends too early or whose braces do not match."""
+
+
+def _braced(text, at):
+    """End of the group that starts with the brace at ``at`` (the place after its last brace)."""
+    depth = 0
+    for m in re.compile(r"[{}]").finditer(text, at):
+        depth += 1 if m[0] == "{" else -1
+        if not depth:
+            return m.end()
+    raise _Broken
+
+
+def _quoted(text, at):
+    """End of a value in quotation marks; those inside braces do not count."""
+    depth = 0
+    for m in re.compile(r'[{}"]').finditer(text, at + 1):
+        if m[0] == '"' and not depth:
+            return m.end()
+        depth += (m[0] == "{") - (m[0] == "}")
+    raise _Broken
+
+
+def _value(text, at, strings):
+    """A field's value from ``at``, with ``#`` and abbreviations; and the place after it."""
+    parts = []
+    while True:
+        while text[at:at + 1].isspace():
+            at += 1
+        if text[at:at + 1] == "{":
+            end = _braced(text, at)
+            parts.append(text[at + 1:end - 1])
+        elif text[at:at + 1] == '"':
+            end = _quoted(text, at)
+            parts.append(text[at + 1:end - 1])
+        else:
+            m = re.compile(r"[^\s,#{}()\"]+").match(text, at)
+            if not m:
+                raise _Broken
+            end = m.end()
+            parts.append(strings.get(m[0].lower(), m[0]))
+        if _LINE_START.search(parts[-1]):   # a brace is missing: this holds the entries after it
+            raise _Broken
+        m = re.compile(r"\s*#").match(text, end)
+        if not m:
+            return "".join(parts), end
+        at = m.end()
+
+
+def _fields(text, at, closing, strings):
+    """The ``name = value`` pairs from ``at`` to the end of an entry, and the place after it."""
+    out = []
+    while True:
+        at = re.compile(r"[\s,]*").match(text, at).end()
+        if text[at:at + 1] == closing:
+            return out, at + 1
+        m = _FIELD.match(text, at)
+        if not m:
+            raise _Broken
+        value, at = _value(text, m.end(), strings)
+        out.append((m[1].lower(), value))
+
+
+def read_bib(text):
+    """The entries of a ``.bib`` file.
+
+    Parameters
+    ----------
+    text : str
+        The file.
+
+    Returns
+    -------
+    tuple of (list of dict, list of str)
+        Per entry ``type``, ``key`` and ``fields`` (name -> list of the values as written, since
+        Zotero repeats ``annote``); and the first lines of entries that cannot be read.
+    """
+    strings, entries, unread, at = dict(_MONTHS), [], [], 0
+    while True:
+        m = _START.search(text, at)
+        if not m:
+            return entries, unread
+        kind, closing = m[1].lower(), "}" if m[2] == "{" else ")"
+        try:
+            if kind in ("comment", "preamble"):   # JabRef keeps its settings in comments
+                at = _braced(text, m.end() - 1) if m[2] == "{" else m.end()
+            elif kind == "string":
+                pairs, at = _fields(text, m.end(), closing, strings)
+                strings.update(pairs)
+            else:
+                k = re.compile(r"\s*([^\s,=}\"{]*)\s*(?:,|(?=[}]))").match(text, m.end())
+                if not k:   # an address like name@example(...) in a comment, or no key
+                    k = re.compile(r"\s*()(?=[A-Za-z\-]+\s*=)").match(text, m.end())
+                    if not k:
+                        raise _Broken
+                pairs, at = _fields(text, k.end(), closing, strings)
+                fields = {}
+                for name, value in pairs:
+                    fields.setdefault(name, []).append(value)
+                if fields:
+                    entries.append({"type": kind, "key": k[1], "fields": fields})
+        except _Broken:
+            if text.rfind("\n", 0, m.start()) == -1 or not text[text.rfind("\n", 0, m.start()) + 1:m.start()].strip():
+                if kind not in ("comment", "preamble", "string"):
+                    unread.append(clean_ws(text[m.start():m.start() + 100].partition("\n")[0]))
+            after = _LINE_START.search(text, m.end())
+            if not after:
+                return entries, unread
+            at = after.start()
+
+
+# --- what an entry says ---------------------------------------------------------------------
+_TYPES = {"article": "article", "book": "book", "booklet": "book", "mvbook": "book", "collection": "book",
+          "mvcollection": "book", "proceedings": "book", "inbook": "chapter", "incollection": "chapter",
+          "bookinbook": "chapter", "inreference": "chapter", "inproceedings": "conference", "conference": "conference",
+          "phdthesis": "thesis", "mastersthesis": "thesis", "thesis": "thesis", "dataset": "dataset", "software": "dataset"}
+# journals as commands, as the Astrophysics Data System writes them
+_JOURNALS = {"prl": "Physical Review Letters", "rmp": "Reviews of Modern Physics", "physrep": "Physics Reports",
+             "apj": "The Astrophysical Journal", "apjl": "The Astrophysical Journal Letters", "aj": "The Astronomical Journal",
+             "apjs": "The Astrophysical Journal Supplement Series", "nat": "Nature", "araa": "Annual Review of Astronomy and Astrophysics",
+             "mnras": "Monthly Notices of the Royal Astronomical Society", "aap": "Astronomy & Astrophysics",
+             "jcap": "Journal of Cosmology and Astroparticle Physics", "nphysa": "Nuclear Physics A",
+             **{"pr" + x: f"Physical Review {x.upper()}" for x in "abcdex"}}
+
+
+def _whole(name):
+    """Whether braces hold a whole name together: ``{LIGO Scientific Collaboration}``."""
+    try:
+        return name.startswith("{") and not name.startswith("{\\") and _braced(name, 0) == len(name)
+    except _Broken:
+        return False
+
+
+def people(value):
+    """The names of an ``author`` or ``editor`` field.
+
+    Parameters
+    ----------
+    value : str
+        E.g. ``"Schollw{\\"o}ck, Ulrich and {LIGO Collaboration} and others"``.
+
+    Returns
+    -------
+    list of dict
+        ``{"given": ..., "family": ...}`` per person.
+    """
+    out = []
+    for name in _split(value, r"(?i:(?<=\s)and(?=\s))"):
+        parts = _split(name, ",")
+        if name.lower() == "others" or not parts:
+            continue
+        named = dict(p.split("=", 1) for p in parts if re.match(r"(family|given|prefix|suffix|useprefix)=", p))
+        if named:   # BibLaTeX: family=Beijeren, given=H., prefix=van
+            person = {"given": plain(named.get("given", "")),
+                      "family": plain(" ".join(filter(None, map(named.get, ("prefix", "family", "suffix")))))}
+        elif _whole(name):
+            person = {"given": "", "family": plain(name)}
+        elif len(parts) == 1:
+            words = _split(name, r"\s+")
+            person = {"given": plain(" ".join(words[:-1])), "family": plain(words[-1])} \
+                if len(words) > 1 and _whole(words[-1]) else split_name(plain(name))
+        else:   # Family, Given or Family, Jr., Given
+            person = {"given": plain(parts[-1]), "family": clean_ws(" ".join(map(plain, parts[:-1])))}
+        if person["family"] or person["given"]:
+            out.append(tidy_name(person) if person["family"] and person["given"]
+                       else {"given": "", "family": person["family"] or person["given"]})
+    return out
+
+
+def _numbers(get):
+    """DOI and arXiv number of an entry ("" if it has none)."""
+    doi, arxiv = bare_doi(plain(get("doi"))), ""
+    eprint = clean_ws(get("arxivid") or get("eprint"))
+    where = (get("archiveprefix") or get("eprinttype")).lower()
+    if where in ("", "arxiv") or get("arxivid"):
+        m = ARXIV_ID_RE.match(eprint) or ARXIV_URL_RE.search(eprint)
+        arxiv = m[1] if m else ""
+    links = [plain(get("url")), plain(get("link"))]
+    if is_arxiv_doi(doi):
+        links, doi = [re.sub(r"(?i)^10\.48550/arxiv\.", "arXiv:", doi)] + links, ""
+    m = DOI_RE.fullmatch(doi)
+    doi = m[1] if m else ""
+    for text in links:
+        if text and not (doi and arxiv):
+            ids = ids_from_text(text)
+            doi, arxiv = doi or ids["doi"], arxiv or ids["arxiv"]
+    for name in ("journal", "journaltitle", "note", "number", "howpublished", "annotation" if get("note") else "note"):
+        m = re.search(r"arXiv:\s*([^\s,;\[\]{}]+)", get(name), re.I)
+        m = m and ARXIV_ID_RE.match(m[1].rstrip("."))
+        if m:
+            arxiv = arxiv or m[1]
+    return doi, arxiv
+
+
+def _attached(value):
+    """The PDFs of a ``file`` field.
+
+    Zotero, JabRef and Mendeley write ``title:path:type``, several with ``;`` between them, and a
+    backslash before a ``:``, ``;`` or backslash of the path. Older versions leave it out.
+
+    Returns
+    -------
+    list of dict
+        ``about`` (the attachment's title) and ``paths``: how its path may be meant, the likeliest first.
+    """
+    value = re.sub(r"\{?\$?\\(?:text)?backslash\$?(?:\{\}|\})?\$?", lambda m: "\\", value)
+    out = []
+    for one in re.split(r"(?<!\\);", re.sub(r"file:/+(?=[A-Za-z]:)|file://(?=/)", "", value)):
+        parts = re.split(r"(?<!\\):", one)
+        if len(parts) > 2:
+            about, path, kind = parts[0], ":".join(parts[1:-1]), parts[-1]
+            if re.fullmatch(r"\s*[A-Za-z]", about) and re.match(r"[\\/]", path) and re.search(r"\.pdf\s*$", kind, re.I):
+                about, path = "", one   # C:\...: no title and no type
+        else:
+            about, path, kind = "", one, ""
+            if len(parts) == 2 and not re.fullmatch(r"\s*[A-Za-z]", parts[0]):
+                about, path = ("", parts[0]) if re.search(r"\.pdf\s*$", parts[0], re.I) else parts
+        path = path.strip()
+        if not re.search(r"\.pdf$", path, re.I) and "pdf" not in kind.lower() or not path:
+            continue
+        usual = re.sub(r"\\([\\:;])", r"\1", path)
+        forms = [usual, plain(re.sub(r"\\(?=[A-Za-z0-9])", r"{\\textbackslash}", usual)), path]
+        if re.match(r"(Users|home|Volumes|media|mnt)/", usual):   # Mendeley and JabRef drop the first slash
+            forms = ["/" + usual, "/" + forms[1], usual]
+        out.append({"about": plain(about), "paths": list(dict.fromkeys(forms))})
+    return out
+
+
+def _list(value):
+    """Keywords or groups, separated by commas or semicolons."""
+    return list(dict.fromkeys(filter(None, map(plain, _split(value, ";" if ";" in value else ",")))))
+
+
+def describe(entry):
+    """What an entry says about its paper, in the library's words.
+
+    Parameters
+    ----------
+    entry : dict
+        One of :func:`read_bib`.
+
+    Returns
+    -------
+    dict
+        ``key``; ``meta`` (fields of a library record); ``keywords``, ``own_keywords`` (those you
+        gave it in Mendeley), ``groups``, ``notes`` and ``files`` (see :func:`_attached`).
+    """
+    fields = entry["fields"]
+
+    def get(*names):
+        return next((v for n in names for v in fields.get(n, ()) if v.strip()), "")
+
+    doi, arxiv = _numbers(get)
+    m = re.search(r"(?<!\d)(1[0-9]|20)\d\d(?!\d)", get("year") or get("date"))
+    journal = clean_ws(get("journal", "journaltitle", "booktitle"))
+    macro = re.fullmatch(r"\{?\\([A-Za-z]+)\}?", journal)
+    journal = tidy_journal(_JOURNALS.get(macro[1].lower(), macro[1]) if macro else plain(journal))
+    on_arxiv = bool(arxiv) and (not journal or bool(re.match(r"arxiv|corr\b", journal, re.I)))
+    kind = _TYPES.get(entry["type"], "other")
+    if on_arxiv and kind in ("article", "other"):
+        kind, journal = "preprint", ""
+    elif kind == "other" and journal:
+        kind = "article"
+    authors, editors = people(get("author")), people(get("editor"))
+    short = plain(get("shortjournal", "journalabbreviation"))
+    meta = {"title": tidy_title(plain(get("title"))), "authors": authors or editors, "year": int(m[0]) if m else 0,
+            "journal": journal, "journal_abbr": short or (journal if "." in journal else abbreviate(journal)),
+            "volume": plain(get("volume")), "issue": plain(get("number", "issue")) if kind == "article" else "",
+            "pages": re.sub(r"\s*[-\u2013\u2014]+\s*", "-", plain(get("pages"))) or plain(get("eid")),
+            "publisher": plain(get("publisher")) if kind != "preprint" else "", "doi": doi, "arxiv": arxiv,
+            "abstract": plain(get("abstract")), "published": kind != "preprint"}
+    if editors and not authors:
+        meta["editors_only"] = True
+    isbn = plain(get("isbn")).split(" ")[0]
+    extra = {"editors": editors if authors else [], "edition": plain(get("edition")), "isbn": "" if mistyped_isbn(isbn) else isbn,
+             "institution": plain(get("school", "institution")) if kind in ("thesis", "other") else "",
+             "event": plain(get("eventtitle")), "version": plain(get("version"))}
+    if kind == "thesis":
+        extra["degree"] = "master" if re.search("master", entry["type"] + get("type"), re.I) else "phd"
+    for name, value in extra.items():
+        if value:
+            meta[name] = value
+    for name, value in meta.items():   # one brace too many would break library.bib
+        if isinstance(value, str) and name != "abstract" and not braces_match(value):
+            meta[name] = re.sub(r"[{}]", "", value)
+    url = plain(get("url", "link"))
+    if re.match(r"https?://[^\s{}]+$", url) and not re.search(r"//(dx\.)?doi\.org/|//arxiv\.org/", url):
+        meta["url"] = url
+    own = _list(get("mendeley-tags"))
+    notes = [plain(v, lines=True) for n in ("annote", "annotation", "comment") for v in fields.get(n, ())]
+    return {"key": plain(entry["key"]), "kind": kind, "meta": meta, "own_keywords": own,
+            "keywords": list(dict.fromkeys(own + _list(get("keywords", "keyword")))),
+            "groups": [re.sub(r"\s*/\s*", " - ", g) for g in _list(get("mendeley-groups", "groups"))],
+            "notes": "\n\n".join(filter(None, dict.fromkeys(notes))),
+            "files": [f for n in ("file", "pdf", "local-url") for v in fields.get(n, ()) for f in _attached(v)]}

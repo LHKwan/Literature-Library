@@ -304,6 +304,14 @@ two tables in `server.py`, `ACTIONS` (answered with *ok*) and
   LaTeX is put aside behind a mark, so that the rules for text never touch it. Maths with an open brace, `\left` or
   environment would break everything after it, so it is printed as typed. Packages are loaded only for commands that occur
   (`_PACKAGES`); your macros replace commands of the same name, as MathJax does. Letters unknown to pdfLaTeX print their number.
+- **Import of a `.bib` file** (`litlib/bibfile.py`, `litlib/library/bibimport.py`, `ui/js/36-bibimport.js`). `read_bib` finds the
+  entries (after a broken one it goes on with the next line that starts an entry), `describe` turns one into fields of a record. The
+  `file` field is written in several ways, so each PDF has a list of `paths` it may mean. The page sends the PDFs beside the file one by one
+  (`/api/attach_imported`); those with a full path are read by the app itself, and only if they are PDFs. Papers are recognised by DOI, arXiv
+  number, or the same title and first author with years at most two apart and no other DOI. A new paper is marked `imported` until
+  `_look_up_imported` has asked about it, right after the import or in the next rescan. If the paper found has quite another title, or
+  the service does not know the number, the file's data stay. `own_key` is `"imported"` for a key of the file: it is kept like one typed by hand, but PDFs
+  are still named after author and year. `bib_notes` remembers which notes were taken over, so that they never come twice.
 - **Reading lists** (`litlib/reading_lists.py`). A bare old arXiv ID must start with a real
   archive's name and a new one have a possible month, so that page and phone numbers are not
   taken for papers. Papers already in the library are recognised by DOI or arXiv ID without
