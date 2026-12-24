@@ -81,14 +81,48 @@ def test_often_cited_papers_are_only_suggested(ui):
     assert len(ui.db()) == 6
 
 
-def test_the_filters_reach_the_map(ui):
+def test_pointing_at_a_suggestion_shows_its_abstract(cited, start_app, open_page):
+    (cited / "library_tools" / "cache" / "references" / "titles.json").write_text(json.dumps({
+        "10.5555/other": {"title": "The other classic", "author": "Senior", "year": "1955", "abstract": "We solve it.", "asked": "2026-12-24", "sure": True},
+        "10.5555/classic": {"asked": "2026-12-24", "sure": True}}), encoding="utf-8")
+    ui = open_page(start_app(cited))
+    page = open_map(ui)
+    row = page.locator(".classic", has_text="The other classic")
+    row.hover()
+    pop = page.locator("#pop")
+    pop.locator("text=We solve it.").wait_for()
+    assert "Senior · 1955" in pop.inner_text()
+    assert pop.bounding_box()["x"] + pop.bounding_box()["width"] <= page.locator(".mapside").bounding_box()["x"], "beside the list"
+    page.locator(".classic", has_text="Elder").hover()
+    pop.locator("text=No abstract found.").wait_for()
+    page.mouse.move(5, 5)
+    pop.wait_for(state="hidden")
+    assert ui.errors == []
+
+
+def test_the_filters_leave_papers_out_of_the_map(ui):
     page = open_map(ui)
     before = dot(ui, "Mock2022").get_attribute("cx")
+    dot(ui, "Mock2022").click()
     page.fill("#q", "spin chain")
-    page.wait_for_timeout(200)
-    assert "dim" in dot(ui, "Mock2022").get_attribute("class") and "dim" not in (dot(ui, "Example2024").get_attribute("class") or "")
-    assert dot(ui, "Mock2022").get_attribute("cx") == before, "the papers stay where they are"
+    page.wait_for_function("() => document.querySelector('#count').innerText.includes(' of 6')")
+    shown = page.locator(".map circle").evaluate_all("cs => cs.map(c => c.dataset.id)")
+    assert IDS["Mock2022"] not in shown and IDS["Example2024"] in shown
     assert page.locator(".classic").count() == 0, "fewer than 3 of the papers shown cite it"
+    assert "often cited" in page.locator(".mapside").inner_text().lower(), "the paper picked is left out too"
+    page.fill("#q", "no such words")
+    page.locator(".mapview", has_text="None of the papers shown").wait_for()
+    page.fill("#q", "")
+    dot(ui, "Mock2022").wait_for()
+    assert dot(ui, "Mock2022").get_attribute("cx") == before, "the whole map looks as before"
+
+
+def test_pointing_at_a_paper_marks_its_lines(ui):
+    page = open_map(ui)
+    dot(ui, "Example2024").hover()
+    assert page.locator(".map line.to").count() == 1 and page.locator(".map line.from").count() == 2
+    page.mouse.move(5, 5)
+    assert page.locator(".map line.to, .map line.from").count() == 0
 
 
 def test_drag_wheel_and_fit(ui):

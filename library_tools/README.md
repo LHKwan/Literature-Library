@@ -658,9 +658,10 @@ The *Map* tab shows how your papers hang together.
 - **Click a dot** to see what it cites (blue) and what cites it (orange), and its closest papers by
   shared references. *Open* opens it. Click it again, or *← Back*, to see the whole map.
 - Drag to move the map, turn the mouse wheel to look closer: more names appear. *Fit* shows all of it.
-- The search box and the menus above fade the papers they leave out.
+- **The search box and the menus above choose the papers**: pick a project or a topic to see only its papers, drawn anew.
+- A map with many lines draws them faint. Point at a dot to see its own.
 - **Often cited, not in your library** lists papers that at least 3 of yours cite (or 3 of the papers shown,
-  when you choose a project). They are suggestions: nothing is added unless you press *Add…*.
+  when you choose a project). Point at one to read its abstract. They are suggestions: nothing is added unless you press *Add…*.
 
 When you open the tab, the app fetches the reference lists it does not have yet, 25 papers at a time; a
 list is fetched only once. They come from Semantic Scholar, Crossref and INSPIRE, which are asked by DOI or arXiv

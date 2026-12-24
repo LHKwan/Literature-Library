@@ -3,18 +3,34 @@ from __future__ import annotations
 
 import json
 
-from ..citations import BATCH, crossref_references, describe, inspire_references, names_of, network, semantic_references
+from ..citations import (BATCH, crossref_descriptions, crossref_references, inspire_descriptions, inspire_references, names_of, network,
+                         semantic_descriptions, semantic_references)
 from ..files import patiently, save_text
 from ..settings import RECHECK_DAYS, NetworkError, State, notice, progress, say, today
 from ..text import first_family
 from ..updates import days_since
 
-TITLES = "titles"   # beside the lists: title, author and year of papers to suggest, from Crossref
+TITLES = "titles"   # beside the lists: title, author, year and abstract of the papers to suggest
+NAMED_AT_ONCE = 20 * BATCH   # papers looked up in one task, the most cited first; the others the next time
 
 
 def _worth(refs):
     """How good a reference list is: how many papers it names by number, then its length."""
     return sum("doi" in r or "arxiv" in r for r in refs), len(refs)
+
+
+def _number(entry):
+    """What a paper to suggest is looked up by: its DOI, else its arXiv number, else ""."""
+    return entry.get("doi") or entry.get("arxiv") or ""
+
+
+def _due(kept, complete):
+    """Whether to ask (again) for something fetched: at once if never asked, the next day if a service
+    did not answer (``"sure"`` is false), and after ``RECHECK_DAYS`` if it is not ``complete``."""
+    if kept is None:
+        return True
+    wait = 1 if not kept.get("sure") else None if complete else RECHECK_DAYS
+    return wait is not None and days_since(kept.get("asked")) >= wait
 
 
 class CitingMixin:
@@ -50,8 +66,7 @@ class CitingMixin:
         for rec in self.records:
             if rec.get("state") == "ok" and (rec.get("doi") or rec.get("arxiv")):
                 kept = self._references_of(rec)
-                wait = 0 if kept is None else 1 if not kept.get("sure") else None if kept["refs"] else RECHECK_DAYS
-                if wait is not None and (kept is None or days_since(kept.get("asked")) >= wait):
+                if _due(kept, kept and kept["refs"]):
                     out.append(rec)
         return out
 
@@ -99,7 +114,7 @@ class CitingMixin:
             if waiting:
                 notice(f"{' and '.join(sorted(down))} did not answer, so {left} paper{'s' if left > 1 else ''} "
                        "will be asked for again when you next open the map.")
-            self._name_outsiders()
+            self._name_outsiders(down)
             self.save()
             return found
 
@@ -139,19 +154,49 @@ class CitingMixin:
         self._network = (None, None)
         save_text(self.reference_dir / f"{stem}.json", json.dumps(content, ensure_ascii=False))
 
-    def _name_outsiders(self):
-        """Look up title, author and year of the papers to suggest: some lists give only journal
-        and page, others the year of the preprint."""
-        titles = dict(self._reference_files().get(TITLES) or {})
-        dois = [e["doi"] for e in self.citations()["outside"] if e.get("doi") and e["doi"] not in titles][:4 * BATCH]
-        for start in range(0, len(dois), BATCH):
-            try:
-                with self.unlocked():
-                    titles.update(describe(dois[start:start + BATCH]))
-            except NetworkError as err:
-                say(f"  ! titles could not be looked up ({err})")
-                break
-        if dois:
+    def _without_title(self):
+        """Papers to suggest whose title and abstract are still to be looked up."""
+        titles = self._reference_files().get(TITLES) or {}
+        return [e for e in self.citations()["outside"]
+                if _number(e) and _due(titles.get(_number(e)), (titles.get(_number(e)) or {}).get("abstract"))]
+
+    def _name_outsiders(self, down):
+        """Look up title, author, year and abstract of the papers to suggest: some lists give only
+        journal and page. INSPIRE has most of physics; the others are asked for what it lacks.
+
+        Parameters
+        ----------
+        down : set of str
+            Services that do not answer, left out.
+        """
+        todo = self._without_title()[:NAMED_AT_ONCE]
+        about = [{} for _ in todo]
+        for name, get in (("INSPIRE", inspire_descriptions), ("Semantic Scholar", semantic_descriptions),
+                          ("Crossref", crossref_descriptions)):
+            asked = [i for i, known in enumerate(about) if not (known.get("title") and known.get("abstract"))]
+            for start in range(0, len(asked), BATCH):
+                if name in down:
+                    break
+                chunk = asked[start:start + BATCH]
+                progress(start + 1, len(asked), "titles")
+                try:
+                    with self.unlocked():
+                        answers = get([todo[i] for i in chunk])
+                    for i, more in zip(chunk, answers):
+                        about[i] = {**more, **about[i]}
+                except NetworkError as err:
+                    say(f"  ! {name}: {err}")
+                    down.add(name)
+            self._keep_titles(todo, about, sure=False)   # if the app is closed now, the others are asked tomorrow
+        self._keep_titles(todo, about, sure=not down)
+        progress(0, 0, "")
+
+    def _keep_titles(self, entries, about, sure):
+        """Save what was found of papers to suggest; nothing known before is lost."""
+        if entries:
+            titles = dict(self._reference_files().get(TITLES) or {})
+            for entry, known in zip(entries, about):
+                titles[_number(entry)] = {**titles.get(_number(entry), {}), **known, "asked": today(), "sure": sure}
             self._keep_references(TITLES, titles)
 
     def citations(self):
@@ -175,7 +220,8 @@ class CitingMixin:
             kept = {r["id"]: self._references_of(r) for r in self.records if r["id"] in names}
             out = network(names, {rid: k["refs"] for rid, k in kept.items() if k})
             titles = self._reference_files().get(TITLES) or {}
-            out["outside"] = [{**e, **titles.get(e.get("doi"), {})} for e in out["outside"]]
+            out["outside"] = [{**e, **{k: v for k, v in titles.get(_number(e), {}).items() if k not in ("asked", "sure")}}
+                              for e in out["outside"]]
             self._network = (names, out)
         return self._network[1]
 
@@ -186,9 +232,11 @@ class CitingMixin:
         -------
         dict
             ``near`` and ``outside`` of :meth:`citations`, ``due`` (number of papers whose list is
-            still to be fetched), ``offline`` and ``unlisted`` (ids of papers without a list).
+            still to be fetched), ``untitled`` (number of papers to suggest still to be looked up),
+            ``offline`` and ``unlisted`` (ids of papers without a list).
         """
         out = self.citations()
-        return {"near": out["near"], "outside": out["outside"], "due": len(self._without_references()), "offline": State.offline,
+        return {"near": out["near"], "outside": out["outside"], "due": len(self._without_references()),
+                "untitled": len(self._without_title()), "offline": State.offline,
                 "unlisted": [r["id"] for r in self.records
                              if r.get("state") == "ok" and not (self._references_of(r) or {}).get("refs")]}

@@ -177,6 +177,7 @@ ol.steps code { background: var(--pre); padding: 1px 5px; border-radius: 4px; fo
            border: 1px solid var(--line); border-radius: 4px; display: block; background: #fff; }
 #pop .ptitle { font-weight: 600; font-size: 14px; margin: 0 0 6px; }
 #pop .ptext { font-size: 13.5px; margin-top: 8px; max-height: 92px; overflow: hidden; }
+#pop .ptext.whole { max-height: 65vh; }
 .modal { position: fixed; inset: 0; background: rgba(0,0,0,.42); display: flex; align-items: flex-start;
          justify-content: center; z-index: 50; padding: 6vh 16px; overflow-y: auto; }
 .modal[hidden] { display: none; }
@@ -379,6 +380,7 @@ tr.paper.added > td { background: var(--accent-bg); transition: background .4s; 
 .map text { font-size: 11.5px; fill: var(--fg); pointer-events: none; paint-order: stroke; stroke: var(--panel); stroke-width: 3px; }
 .map .dim { opacity: .13; }
 .map line.dim { opacity: .25; }
+
 .classic { padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
 .classic .row { margin-top: 3px; gap: 10px; }
 .cto { color: var(--accent); } .cfrom { color: var(--s-reading); }

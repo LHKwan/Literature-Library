@@ -7,12 +7,13 @@ function schedulePop(p, e) {
 }
 function showPop(p, x, y) {
   const pop = $('pop');
-  const text = p.summary || p.abstract;
+  const text = p.summary || p.abstract;   // a paper that is not in the library has only an abstract, shown in full
   put(pop, 
     el('div', {class: 'ptitle'}, p.title),
+    p.outside ? el('div', {class: 'small muted'}, p.outside) : null,
     p.thumb ? el('img', {src: thumbHref(p.thumb), alt: 'First page'}) : null,
-    text ? el('div', {class: 'ptext'}, text) : null,
-    !p.thumb && !text ? el('div', {class: 'small muted'}, 'No preview available.') : null);
+    text ? el('div', {class: 'ptext' + (p.outside ? ' whole' : '')}, text) : null,
+    !p.thumb && !text ? el('div', {class: 'small muted'}, p.outside ? 'No abstract found.' : 'No preview available.') : null);
   pop.style.display = 'block';
   const place = () => {
     const w = pop.offsetWidth, h = Math.min(pop.offsetHeight, window.innerHeight - 20);

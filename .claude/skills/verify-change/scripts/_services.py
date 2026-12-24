@@ -155,7 +155,7 @@ class Services:
             return None
         known = [{"externalIds": {k: v for k, v in (("DOI", doi), ("ArXiv", arxiv)) if v}, "title": title}
                  for title, doi, arxiv in rnd.sample(self.papers, min(4, len(self.papers)))]
-        return {"references": known + [{"externalIds": {"DOI": f"10.5555/old{i}"}, "title": f"An old classic, number {i}",
+        return {"title": f"Title of {number}", "abstract": "We study it.", "references": known + [{"externalIds": {"DOI": f"10.5555/old{i}"}, "title": f"An old classic, number {i}",
                                         "year": 1970 + i, "authors": [{"name": "A. Elder"}]} for i in rnd.sample(range(8), 5)]}
 
     def _find(self, query):

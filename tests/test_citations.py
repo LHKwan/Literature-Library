@@ -14,11 +14,11 @@ class Services:
     """Semantic Scholar, Crossref and INSPIRE with made-up lists; ``down`` do not answer."""
 
     def __init__(self):
-        self.semantic, self.crossref, self.inspire, self.down, self.asked = {}, {}, {}, set(), []
+        self.semantic, self.crossref, self.inspire, self.about, self.down, self.asked = {}, {}, {}, {}, set(), []
 
     def get(self, url, data=None, **_):
         name = "semantic" if "semanticscholar" in url else "crossref" if "crossref" in url else "inspire"
-        self.asked.append(name)
+        self.asked.append("titles" if "fields=title" in url else name)
         if name in self.down:
             raise ServiceBusyError(name)
         if name == "semantic":
@@ -26,6 +26,8 @@ class Services:
         url = unquote_plus(url)
         if name == "crossref":
             return json.dumps({"message": {"items": [{"DOI": d.upper(), **w} for d, w in self.crossref.items() if "doi:" + d in url]}})
+        if "fields=titles" in url:
+            return json.dumps({"hits": {"hits": [{"metadata": {"dois": [{"value": d.upper()}], **w}} for d, w in self.about.items() if d in url]}})
         return json.dumps({"hits": {"hits": [{"metadata": {"arxiv_eprints": [{"value": a}], "references": [{"reference": r} for r in refs]}}
                                              for a, refs in self.inspire.items() if "arxiv:" + a in url]}})
 
@@ -120,14 +122,37 @@ def test_a_deleted_paper_takes_its_list_along(lib, services):
     assert not (lib.reference_dir / "a.json").exists() and (lib.reference_dir / "b.json").exists()
 
 
-def test_what_many_cite_is_named_by_crossref(lib, services):
-    lib.find("n")["doi"] = "10.1/n"
-    services.semantic = {n: s2("10.1000/CLASSIC", year=1999, title="") for n in ("10.1103/physrevb.1.1", "0801.0002", "0801.0001")}
-    services.crossref = {"10.1000/classic": {"title": ["The <i>classic</i>"], "author": [{"family": "Old"}], "issued": {"date-parts": [[1961, 2]]}}}
+def cite_classics(services, *dois):
+    services.semantic = {n: s2(*dois, year=1999, title="") for n in ("10.1103/physrevb.1.1", "0801.0002", "0801.0001")}
+
+
+def test_what_many_cite_gets_title_and_abstract(lib, services):
+    """From INSPIRE; Crossref is asked for what it lacks, and nothing is asked twice."""
+    cite_classics(services, "10.1000/CLASSIC", "10.1000/maths")
+    services.about = {"10.1000/classic": {"titles": [{"title": "The <i>classic</i>"}], "authors": [{"full_name": "Old, A."}],
+                                          "publication_info": [{}, {"year": 1961}],
+                                          "abstracts": [{"source": "APS", "value": "Theirs"}, {"source": "arXiv", "value": "<p>Abstract We find $x$.</p>"}]}}
+    services.crossref = {"10.1000/maths": {"title": ["Sheaves"], "author": [{"family": "Lemma"}], "issued": {"date-parts": [[1950, 2]]}}}
     lib.fetch_references()
-    [classic] = lib.map()["outside"]
-    assert (classic["title"], classic["author"], classic["year"], classic["by"]) == ("The classic", "Old", "1961", ["a", "b", "p"])
-    assert len(lib.records) == 4, "only a suggestion"
+    found = {e["doi"]: [e.get(k) for k in ("title", "author", "year", "abstract", "by")] for e in lib.map()["outside"]}
+    assert found == {"10.1000/classic": ["The classic", "Old", "1961", "We find $x$.", ["a", "b", "p"]],
+                     "10.1000/maths": ["Sheaves", "Lemma", "1950", None, ["a", "b", "p"]]}
+    services.asked.clear()
+    assert lib.map()["untitled"] == 0 and lib.fetch_references() == 0 and services.asked == []
+    assert len(lib.records) == 4, "only suggestions"
+
+
+def test_a_title_is_looked_up_again_if_a_service_was_down(lib, services, monkeypatch):
+    cite_classics(services, "10.1000/classic")
+    lib.fetch_references()   # nobody knows it
+    assert lib.map()["untitled"] == 0
+    titles = kept(lib, "titles")
+    lib._keep_references("titles", {"10.1000/classic": {"title": "Old title", "asked": "2020-01-01", "sure": True}})
+    assert lib.map()["untitled"] == 1, "no abstract yet: asked again after some months"
+    services.down = {"inspire", "semantic", "crossref"}
+    lib.fetch_references()
+    assert lib.map()["untitled"] == 0 and lib.map()["outside"][0]["title"] == "Old title", "tomorrow again, and nothing is lost"
+    assert titles["10.1000/classic"]["sure"] and not kept(lib, "titles")["10.1000/classic"]["sure"]
 
 
 def test_offline_nothing_is_asked(lib, monkeypatch):

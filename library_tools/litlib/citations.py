@@ -58,6 +58,19 @@ def _read(body):
         raise NetworkError("the answer could not be read") from None
 
 
+def _semantic(papers, fields, patient=True):
+    """Some fields of each paper from Semantic Scholar; None for those it does not know."""
+    ids = ["ARXIV:" + p["arxiv"] if p.get("arxiv") else "DOI:" + p["doi"] for p in papers]
+    try:
+        body = http_get(f"{SEMANTIC_API}?fields={fields}", host_gap=1.0, patient=patient, data={"ids": ids})
+    except NetworkError as err:
+        if "HTTP 400" not in str(err):   # what it answers when it knows none of them
+            raise
+        body = None
+    found = _read(body)
+    return found if isinstance(found, list) and len(found) == len(papers) else [None] * len(papers)
+
+
 def semantic_references(papers):
     """Reference lists from Semantic Scholar.
 
@@ -76,18 +89,8 @@ def semantic_references(papers):
     NetworkError
         If it cannot be reached or stays busy.
     """
-    ids = ["ARXIV:" + p["arxiv"] if p.get("arxiv") else "DOI:" + p["doi"] for p in papers]
-    try:
-        body = http_get(f"{SEMANTIC_API}?fields={_SEMANTIC_FIELDS}", host_gap=1.0, data={"ids": ids})
-    except NetworkError as err:
-        if "HTTP 400" not in str(err):   # what it answers when it knows none of them
-            raise
-        body = None
-    found = _read(body)
-    if not isinstance(found, list) or len(found) != len(papers):
-        return [[] for _ in papers]
     lists = []
-    for paper in found:
+    for paper in _semantic(papers, _SEMANTIC_FIELDS):
         refs = []
         for r in (paper or {}).get("references") or []:
             ids = r.get("externalIds") or {}
@@ -98,21 +101,22 @@ def semantic_references(papers):
     return lists
 
 
-def _crossref(dois, fields):
+def _crossref(dois, fields, patient=True):
     """Some fields of many papers from Crossref, ``{doi in lower case: work}``."""
     dois = [d for d in dois if re.fullmatch(r"10\.\d{4,9}/[^\s,]+", d)]   # a comma would end the filter
     if not dois:
         return {}
     try:
         body = http_get(CROSSREF_API + "?" + urllib.parse.urlencode({
-            "filter": ",".join("doi:" + d for d in dois), "select": "DOI," + fields, "rows": len(dois)}), host_gap=1.0)
+            "filter": ",".join("doi:" + d for d in dois), "select": "DOI," + fields, "rows": len(dois)}),
+                        host_gap=1.0, patient=patient)
     except NetworkError as err:
         if "HTTP 400" not in str(err):
             raise
         if len(dois) == 1:   # Crossref does not take this one
             return {}
         half = len(dois) // 2
-        return {**_crossref(dois[:half], fields), **_crossref(dois[half:], fields)}
+        return {**_crossref(dois[:half], fields, patient), **_crossref(dois[half:], fields, patient)}
     return {w.get("DOI", "").lower(): w for w in ((_read(body) or {}).get("message") or {}).get("items") or []}
 
 
@@ -135,6 +139,24 @@ def crossref_references(papers):
              for r in (works.get(p.get("doi")) or {}).get("reference") or []] for p in papers]
 
 
+def _inspire(papers, fields, patient=True):
+    """What INSPIRE has on some papers: one dict per record, in no fixed order."""
+    query = " or ".join(f"arxiv:{p['arxiv']}" if p.get("arxiv") else f'doi:"{p["doi"]}"' for p in papers)
+    body = http_get(INSPIRE_API + "?" + urllib.parse.urlencode({"q": query, "size": 2 * len(papers), "fields": fields}),
+                    host_gap=0.5, patient=patient)
+    return [hit.get("metadata") or {} for hit in ((_read(body) or {}).get("hits") or {}).get("hits") or []]
+
+
+def _numbers(meta):
+    """DOIs and arXiv numbers of an INSPIRE record, in lower case."""
+    return [str(n.get("value")).lower() for n in (meta.get("dois") or []) + (meta.get("arxiv_eprints") or [])]
+
+
+def _by_number(found, paper):
+    """What ``found`` has for the arXiv number or the DOI of a paper."""
+    return found.get((paper.get("arxiv") or "").lower()) or found.get((paper.get("doi") or "").lower())
+
+
 def inspire_references(papers):
     """Reference lists from INSPIRE.
 
@@ -148,42 +170,64 @@ def inspire_references(papers):
     list of list of dict
         The references of each paper, empty where it has none.
     """
-    query = " or ".join(f"arxiv:{p['arxiv']}" if p.get("arxiv") else f'doi:"{p["doi"]}"' for p in papers)
-    body = http_get(INSPIRE_API + "?" + urllib.parse.urlencode(
-        {"q": query, "size": 2 * len(papers), "fields": "references.reference,dois.value,arxiv_eprints.value"}), host_gap=0.5)
     found = {}
-    for hit in ((_read(body) or {}).get("hits") or {}).get("hits") or []:
-        meta, refs = hit.get("metadata") or {}, []
+    for meta in _inspire(papers, "references.reference,dois.value,arxiv_eprints.value"):
+        refs = []
         for r in (r.get("reference") or {} for r in meta.get("references") or []):
             where = r.get("publication_info") or {}
             refs.append(_reference((r.get("dois") or [""])[0], r.get("arxiv_eprint"), (r.get("title") or {}).get("title"),
                                    _family((r.get("authors") or [{}])[0].get("full_name")), where.get("year"),
                                    re.sub(r"\.(?=[A-Z])", ". ", where.get("journal_title") or ""), where.get("journal_volume"),
                                    where.get("artid") or where.get("page_start")))
-        for number in (meta.get("dois") or []) + (meta.get("arxiv_eprints") or []):
-            found[str(number.get("value")).lower()] = refs
-    return [found.get((p.get("arxiv") or "").lower()) or found.get((p.get("doi") or "").lower()) or [] for p in papers]
+        found.update(dict.fromkeys(_numbers(meta), refs))
+    return [_by_number(found, p) or [] for p in papers]
 
 
-def describe(dois):
-    """Titles of papers that the reference lists name only by journal and page.
+def _described(title, author, year, abstract):
+    """Fields of a paper to suggest; the abstract without tags and without the word "Abstract"."""
+    about = _reference(title=title, author=author, year=year)
+    abstract = re.sub(r"^\s*Abstract\s*", "", clean_ws(strip_tags(abstract or "")))
+    return {**about, "abstract": abstract} if abstract else about
+
+
+def inspire_descriptions(papers):
+    """Title, first author, year and abstract of papers, from INSPIRE.
 
     Parameters
     ----------
-    dois : list of str
-        At most :data:`BATCH`, in lower case.
+    papers : list of dict
+        At most :data:`BATCH`, each with ``doi`` or ``arxiv`` in lower case.
 
     Returns
     -------
-    dict
-        ``{doi: {"title", "author", "year"}}`` for those that Crossref knows.
+    list of dict
+        Those of ``title``, ``author``, ``year`` and ``abstract`` that are known of each.
     """
     found = {}
-    for doi, work in _crossref(dois, "title,author,issued").items():
+    fields = "titles.title,abstracts,authors.full_name,publication_info.year,dois.value,arxiv_eprints.value"
+    for meta in _inspire(papers, fields, patient=False):
+        texts = sorted(meta.get("abstracts") or [], key=lambda a: a.get("source") != "arXiv")   # the authors' own LaTeX
+        about = _described((meta.get("titles") or [{}])[0].get("title"), _family((meta.get("authors") or [{}])[0].get("full_name")),
+                           next((i["year"] for i in meta.get("publication_info") or [] if i.get("year")), ""),
+                           texts[0].get("value") if texts else "")
+        found.update(dict.fromkeys(_numbers(meta), about))
+    return [_by_number(found, p) or {} for p in papers]
+
+
+def semantic_descriptions(papers):
+    """The same from Semantic Scholar (see :func:`inspire_descriptions`)."""
+    return [_described(p.get("title"), _family((p.get("authors") or [{}])[0].get("name")), p.get("year"), p.get("abstract")) if p else {}
+            for p in _semantic(papers, "title,abstract,year,authors", patient=False)]
+
+
+def crossref_descriptions(papers):
+    """The same from Crossref (see :func:`inspire_descriptions`)."""
+    works, out = _crossref([p["doi"] for p in papers if p.get("doi")], "title,author,issued,abstract", patient=False), []
+    for work in (works.get(p.get("doi")) or {} for p in papers):
         year = ((work.get("issued") or {}).get("date-parts") or [[""]])[0][:1]
-        found[doi] = _reference(title=(work.get("title") or [""])[0], author=(work.get("author") or [{}])[0].get("family"),
-                                year=year[0] if year else "")
-    return found
+        out.append(_described((work.get("title") or [""])[0], (work.get("author") or [{}])[0].get("family"),
+                              year[0] if year else "", work.get("abstract")))
+    return out
 
 
 # --- which references are the same paper --------------------------------------------------
