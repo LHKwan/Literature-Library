@@ -288,6 +288,25 @@ PDFs are downloaded. If arXiv or Crossref does not answer, the preview says how 
 could not be looked up; *Try again* asks for those only and keeps your choices. *Back to the
 list* returns to what you pasted, which stays until its papers are imported.
 
+### New papers on arXiv
+
+The app can look for new papers for you. This is off until you set it up: *Settings → arXiv watch →
+Set up…*, where you type
+
+- **Keywords**, one per line. A paper is found if one of them is in its title or abstract. Several words on a line
+  are a phrase: `spin liquid` finds "spin liquids" and "spin-liquid" too, but not "liquid with spin".
+- **Authors**, one per line, such as `Alexei Kitaev`. Papers signed "A. Kitaev" are found too.
+- **Only in**: arXiv categories, such as `quant-ph, cond-mat.str-el`. `cond-mat` means all its parts; empty
+  means all of arXiv. The app suggests those of the papers you have.
+
+From then on the app asks arXiv once a day, when its page is open. The first time it goes back two weeks. The papers
+wait in the *arXiv* tab, each with its abstract (click it to read all) and what it was found by:
+
+- *Add…* opens the usual dialog, to choose the folder and topics.
+- *Dismiss* takes a paper off the list. *Dismissed*, at the end of the list, has it for 90 days; *Put back* returns it.
+
+*Change…* edits what you look for, or turns the watch off. Your keywords are sent to arXiv, and to nobody else.
+
 ## Finding papers
 
 Type in the search box (`/` jumps to it). All the words must appear, in any order;

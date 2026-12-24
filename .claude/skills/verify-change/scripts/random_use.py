@@ -31,7 +31,7 @@ from helpers import text_pdf
 _sleep = time.sleep
 ACTIONS = {}
 NO_FILE = {"sha1": "x", "folder": "", "name": ""}
-ROUTES = ("update edit_meta new_entry set_renaming set_bibtex_style set_macros set_journal_names "
+ROUTES = ("update edit_meta new_entry set_renaming set_bibtex_style set_macros set_journal_names set_watch dismiss "
           "rename_project set_title set_color update_many note_file open_note forget keep_link keep_both "
           "trash file_role attach_to separate_file summary_prompt set_summaries answer_pdf answer_note "
           "noted undo_edits restore purge move_file restore_backup job place ask ask_prompt ai "
@@ -252,6 +252,17 @@ def summary(u, rnd):
 @action()
 def references(u, rnd):
     u.job("references") if rnd.random() < .6 else u.ask("GET", "/api/map")
+
+
+@action()
+def arxiv_watch(u, rnd):
+    if rnd.random() < .5:
+        u.post("set_watch", {"on": rnd.random() < .8, "words": rnd.choice(["spin lattice gauge", "", "x" * 200]),
+                             "authors": rnd.choice(["", "A Yu Kitaev"]), "categories": rnd.choice(["", "quant-ph", "zz"])})
+    elif rnd.random() < .7:
+        u.job("arxiv_watch")
+    else:
+        u.post("dismiss", {"papers": rnd.sample([a for _, _, a in u.services.papers if a], 3), "back": rnd.random() < .3})
 
 
 @action(3)

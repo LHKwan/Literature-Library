@@ -80,7 +80,7 @@ function openSettings() {
     return el('label', {class: 'setting'}, box, el('span', {}, s.label, el('div', {class: 'small muted'}, s.note)));
   });
   // which AI answers questions and writes summaries: kept by the app, not in this browser
-  openModal('Settings', [naming, journalRow, bibRows, renameRow, macroRow, rows, APP ? colourSettings() : null, APP ? backupSettings() : null, APP ? aiSettings() : null,
+  openModal('Settings', [naming, journalRow, bibRows, renameRow, macroRow, APP ? watchSettings() : null, rows, APP ? colourSettings() : null, APP ? backupSettings() : null, APP ? aiSettings() : null,
     el('div', {class: 'setting small muted', style: 'flex-direction:row'}, el('button', {class: 'link', onclick: openShortcuts}, 'Keyboard shortcuts (?)'),
       el('span', {class: 'spacer'}), 'Version ' + CFG.version)]);
 }

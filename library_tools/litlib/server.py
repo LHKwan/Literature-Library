@@ -567,6 +567,8 @@ class AppHandler(BaseHTTPRequestHandler):
         elif kind == "get_pdf":
             jid = jobs.enqueue("download", lib.get_pdf, data["id"], data.get("folder", ""),
                                replaces=str(data.get("replaces") or ""))
+        elif kind == "arxiv_watch":
+            jid = jobs.enqueue("arXiv watch", lib.look_for_new_papers)
         elif kind == "references":
             jid = jobs.enqueue("reference lists", lib.fetch_references)
         elif kind == "import_preview":
@@ -616,6 +618,8 @@ ANSWERS = {   # answered with "ok" and these fields
     "/api/set_title": lambda lib, d: {"title": lib.set_title(d.get("title", ""))},
     "/api/set_renaming": lambda lib, d: {"renaming": lib.set_renaming(d.get("policy", ""))},
     "/api/set_bibtex_style": lambda lib, d: {"bibtex": lib.set_bibtex_style(d.get("changes"))},
+    "/api/set_watch": lambda lib, d: {"watch": lib.set_watch(d.get("on"), d)},
+    "/api/dismiss": lambda lib, d: {"watch": lib.dismiss([str(n) for n in d["papers"]], back=bool(d.get("back")))},
     "/api/set_macros": lambda lib, d: {"macros": lib.set_macros(d.get("macros"))},
     "/api/set_journal_names": lambda lib, d: {"full": lib.set_journal_names(d.get("style", ""))},
     "/api/rename_project": lambda lib, d: {"name": lib.rename_project(d.get("name", ""), d.get("to", ""))},

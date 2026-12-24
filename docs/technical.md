@@ -139,6 +139,7 @@ python library_tools/build_library.py [FOLDER] [options]
 | File names: `keep_mine` (default), `all` or `off` | `library.json` (`renaming`; a new library's first scan asks in the terminal) |
 | *Open each PDF where I last left it* (on by default) | this browser |
 | *Guess links in PDFs that have none* (on) | this browser |
+| arXiv watch (off): keywords, authors and categories | `library.json` (`arxiv_watch`); papers found and dismissed are in `cache/arxiv-watch.json` |
 | Colours of reading statuses, projects and topics | `library.json` (`colors`, e.g. `"topic:quantum": "#2e7d32"`) |
 | AI for the Ask tab and summaries: None (default), claude.ai by copy and paste (`"chat"`), Gemini (free key) or Claude (Anthropic API key), its key and optionally a model | `ai.json` per user, by `litlib/aiconfig.py`, outside the library and the browser (see below) |
 
@@ -174,6 +175,7 @@ Crossref asks for and rewards with faster service), `THUMB_WIDTH`
   removed from the browser.
 - **Network access** happens only when the program contacts:
   - `export.arxiv.org` and `api.crossref.org`, to identify papers and check for published or newer versions, errata and retractions (with `--offline`, never);
+  - `export.arxiv.org`, once a day with the keywords and authors of the arXiv watch, only if you turned it on;
   - `inspirehep.net`, `openlibrary.org` and `api.datacite.org`, when you search by title or ISBN, and for a new PDF or DOI that arXiv and Crossref do not know;
   - `api.semanticscholar.org`, `api.crossref.org` and `inspirehep.net`, for reference lists, titles and abstracts, when you open the *Map* tab: only DOIs and arXiv numbers are sent;
   - `arxiv.org`, to download a PDF you asked for;
@@ -291,6 +293,12 @@ two tables in `server.py`, `ACTIONS` (answered with *ok*) and
   keeps text with LaTeX twice, with and without its commands. Comments in PDFs are read once
   per content of a file into `cache/comments/` (`litlib/library/comments.py`); files that are
   only online (OneDrive) are not downloaded for this.
+- **arXiv watch** (`litlib/watch.py`, `litlib/library/watching.py`, `ui/js/34-watch.js`). The page starts the search when
+  it opens and arXiv was not asked today, or in the first hour of a new day. Keywords are searched as phrases in titles and abstracts
+  (arXiv itself allows for plurals and hyphens), 15 to a request. Authors are asked for by surname with the first name or
+  its initial, since arXiv has both "A. Kitaev" and "Alexei Kitaev"; papers by others that arXiv finds with these words are left out afterwards. The search goes back to 7 days
+  before the last one, because papers can appear some days after they were submitted, and at most 60 days; known papers are not
+  listed twice. Other keywords start a new list, but what was dismissed stays so for 90 days. `library.html` holds nothing of it.
 - **Reading lists** (`litlib/reading_lists.py`). A bare old arXiv ID must start with a real
   archive's name and a new one have a possible month, so that page and phone numbers are not
   taken for papers. Papers already in the library are recognised by DOI or arXiv ID without
@@ -433,6 +441,7 @@ Built in December 2026, one pull request per feature:
 | [#55](https://github.com/LHKwan/Literature-Library/pull/55) | The test run after the streamlining: a question also when highlights are lost under a copy of another PDF of the paper; a deleted entry typed again by hand gets its key back (`work` in `retired_keys`); *Remove my annotations* spares a comment of another program that the app had not seen yet; the browser's Back after a PDF got a new name, or just after a page was turned (the reader could open again); Esc shows the saved summary again; a prompt pasted in place of Claude's reply is refused; choices in the import preview kept one by one; `^` in titles, DOIs typed in capitals, an arXiv number typed as a DOI |
 | [#56](https://github.com/LHKwan/Literature-Library/pull/56) | Faster tests on GitHub: several at a time, no needless browser downloads on Windows, and only a check of the links (`tests/test_docs.py`) when nothing but documents changed. The app lets more connections wait (`request_queue_size`), as a busy computer could refuse one while the reader loads |
 | [#57](https://github.com/LHKwan/Literature-Library/pull/57) | The *Map* tab: which papers cite each other (`citations.py`, `citing.py`, `33-map.js`), papers that share many references close together, and a list of papers that several of yours cite but you do not have, with title and abstract (suggestions only). The filters choose the papers drawn. *Cites* and *Cited by* in *Details* |
+| [#58](https://github.com/LHKwan/Literature-Library/pull/58) | arXiv watch, off by default: once a day, new papers with your keywords or authors wait in an *arXiv* tab, to add or dismiss (`watch.py`, `watching.py`, `34-watch.js`) |
 
 ## Limitations
 

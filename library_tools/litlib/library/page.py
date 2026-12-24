@@ -120,7 +120,8 @@ class PageMixin:
                 trash.append(t)
         return {"papers": rows, "trash": trash, "folders": self.folders(), "outside": self.outside(),
                 "questions": self.questions(), "changes": self.changes or {},
-                "colors": dict(self.db.get("colors") or {}), "old_keys": self.old_keys()}
+                "colors": dict(self.db.get("colors") or {}), "old_keys": self.old_keys(),
+                "watch": self.watch()}
 
     def page(self, mode, token=""):
         """The library page.
@@ -153,8 +154,11 @@ class PageMixin:
             "version": program_version(),
             "startHint": START_HINT,
         }
+        rows = self.rows()
+        if mode != "app":   # library.html can be shared: what you look for on arXiv stays here
+            del rows["watch"]
         safe = lambda obj: json.dumps(obj, ensure_ascii=False).replace("</", "<\\/")  # noqa: E731
         # the app brings its own MathJax; library.html may be opened anywhere, so it uses the web's
         template = template.replace("__MATHJAX__", "/mathjax" if mode == "app" else MATHJAX_WEB)
         return (template.replace("__TITLE__", html.escape(title))
-                .replace("__CONFIG__", safe(config)).replace("__DATA__", safe(self.rows())))
+                .replace("__CONFIG__", safe(config)).replace("__DATA__", safe(rows)))
