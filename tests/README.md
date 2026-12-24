@@ -11,9 +11,10 @@ stand-ins, so they run offline. AI keys and settings go to a temporary folder
 From the repository folder, in the `literature` environment:
 
 ```
-python -m pip install pytest playwright      # once
+python -m pip install pytest pytest-xdist playwright      # once
 python -m playwright install chromium        # once (or use your installed Chrome or Edge)
-python -m pytest                      # everything except the slow tests (a few minutes)
+python -m pytest -n auto              # everything except the slow tests, several at a time (a few minutes)
+python -m pytest                      # the same one after another (over 10 minutes)
 python -m pytest -m slow              # only the slow ones (app lifetime, 3000 papers; ~3 minutes)
 python -m pytest -m "slow or not slow"   # everything
 python -m pytest tests/test_keys.py   # one file
@@ -26,12 +27,13 @@ browser; the Windows CI job does this for Edge.
 The browser tests (`test_ui_*.py`) drive the real page in a headless browser with
 Playwright; without Playwright they are skipped, and the other tests still run. GitHub runs the same
 tests on Windows, macOS and Linux for every push and pull request
-(`.github/workflows/tests.yml`).
+(`.github/workflows/tests.yml`), or only `test_docs.py` when nothing but documents changed.
 
 ## What is covered
 
 | File | Covers |
 |---|---|
+| `test_docs.py` | the documents: links to files, pictures and headings lead somewhere |
 | `test_keys.py` | citation keys: clashes, accents and case, retired keys, notes files as taken, corrections, merges |
 | `test_scanning.py` | rescans that rename: two byte-identical copies in one folder (at once or later) both kept, no `.renaming` files left, a second rescan changes nothing; *Look it up* with both boxes empty refused; *+ Add paper* of a paper you have downloads nothing |
 | `test_cleanup.py` | metadata repairs on the real Crossref and arXiv records of five papers (`data/problem_papers.json`): Kitaev's editors, "A J Daley", Navascués's accents from the PDF, "Commun.Math. Phys." and DOI capitals, "Colloquium :"; TeX in abstracts; journals without volumes; Quantum PDFs; full journal names |
