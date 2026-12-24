@@ -111,15 +111,18 @@ def _phrase(words):
 
 def _author(name):
     """arXiv's search for an author, by whole words: ``au:"kitaev" AND (au:"alexei" OR au:"a")`` for "Alexei
-    Kitaev", with and without accents. An initial alone says too little to be asked for."""
+    Kitaev". To arXiv an accent makes no difference and a hyphenated name is one word, so a surname is asked
+    with hyphens and with spaces. An initial alone says too little to be asked for."""
     who = split_name(name)
-    spelt = lambda s: dict.fromkeys(" ".join(re.findall(r"\w+", x)).lower() for x in (ascii_fold(s), s))  # noqa: E731
-    either = lambda words: " OR ".join(f'au:"{w}"' for w in words)  # noqa: E731
-    family, first = spelt(who["family"]), re.split(r"[\s.-]+", who["given"])[0]
-    asked = either(family) if len(family) == 1 else f"({either(family)})"
-    if len(first) > 1:
-        asked = f"({asked} AND ({either([*spelt(first), ascii_fold(first)[0].lower()])}))"
-    return asked
+    plain = lambda s: re.sub(r"[^\w\s'-]", "", ascii_fold(re.sub("[\u2010-\u2015]", "-", s.replace("\u2019", "'")))).lower()  # noqa: E731
+    either = lambda words: " OR ".join(f'au:"{w}"' for w in dict.fromkeys(words))  # noqa: E731
+    family = re.split(r"[\s-]+", plain(who["family"]).strip(" -"))
+    asked = either(["-".join(family), " ".join(family)])
+    first = plain(re.split(r"[\s.]+", who["given"].strip())[0])
+    short = first.split("-")[0]
+    if len(short) > 1:
+        asked = f"({asked}) AND ({either([first, short, short[0]])})"
+    return f"({asked})"
 
 
 def _by(entry, name):

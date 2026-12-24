@@ -1,5 +1,6 @@
 """Browser tests of the PDF reader: highlights, comments, drawings, saving and undo."""
 import io
+import re
 
 import pytest
 from pypdf import PdfReader
@@ -28,6 +29,13 @@ def open_reader(page):
     frame.locator(".page[data-page-number='1'] .textLayer span").first.wait_for(timeout=30000)
     page.wait_for_timeout(1200)
     return frame
+
+
+def press_save(page, frame):
+    """Ctrl+S, until the reader says that all is saved. It says so for 2.5 s only, and "Nothing to save" when
+    it had just saved by itself; what the PDF holds is for the test to check."""
+    page.keyboard.press("Control+s")
+    frame.locator("#libraryStatus", has_text=re.compile("^(Saved|Nothing to save)")).wait_for(timeout=10000)
 
 
 def highlight(page, frame, text):
@@ -80,9 +88,7 @@ def test_comment_save_reopen_and_undo(ui):
     frame.locator("#librarySave:not([disabled])").wait_for(timeout=5000)
     dialog.wait_for(state="hidden")
 
-    page.keyboard.press("Control+s")
-    page.wait_for_timeout(2500)
-    assert "Saved" in frame.locator("#libraryStatus").inner_text()
+    press_save(page, frame)
     saved = path.read_bytes()
     assert saved.startswith(original) and len(saved) > len(original), "saved incrementally"
     rec = ui.db()["Example2024"]
@@ -141,9 +147,7 @@ def test_unsaved_drawing_asks_before_closing(ui):
     assert ui.dialogs and "not saved" in ui.dialogs[0]
     assert page.locator("#reader.on").count() == 1, "staying keeps the reader open"
 
-    page.keyboard.press("Control+s")
-    page.wait_for_timeout(2500)
-    assert "Saved" in frame.locator("#libraryStatus").inner_text()
+    press_save(page, frame)
     kinds = [a.get("/Subtype") for a in annotations(path)]
     assert "/Ink" in kinds and "/Highlight" in kinds
     ui.dialogs.clear()

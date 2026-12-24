@@ -3,7 +3,7 @@ and the reader in its own browser tab (where saving must still work)."""
 import pytest
 
 from helpers import text_pdf
-from test_ui_reader import LINE, TITLE, annotations, close_reader, highlight, open_reader, pdf_path
+from test_ui_reader import LINE, TITLE, annotations, close_reader, highlight, open_reader, pdf_path, press_save
 
 pytestmark = pytest.mark.browser
 
@@ -53,9 +53,7 @@ def test_new_tab_opens_the_app_reader_full_width_and_saves(ui, open_page):
     assert tab.page.is_hidden("#reader .rside"), "full width: the side panel starts folded"
     frame.locator("#editorHighlightButton").click()
     highlight(tab.page, frame, LINE)
-    tab.page.keyboard.press("Control+s")
-    tab.page.wait_for_timeout(2500)
-    assert "Saved" in frame.locator("#libraryStatus").inner_text()
+    press_save(tab.page, frame)
     assert "/Highlight" in [a.get("/Subtype") for a in annotations(pdf_path(ui))]
     close_reader(tab.page)
     assert tab.page.evaluate("location.hash") == "", "closing leaves the reader's address"

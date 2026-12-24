@@ -73,7 +73,7 @@ def test_what_arxiv_is_asked(lib, arxiv):
     words, authors = arxiv.asked
     assert words.startswith("(cat:quant-ph OR cat:cond-mat.dis-nn OR cat:cond-mat.mes-hall OR ")
     assert words.partition(") AND ")[2].startswith('(ti:"tensor network" OR abs:"tensor network") AND submittedDate:[')
-    assert '((au:"kitaev" AND (au:"alexei" OR au:"a")))' in authors
+    assert '((au:"kitaev") AND (au:"alexei" OR au:"a"))' in authors
     first, last = re.search(r"\[(\d{8})0000 TO (\d{8})2359\]", words).groups()
     assert (first, last) == (day(14).replace("-", ""), day(-1).replace("-", ""))
     found = lib.watch()
@@ -169,8 +169,11 @@ def test_lines():
 
 
 @pytest.mark.parametrize("typed, asked", [
-    ("Kitaev", 'au:"kitaev"'), ("Schollwöck, U.", '(au:"schollwock" OR au:"schollwöck")'),
-    ("Juan José García-Ripoll", '((au:"garcia ripoll" OR au:"garcía ripoll") AND (au:"juan" OR au:"j"))'),
-    ("Wouter van der Berg", '(au:"van der berg" AND (au:"wouter" OR au:"w"))')])
+    ("Kitaev", '(au:"kitaev")'), ("Schollwöck, U.", '(au:"schollwock")'), ("Pan, J.-W.", '(au:"pan")'),
+    ("Juan José García-Ripoll", '((au:"garcia-ripoll" OR au:"garcia ripoll") AND (au:"juan" OR au:"j"))'),
+    ("Jian-Wei Pan", '((au:"pan") AND (au:"jian-wei" OR au:"jian" OR au:"j"))'),
+    ("Anders S. Sørensen", '((au:"sorensen") AND (au:"anders" OR au:"a"))'),
+    ("Jeremy L. O\u2019Brien", '((au:"o\'brien") AND (au:"jeremy" OR au:"j"))'),
+    ("Wouter van der Berg", '((au:"van-der-berg" OR au:"van der berg") AND (au:"wouter" OR au:"w"))')])
 def test_authors_as_arxiv_writes_them(typed, asked):
     assert watch._author(typed) == asked
