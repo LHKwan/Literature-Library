@@ -1,6 +1,10 @@
 """Browser tests of the PDF reader: highlights, comments, drawings, saving and undo."""
+import io
+
 import pytest
 from pypdf import PdfReader
+
+from helpers import read_saved
 
 pytestmark = pytest.mark.browser
 TITLE = "Diffusive relaxation in a toy spin chain"
@@ -53,7 +57,7 @@ def close_reader(page):
 
 
 def annotations(path):
-    return [a.get_object() for a in (PdfReader(path).pages[0].get("/Annots") or [])]
+    return [a.get_object() for a in (PdfReader(io.BytesIO(read_saved(path, binary=True))).pages[0].get("/Annots") or [])]
 
 
 def test_comment_save_reopen_and_undo(ui):

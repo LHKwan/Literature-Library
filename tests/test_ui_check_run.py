@@ -98,7 +98,7 @@ def test_two_pdfs_swap_names_while_one_is_open(ui):
     frame.locator("#editorHighlightButton").click()
     highlight(page, frame, LINE)
     for _ in range(60):
-        if other.read_bytes() != content[mine]:
+        if read_saved(other, binary=True) != content[mine]:
             break
         page.wait_for_timeout(200)
     assert other.read_bytes().startswith(content[mine]) and annotations(other)
