@@ -11,9 +11,10 @@ stand-ins, so they run offline. AI keys and settings go to a temporary folder
 From the repository folder, in the `literature` environment:
 
 ```
-python -m pip install pytest playwright      # once
+python -m pip install pytest pytest-xdist playwright      # once
 python -m playwright install chromium        # once (or use your installed Chrome or Edge)
-python -m pytest                      # everything except the slow tests (a few minutes)
+python -m pytest -n auto              # everything except the slow tests, several at a time (a few minutes)
+python -m pytest                      # the same one after another (over 10 minutes)
 python -m pytest -m slow              # only the slow ones (app lifetime, 3000 papers; ~3 minutes)
 python -m pytest -m "slow or not slow"   # everything
 python -m pytest tests/test_keys.py   # one file
@@ -26,12 +27,13 @@ browser; the Windows CI job does this for Edge.
 The browser tests (`test_ui_*.py`) drive the real page in a headless browser with
 Playwright; without Playwright they are skipped, and the other tests still run. GitHub runs the same
 tests on Windows, macOS and Linux for every push and pull request
-(`.github/workflows/tests.yml`).
+(`.github/workflows/tests.yml`), or only `test_docs.py` when nothing but documents changed.
 
 ## What is covered
 
 | File | Covers |
 |---|---|
+| `test_docs.py` | the documents: links to files, pictures and headings lead somewhere |
 | `test_keys.py` | citation keys: clashes, accents and case, retired keys, notes files as taken, corrections, merges |
 | `test_scanning.py` | rescans that rename: two byte-identical copies in one folder (at once or later) both kept, no `.renaming` files left, a second rescan changes nothing; *Look it up* with both boxes empty refused; *+ Add paper* of a paper you have downloads nothing |
 | `test_cleanup.py` | metadata repairs on the real Crossref and arXiv records of five papers (`data/problem_papers.json`): Kitaev's editors, "A J Daley", Navascués's accents from the PDF, "Commun.Math. Phys." and DOI capitals, "Colloquium :"; TeX in abstracts; journals without volumes; Quantum PDFs; full journal names |
@@ -60,7 +62,7 @@ tests on Windows, macOS and Linux for every push and pull request
 | `test_supplements.py` | supplementary material: first-page headings (and look-alikes), matched by DOI or title, SI before its paper, `_SI`/`_SI2` names, real duplicates still listed, roles set by hand, *Separate* |
 | `test_run7_points.py`, `test_ui_run7_points.py` | what the simulated users found after the streamlining: highlights lost under a known copy, keys of entries typed by hand, Back after a new file name, summaries left with Esc, the prompt pasted as a reply, choices in the import preview |
 | `test_shared_helpers.py` | helpers used in many places: a free file name, waiting for a file in use, text outside formulas; surnames listed one by one; every address the page calls is known to the server |
-| `test_server.py` | the app's web server: token and host checks, which files are served, the API, background tasks, quitting, the library name, AI settings (token needed, key never returned); app lifetime (slow) |
+| `test_server.py` | the app's web server: token and host checks, which files are served, the API, background tasks, quitting, the library name, AI settings (token needed, key never returned), many connections at once; app lifetime (slow) |
 | `test_launcher.py` | which library opens: a folder given, the remembered one (`--remember`) or the program's own; a missing remembered folder, an old program copy in the library; a plain folder of PDFs: left alone without a terminal (saying what would move, and `--yes`), dry run, made a library with `--yes` (sub-folders moved whole, folders without PDFs stay); PDFs outside `papers/` reported |
 | `test_aiconfig.py` | the choice of AI and its keys: None wins, a saved key makes its AI active, bad values refused, the file private and outside the library, default places per system |
 | `test_versions.py` | newest versions: the arXiv version printed on a PDF (real stamp formats), arXiv's newest version, many papers per request, no check offline or for a journal PDF, the badges and notes in the page |

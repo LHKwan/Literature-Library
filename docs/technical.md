@@ -318,9 +318,9 @@ The demo library is built by [`examples/make_demo.py`](../examples/make_demo.py)
 Changes are made on a branch and merged through a pull request once the tests pass.
 
 ```
-python -m pip install pypdf pypdfium2 pytest playwright
+python -m pip install pypdf pypdfium2 pytest pytest-xdist playwright
 python -m playwright install chromium
-python -m pytest            # fast and browser tests (a few minutes)
+python -m pytest -n auto    # fast and browser tests, several at a time (a few minutes)
 python -m pytest -m slow    # a few slower end-to-end tests
 ```
 
@@ -328,7 +328,9 @@ The tests ([`tests/`](../tests), described in [`tests/README.md`](../tests/READM
 libraries in temporary folders and never touch a real one; network services (arXiv,
 Crossref, Anthropic, Gemini) are replaced by local stand-ins. Browser tests drive the page
 with Playwright. GitHub Actions ([`.github/workflows/tests.yml`](../.github/workflows/tests.yml))
-runs them on Windows, macOS and Linux, with Python 3.10 and 3.12, and once more in Edge.
+runs them on Windows, macOS and Linux, with Python 3.10 and 3.12, and once more in Edge, several
+tests at a time. When a change touches only documents, the same five jobs check just their links.
+A new push to a pull request stops the run of the push before it.
 
 Two skills for Claude Code are kept in [`.claude/skills`](../.claude/skills): saved instructions,
 with their scripts, that Claude follows when the job comes up or when asked with `/name`.
@@ -404,6 +406,7 @@ Built in December 2026, one pull request per feature:
 | [#53](https://github.com/LHKwan/Literature-Library/pull/53) | The code streamlined, with the same behaviour: helpers that existed several times are written once (`litlib/files.py`, `text.py`, `ui/js/01-helpers.js`), short requests are tables in `server.py`, and names handled one by one are lists of their own (`_CUT_SURNAMES`). Compared with the version before on random use, on the functions one by one and in the browser |
 | [#54](https://github.com/LHKwan/Literature-Library/pull/54) | Two skills for Claude Code in `.claude/skills`: `verify-change` (compares two versions, random use with outside changes and kills, every button of the page) and `test-users` (simulated users). The program itself is unchanged |
 | [#55](https://github.com/LHKwan/Literature-Library/pull/55) | The test run after the streamlining: a question also when highlights are lost under a copy of another PDF of the paper; a deleted entry typed again by hand gets its key back (`work` in `retired_keys`); *Remove my annotations* spares a comment of another program that the app had not seen yet; the browser's Back after a PDF got a new name; Esc shows the saved summary again; a prompt pasted in place of Claude's reply is refused; choices in the import preview kept one by one; `^` in titles, DOIs typed in capitals, an arXiv number typed as a DOI |
+| [#56](https://github.com/LHKwan/Literature-Library/pull/56) | Faster tests on GitHub: several at a time, no needless browser downloads on Windows, and only a check of the links (`tests/test_docs.py`) when nothing but documents changed. The app lets more connections wait (`request_queue_size`), as a busy computer could refuse one while the reader loads |
 
 ## Limitations
 
