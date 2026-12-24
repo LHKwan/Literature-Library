@@ -118,7 +118,7 @@ python library_tools/build_library.py [FOLDER] [options]
 | `--serve` | Start the app and open it in the browser. |
 | `--port N` | First port to try for `--serve` (default 8765). |
 | `--no-browser` | With `--serve`: do not open a browser. |
-| `--add ID` | Add a paper by link, arXiv ID or DOI; `--to FOLDER` puts it in a project, `--pdf` downloads its arXiv PDF. |
+| `--add ID` | Add a paper by link, arXiv ID or DOI; `--to FOLDER` puts it in a project, `--pdf` downloads its PDF, from arXiv or an open-access journal. |
 | `--refresh` | Fetch the metadata of every paper again (except those marked `locked`). |
 | `--forget KEY` | Delete the entry of a removed paper for good. |
 | `--dry-run` | Show what would happen; change nothing. |
@@ -179,6 +179,7 @@ Crossref asks for and rewards with faster service), `THUMB_WIDTH`
   - `inspirehep.net`, `openlibrary.org` and `api.datacite.org`, when you search by title or ISBN, and for a new PDF or DOI that arXiv and Crossref do not know;
   - `api.semanticscholar.org`, `api.crossref.org` and `inspirehep.net`, for reference lists, titles and abstracts, when you open the *Map* tab: only DOIs and arXiv numbers are sent;
   - `arxiv.org`, to download a PDF you asked for;
+  - `api.crossref.org`, `api.semanticscholar.org`, `doi.org` and the journal or archive that has the PDF, when you press *Find a free PDF* or add a paper with its PDF that is not on arXiv: only the DOI is sent;
   - `cdn.jsdelivr.net`, for MathJax, only from `library.html`, the read-only page (the app has its own copy);
   - `api.anthropic.com`, only with Claude chosen, when you ask a question or for a summary;
   - `generativelanguage.googleapis.com` (Gemini), only with Gemini chosen, when you ask a
@@ -312,6 +313,12 @@ two tables in `server.py`, `ACTIONS` (answered with *ok*) and
   `_look_up_imported` has asked about it, right after the import or in the next rescan. If the paper found has quite another title, or
   the service does not know the number, the file's data stay. `own_key` is `"imported"` for a key of the file: it is kept like one typed by hand, but PDFs
   are still named after author and year. `bib_notes` remembers which notes were taken over, so that they never come twice.
+- **Free PDFs** (`litlib/openaccess.py`, `get_free_pdf` in `litlib/library/adding.py`). A journal is
+  visited only if Crossref has a Creative Commons licence for the paper that already holds. Its PDF is
+  the one Crossref links to, or the `citation_pdf_url` of the paper's page (the tag for Google Scholar).
+  Then come the arXiv number and the open-access copy that Semantic Scholar knows. A PDF counts only if
+  its first pages have the DOI, the title, or the first author and most words of the title. Unpaywall
+  and OpenAlex are not asked, as they want your e-mail address or a key.
 - **Reading lists** (`litlib/reading_lists.py`). A bare old arXiv ID must start with a real
   archive's name and a new one have a possible month, so that page and phone numbers are not
   taken for papers. Papers already in the library are recognised by DOI or arXiv ID without
@@ -467,7 +474,8 @@ Built in December 2026, one pull request per feature:
 - One user at a time: do not run the app on two computers on the same synced folder at once.
 - Identification needs an arXiv ID or DOI somewhere in the PDF; scanned papers without one
   must be identified by hand.
-- Only arXiv PDFs can be downloaded automatically; journals' PDFs must be saved by hand.
+- Only PDFs on arXiv and open-access ones can be downloaded, and some journals (those of the American
+  Physical Society, for example) refuse programs even for these: save such PDFs by hand.
 - Previews are grayscale, of the top of the first page.
 - Ask and AI summaries need an internet connection. Gemini is bound by Google's free limits
   (a few hundred requests a day); Claude uses your Anthropic API credit. Answers can be

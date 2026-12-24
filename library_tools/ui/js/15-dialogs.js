@@ -100,7 +100,7 @@ function openAdd(before) {
   const topics = tagPicker({kind: 'topic', value: was.tags || [], onChange: () => {}, placeholder: 'type or pick topics…'});
   const status = statusSelect(was.status || '');
   const note = el('div', {class: 'hint'});
-  const sync = () => { note.textContent = pdf.checked ? 'The PDF is saved in the chosen folder, which also sets the project. Only arXiv papers can be downloaded; for journal-only papers, save the PDF yourself into the folder and press Rescan folder.'
+  const sync = () => { note.textContent = pdf.checked ? 'The PDF is saved in the chosen folder, which also sets the project. It comes from arXiv or, for a paper not there, from an open-access journal; for others, save the PDF yourself into the folder and press Rescan folder.'
     : 'No PDF: the entry links to the online version, and the folder is used as a project tag. Drop the PDF into papers/ later and it attaches automatically.'; };
   pdf.addEventListener('change', sync); sync();
   const go = el('button', {class: 'primary'}, 'Add');
@@ -134,7 +134,7 @@ function openAdd(before) {
   openModal('Add a paper', el('div', {},
     el('div', {class: 'form-grid'},
       el('label', {}, 'Link, arXiv ID, DOI, ISBN or title'), text,
-      el('label', {}, 'Download PDF'), el('label', {class: 'toggle'}, pdf, 'yes, from arXiv'),
+      el('label', {}, 'Download PDF'), el('label', {class: 'toggle'}, pdf, 'yes, if there is a free one'),
       el('label', {}, 'Project folder'), folder,
       el('label', {}, 'Topics'), topics.node,
       el('label', {}, 'Reading status'), status),

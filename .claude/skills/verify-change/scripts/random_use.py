@@ -443,6 +443,11 @@ def get_pdf(u, rnd):
           replaces=rnd.choice(["", u.ref["sha1"]]))
 
 
+@action()
+def get_free_pdf(u, rnd):
+    u.job("get_free_pdf", id=u.paper["id"], folder=rnd.choice(["", "proj", "../.."]))
+
+
 @action(2)
 def wrong_paper(u, rnd):
     _, doi, arxiv = u.known

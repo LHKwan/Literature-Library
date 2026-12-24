@@ -110,10 +110,9 @@ function openReader(p, fileIndex, opts) {
     frame.addEventListener('load', () => lookOutside(true), {once: true});
     pdfPane.append(frame);
   } else {
-    const sel = folderSelect(projectsOf(p)[0] || '');
     pdfPane.append(el('div', {class: 'nopdf'}, el('p', {}, 'No PDF stored for this paper.'),
       onlineHref(p) ? el('p', {}, el('a', {href: onlineHref(p), target: '_blank', rel: 'noopener'}, 'Open it online')) : null,
-      p.arxiv ? el('p', {}, el('button', {onclick: () => { closeReader(); startJob({type: 'get_pdf', id: p.id, folder: sel.value}, 'Downloading the PDF'); }}, 'Download the PDF from arXiv'), ' into ', sel) : null));
+      APP ? el('p', {}, downloadPdf(p, closeReader)) : null));
   }
   const divider = el('div', {class: 'rdiv', title: 'Drag to resize'});
   divider.addEventListener('mousedown', e => {

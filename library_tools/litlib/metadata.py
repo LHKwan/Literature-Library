@@ -103,7 +103,7 @@ def _read_body(response, max_bytes=None):
     return b"".join(parts)
 
 
-def http_get(url, host_gap=0.0, retries=3, binary=False, max_bytes=None, hosts=None, patient=True, data=None):
+def http_get(url, host_gap=0.0, retries=3, binary=False, max_bytes=None, hosts=None, patient=True, data=None, opener=None):
     """GET a URL politely, with retries.
 
     Parameters
@@ -124,6 +124,8 @@ def http_get(url, host_gap=0.0, retries=3, binary=False, max_bytes=None, hosts=N
         False for what can wait for another day: one try, and at most 20 seconds.
     data : object, optional
         Sent as JSON in a POST request instead (Semantic Scholar takes a list of papers so).
+    opener : callable, optional
+        Opens the address instead of ``urllib.request.urlopen``.
 
     Returns
     -------
@@ -159,7 +161,7 @@ def http_get(url, host_gap=0.0, retries=3, binary=False, max_bytes=None, hosts=N
             if data is not None:
                 request.data = json.dumps(data).encode("utf-8")
                 request.add_header("Content-Type", "application/json")
-            with urllib.request.urlopen(request, timeout=60 if patient else 20) as response:
+            with (opener or urllib.request.urlopen)(request, timeout=60 if patient else 20) as response:
                 final = urllib.parse.urlparse(response.geturl()).hostname or ""
                 if hosts and not any(final == h or final.endswith("." + h) for h in hosts):
                     raise NetworkError(f"{url} was redirected to {final}, which is not trusted")

@@ -8,9 +8,12 @@ import hashlib
 import json
 import random
 import re
+import tempfile
 import urllib.parse
+from pathlib import Path
 
 from _shared import TESTS
+from helpers import text_pdf
 
 WORDS = ("spin lattice gauge vortex magnon phonon photon cavity qubit tensor network entropy quench "
          "disorder localization transport topology boson fermion soliton plasma kinetic diffusion "
@@ -115,7 +118,7 @@ class Services:
             if name.startswith("litlib") and hasattr(module, "http_get"):
                 module.http_get = self.get
 
-    def get(self, url, host_gap=0., retries=3, binary=False, max_bytes=None, hosts=None, patient=True, data=None):
+    def get(self, url, host_gap=0., retries=3, binary=False, max_bytes=None, hosts=None, patient=True, data=None, opener=None):
         """Answer as the real ``http_get`` would; one request in twenty fails."""
         s = self._settings
         if s.State.offline:
@@ -129,7 +132,7 @@ class Services:
         if luck == 1:
             raise s.NetworkError(f"{host}: timed out")
         if binary:
-            return self.any_pdf
+            return self._free(urllib.parse.unquote(url.split("/free/")[1])) if "/free/" in url else self.any_pdf
         if data is not None:   # Semantic Scholar: the reference lists of these papers
             return json.dumps([self._cited(number.split(":", 1)[1]) for number in data["ids"]])
         query = {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(url).query).items()}
@@ -148,6 +151,12 @@ class Services:
             return json.dumps(DATACITE) if "zenodo" in url else None
         return "{}"
 
+    @staticmethod
+    def _free(doi):
+        """The free PDF of a paper: one that names it."""
+        with tempfile.TemporaryDirectory() as tmp:
+            return text_pdf(Path(tmp) / "free.pdf", [["A free paper", "doi:" + doi]]).read_bytes()
+
     def _cited(self, number):
         """What a paper cites: a few of the made-up papers, and some that are not in any library."""
         rnd = random.Random(number)
@@ -155,7 +164,8 @@ class Services:
             return None
         known = [{"externalIds": {k: v for k, v in (("DOI", doi), ("ArXiv", arxiv)) if v}, "title": title}
                  for title, doi, arxiv in rnd.sample(self.papers, min(4, len(self.papers)))]
-        return {"title": f"Title of {number}", "abstract": "We study it.", "references": known + [{"externalIds": {"DOI": f"10.5555/old{i}"}, "title": f"An old classic, number {i}",
+        free = {"openAccessPdf": {"url": "https://archive.example.org/free/" + number}} if rnd.random() < .5 else {}
+        return {**free, "title": f"Title of {number}", "abstract": "We study it.", "references": known + [{"externalIds": {"DOI": f"10.5555/old{i}"}, "title": f"An old classic, number {i}",
                                         "year": 1970 + i, "authors": [{"name": "A. Elder"}]} for i in rnd.sample(range(8), 5)]}
 
     def _find(self, query):
