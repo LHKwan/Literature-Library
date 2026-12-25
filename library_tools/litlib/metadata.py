@@ -10,9 +10,10 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 
-from .cleanup import better_title, clean_meta, same_letters
+from .cleanup import better_title, clean_meta, merge_authors, same_letters
 from .formulas import mathml_to_tex, single_formulas
 from .itemtypes import EXTRA_FIELDS
+from .names import is_doubtful, whole_surnames
 from .pdfs import can_open, pretty_doi
 from .records import authors_text
 from .settings import (
@@ -39,6 +40,7 @@ from .settings import (
 )
 from .text import (
     ascii_fold,
+    other_script,
     clean_ws,
     first_family,
     fix_accents,
@@ -280,6 +282,12 @@ def same_authors(a, b):
                        for x in r.get("authors", [])}
     na, nb = names(a), names(b)
     return len(na) >= 2 and na == nb
+
+
+def _same_people(hit, target):
+    """Whether two author lists name the same people, in any order (by the last word of each surname)."""
+    mine, theirs = (sorted(_surname(a.get("family", "")).lower() for a in r.get("authors", [])) for r in (hit, target))
+    return bool(mine) and mine == theirs
 
 
 def is_match(hit, target):
@@ -584,7 +592,8 @@ def crossref_search(target, min_year=0, types=ARTICLE_TYPES):
             continue
         if re.match(r"(erratum|publisher|reply|comment on|corrigendum|cheminform abstract)", hit["title"], re.I):
             continue
-        if family and fold_for_search(family) not in fold_for_search(first_family(hit)):
+        if family and fold_for_search(family) not in fold_for_search(first_family(hit)) and not (
+                _same_people(hit, target) and similarity(hit["title"], title) >= 0.97):   # PoS: the speaker first
             continue
         score = is_match(hit, target)
         if score > best_score:
@@ -654,7 +663,25 @@ def fetch_metadata(ids, info):
         if missed:
             raise missed
         return None
-    return _merged(ids, info, ax, cr, bool(missed))
+    return _with_whole_names(_merged(ids, info, ax, cr, bool(missed)), ax)
+
+
+def _with_whole_names(meta, ax):
+    """Ask INSPIRE where neither Crossref nor arXiv can tell: whether a word belongs to the surname ("Manuel
+    Pavon Valderrama"), and who of the people listed in proceedings that arXiv does not have wrote the paper."""
+    from .citations import inspire_authors   # it needs this module
+    editors = meta["type"] == "proceedings-article" and not ax and len(meta["authors"]) > 1
+    if State.offline or not (meta["doi"] or meta["arxiv"]) or not (editors or any(map(is_doubtful, meta["authors"]))):
+        return meta
+    try:
+        others = inspire_authors(meta)
+    except NetworkError as err:
+        say(f"    {plain_reason(err)}: names of several words are as registered")
+        return meta
+    if others and editors:
+        meta["authors"] = merge_authors(meta["authors"], others)
+    meta["authors"] = whole_surnames(meta["authors"], others)
+    return meta
 
 
 def plain_reason(err):
@@ -709,7 +736,7 @@ def _known_doi(ids, ax):
 def _merged(ids, info, ax, cr, partial):
     """One set of metadata from arXiv's and Crossref's (see :func:`fetch_metadata`)."""
     use_cr_title = cr and cr["title"] and not re.search("<mml:|<math", cr["title"])
-    if use_cr_title and ax and (cr["title"].isupper() and not ax["title"].isupper()   # printed in capitals by the journal
+    if use_cr_title and ax and (other_script(cr["title"]) or cr["title"].isupper() and not ax["title"].isupper()   # printed in capitals by the journal
                                 or cr["title_has_math"] and "$" in ax["title"] and same_letters(cr["title"], ax["title"])):
         use_cr_title = False
     meta = {

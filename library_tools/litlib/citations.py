@@ -183,6 +183,26 @@ def inspire_references(papers):
     return [_by_number(found, p) or [] for p in papers]
 
 
+def inspire_authors(paper):
+    """The authors of a paper as INSPIRE has them, with surnames of several words whole.
+
+    Parameters
+    ----------
+    paper : dict
+        With ``doi`` or ``arxiv``.
+
+    Returns
+    -------
+    list of dict
+        ``{"given", "family"}`` per author; empty if INSPIRE does not have the paper.
+    """
+    for meta in _inspire([paper], "authors.full_name,dois.value,arxiv_eprints.value", patient=False):
+        if _by_number(dict.fromkeys(_numbers(meta), True), paper):
+            names = [str(a.get("full_name") or "").partition(",") for a in meta.get("authors") or []]
+            return [{"given": given.strip(), "family": family.strip()} for family, _, given in names]
+    return []
+
+
 def _described(title, author, year, abstract):
     """Fields of a paper to suggest; the abstract without tags and without the word "Abstract"."""
     about = _reference(title=title, author=author, year=year)

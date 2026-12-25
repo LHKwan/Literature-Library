@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 import threading
 
-from ..text import fast_fold, fold_for_search, plain_quotes, tidy_pdf_text
+from ..text import clean_ws, fast_fold, latex_to_plain, plain_quotes, tidy_pdf_text
 from .attachments import is_attachment, order_files
 
 
@@ -24,7 +24,7 @@ def search_terms(query):
     """
     terms = []
     for phrase, word in re.findall(r'"([^"]*)"?|([^\s"]+)', plain_quotes(query)):
-        term = fold_for_search(phrase or word)
+        term = clean_ws(fast_fold(latex_to_plain(phrase or word)))
         if term and term not in terms:
             terms.append(term)
     return terms

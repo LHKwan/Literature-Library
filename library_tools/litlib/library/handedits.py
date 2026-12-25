@@ -11,8 +11,9 @@ from ..names import tidy_name
 from ..records import authors_text, new_record, same_paper, venue_text
 from ..settings import DOI_RE, STATUSES, State, say
 from ..text import bare_doi, clean_projects, clean_tags, clean_ws, is_group, similarity, split_name
+from .notes import note_name
 
-KEY_RE = re.compile(r"[A-Za-z][A-Za-z0-9_:.+\-]*")
+KEY_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_:.+\-/&']*")   # also "2009CQGra..26p3001B", "DBLP:conf/x/Y20"
 RENAMING = ("keep_mine", "all", "off")
 TEXT_FIELDS = ("title", "journal", "journal_abbr", "volume", "issue", "pages", "publisher", "edition",
                "isbn", "institution", "event", "version")
@@ -28,7 +29,7 @@ def _turned(name):
             if re.fullmatch(r"(?i)(jr|sr)\.?|II|III", suffix):
                 return f"{parts[0]} {suffix}, {given}"
     m = re.fullmatch(r"(.*[a-z]{2}[^\s,.]*) ((?:[A-Z]\.?[ -]?){1,3})", name)
-    if m and not is_group(name) and not re.search(r"(^| )(II|III)$", name):
+    if m and "," not in name and not is_group(name) and not re.search(r"(^| )(II|III)$", name):
         return f"{m[1]}, {m[2]}"
     return name
 
@@ -422,7 +423,7 @@ class HandEditMixin:
     def _check_key(self, rec, key):
         """Refuse a key that is malformed or belongs (or belonged) to another paper."""
         if not KEY_RE.fullmatch(key):
-            raise ValueError("A key starts with a letter and holds only letters, digits and _ : . + -")
+            raise ValueError("A key starts with a letter or a digit and holds only letters, digits and _ : . + - / & '")
         low = key.lower()
         if any(r is not rec and (r.get("key") or "").lower() == low for r in self.records):
             raise ValueError(f"{key} is already the key of another paper.")
@@ -430,6 +431,6 @@ class HandEditMixin:
             if k.lower() == low and not self._stood_for(ids, rec):
                 raise ValueError(f"{key} was the key of another paper (you may have cited it): "
                                  "choose another.")
-        note = self.notes_dir / f"{key}.md"
-        if note.exists() and note != self.note_path(rec):
-            raise ValueError(f"The notes file {key}.md already exists: choose another key.")
+        note = self.notes_dir / note_name(key)
+        if note != self.note_path(rec) and (note.exists() or any(r is not rec and self.note_path(r) == note for r in self.records)):
+            raise ValueError(f"The notes file {note.name} already exists: choose another key.")

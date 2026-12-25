@@ -37,6 +37,9 @@ _LABEL_RE = re.compile(r"(?:to-?do|title|authors?|abstract|comments?|journal(?:-
 A_BOOK = "a book: add it with \u201c+ Add paper\u201d, which takes its ISBN"
 _BOOK_RE = re.compile(r"\bISBN(?:-1[03])?\s*:?\s*\d[\d -]{7,}[\dX]|^\W*97[89][ -]?\d[\d -]{8,13}\W*$", re.I)
 
+# "Wilczek, Quantum time crystals, PRL 109 (2012)", "Iemini et al. 2018": a paper without a number, not a topic
+_REFERENCE_RE = re.compile(r"\bet al\b|,.*\d|\d.*,.*,", re.I)
+
 EMPTY_HEADING = "a heading with no paper under it"
 
 
@@ -121,6 +124,9 @@ def parse_reading_list(text):
             continue
         if not papers and _BOOK_RE.search(line):
             topic(clean_ws(line).lstrip("-*+ "), A_BOOK)
+            continue
+        if not papers and _REFERENCE_RE.search(re.sub(r"^\s*#.*", "", line)) and not re.fullmatch(r"\W*\d+\W*", line):
+            topic(clean_ws(line).lstrip("-*+ "), NO_PAPER)
             continue
         if bullet:
             indent = len(bullet.group(1).expandtabs(4))

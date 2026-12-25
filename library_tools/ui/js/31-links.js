@@ -8,10 +8,12 @@ function paperOfKey(name) {
     keyMap = new Map(); keyMapOf = DATA;
     const byIds = new Map(DATA.papers.map(p => [p.id, p]));
     for (const [key, id] of Object.entries(DATA.old_keys || {})) if (byIds.has(id)) keyMap.set(key.toLowerCase(), byIds.get(id));
+    for (const p of DATA.papers) if (p.key && /[:\/]/.test(p.key)) keyMap.set(p.key.toLowerCase().replace(/[:\/]/g, '-'), p);
     for (const p of DATA.papers) if (p.key) keyMap.set(p.key.toLowerCase(), p);
   }
-  // Obsidian may write the folder or the ending too
-  return keyMap.get(name.trim().replace(/^.*\//, '').replace(/\.md$/i, '').toLowerCase()) || null;
+  const key = name.trim().replace(/&amp;/g, '&').replace(/&#39;/g, "'").toLowerCase();
+  // Obsidian may write the folder or the ending too, and the name of the notes file
+  return keyMap.get(key) || keyMap.get(key.replace(/^.*\//, '').replace(/\.md$/, '')) || null;
 }
 const linkPage = part => Number((/^#page=(\d+)$/.exec(part || '') || [])[1]) || 0;
 const linkHref = (p, page) => (p.files.length || p.arxiv ? readerHref(p, 0, page) : '#');
@@ -64,7 +66,7 @@ function mentionedIn(p) {
     list.map(({p: q, line}) => {
       const name = q.key || q.title;
       return el('div', {class: 'mention'}, APP ? el('a', {class: 'paperlink', href: linkHref(q), 'data-link': q.id, title: q.title}, name) : el('b', {}, name),
-        el('span', {class: 'small muted nomath'}, ' ' + line.replace(LINK_RE, (all, no, key, part, words) => words || key)));
+        el('span', {class: 'small muted nomath'}, ' ' + line.replace(/^\[[ xX-]\]\s+/, '').replace(LINK_RE, (all, no, key, part, words) => words || (paperOfKey(key) || {}).key || key)));
     }));
 }
 

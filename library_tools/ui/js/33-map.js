@@ -46,7 +46,7 @@ function renderMap() {
   if (MAP.on && !byId(MAP.on)) MAP.on = null;
   const side = el('div', {class: 'mapside'});
   if (!g.nodes.length) {
-    put(main, el('div', {class: 'map'}, el('div', {class: 'mapview'}, el('div', {class: 'empty'}, !all ? 'No paper matches.' : MAP.data.due ? 'The map appears here once the reference lists of your papers are fetched' + (MAP.data.offline ? ', which needs the internet.' : '.') :
+    put(main, el('div', {class: 'map'}, el('div', {class: 'mapview'}, el('div', {class: 'empty'}, !all ? 'No paper matches.' : MAP.data.due ? 'The map appears here once the reference lists of your papers are fetched' + (MAP.data.offline ? ', which needs the internet.' : ' (some minutes, when the services that have them are busy).') :
       'None of your papers cite each other or share references yet.')), side));
   } else {
     const shape = g.nodes.map(p => p.id).join() + '|' + g.links.length + '|' + g.near.length;

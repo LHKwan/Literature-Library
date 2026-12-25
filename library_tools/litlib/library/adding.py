@@ -76,6 +76,9 @@ class AddMixin:
                 say(f"  added {first_family(rec)} {rec['year']}: {rec['title'][:70]}")
             else:
                 say(f"  already in the library as {rec.get('key')}")
+                if meta.get("published") and not (rec.get("published") or rec.get("locked") or meta.get("partial")):
+                    apply_meta(rec, meta)
+                    notice(f"{rec.get('key')} was in the library as a preprint: it now has the details of its published version.")
                 if pdf and any(self.pdf_path(f).is_file() for f in own_files(rec)):
                     say("  it already has its PDF: nothing downloaded")
                     pdf = False
@@ -109,7 +112,8 @@ class AddMixin:
                 self.get_free_pdf(rec["id"], folder)
             except (NetworkError, ValueError) as err:
                 say(f"  {plain_error(err)}")
-                notice(f"{'Added' if new else 'Already in the library:'} {rec.get('key') or 'the paper'}. It has no arXiv version and no free "
+                version = "It has no arXiv version" if not rec.get("partial") else "Its arXiv version could not be looked for (the next Rescan folder does)"
+                notice(f"{'Added' if new else 'Already in the library:'} {rec.get('key') or 'the paper'}. {version} and no free "
                        f"PDF could be downloaded: save the journal's PDF into {where} and press Rescan folder.")
         elif pdf:
             try:
@@ -229,7 +233,7 @@ class AddMixin:
             with self.lock:
                 rec = self.find(rid)
                 if rec.get("state") != "unidentified":
-                    raise ValueError(f"{plain_error(err)} Nothing was changed: try again later.")
+                    raise ValueError(f"{plain_error(err)} Nothing was changed.")
                 rec["doi"], rec["arxiv"] = doi, arxiv
                 self.save()
             raise ValueError(f"{plain_error(err)} The number is kept: the next Rescan folder looks it up.")

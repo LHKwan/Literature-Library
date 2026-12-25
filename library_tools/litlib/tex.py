@@ -4,17 +4,10 @@ from __future__ import annotations
 import re
 import unicodedata
 
-from .bibtex import _latex_char, braces_match
+from .bibtex import SIGNS, _latex_char, braces_match
 
 _ESCAPES = {"\\": r"\textbackslash{}", "{": r"\{", "}": r"\}", "$": r"\$", "&": r"\&", "#": r"\#", "%": r"\%",
             "_": r"\_", "^": r"\textasciicircum{}", "~": r"\textasciitilde{}"}
-SIGNS = {"≠": "neq", "≡": "equiv", "∝": "propto", "≪": "ll", "≫": "gg", "≲": "lesssim", "≳": "gtrsim", "≃": "simeq",
-          "⇒": "Rightarrow", "⇐": "Leftarrow", "⇔": "Leftrightarrow", "←": "leftarrow", "↔": "leftrightarrow",
-          "↑": "uparrow", "↓": "downarrow", "↦": "mapsto", "∈": "in", "∉": "notin", "⊂": "subset", "⊆": "subseteq",
-          "∪": "cup", "∩": "cap", "∂": "partial", "∇": "nabla", "∑": "sum", "∏": "prod", "∫": "int", "√": "surd",
-          "⊗": "otimes", "⊕": "oplus", "†": "dagger", "⟨": "langle", "⟩": "rangle", "ℓ": "ell", "∀": "forall",
-          "∃": "exists", "⊥": "perp", "∥": "parallel", "•": "bullet", "∘": "circ", "′": "prime", "✓": "checkmark",
-          "☐": "square", "☑": "boxtimes", "ϵ": "epsilon", "ϕ": "phi"}
 # maths as the page finds it (renderNotes in 02-mathjax.js), and environments without dollar signs
 _MATHS = re.compile(r"""^```[\s\S]*?^```|`[^`\n]+`|\\\$|\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)
     |\\begin\{(?P<env>[a-z]+\*?)\}[\s\S]+?\\end\{(?P=env)\}|\\(?:eq)?ref\{[^{}\n]+\}

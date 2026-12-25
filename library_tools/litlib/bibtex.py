@@ -21,6 +21,17 @@ _LETTERS = {"ß": r"{\ss}", "ø": r"{\o}", "Ø": r"{\O}", "ł": r"{\l}", "Ł": r
             "\u00b7": r"$\cdot$", "\u00b0": r"$^\circ$", "\u210f": r"$\hbar$"}
 
 
+# commands of maths signs
+SIGNS = {"≠": "neq", "≡": "equiv", "∝": "propto", "≪": "ll", "≫": "gg", "≲": "lesssim", "≳": "gtrsim", "≃": "simeq",
+          "⇒": "Rightarrow", "⇐": "Leftarrow", "⇔": "Leftrightarrow", "←": "leftarrow", "↔": "leftrightarrow",
+          "↑": "uparrow", "↓": "downarrow", "↦": "mapsto", "∈": "in", "∉": "notin", "⊂": "subset", "⊆": "subseteq",
+          "∪": "cup", "∩": "cap", "∂": "partial", "∇": "nabla", "∑": "sum", "∏": "prod", "∫": "int", "√": "surd",
+          "⊗": "otimes", "⊕": "oplus", "†": "dagger", "⟨": "langle", "⟩": "rangle", "ℓ": "ell", "∀": "forall",
+          "∃": "exists", "⊥": "perp", "∥": "parallel", "•": "bullet", "∘": "circ", "′": "prime", "✓": "checkmark",
+          "☐": "square", "☑": "boxtimes", "ϵ": "epsilon", "ϕ": "phi", "⩽": "leq", "⩾": "geq"}
+_TEXT_SIGNS = "\u00b1\u00d7\u00b7\u00b0"   # LaTeX knows these outside maths
+
+
 def _latex_char(ch):
     """One character that is not ASCII, as LaTeX (itself if there is no simple command)."""
     if ch in _LETTERS:
@@ -38,7 +49,20 @@ def _latex_char(ch):
             return f"$\\{name}$"
         if name in ("gamma", "delta", "theta", "lambda", "xi", "pi", "sigma", "upsilon", "phi", "psi", "omega"):
             return f"$\\{name.capitalize()}$"
+    if ch in SIGNS:
+        return rf"$\{SIGNS[ch]}$"
+    if unicodedata.decomposition(ch).startswith("<font>"):   # a script "N"
+        return _latex_char(unicodedata.normalize("NFKC", ch))
     return ch
+
+
+def _sign(m):
+    """A Greek letter or a sign outside maths as its command: LaTeX stops at the character itself."""
+    lowered = re.fullmatch(r"<(super|sub)> ([0-9A-F]{4})", unicodedata.decomposition(m[0]))
+    if lowered and chr(int(lowered[2], 16)).isascii():   # the 2 of CO₂
+        return "$" + "_^"[lowered[1] == "super"] + "{" + chr(int(lowered[2], 16)) + "}$"
+    ch = _latex_char(m[0])
+    return ch if (ch.isascii() and ch[0] == "$" or ch.isalnum()) and m[0] not in _TEXT_SIGNS else m[0]
 
 
 def to_latex(text):
@@ -68,7 +92,7 @@ def _math_text(text):
 
 def _bib_text(text):
     """Escape characters that break BibTeX/LaTeX outside maths."""
-    text = outside_math(text, lambda s: re.sub(r"(?<!\\)\^", r"\\^{}", re.sub(r"(?<!\\)([$_])", r"\\\1", s)),
+    text = outside_math(text, lambda s: re.sub(r"[^\x00-\u024f\s]", _sign, re.sub(r"(?<!\\)\^", r"\\^{}", re.sub(r"(?<!\\)([$_])", r"\\\1", s))),
                         _math_text)   # a price, "RuCl_3", "x^2"
     return _balanced(re.sub(r"(?<!\\)([&%#])", r"\\\1", text))
 

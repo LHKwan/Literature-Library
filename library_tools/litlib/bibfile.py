@@ -447,7 +447,8 @@ def describe(entry):
 
     doi, arxiv = _numbers(get)
     m = re.search(r"(?<!\d)(1[0-9]|20)\d\d(?!\d)", get("year") or get("date"))
-    journal = clean_ws(get("journal", "journaltitle", "booktitle"))
+    series = get("series") if entry["type"] in ("inproceedings", "conference") and get("volume") else ""
+    journal = clean_ws(get("journal", "journaltitle") or series or get("booktitle"))   # "PoS LATTICE2019, 276"
     macro = re.fullmatch(r"\{?\\([A-Za-z]+)\}?", journal)
     journal = tidy_journal(_JOURNALS.get(macro[1].lower(), macro[1]) if macro else plain(journal))
     on_arxiv = bool(arxiv) and (not journal or bool(re.match(r"arxiv|corr\b", journal, re.I)))

@@ -55,7 +55,7 @@ function questionParts(q) {
     return [...head, say('This file is gone from the notes folder. If you did not mean that, put it back (OneDrive keeps deleted files in its recycle bin).'),
       buttons(el('button', {onclick: async () => { await reload(); openQuestions(); }}, 'Look again'), answer('gone', 'I deleted it'))];
   }
-  return [el('b', {}, 'Two copies of the library’s database'), el('div', {class: 'small muted'}, file(q.file)),
+  return [el('b', {}, 'Two copies of the library’s database'), el('div', {class: 'small muted'}, file('library_tools/library.json'), ' (in use): ' + q.now), el('div', {class: 'small muted'}, file(q.file), ': ' + q.other),
     say('OneDrive makes such a copy when the library was used on two computers at once. Close the app, keep the right one under the name library.json, and delete the other.')];
 }
 async function answerPdf(q, answer) {
