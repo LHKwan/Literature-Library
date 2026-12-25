@@ -8,7 +8,7 @@ from .bibtex import _latex_char, braces_match
 
 _ESCAPES = {"\\": r"\textbackslash{}", "{": r"\{", "}": r"\}", "$": r"\$", "&": r"\&", "#": r"\#", "%": r"\%",
             "_": r"\_", "^": r"\textasciicircum{}", "~": r"\textasciitilde{}"}
-_SIGNS = {"≠": "neq", "≡": "equiv", "∝": "propto", "≪": "ll", "≫": "gg", "≲": "lesssim", "≳": "gtrsim", "≃": "simeq",
+SIGNS = {"≠": "neq", "≡": "equiv", "∝": "propto", "≪": "ll", "≫": "gg", "≲": "lesssim", "≳": "gtrsim", "≃": "simeq",
           "⇒": "Rightarrow", "⇐": "Leftarrow", "⇔": "Leftrightarrow", "←": "leftarrow", "↔": "leftrightarrow",
           "↑": "uparrow", "↓": "downarrow", "↦": "mapsto", "∈": "in", "∉": "notin", "⊂": "subset", "⊆": "subseteq",
           "∪": "cup", "∩": "cap", "∂": "partial", "∇": "nabla", "∑": "sum", "∏": "prod", "∫": "int", "√": "surd",
@@ -50,8 +50,8 @@ _BRAKET = r"""\DeclareDocumentCommand\braket{m g}{\IfNoValueTF{#2}{\left\langle 
 
 def _character(ch):
     """A character that is not ASCII, for text (itself if there is no command)."""
-    if ch in _SIGNS:
-        return rf"$\{_SIGNS[ch]}$"
+    if ch in SIGNS:
+        return rf"$\{SIGNS[ch]}$"
     raised = re.fullmatch(r"<(super|sub)> ([0-9A-F]{4})", unicodedata.decomposition(ch))
     if raised:
         return "$" + ("^" if raised[1] == "super" else "_") + "{" + _latex_char(chr(int(raised[2], 16))).strip("$") + "}$"

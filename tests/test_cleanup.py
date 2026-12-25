@@ -153,9 +153,9 @@ def test_volume_from_the_arxiv_journal_reference():
 
 def test_journals_without_volumes_are_never_pending():
     lect = {"published": True, "type": "journal-article", "doi": "10.21468/SciPostPhysLectNotes.12",
-            "pages": "12"}
+            "pages": "12", "year": 2020}
     assert not volume_pending(lect)
-    assert volume_pending({**lect, "doi": "10.21468/SciPostPhys.5.1.012"})
+    assert volume_pending({**lect, "pages": ""})
 
 
 # --- Quantum (an arXiv overlay journal) ----------------------------------------------

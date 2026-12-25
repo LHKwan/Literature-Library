@@ -7,6 +7,7 @@ import unicodedata
 from .bibtex import braces_match
 from .cleanup import abbreviate, tex_to_text, tidy_journal, tidy_title
 from .finding import mistyped_isbn
+from .itemtypes import STORED
 from .names import tidy_name
 from .pdfs import ids_from_text, is_arxiv_doi
 from .settings import ARXIV_ID_RE, ARXIV_URL_RE, DOI_RE
@@ -321,7 +322,7 @@ def people(value):
         else:   # Family, Given or Family, Jr., Given
             person = {"given": plain(parts[-1]), "family": clean_ws(" ".join(map(plain, parts[:-1])))}
         if person["family"] or person["given"]:
-            out.append(tidy_name(person) if person["family"] and person["given"]
+            out.append(tidy_name(person, typed=len(parts) > 1) if person["family"] and person["given"]
                        else {"given": "", "family": person["family"] or person["given"]})
     return out
 
@@ -461,7 +462,7 @@ def describe(entry):
     if title and subtitle and norm_title(subtitle) not in norm_title(title):
         title += (" " if title[-1] in ":?!.\u2013\u2014" else ": ") + subtitle
     meta = {"title": tidy_title(title), "authors": authors or editors, "year": int(m[0]) if m else 0,
-            "journal": journal, "journal_abbr": short or (journal if "." in journal else abbreviate(journal)),
+            "journal": journal, "journal_abbr": short or (journal if "." in journal else abbreviate(journal, kind=STORED.get(kind, kind))),
             "volume": plain(get("volume")), "issue": plain(get("number", "issue")) if kind == "article" else "",
             "pages": re.sub(r"\s*[-\u2013\u2014]+\s*", "-", plain(get("pages"))) or plain(get("eid")),
             "publisher": plain(get("publisher")) if kind != "preprint" else "", "doi": doi, "arxiv": arxiv,

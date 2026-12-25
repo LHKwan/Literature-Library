@@ -1,6 +1,8 @@
 """Repairs of details already in the library, without looking every paper up again."""
 from __future__ import annotations
 
+import re
+
 from ..cleanup import CLEANUP_VERSION, REFETCH_VERSION, abbreviate, better_title, merge_authors, monthly_numbers, tidy_title
 from ..metadata import arxiv_entries
 from ..names import tidy_name
@@ -8,6 +10,16 @@ from ..pdfs import pretty_doi
 from ..settings import NetworkError, State, say
 from ..text import split_whole
 from .versions import BATCH
+
+
+def _look_again(rec):
+    """Whether an entry may have one of the faults that only a new look-up can correct: the name of
+    a series in the book's title, words run together where a formula was, and the year of a paper in
+    a volume's first issues."""
+    return bool(rec.get("published") and rec.get("doi") and (
+        re.search(r"\s[\u2014\u2013-]\s*[A-Z][A-Za-z]+\s*\([^()]+\)$", rec.get("journal") or "")
+        or re.search(r"\$\$|[a-z]{3}[A-Z]|\d[a-z]{4}", rec.get("title") or "")
+        or str(rec.get("issue") or "") in ("1", "2")))
 
 
 def repair_record(rec, ax_authors=(), ax_title=""):
@@ -33,11 +45,11 @@ def repair_record(rec, ax_authors=(), ax_title=""):
     authors = [tidy_name(a) for a in merge_authors(authors, ax_authors if rec.get("published") else [])]
     new = {"authors": authors, "title": tidy_title(better_title(rec.get("title", ""), ax_title)), "doi": pretty_doi(rec.get("doi") or "")}
     if rec.get("published"):
-        new["journal_abbr"] = abbreviate(rec.get("journal", ""), rec.get("journal_abbr", ""))
+        new["journal_abbr"] = abbreviate(rec.get("journal", ""), rec.get("journal_abbr", ""), rec.get("type", ""))
         new.update(monthly_numbers(new["doi"]))
     changed = any(rec.get(k) != v and (rec.get(k) or v) for k, v in new.items())
     rec.update(new)
-    rec["meta_v"] = CLEANUP_VERSION
+    rec["meta_v"] = 1 if _look_again(rec) else CLEANUP_VERSION
     return changed
 
 

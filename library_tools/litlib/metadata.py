@@ -10,7 +10,8 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 
-from .cleanup import better_title, clean_meta
+from .cleanup import better_title, clean_meta, same_letters
+from .formulas import mathml_to_tex, single_formulas
 from .itemtypes import EXTRA_FIELDS
 from .pdfs import can_open, pretty_doi
 from .records import authors_text
@@ -373,7 +374,30 @@ def _person(a):
 def _pages(msg):
     """Pages of a Crossref record. Beside an article number, "1-9" only counts the pages."""
     pages, number = msg.get("page") or "", msg.get("article-number") or ""
-    return number if number and re.fullmatch(r"1\s*[-\u2013]\s*\d+", pages) else pages or number
+    in_doi = re.search(r"/(?:19|20)\d\d/(\d{5,})$", msg.get("DOI") or "")   # 10.1155/2020/3967605
+    if re.fullmatch(r"1\s*[-\u2013]\s*\d+", pages):
+        pages = number or (in_doi[1] if in_doi else pages)
+    pages = re.sub(r"^(\S+)-\1$", r"\1", pages or number)   # P06013-P06013
+    return re.sub(rf"^{re.escape(msg.get('volume') or '-')}_(?=\d)", "", pages)   # 100_60008
+
+
+def _year(msg):
+    """The year on a paper's issue: that of the print date. Where only the day it went online is known, a
+    paper of November or December in the first two issues of a volume is one of the next year."""
+    for field in ("published-print", "published-online", "issued", "published"):
+        parts = ((msg.get(field) or {}).get("date-parts") or [[None]])[0]
+        if parts and parts[0]:
+            early = field == "published-online" and len(parts) > 1 and int(parts[1]) >= 11 and str(msg.get("issue") or "") in ("1", "2")
+            return int(parts[0]) + early
+    return 0
+
+
+def _series(venue, msg):
+    """``(journal, volume, pages)`` of a paper in a series of proceedings named at the end of the book's
+    title (``... Lattice Field Theory \u2014 PoS(Lattice 2010)``), else None."""
+    m = re.search(r"\s[\u2014\u2013-]\s*([A-Z][A-Za-z]+)\s*\(([^()]+)\)$", venue)
+    pages = str(msg.get("page") or "")
+    return (m[1], m[2], pages.zfill(3) if pages.isdigit() else pages) if m and not msg.get("volume") else None
 
 
 def from_crossref(msg):
@@ -394,30 +418,25 @@ def from_crossref(msg):
     kind = msg.get("type", "")
     if subtitle and kind in BOOK_TYPES:
         raw_title = f"{raw_title}: {subtitle}"
-    year = 0
-    for field in ("published-print", "published-online", "issued", "published"):
-        parts = (msg.get(field) or {}).get("date-parts") or [[None]]
-        if parts[0] and parts[0][0]:
-            year = int(parts[0][0])
-            break
     venues, short = msg.get("container-title") or [""], msg.get("short-container-title") or [""]
     if kind in ("book-chapter", "proceedings-article") and len(venues) > 1:   # the series, then the book
         venues, short = venues[-1:], short[-1:] if len(short) == len(venues) else [""]
+    series = _series(strip_tags(venues[0]), msg)
     people = msg.get("author") or msg.get("editor") or []
     abstract = re.sub(r"^\s*Abstract\s*", "", strip_tags(msg.get("abstract", "")))
     return {
         "doi": pretty_doi(msg.get("DOI", "")),
-        "title": strip_tags(scripts_to_tex(raw_title)),
+        "title": single_formulas(strip_tags(scripts_to_tex(mathml_to_tex(raw_title)))),
         "title_has_math": "<mml:" in raw_title or "<math" in raw_title,
         "authors": [_person(a) for a in people],
         "editors_only": not msg.get("author") and bool(msg.get("editor")),
-        "journal": strip_tags(venues[0]),
-        "journal_abbr": strip_tags(short[0]),
+        "journal": series[0] if series else strip_tags(venues[0]),
+        "journal_abbr": series[0] if series else strip_tags(short[0]),
         "publisher": clean_ws(msg.get("publisher", "")),
-        "volume": msg.get("volume", ""),
+        "volume": series[1] if series else re.sub(r"^0+(?=\d)", "", msg.get("volume") or ""),
         "issue": msg.get("issue", ""),
-        "pages": _pages(msg),
-        "year": year,
+        "pages": series[2] if series else _pages(msg),
+        "year": _year(msg),
         "type": kind,
         "abstract": abstract,
         "isbn": (msg.get("ISBN") or [""])[0].rsplit("/", 1)[-1] if kind in BOOK_TYPES else "",
@@ -439,7 +458,7 @@ def scripts_to_tex(title):
     Returns
     -------
     str
-        E.g. ``La$_2$CuO$_4$``. A title with MathML is left alone (arXiv's is used then).
+        E.g. ``La$_2$CuO$_4$``. A title whose MathML could not be read is left alone.
     """
     if "<mml:" in title or "<math" in title:
         return title
@@ -689,9 +708,10 @@ def _known_doi(ids, ax):
 
 def _merged(ids, info, ax, cr, partial):
     """One set of metadata from arXiv's and Crossref's (see :func:`fetch_metadata`)."""
-    use_cr_title = cr and cr["title"] and not cr["title_has_math"]
-    if use_cr_title and ax and cr["title"].isupper() and not ax["title"].isupper():
-        use_cr_title = False   # printed in capitals by the journal
+    use_cr_title = cr and cr["title"] and not re.search("<mml:|<math", cr["title"])
+    if use_cr_title and ax and (cr["title"].isupper() and not ax["title"].isupper()   # printed in capitals by the journal
+                                or cr["title_has_math"] and "$" in ax["title"] and same_letters(cr["title"], ax["title"])):
+        use_cr_title = False
     meta = {
         "title": better_title(cr["title"], ax["title"] if ax else "") if use_cr_title else (ax or cr)["title"],
         "authors": (cr["authors"] if cr and cr["authors"] else ax["authors"]),

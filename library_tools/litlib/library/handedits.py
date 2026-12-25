@@ -56,7 +56,7 @@ def parse_authors(value):
         if isinstance(item, dict):
             person = {"given": clean_ws(item.get("given", "")), "family": clean_ws(item.get("family", ""))}
         else:
-            person = tidy_name(split_name(_turned(str(item))))
+            person = tidy_name(split_name(_turned(str(item))), typed="," in str(item))
         if person["family"] or person["given"]:
             if not person["family"]:  # a single word: a family name
                 person = {"given": "", "family": person["given"]}
@@ -242,7 +242,7 @@ class HandEditMixin:
                 else:
                     self._check_key(rec, key)
             if "journal" in new and "journal_abbr" not in fields and new["journal"] != rec.get("journal", ""):
-                new["journal_abbr"] = abbreviate(new["journal"])
+                new["journal_abbr"] = abbreviate(new["journal"], kind=new.get("type") or rec.get("type"))
             if "type" in new and rec.get("type"):   # a thesis has a school, a book has not
                 new = {**{f: "" for f in EXTRA_FIELDS}, **new}
             changed = {k: v for k, v in new.items() if v != rec.get(k) and (v or rec.get(k))}

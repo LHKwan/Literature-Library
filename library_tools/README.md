@@ -761,7 +761,9 @@ filed under the surname ("Ignacio Cirac, J."), a middle initial that only arXiv 
 abbreviations such as "Nat Commun", web links that a journal registered in a name, capitals inside a word of the title (dS/CFT, which only
 arXiv has right), names in capitals or with a second spelling in Chinese
 characters (which LaTeX cannot print), and JHEP and JCAP papers registered with the year as the
-volume (they are cited as JHEP **05** (2011) 036). Papers already in your library are repaired once, at
+volume (they are cited as JHEP **05** (2011) 036), formulas in titles registered as code or twice,
+proceedings in PoS, papers for which the journal registered one author only, and surnames of two words cut in
+half ("S. Das" "Sarma"). What it cannot repair is listed under *Known issues* in `docs/technical.md`. Papers already in your library are repaired once, at
 the next start or rescan, except those you corrected by hand.
 
 Anything else you correct by hand: Details → *Correct details…* (next to the BibTeX key)
@@ -919,6 +921,6 @@ Either run the program on another folder (`python library_tools/build_library.py
 ~/Other-library --serve`: it creates `papers/`, and keeps that library's data in its own
 `library_tools/`), or copy `Open library.bat`, `open-library.sh` and, from
 `library_tools`, the files `build_library.py`, `library_reader.html`, the folders `litlib/` and `ui/`,
-`environment.yml`, this README and the folders `pdfjs/` and `mathjax/` into a new folder with the same
+`environment.yml`, this README and the folders `pdfjs/`, `mathjax/` and `data/` into a new folder with the same
 layout. Do not copy `notes/`, `library.json`, `cache/`, `backups/` or `trash/`: they belong
 to the old library.

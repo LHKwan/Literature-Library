@@ -1,0 +1,171 @@
+"""Formulas in the titles that publishers register: MathML and Springer's doubled TeX, as ``$...$``."""
+from __future__ import annotations
+
+import re
+import unicodedata
+import xml.etree.ElementTree as ET
+
+from .tex import SIGNS
+from .text import clean_ws
+
+_GREEK = {c: unicodedata.name(c).split()[-1].lower().replace("lamda", "lambda").replace("final", "varsigma")
+          for c in "αβγδεζηθικλμνξπρστυφχψω"}
+_GREEK.update({c: unicodedata.name(c).split()[-1].capitalize().replace("Lamda", "Lambda") for c in "ΓΔΘΛΞΠΣΥΦΨΩ"})
+_SIGNS = {**SIGNS, **_GREEK, "→": "to", "×": "times", "⋅": "cdot", "·": "cdot", "±": "pm", "∓": "mp", "≤": "leq", "≥": "geq", "≈": "approx",
+          "∼": "sim", "∞": "infty", "∗": "ast", "ℏ": "hbar", "ħ": "hbar", "〈": "langle", "〉": "rangle", "∧": "wedge", "°": "circ",
+          "<": "lt", ">": "gt"}
+_PLAIN = {"−": "-", "–": "-", "\u2061": "", "\u2062": "", "\u2063": "", "\u00a0": " ", "\u2009": " ", "%": r"\%", "&": r"\&", "#": r"\#"}
+_COMMANDS = {**{name: sign for sign, name in _SIGNS.items()}, "rightarrow": "→", "le": "≤", "ge": "≥", "cdot": "⋅", "phi": "ϕ", "varphi": "φ"}
+_ACCENTS = {"¯": "bar", "‾": "bar", "̅": "bar", "̄": "bar", "˜": "tilde", "~": "tilde", "̃": "tilde", "^": "hat", "ˆ": "hat", "̂": "hat",
+            "→": "vec", "⃗": "vec", "˙": "dot", "̇": "dot", "¨": "ddot"}
+_STYLES = {"script": "mathcal", "bold-script": "mathcal", "double-struck": "mathbb", "fraktur": "mathfrak"}
+
+
+def _signs(text):
+    """Characters as TeX: ``α`` -> ``\\alpha``."""
+    out = ""
+    for char in text:
+        out += f"\\{_SIGNS[char]} " if char in _SIGNS else _PLAIN.get(char, char)
+    return out
+
+
+def _braced(tex):
+    tex = tex.strip()
+    return tex if len(tex) == 1 or re.fullmatch(r"\\[A-Za-z]+", tex) else "{" + tex + "}"
+
+
+def _script(sign, tex):
+    """A sub- or superscript; nothing for an empty one."""
+    return sign + _braced(tex) if tex.strip() else ""
+
+
+def _tex(node):
+    """One element of MathML as TeX."""
+    kind, text, parts = node.tag, clean_ws(node.text), list(node)
+    if kind == "mi":
+        tex, style = _signs(text), node.get("mathvariant", "")
+        if style in _STYLES and text.isalpha():
+            return f"\\{_STYLES[style]}{{{text}}}"
+        # letters set upright: a chemical element, a group such as SU(2)
+        return f"\\mathrm{{{text}}}" if text.isascii() and text.isalpha() and (len(text) > 1 or style in ("normal", "bold")) else tex
+    if kind in ("mn", "mo", "ms"):
+        return _signs(text)
+    if kind == "mtext":
+        return f"\\text{{{text}}}" if text else r"\ " if node.text else ""
+    if kind == "mspace":
+        return ""
+    if kind == "mmultiscripts":   # the isotope 3He
+        after, before, side = [], [], None
+        for part in parts[1:]:
+            if part.tag == "mprescripts":
+                side = before
+            else:
+                (after if side is None else side).append(_tex(part))
+        scripts = lambda pair: "".join(_script(s, t) for s, t in zip("_^" * len(pair), pair))  # noqa: E731
+        return scripts(before) + _tex(parts[0]) + scripts(after)
+    tex = [_tex(part) for part in parts]
+    if kind == "msub" and len(tex) == 2:
+        return tex[0] + _script("_", tex[1])
+    if kind == "msup" and len(tex) == 2:
+        return tex[0] + _script("^", tex[1])
+    if kind in ("msubsup", "munderover") and len(tex) == 3:
+        return tex[0] + _script("_", tex[1]) + _script("^", tex[2])
+    if kind == "mfrac" and len(tex) == 2:
+        return f"\\frac{{{tex[0]}}}{{{tex[1]}}}"
+    if kind == "msqrt":
+        return f"\\sqrt{{{''.join(tex)}}}"
+    if kind in ("mover", "munder") and len(tex) == 2:
+        accent = _ACCENTS.get(clean_ws("".join(parts[1].itertext())))
+        if kind == "mover" and accent:
+            return f"\\{accent}{{{tex[0].strip()}}}"
+        return tex[0] + _script("^" if kind == "mover" else "_", tex[1])
+    return "".join(tex) or _signs(text)
+
+
+def mathml_to_tex(title):
+    """Write the MathML of a title as inline TeX.
+
+    Parameters
+    ----------
+    title : str
+        E.g. ``Mode in<mml:math><mml:msub><mml:mi>CuO</mml:mi><mml:mn>4</mml:mn></mml:msub></mml:math>and``.
+
+    Returns
+    -------
+    str
+        E.g. ``Mode in $\\mathrm{CuO}_4$ and``, with the spaces that publishers leave out beside
+        a formula. MathML that cannot be read loses its tags only.
+    """
+    def formula(m):
+        source = re.sub(r"(</?)[A-Za-z]+:", r"\1", re.sub(r"\sxmlns(:\w+)?=\"[^\"]*\"", "", m[2]))
+        try:
+            tex = clean_ws(_tex(ET.fromstring(source)))
+        except ET.ParseError:
+            return m[0]
+        tex = re.sub(r"(\\[A-Za-z]+) (?![A-Za-z])", r"\1", tex)
+        before = " " if re.search(r"[^\W\d_]{2}$|\ba$|[,;:]$", m[1]) or (m[1][-1:].isspace() and not m[1].rstrip().endswith("(")) else ""
+        after = " " if m[3][:1].isalnum() else "" if re.match(r"\s*[-\u2010-\u2015),.;:]", m[3]) else m[3][:len(m[3]) - len(m[3].lstrip())]
+        return m[1].rstrip() + before + (f"${tex}$" if tex else "") + after + m[3].lstrip()
+
+    formula_re = re.compile(r"(?s)(.*?)(<(?:\w+:)?math\b.*?</(?:\w+:)?math>)(.*)")
+    while True:
+        m = formula_re.match(title)
+        done = formula(m) if m else title
+        if done == title:
+            return title
+        title = done
+
+
+def _printed(tex):
+    """The characters of a formula as they are printed: ``\\pi ^+`` -> ``π+``."""
+    text = re.sub(r"\\([A-Za-z]+)", lambda m: _COMMANDS.get(m[1], ""), tex)
+    return [c for c in unicodedata.normalize("NFKD", text) if _seen(c)]
+
+
+def _seen(char):
+    return not (char.isspace() or char in "{}$^_\\;,!~¯‾ˆ˜" or unicodedata.combining(char))
+
+
+def _repeated(text, printed):
+    """How many characters at the start of ``text`` say what a formula says (0 if they do not)."""
+    n = 0
+    for i, char in enumerate(text):
+        for c in unicodedata.normalize("NFKD", _PLAIN.get(char, char)):
+            if not _seen(c):
+                continue
+            if n == len(printed):
+                return i
+            if c != printed[n].replace("−", "-"):
+                return 0
+            n += 1
+    return len(text) if n == len(printed) else 0
+
+
+def single_formulas(title):
+    """Springer's ``$$...$$`` as inline formulas, without the same formula in plain characters beside it.
+
+    Parameters
+    ----------
+    title : str
+        E.g. ``Impact of $$Z^\\prime $$ Z \u2032 boson``.
+
+    Returns
+    -------
+    str
+        E.g. ``Impact of $Z^\\prime$ boson``.
+    """
+    parts = re.split(r"\$\$(.+?)\$\$", title or "", flags=re.S)
+    if len(parts) < 3:
+        return title
+    for i in range(1, len(parts), 2):
+        printed = [c.replace("−", "-") for c in _printed(parts[i])]
+        if printed:
+            after = _repeated(parts[i + 1], printed)
+            if after:
+                parts[i + 1] = " " + parts[i + 1][after:].lstrip()
+            else:
+                before = _repeated(parts[i - 1][::-1], printed[::-1])
+                if before:
+                    parts[i - 1] = parts[i - 1][:-before].rstrip() + " "
+        parts[i] = f"${clean_ws(parts[i])}$"
+    return clean_ws("".join(parts))

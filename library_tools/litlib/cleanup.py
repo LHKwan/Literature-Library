@@ -12,12 +12,13 @@ from __future__ import annotations
 import re
 import unicodedata
 
+from .journals import abbreviate_words
 from .names import fuller_given, tidy_name
 from .text import ascii_fold, clean_ws, fix_accents, outside_math
 
 # Raised when the repairs below change: entries made before are repaired once more
 # (library/repairs.py). Those older than REFETCH_VERSION are looked up again instead.
-CLEANUP_VERSION = 9
+CLEANUP_VERSION = 10
 REFETCH_VERSION = 2
 
 # Journals that publish the arXiv preprint itself (arXiv "overlay" journals): a PDF of the
@@ -26,66 +27,19 @@ REFETCH_VERSION = 2
 OVERLAY_DOI_PREFIXES = ("10.22331/", "10.46298/", "10.19086/")
 # Lines printed on the PDFs of overlay journals.
 OVERLAY_MARK_RE = re.compile(r"(Accepted|Published) in\s+Quantum\b|quantum-journal\.org/papers/")
-# Series whose papers have an article number but no volume: never "volume pending".
-NO_VOLUME_DOI_PREFIXES = ("10.21468/scipostphyslectnotes.", "10.21468/scipostphyscodeb.")
 # JHEP and JCAP number their papers anew every month and are cited as "JHEP 05 (2011) 036", but
 # Crossref has the year as the volume and often "36" or "1-9" as the page. Their DOIs say it right.
 _MONTHLY_RE = re.compile(r"10\.1007/jhep(?P<month>\d\d)\((?P<year>\d{4})\)(?P<paper>\d{3})"
                          r"|10\.1088/(?:1126-6708|1475-7516)/(?P<year2>\d{4})/(?P<month2>\d\d)/(?P<paper2>\d{3})", re.I)
 
-# Usual abbreviations of journals for which Crossref often has none (lower-case keys).
+# Usual abbreviations that differ from the rule for their words (abbreviate_words) or are kept as
+# journals write them; used where Crossref has none (lower-case keys).
 JOURNAL_ABBREVIATIONS = {
-    "aip conference proceedings": "AIP Conf. Proc.",
-    "advances in physics": "Adv. Phys.",
-    "annals of physics": "Ann. Phys.",
-    "annales henri poincaré": "Ann. Henri Poincaré",
-    "astronomy & astrophysics": "Astron. Astrophys.",
-    "annual review of condensed matter physics": "Annu. Rev. Condens. Matter Phys.",
-    "communications in mathematical physics": "Commun. Math. Phys.",
-    "communications physics": "Commun. Phys.",
     "europhysics letters": "EPL",
     "journal of cosmology and astroparticle physics": "JCAP",
     "journal of high energy physics": "JHEP",
-    "journal of mathematical physics": "J. Math. Phys.",
-    "journal of physics a: mathematical and theoretical": "J. Phys. A",
-    "journal of physics a: mathematical and general": "J. Phys. A",
-    "journal of physics: condensed matter": "J. Phys.: Condens. Matter",
     "journal of statistical mechanics: theory and experiment": "J. Stat. Mech.",
-    "journal of statistical physics": "J. Stat. Phys.",
-    "monthly notices of the royal astronomical society": "Mon. Not. R. Astron. Soc.",
-    "nature": "Nature",
-    "nature communications": "Nat. Commun.",
-    "nature physics": "Nat. Phys.",
-    "nature reviews physics": "Nat. Rev. Phys.",
-    "new journal of physics": "New J. Phys.",
-    "npj quantum information": "npj Quantum Inf.",
-    "nuclear physics b": "Nucl. Phys. B",
-    "physical review": "Phys. Rev.",
-    "physical review a": "Phys. Rev. A",
-    "physical review b": "Phys. Rev. B",
-    "physical review d": "Phys. Rev. D",
-    "physical review e": "Phys. Rev. E",
-    "physical review letters": "Phys. Rev. Lett.",
-    "physical review research": "Phys. Rev. Res.",
-    "physical review x": "Phys. Rev. X",
-    "physics letters a": "Phys. Lett. A",
-    "physics letters b": "Phys. Lett. B",
-    "physics reports": "Phys. Rep.",
     "proceedings of the national academy of sciences": "Proc. Natl. Acad. Sci. USA",
-    "prx quantum": "PRX Quantum",
-    "quantum": "Quantum",
-    "quantum information and computation": "Quantum Inf. Comput.",
-    "quantum information & computation": "Quantum Inf. Comput.",
-    "reports on progress in physics": "Rep. Prog. Phys.",
-    "reviews of modern physics": "Rev. Mod. Phys.",
-    "science": "Science",
-    "the astrophysical journal": "Astrophys. J.",
-    "the astrophysical journal letters": "Astrophys. J. Lett.",
-    "astrophysical journal": "Astrophys. J.",
-    "scipost physics": "SciPost Phys.",
-    "scipost physics codebases": "SciPost Phys. Codebases",
-    "scipost physics core": "SciPost Phys. Core",
-    "scipost physics lecture notes": "SciPost Phys. Lect. Notes",
 }
 
 
@@ -120,12 +74,14 @@ def merge_authors(crossref, arxiv, proceedings=True):
     """Authors for the library from Crossref's and arXiv's lists.
 
     Crossref's list is used (it has the published names), without a second spelling in Chinese
-    characters and without capitals throughout, and with two repairs taken from arXiv's list of
+    characters and without capitals throughout, and with repairs taken from arXiv's list of
     the same paper:
 
     * people appended after arXiv's authors are dropped: some proceedings deposit the
       volume's editors as authors (Kitaev's "Periodic table" lists Lebedev and
       Feigel'man);
+    * where Crossref has the first author only, arXiv's list is used, and a name whose parts
+      are exchanged is turned round;
     * a name Crossref gives without accents takes arXiv's spelling when arXiv has them,
       and given names that arXiv has more of ("Steven R." for "Steven") are completed.
 
@@ -150,6 +106,10 @@ def merge_authors(crossref, arxiv, proceedings=True):
         return arxiv
     if not arxiv:
         return crossref
+    if len(crossref) == 1 < len(arxiv) and any(_name_key(a["family"]) == _name_key(crossref[0]["family"]) for a in arxiv):
+        return arxiv   # some publishers register the first author only
+    turned = {(_name_key(a["given"]), _name_key(a["family"])): a for a in arxiv if a["given"]}
+    crossref = [turned.get((_name_key(a["family"]), _name_key(a["given"])), a) for a in crossref]   # "Jiang" + "Ke-Xia"
     cr_keys = [_name_key(a["family"]) for a in crossref]
     ax_keys = [_name_key(a.get("family", "")) for a in arxiv]
     if proceedings and len(ax_keys) < len(cr_keys) and cr_keys[:len(ax_keys)] == ax_keys:
@@ -232,6 +192,33 @@ def _title_key(title):
     return re.sub(r"[\W_]", "", re.sub(r"\\[A-Za-z]+", "", title)).lower()
 
 
+def same_letters(title, other):
+    """Whether two titles read the same without regard to spaces, signs, capitals and TeX."""
+    return _title_key(title) == _title_key(other)
+
+
+def title_with_spaces(title, *others):
+    """The title as another source has it, if words run together only here (``QED2without``).
+
+    Parameters
+    ----------
+    title : str
+        Title in use.
+    *others : str
+        The same paper's title elsewhere.
+
+    Returns
+    -------
+    str
+        The first of ``others`` that has the same letters without such words, else ``title``.
+    """
+    joined = lambda t: re.search(r"[a-z]{3}[A-Z]|\d[a-z]{4}", outside_math(t, lambda s: s))  # noqa: E731
+    for other in others:
+        if other and joined(title) and not joined(other) and same_letters(title, other):
+            return other
+    return title
+
+
 def title_with_maths(title, *others):
     """The title with its formulas, if another source has them and this one lost them.
 
@@ -280,8 +267,9 @@ def title_with_capitals(title, *others):
 
 def better_title(title, *others):
     """The title with the formulas (:func:`title_with_maths`) and the capitals
-    (:func:`title_with_capitals`) that it lost in one source and has in another."""
-    return title_with_capitals(title_with_maths(title, *others), *others)
+    (:func:`title_with_capitals`) that it lost in one source and has in another, and the spaces
+    (:func:`title_with_spaces`)."""
+    return title_with_capitals(title_with_maths(title_with_spaces(title, *others), *others), *others)
 
 
 def monthly_numbers(doi):
@@ -318,7 +306,7 @@ def tidy_journal(name):
     return clean_ws(re.sub(r"(?<=[A-Za-z]{2})\.(?=[A-Z])", ". ", name or ""))
 
 
-def abbreviate(journal, abbr=""):
+def abbreviate(journal, abbr="", kind="journal-article"):
     """Abbreviated journal name.
 
     Parameters
@@ -327,19 +315,25 @@ def abbreviate(journal, abbr=""):
         Full name.
     abbr : str
         Crossref's abbreviation, if it has one.
+    kind : str
+        The type of the paper in it, as in Crossref. Of a book or of a meeting's proceedings
+        the title is not shortened by rule, of a series of proceedings it is.
 
     Returns
     -------
     str
-        The abbreviation, or "" if none is known.
+        The abbreviation: Crossref's, the usual one, or by rule; "" for a name of one word.
     """
     journal, abbr = clean_ws(journal), tidy_journal(abbr)
     usual = JOURNAL_ABBREVIATIONS.get(journal.lower(), "")
     if usual in ("JHEP", "JCAP"):   # never "J. High Energ. Phys."
         return usual
+    series = kind == "proceedings-article" and not re.search(r"^proc|\d|workshop|symposium|conference on", journal, re.I)
+    if not usual and (kind == "journal-article" or series):
+        usual = abbreviate_words(journal)
     if not abbr or abbr == journal:  # none, or the full name again
         return usual or abbr
-    if usual and re.fullmatch(r"[A-Za-z]+\.?", abbr):  # letters only: "QIC.", "ApJ"
+    if usual and re.fullmatch(r"[A-Za-z]+\.?", abbr):  # letters only: "QIC.", "ApJ", "ijam"
         return usual
     if "." in abbr:  # "J Supercond. Nov. Magn."
         return re.sub(r"^J (?=[A-Z])", "J. ", abbr) if journal.lower().startswith("journal") else abbr
@@ -488,9 +482,13 @@ def clean_meta(meta, cr_authors=None, ax_authors=None, text="", known_dois=(), u
     meta["title"] = tidy_title(meta.get("title", ""))
     meta["journal"] = tidy_journal(meta.get("journal", ""))
     if meta.get("published"):
-        meta["journal_abbr"] = abbreviate(meta["journal"], meta.get("journal_abbr", ""))
+        meta["journal_abbr"] = abbreviate(meta["journal"], meta.get("journal_abbr", ""), meta.get("type", ""))
         if not meta.get("volume"):
             meta["volume"] = find_volume(meta.get("pages", ""), meta.get("journal_ref", ""), url)
+        if not meta["volume"] and not meta.get("pages"):   # "SIGMA 8 (2012), 082" of 10.3842/SIGMA.2012.082
+            m = re.search(r"(\d+)\s*\((?:19|20)\d\d\),?\s*(\w*\d)\b", meta.get("journal_ref") or "")
+            if m and re.search(rf"\W{m[2]}$", meta.get("doi") or ""):
+                meta["volume"], meta["pages"] = m[1], m[2]
     meta["pages"] = re.sub(r"^(\w+)[-\u2013]\1$", r"\1", str(meta.get("pages") or ""))   # "1396-1396"
     if meta.get("published"):
         meta.update(monthly_numbers(meta.get("doi")))
