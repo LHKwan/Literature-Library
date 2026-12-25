@@ -60,8 +60,9 @@ def test_boxes_fold_and_say_things_once(ui):  # noqa: F811
     job.update(state="done", notice="Crossref did not answer.")
     page.locator("#job .jnotice").wait_for()
     assert not log.is_visible()
+    page.evaluate("document.querySelector('#job .jobcard').id = 'first'")
     page.click("header button:has-text('Rescan')")
-    page.wait_for_function("() => !document.querySelector('#job .spin')")
+    page.locator("#job .jobcard:not(#first) .jnotice").wait_for()
     assert page.locator("#job .jobcard").count() == 1, "the same notice is not shown twice"
 
 
