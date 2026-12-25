@@ -1,7 +1,7 @@
 """Repairs of details already in the library, without looking every paper up again."""
 from __future__ import annotations
 
-from ..cleanup import CLEANUP_VERSION, REFETCH_VERSION, abbreviate, merge_authors, tidy_title
+from ..cleanup import CLEANUP_VERSION, REFETCH_VERSION, abbreviate, merge_authors, monthly_numbers, tidy_title, title_with_maths
 from ..metadata import arxiv_entries
 from ..names import tidy_name
 from ..pdfs import pretty_doi
@@ -10,7 +10,7 @@ from ..text import split_whole
 from .versions import BATCH
 
 
-def repair_record(rec, ax_authors=()):
+def repair_record(rec, ax_authors=(), ax_title=""):
     """Apply the repairs that need no new look-up to an entry of the library (in place).
 
     Parameters
@@ -19,6 +19,8 @@ def repair_record(rec, ax_authors=()):
         Identified record.
     ax_authors : list of dict
         arXiv's authors, if the paper is there.
+    ax_title : str
+        Its title there.
 
     Returns
     -------
@@ -29,9 +31,10 @@ def repair_record(rec, ax_authors=()):
     if len(authors) > 1 and not any(a.get("given") for a in authors):   # Crossref gave whole names only
         authors = [split_whole(a) for a in authors]
     authors = [tidy_name(a) for a in merge_authors(authors, ax_authors if rec.get("published") else [])]
-    new = {"authors": authors, "title": tidy_title(rec.get("title", "")), "doi": pretty_doi(rec.get("doi") or "")}
+    new = {"authors": authors, "title": tidy_title(title_with_maths(rec.get("title", ""), ax_title)), "doi": pretty_doi(rec.get("doi") or "")}
     if rec.get("published"):
         new["journal_abbr"] = abbreviate(rec.get("journal", ""), rec.get("journal_abbr", ""))
+        new.update(monthly_numbers(new["doi"]))
     changed = any(rec.get(k) != v and (rec.get(k) or v) for k, v in new.items())
     rec.update(new)
     rec["meta_v"] = CLEANUP_VERSION
@@ -58,10 +61,10 @@ class RepairMixin:
             try:
                 asked_for = {"id_list": ",".join(r["arxiv"] for r in chunk), "max_results": len(chunk)}
                 with self.unlocked():
-                    known.update((e["arxiv"].lower(), e["authors"]) for e in arxiv_entries(asked_for))
+                    known.update((e["arxiv"].lower(), (e["authors"], e.get("title", ""))) for e in arxiv_entries(asked_for))
             except NetworkError as err:
                 say(f"  ! arXiv could not be reached ({err}); details are checked again next time")
                 return
         for rec in (r for r in todo if not r.get("locked")):  # corrected by hand meanwhile
-            if repair_record(rec, known.get((rec.get("arxiv") or "").lower(), [])):
+            if repair_record(rec, *known.get((rec.get("arxiv") or "").lower(), ())):
                 say(f"  ~ corrected details of {rec.get('key')}")

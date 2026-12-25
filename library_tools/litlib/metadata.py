@@ -10,7 +10,7 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 
-from .cleanup import clean_meta
+from .cleanup import clean_meta, title_with_maths
 from .itemtypes import EXTRA_FIELDS
 from .pdfs import pretty_doi
 from .records import authors_text
@@ -368,6 +368,12 @@ def _person(a):
     return split_whole({"given": fix_accents(clean_ws(a.get("given", ""))), "family": fix_accents(clean_ws(a["family"]))})
 
 
+def _pages(msg):
+    """Pages of a Crossref record. Beside an article number, "1-9" only counts the pages."""
+    pages, number = msg.get("page") or "", msg.get("article-number") or ""
+    return number if number and re.fullmatch(r"1\s*[-\u2013]\s*\d+", pages) else pages or number
+
+
 def from_crossref(msg):
     """Normalise a Crossref ``work`` message.
 
@@ -408,7 +414,7 @@ def from_crossref(msg):
         "publisher": clean_ws(msg.get("publisher", "")),
         "volume": msg.get("volume", ""),
         "issue": msg.get("issue", ""),
-        "pages": msg.get("page") or msg.get("article-number", ""),
+        "pages": _pages(msg),
         "year": year,
         "type": kind,
         "abstract": abstract,
@@ -685,7 +691,7 @@ def _merged(ids, info, ax, cr, partial):
     if use_cr_title and ax and cr["title"].isupper() and not ax["title"].isupper():
         use_cr_title = False   # printed in capitals by the journal
     meta = {
-        "title": cr["title"] if use_cr_title else (ax or cr)["title"],
+        "title": title_with_maths(cr["title"], ax["title"] if ax else "") if use_cr_title else (ax or cr)["title"],
         "authors": (cr["authors"] if cr and cr["authors"] else ax["authors"]),
         "editors_only": bool(cr and cr.get("editors_only")),
         "year": (cr["year"] if cr and cr["year"] else (ax["year"] if ax else 0)),

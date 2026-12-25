@@ -147,6 +147,7 @@ def test_add_image_button_and_the_read_only_page(ui):
     page.locator("tr.details button", has_text="Hide typing box").click()
     shown(page, 2)
     assert note(ui).count("![](images/") == 2
+    ui.settle()   # the note is saved before library.html, which must not be cut off
     ui.app.stop()
     page.goto((ui.app.root / "library.html").as_uri())
     page.locator("tr.paper", has_text="Gentle Model").locator("text=Details").click()
