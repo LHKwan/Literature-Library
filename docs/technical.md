@@ -90,6 +90,8 @@ you use as your library does not commit your papers.
   as an initial only among undotted single letters. Which words are given names, and which begin a surname of
   two words, is counted, not listed by hand: `scripts/author_names.py` writes `data/author-names.txt` from INSPIRE's
   list of authors (`litlib/nametable.py` reads it). Names that you typed as "Family, Given" are left as typed.
+  Where a word may be a middle name or the start of the surname (`names.is_doubtful`), and for proceedings that arXiv
+  does not have (some list the volume's editors as authors), INSPIRE is asked for the paper's authors (`_with_whole_names`).
   Formulas in titles come as MathML or as Springer's doubled TeX (`litlib/formulas.py`). JHEP and
   JCAP papers get volume (the month), page and year from their DOI (`monthly_numbers`), and a title keeps the
   formulas that arXiv or an imported `.bib` file has when it otherwise reads the same (`title_with_maths`). A name in braces, or one that ends with
@@ -101,7 +103,10 @@ you use as your library does not commit your papers.
 - **No fix for a single case.** A fault in a citation is corrected by a rule that holds for all papers, or not at
   all: lists of signs, accents or abbreviated words are fine, a list of titles or of people is not. What no rule can
   correct is under [Known issues](#known-issues).
-- `litlib/bibtex.py` writes the entries. With `latex` on, letters and dashes outside `$...$`
+- Notes files have the name of the key, with `-` for characters that Windows does not allow (`Perez:2020fqn` is in
+  `notes/Perez-2020fqn.md`; `notes.note_name`). Files of earlier versions are renamed when the app starts.
+- `litlib/bibtex.py` writes the entries. Greek letters and maths signs outside `$...$` always become commands, since
+  LaTeX stops at them. With `latex` on, letters and dashes outside `$...$`
   become commands, except in `doi`, `url` and `eprint`.
 - arXiv overlay journals (`OVERLAY_DOI_PREFIXES`, e.g. Quantum): a PDF marked "Accepted in
   Quantum" is the published version, and an arXiv PDF of the newest version is not labelled
@@ -185,6 +190,7 @@ Crossref asks for and rewards with faster service), `THUMB_WIDTH`
   - `export.arxiv.org` and `api.crossref.org`, to identify papers and check for published or newer versions, errata and retractions (with `--offline`, never);
   - `export.arxiv.org`, once a day with the keywords and authors of the arXiv watch, only if you turned it on;
   - `inspirehep.net`, `openlibrary.org` and `api.datacite.org`, when you search by title or ISBN, and for a new PDF or DOI that arXiv and Crossref do not know;
+  - `inspirehep.net`, for the authors of a paper with a name that can be split in two ways: only its DOI or arXiv number is sent;
   - `api.semanticscholar.org`, `api.crossref.org` and `inspirehep.net`, for reference lists, titles and abstracts, when you open the *Map* tab: only DOIs and arXiv numbers are sent;
   - `arxiv.org`, to download a PDF you asked for;
   - `api.crossref.org`, `api.semanticscholar.org`, `doi.org` and the journal or archive that has the PDF, when you press *Find a free PDF* or add a paper with its PDF that is not on arXiv: only the DOI is sent;
@@ -482,6 +488,7 @@ Built in December 2026, one pull request per feature:
 | [#66](https://github.com/LHKwan/Literature-Library/pull/66) | Citations after the second round of test users of 25 December: HTML in names (`without_marks`), "and others" and `collaboration` of a `.bib` file (`_with_group`, `is_others`; `apply_meta` keeps a short list), capitals inside words of a title (`title_with_capitals`), 't Hooft, loose accents, an article made a preprint or a chapter in the form; entries already in a library are repaired once (`CLEANUP_VERSION` 9); a note or PDF that another program saves at the moment the app writes it is not written over (`put_in_place`) |
 | [#67](https://github.com/LHKwan/Literature-Library/pull/67) | Reader and projects after the same test users: PDFs with a password are not called damaged and their highlights are saved (`needs_password`, `can_open`, `note_condition`; `password` in a file entry); a highlight over a page break (`overPages` in `ui/reader/highlighter.js`); a refused project or topic goes away again; the offer to move a PDF into its project stays; `--add --to` for a paper that is there already; the *Ask* tab with claude.ai by copy and paste |
 | [#68](https://github.com/LHKwan/Literature-Library/pull/68) | General rules instead of lists of single cases, checked on 625 papers of 16 fields against INSPIRE: names by a table counted from INSPIRE's authors (`litlib/nametable.py`, `scripts/author_names.py`), journal abbreviations word by word (`litlib/journals.py`), no list of publishers without volumes; formulas in registered titles (`litlib/formulas.py`), proceedings in PoS, only one author registered, exchanged names, page numbers from the DOI, the year of a volume's first issues; [known issues](#known-issues) |
+| [#69](https://github.com/LHKwan/Literature-Library/pull/69) | After the second round of test users: INSPIRE is asked for authors in doubt (`_with_whole_names`), proceedings with their editors as authors, a preprint added again by the DOI of its publication, "Family, Given M." typed by hand, every title of 625 real papers compiles in plain LaTeX, keys of ADS and DBLP, notes files with names that Windows allows, search for a single Greek letter, the two copies of a database told apart |
 
 ## Known issues
 
@@ -493,10 +500,11 @@ program, which is not done without the owner's decision.
   differ in a letter, nothing says which is right.
 - **Given name and surname exchanged** by the journal, mostly in Chinese and Vietnamese names, are put right only with
   the arXiv entry ("Jiang" + "Ke-Xia").
-- **Surnames of several words** cut by the journal are put together after an initial if the first word is often the
-  start of a surname ("S. Das" + "Sarma"). After a full given name the same word is often a middle name, so "Sankar
-  Das" + "Sarma" and "E. R. Bezerra" + "de Mello" stay as registered. Tried: the count of
-  INSPIRE's authors, which has as many people with "Das" as a middle name.
+- **Surnames of several words** cut by the journal or by arXiv's plain list of names ("Bhaskar Sen" + "Gupta") are put
+  together if the first word is often the start of a surname, or if INSPIRE has the paper with the whole surname. A
+  paper that INSPIRE does not have, mostly outside high-energy physics and astronomy, keeps the name as registered.
+- **Titles and names in Russian, or with a lost letter** ("Ra�ada") are replaced by arXiv's; without an arXiv entry they
+  stay, and LaTeX needs a Cyrillic font for them.
 - **A formula that the publisher lost** stays lost if arXiv's title differs in another word as well ("representation of
   and quantization").
 - **The year** of a paper that went online in November or December for the next year's volume is right only if it is in

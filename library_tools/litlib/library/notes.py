@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import codecs
+import contextlib
 import json
 import re
 import time
@@ -54,12 +55,17 @@ def join_notes(*texts):
     return "\n\n".join(t for t in texts if t)
 
 
+def note_name(key):
+    """Name of the notes file of a key: the key, with "-" for what Windows does not allow in names (``Perez-2020fqn.md``)."""
+    return re.sub(r'[<>:"/\\|?*]', "-", key) + ".md"
+
+
 class NotesMixin:
     """Part of :class:`Library`: notes: one Markdown file per paper."""
 
     # --- notes (one Markdown file per paper) -------------------------------------------
     def note_path(self, rec):
-        """File holding a paper's notes: ``notes/<key>.md``.
+        """File holding a paper's notes: ``notes/<key>.md`` (see :func:`note_name`).
 
         Parameters
         ----------
@@ -71,7 +77,7 @@ class NotesMixin:
         Path
             The file (which may not exist yet).
         """
-        return self.notes_dir / f"{rec.get('key') or '_unidentified-' + rec['id']}.md"
+        return self.notes_dir / note_name(rec.get("key") or "_unidentified-" + rec["id"])
 
     @staticmethod
     def _front_matter(rec):
@@ -173,8 +179,17 @@ class NotesMixin:
         return path
 
     def _migrate_notes(self):
-        """Move notes kept in library.json by earlier versions into note files."""
+        """Move notes kept in library.json by earlier versions into note files, and give those of a key
+        with a colon the name that Windows allows (earlier versions wrote ``Perez:2020fqn.md``)."""
         moved = False
+        for rec in self.records:
+            old, new = self.notes_dir / f"{rec.get('key') or ''}.md", self.note_path(rec)
+            if rec.get("key") and old.name != new.name and "/" not in rec["key"] and old.exists() and not new.exists():
+                new.write_bytes(old.read_bytes())   # on Windows it is no file of its own, and cannot be renamed
+                with contextlib.suppress(OSError):
+                    old.unlink()
+                if rec.get("note_seen"):
+                    self._see_note(rec)
         for rec in self.records:
             text = rec.pop("notes", None)
             if text:

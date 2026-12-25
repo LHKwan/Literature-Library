@@ -67,13 +67,27 @@ _NON_ASCII_RE = re.compile(r"[^\x00-\x7f]+")
 _FOLD_CACHE = {}
 
 
+def other_script(text):
+    """Whether most letters of a text are not Latin (a title in Russian), Greek letters aside."""
+    letters = [unicodedata.name(c, "").split(" ")[0] for c in text or "" if c.isalpha()]
+    return sum(name not in ("LATIN", "GREEK", "MATHEMATICAL", "SCRIPT") for name in letters) > len(letters) / 2
+
+
+def _fold_sign(ch):
+    """A character without a Latin equivalent: letters and signs as they are ("\u03f1" and an italic "\u03c1" like "\u03c1"),
+    an accent as nothing, a minus and the rest as a space."""
+    if unicodedata.combining(ch):
+        return ""
+    kept = unicodedata.normalize("NFKC", ch).casefold()
+    return kept if ch != "\u2212" and all(unicodedata.category(c) in ("Ll", "Lo", "Sm") for c in kept) else " "
+
+
 def _fold_run(match):
     """Fold one run of non-ASCII characters (cached: papers reuse the same few)."""
     run = match.group()
     out = _FOLD_CACHE.get(run)
     if out is None:
-        out = "".join(ascii_fold(plain_quotes(ch)).lower() or ("" if unicodedata.combining(ch) else " ")
-                      for ch in run)
+        out = "".join(ascii_fold(plain_quotes(ch)).lower() or _fold_sign(ch) for ch in run)
         if len(_FOLD_CACHE) < 100_000:
             _FOLD_CACHE[run] = out
     return out
@@ -197,7 +211,7 @@ def fast_fold(text):
 
     Like :func:`ascii_fold` followed by ``lower``, but only the (rare) non-ASCII
     characters are processed one by one, so it is fast on the text of thousands of
-    PDFs. Characters without a Latin equivalent (Greek, maths symbols) become spaces.
+    PDFs. Greek letters and maths symbols stay.
 
     Parameters
     ----------

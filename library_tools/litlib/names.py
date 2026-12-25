@@ -86,6 +86,43 @@ def tidy_name(person, typed=False):
     return {"given": dot_initials(given), "family": " ".join(words)}
 
 
+def _words(name):
+    return re.findall(r"[a-z]+", ascii_fold(name).lower())
+
+
+def is_doubtful(person):
+    """Whether the last given name may be the first word of the surname: "Manuel Pavon" + "Valderrama"."""
+    last = person.get("given", "").rpartition(" ")
+    return bool(last[0]) and len(last[2].strip(".")) > 2 and not is_given(ascii_fold(last[2]).lower())
+
+
+def whole_surnames(authors, others):
+    """Surnames of several words put together as another source has them.
+
+    Parameters
+    ----------
+    authors, others : list of dict
+        The paper's authors here and there.
+
+    Returns
+    -------
+    list of dict
+        ``authors``; a doubtful name (:func:`is_doubtful`) takes the longer surname that the same
+        words have in ``others``. No surname gets shorter.
+    """
+    families = {tuple(_words(o["family"])) for o in others}
+    out = []
+    for person in authors:
+        given, family = person["given"].split(" "), person["family"]
+        for n in range(1, len(given)) if is_doubtful(person) else ():
+            longer = " ".join([*given[n:], family])
+            if tuple(_words(longer)) in families:
+                person = {"given": " ".join(given[:n]), "family": longer}
+                break
+        out.append(person)
+    return out
+
+
 def fuller_given(given, other):
     """The longer of two spellings of a person's given names, if one continues the other.
 

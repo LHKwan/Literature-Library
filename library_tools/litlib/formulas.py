@@ -5,7 +5,7 @@ import re
 import unicodedata
 import xml.etree.ElementTree as ET
 
-from .tex import SIGNS
+from .bibtex import SIGNS
 from .text import clean_ws
 
 _GREEK = {c: unicodedata.name(c).split()[-1].lower().replace("lamda", "lambda").replace("final", "varsigma")
@@ -31,7 +31,7 @@ def _signs(text):
 
 def _braced(tex):
     tex = tex.strip()
-    return tex if len(tex) == 1 or re.fullmatch(r"\\[A-Za-z]+", tex) else "{" + tex + "}"
+    return tex if len(tex) == 1 else tex + " " if re.fullmatch(r"\\[A-Za-z]+", tex) else "{" + tex + "}"
 
 
 def _script(sign, tex):
@@ -51,7 +51,7 @@ def _tex(node):
     if kind in ("mn", "mo", "ms"):
         return _signs(text)
     if kind == "mtext":
-        return f"\\text{{{text}}}" if text else r"\ " if node.text else ""
+        return f"\\{'mbox' if ' ' in text else 'mathrm'}{{{text}}}" if text else r"\ " if node.text else ""   # \text needs amsmath
     if kind == "mspace":
         return ""
     if kind == "mmultiscripts":   # the isotope 3He
@@ -116,6 +116,16 @@ def mathml_to_tex(title):
         title = done
 
 
+def _plain_commands(tex):
+    """A formula without the commands that only Springer's own class knows: ``\\varvec{\\alpha}`` (bold)
+    and ``\\upalpha`` (upright)."""
+    if r"\varvec" in tex:   # its many braces too
+        tex, before = re.sub(r"\\varvec\s*(?=\{)", "", tex), ""
+        while tex != before:
+            before, tex = tex, re.sub(r"\{\{([^{}]*)\}\}", r"{\1}", re.sub(r"(?<![A-Za-z}])\{(\w|\\[A-Za-z]+) ?\}", r"\1", tex))
+    return re.sub(r"\\up(?=(?:" + "|".join(sorted(set(_GREEK.values()))) + r")(?![A-Za-z]))", r"\\", tex)
+
+
 def _printed(tex):
     """The characters of a formula as they are printed: ``\\pi ^+`` -> ``π+``."""
     text = re.sub(r"\\([A-Za-z]+)", lambda m: _COMMANDS.get(m[1], ""), tex)
@@ -167,5 +177,5 @@ def single_formulas(title):
                 before = _repeated(parts[i - 1][::-1], printed[::-1])
                 if before:
                     parts[i - 1] = parts[i - 1][:-before].rstrip() + " "
-        parts[i] = f"${clean_ws(parts[i])}$"
+        parts[i] = f"${clean_ws(_plain_commands(parts[i]))}$"
     return clean_ws("".join(parts))

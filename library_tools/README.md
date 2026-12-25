@@ -545,7 +545,8 @@ many PDFs were new, moved, changed or gone.
 
 ## Notes and summaries
 
-Each paper's notes are a Markdown file, `notes/<Key>.md` (e.g. `notes/Wurtz2020.md`),
+Each paper's notes are a Markdown file, `notes/<Key>.md` (e.g. `notes/Wurtz2020.md`; a key such as `Perez:2020fqn`
+is in `notes/Perez-2020fqn.md`, since Windows allows no colon),
 created when you first write a note. Write them in the app (they save as you type), or
 press *Open in VS Code* and edit the file there: the app shows the new text within a few
 seconds. The first time, the browser asks whether to open VS Code; allow it. The few
@@ -888,7 +889,7 @@ Anyone else who types the address sees *This library is open only to the person 
   how far it is. You can read and take notes meanwhile.
 - **"damaged PDF"**: the file is cut off or is a web page saved as `.pdf`. Download it
   again, put it in place of this one and press *Rescan folder*: the label goes. The reader says the same if it cannot open a PDF.
-- **"password"** beside a PDF: it opens only with its password, for which the reader asks. You can
+- **"password"** beside a PDF: it opens only with its password, for which the reader asks. Search does not find its text or your comments in it. You can
   highlight and comment in it as usual (it stays encrypted); a search inside PDFs, the preview and
   the AI cannot read it. Add its DOI or arXiv ID in *Details*, since the app cannot find them inside.
 - **"... is no longer where the app expected it"**: a file was moved or renamed outside

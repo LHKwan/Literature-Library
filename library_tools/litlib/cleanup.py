@@ -14,11 +14,11 @@ import unicodedata
 
 from .journals import abbreviate_words
 from .names import fuller_given, tidy_name
-from .text import ascii_fold, clean_ws, fix_accents, outside_math
+from .text import ascii_fold, clean_ws, fix_accents, other_script, outside_math
 
 # Raised when the repairs below change: entries made before are repaired once more
 # (library/repairs.py). Those older than REFETCH_VERSION are looked up again instead.
-CLEANUP_VERSION = 10
+CLEANUP_VERSION = 11
 REFETCH_VERSION = 2
 
 # Journals that publish the arXiv preprint itself (arXiv "overlay" journals): a PDF of the
@@ -106,6 +106,8 @@ def merge_authors(crossref, arxiv, proceedings=True):
         return arxiv
     if not arxiv:
         return crossref
+    if all(other_script(a["family"]) for a in crossref):   # registered in Russian
+        return arxiv
     if len(crossref) == 1 < len(arxiv) and any(_name_key(a["family"]) == _name_key(crossref[0]["family"]) for a in arxiv):
         return arxiv   # some publishers register the first author only
     turned = {(_name_key(a["given"]), _name_key(a["family"])): a for a in arxiv if a["given"]}
@@ -120,6 +122,9 @@ def merge_authors(crossref, arxiv, proceedings=True):
         same = [b for b in arxiv if _name_key(b["family"]) == key]
         # the same place in the same list of names, else the only author of that name
         twin = arxiv[i] if cr_keys == ax_keys else same[0] if len(same) == 1 else None
+        if "\ufffd" in a["family"] + a["given"] and len(arxiv) == len(crossref) and re.fullmatch(
+                re.escape(a["family"]).replace("\ufffd", "."), arxiv[i]["family"]):   # "Ra?ada": a letter was lost
+            a = arxiv[i]
         if twin and _has_accents(twin.get("family", "") + twin.get("given", "")) \
                 and not _has_accents(a["family"] + a["given"]) \
                 and ascii_fold(twin.get("family", "")) == a["family"]:
@@ -184,7 +189,9 @@ def tidy_title(title):
         The tidied title.
     """
     title = re.sub(r"^\s*(?:RETRACTED(?: ARTICLE)?|WITHDRAWN)\s*:\s*(?=\S)", "", title or "", flags=re.I)
-    return clean_ws(outside_math(title, lambda s: re.sub(r"\s+([:;,.?!])", r"\1", s)))
+    title = clean_ws(outside_math(title, lambda s: re.sub(r"\s+([:;,.?!])", r"\1", s)))
+    title = re.sub(r"(?<=[a-z]{2}|[A-Z]{2})[*\u2217\u2020\u2021]+$", "", title)   # the mark of a footnote ("EMISSION LINES*")
+    return re.sub(r"(\w\() ([^\s()]+) \)", r"\1\2)", title)   # "SU( N )"
 
 
 def _title_key(title):

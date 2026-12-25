@@ -12,9 +12,11 @@ instead; until the answer, the app does not rename, merge or write over the file
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import shutil
 import time
+from functools import lru_cache
 from pathlib import Path
 
 from ..files import free_path
@@ -59,6 +61,13 @@ def _headline(info):
 def _mark(body):
     """Short fingerprint of a note's text."""
     return hashlib.sha1(body.encode("utf-8")).hexdigest()[:12]
+
+
+@lru_cache(maxsize=8)
+def _papers_in(path, changed):
+    """See :meth:`OutsideMixin._about_database`; read once per change."""
+    papers = len(json.loads(path.read_text(encoding="utf-8")).get("papers") or [])
+    return f"{papers} paper{'s' * (papers != 1)}, saved {time.strftime('%d %b %Y, %H:%M', time.localtime(changed / 1e9))}"
 
 
 class OutsideMixin:
@@ -360,8 +369,17 @@ class OutsideMixin:
         for path in sorted(self.tools.glob("library*.json")):
             if path.name != DB_NAME and path.is_file():
                 out.append({"kind": "database", "why": "conflict", "id": "", "paper": "", "title": "",
-                            "file": f"{self.tools.name}/{path.name}"})
+                            "file": f"{self.tools.name}/{path.name}", "now": self._about_database(self.db_path),
+                            "other": self._about_database(path)})
         return out
+
+    @staticmethod
+    def _about_database(path):
+        """How many papers a library.json has and when it was written, to tell two copies apart."""
+        try:
+            return _papers_in(path, path.stat().st_mtime_ns)
+        except (OSError, ValueError, AttributeError):
+            return "cannot be read"
 
     def _count_changes(self, before):
         """What changed outside the app since the last scan.

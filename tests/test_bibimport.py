@@ -231,9 +231,9 @@ def test_listed_twice_errata_and_editions(lib):
 
 def test_keys_that_cannot_be_kept(lib):
     lib.new_entry({"title": "Something else", "key": "taken"})
-    out = lib.bib_import("@article{Taken, title={First paper}, author={A, B}, year=2001}\n@article{1999:x, title={Second paper}, author={C, D}, year=2002}",
+    out = lib.bib_import("@article{Taken, title={First paper}, author={A, B}, year=2001}\n@article{*x, title={Second paper}, author={C, D}, year=2002}",
                          {"own_keys": True})
-    assert out["rekeyed"] == [["Taken", "A2001"], ["1999:x", "C2002"]] and {"A2001", "C2002"} < {r["key"] for r in lib.records}
+    assert out["rekeyed"] == [["Taken", "A2001"], ["*x", "C2002"]] and {"A2001", "C2002"} < {r["key"] for r in lib.records}
 
 
 def test_services_that_do_not_answer(lib, fake_meta, monkeypatch):
