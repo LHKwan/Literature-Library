@@ -47,7 +47,9 @@ function askPane(p, f, notes) {
     sendBtn.hidden = off;
     if (ready && !replacing) { put(setup); return; }
     if (off) {
-      put(setup, el('p', {class: 'small muted'}, 'AI answers are off (', el('button', {class: 'link', onclick: openSettings}, 'Settings'), '). Type a question and press \u201cGenerate prompt\u201d to paste it, with the paper, into ChatGPT, Gemini or Claude.'));
+      const settings = el('button', {class: 'link', onclick: openSettings}, 'Settings'), press = 'press \u201cGenerate prompt\u201d to paste it, with the paper, into ';
+      put(setup, el('p', {class: 'small muted'}, ...(aiChosen() === 'chat' ? ['Answers come from claude.ai, by copy and paste (', settings, '): type a question and ' + press + 'a chat there.']
+        : ['AI answers are off (', settings, '). Type a question and ' + press + 'ChatGPT, Gemini or Claude.'])));
       return;
     }
     const name = aiChosen();

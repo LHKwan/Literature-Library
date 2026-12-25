@@ -78,6 +78,7 @@ function renderDups() {
         annotated(f) ? el('span', {class: 'badge warn', title: 'Highlights, comments, text boxes or drawings in this PDF'}, 'has annotations' + (f.marks ? ' (' + f.marks + ')' : '')) : null,
         shas.filter(s => s === f.sha1).length > 1 ? el('span', {class: 'badge', title: 'Exactly the same file as another copy here'}, 'identical copy') : null,
         f.damaged ? el('span', {class: 'badge warn', title: 'Download it again and put it in place of this one'}, 'damaged: ' + f.damaged) :
+        f.password ? passwordBadge() :
         f.version === 'arxiv' ? arxivBadge(p, f) : f.version === 'published' ? el('span', {class: 'badge'}, 'journal version') : null,
         el('span', {class: 'small muted', title: 'Size, and when the file was last changed'}, fileFacts(f)),
         fileActions(p, f),

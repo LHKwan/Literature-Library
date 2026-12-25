@@ -383,7 +383,8 @@
         box.style.cssText = 'position:absolute;top:30%;left:50%;transform:translateX(-50%);max-width:520px;' +
           'padding:18px 22px;background:#fff;color:#222;border:1px solid #c99;border-radius:10px;' +
           'font:15px/1.45 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.2);z-index:100';
-        box.textContent = e && /missing/i.test(e.message + e.reason) ? 'This PDF is no longer in the papers folder: it was moved or deleted outside the app. ' +
+        box.textContent = e && /password/i.test(e.message + e.reason) ? 'This PDF needs its password. To try again, close the reader and open the paper again.' :
+          e && /missing/i.test(e.message + e.reason) ? 'This PDF is no longer in the papers folder: it was moved or deleted outside the app. ' +
           'Put it back and press Rescan folder. The library keeps its entry and your notes.' :
           'This PDF cannot be shown: the file is damaged or incomplete (often a download ' +
           'that was cut off). Download it again and put it in place of this one in the papers folder, ' +

@@ -32,9 +32,18 @@ function tagPicker({kind, value, fixed, onChange, placeholder, extra, autofocus}
   const norm = v => v.trim().replace(/\s+/g, kind === 'project' ? ' ' : '-');
   const same = (a, b) => a.toLowerCase().replace(/\s+/g, '-') === b.toLowerCase().replace(/\s+/g, '-');
   const taken = v => [...tags, ...locked].some(t => t.toLowerCase() === v.toLowerCase());
+  // change: show it at once; a name that the app refuses (onChange answers false) goes away again
+  async function set(next) {
+    const before = tags;
+    tags = next; draw();
+    if (await onChange(tags) === false) {
+      tags = [...before.filter(t => tags.includes(t) || !next.includes(t)), ...tags.filter(t => !next.includes(t) && !before.includes(t))];
+      draw();
+    }
+  }
   function draw() {
     put(chips, locked.map(v => chip(v, kind, null, null, 'From the folder papers/' + v + ' (move the PDF to change it)')),
-      tags.map(v => chip(v, kind, null, () => { tags = tags.filter(t => t !== v); draw(); onChange(tags); inp.focus(); })));
+      tags.map(v => chip(v, kind, null, () => { set(tags.filter(t => t !== v)); inp.focus(); })));
   }
   // picked: the choice was made with Enter or a click, so the menu closes (typing opens it again)
   function add(v, picked) {
@@ -43,7 +52,7 @@ function tagPicker({kind, value, fixed, onChange, placeholder, extra, autofocus}
     if (v && !taken(v)) {
       const pool = tagPool(kind, extra);
       const known = pool.find(x => x.name.toLowerCase() === v.toLowerCase()) || pool.find(x => same(x.name, v));
-      tags = [...tags, known ? known.name : v]; draw(); onChange(tags);
+      set([...tags, known ? known.name : v]);
     }
     inp.value = ''; inp.focus(); if (picked) close(); else refresh();
   }
@@ -118,7 +127,7 @@ function tagPicker({kind, value, fixed, onChange, placeholder, extra, autofocus}
     } else if (e.key === 'Escape' && menu) {
       e.stopPropagation(); close();
     } else if (e.key === 'Backspace' && !inp.value && tags.length) {
-      tags = tags.slice(0, -1); draw(); onChange(tags); inp.focus(); refresh();
+      set(tags.slice(0, -1)); inp.focus(); refresh();
     } else if (e.key === 'Tab' && inp.value.trim()) {
       if (active >= 0 && items[active]) { e.preventDefault(); add(items[active].name, true); }
     }

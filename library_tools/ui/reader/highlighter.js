@@ -39,7 +39,48 @@
     return lo;
   }
 
+  // pdf.js highlights a selection only within one page. Over a page break, each page's part
+  // of the selection becomes a highlight of its own.
+  function pageParts() {
+    const sel = getSelection();
+    if (!sel || sel.isCollapsed || !sel.rangeCount) return [];
+    const all = sel.getRangeAt(0), out = [];
+    for (const layer of document.querySelectorAll('.textLayer')) {
+      if (!all.intersectsNode(layer)) continue;
+      const texts = pieces(layer).filter(p => all.intersectsNode(p.node)).map(p => p.node);
+      if (!texts.length) continue;
+      const first = texts[0], last = texts.at(-1), part = document.createRange();
+      part.setStart(first, first === all.startContainer ? all.startOffset : 0);
+      part.setEnd(last, last === all.endContainer ? all.endOffset : last.data.length);
+      if (part.toString().trim()) out.push({layer, part});
+    }
+    return out;
+  }
+  const choose = r => getSelection().setBaseAndExtent(r.startContainer, r.startOffset, r.endContainer, r.endOffset);
+  function overPages(ui) {
+    const one = ui.highlightSelection.bind(ui), boxes = ui.getSelectionBoxes.bind(ui);
+    const each = (parts, how, comment) => parts.forEach(({part}, i) => { choose(part); one(how, comment && i === parts.length - 1); });
+    ui.highlightSelection = (how = '', comment = false) => {
+      const parts = pageParts();
+      if (parts.length < 2) { if (parts.length) choose(parts[0].part); one(how, comment); return; }
+      if (ui.getMode() === HIGHLIGHT) each(parts, how, comment);
+      else ui.switchToMode(HIGHLIGHT, () => { ui.showAllEditors('highlight', true, true); each(parts, how, comment); });
+    };
+    // where the floating "highlight" button goes: at the part on the page where the selection began
+    ui.getSelectionBoxes = layer => {
+      const found = boxes(layer), parts = found || !layer ? [] : pageParts();
+      const here = parts.find(p => p.layer === layer);
+      if (!here) return found;
+      const sel = getSelection(), was = [sel.anchorNode, sel.anchorOffset, sel.focusNode, sel.focusOffset];
+      choose(here.part);
+      const some = boxes(layer);
+      sel.setBaseAndExtent(...was);
+      return some;
+    };
+  }
+
   function attach(app) {
+    app.eventBus.on('annotationeditoruimanager', e => { if (e.uiManager) overPages(e.uiManager); });
     document.addEventListener('pointerdown', e => {
       if (e.button !== 0 || e.ctrlKey || !app.pdfViewer || app.pdfViewer.annotationEditorMode !== HIGHLIGHT) return;
       const t = e.target, layer = t.closest && t.closest('.textLayer');

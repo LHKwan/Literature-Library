@@ -106,6 +106,8 @@ class OutsideMixin:
             if not was.get("damaged"):
                 f["damaged"] = info["damaged"]
                 doubt = {"why": "damaged"}
+        elif info["password"]:   # nothing can be told of it
+            f["password"] = True
         elif self._marks_lost(path, f, was, f["sha1"] in old.get("past", []) or bool(
                 # seen before; or shorter, while the app only adds to the end of the file
                 original and f["size"] < (old.get("size") or 0) and head == original["sha1"])):

@@ -12,7 +12,7 @@ import xml.etree.ElementTree as ET
 
 from .cleanup import better_title, clean_meta
 from .itemtypes import EXTRA_FIELDS
-from .pdfs import pretty_doi
+from .pdfs import can_open, pretty_doi
 from .records import authors_text
 from .settings import (
     APS_RE,
@@ -756,8 +756,10 @@ def check_pdf(data, what="The file", active=True):
         import io
         try:
             reader = pypdf.PdfReader(io.BytesIO(data), strict=False)
-            if reader.is_encrypted:
-                reader.decrypt("")
+            if reader.is_encrypted and not reader.decrypt(""):
+                if active:
+                    raise UnsafePDF(f"{what} needs a password, so it cannot be checked.")
+                return   # your own file: the reader asks for the password
             if len(reader.pages) < 1:
                 raise UnsafePDF(f"{what} has no pages.")
             seen = set()
@@ -792,7 +794,8 @@ def check_pdf(data, what="The file", active=True):
         except UnsafePDF:
             raise
         except Exception as err:
-            raise UnsafePDF(f"{what} cannot be read as a PDF ({err.__class__.__name__}).")
+            if active or not can_open(data):   # pdfium reads some encrypted files that pypdf cannot
+                raise UnsafePDF(f"{what} cannot be read as a PDF ({err.__class__.__name__}).")
     elif active:  # no PDF library: look for the markers in the raw bytes
         found = {k for k in _ACTIVE_CONTENT if k.encode() + b" " in data or k.encode() + b"(" in data}
     if found:

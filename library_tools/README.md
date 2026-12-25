@@ -107,7 +107,8 @@ The reader is Firefox's PDF viewer (pdf.js), with its search, page thumbnails an
 images. To **comment**, highlight some text (or select a drawing or text box) and press
 the speech-bubble button that appears next to it; the speech-bubble button in the toolbar
 lists all comments of the paper, also those made in other PDF programs. With the highlighter
-on, drag along a line of text; you may start just beside it. (Away from text, as on a figure,
+on, drag along a line of text; you may start just beside it, and go on over a page break (each
+page then gets its own highlight). (Away from text, as on a figure,
 it draws a freehand band.)
 
 Each finished highlight, comment or drawing is written into the PDF file itself about a second
@@ -418,8 +419,8 @@ PDF at all). A *topic* says what it is about (`thermalization`, `tensor-networks
 To file a paper under two projects, add a project tag rather than a second copy. To add a
 tag, click the field in *Details* (or in *Add paper*): it lists the existing ones with how
 many papers use each; type to narrow the list, Enter or a click to pick, or type a new name
-to create one. Backspace in the empty field removes the last tag. When you add a project to a
-paper whose PDF is in no project folder, *Move it into papers/…/* files the PDF there.
+to create one. Backspace in the empty field removes the last tag. When a paper has a
+project and its PDF is in no project folder, *Move it into papers/…/* files the PDF there.
 To rename a project, choose it in the *All projects* menu above the list and press *Rename
 project…*: its folder, the papers tagged with it and its colour follow. (A project has its
 folder's name, spaces included; a topic is one word, so spaces in it become hyphens.)
@@ -845,7 +846,7 @@ From the library folder, `python library_tools/build_library.py` with:
 | `FOLDER` | Work on the library in `FOLDER` instead of the one around the script, e.g. `build_library.py ~/Papers --serve`. |
 | `FOLDER --remember` | Also open `FOLDER` from now on when no folder is given (giving the program's own folder forgets it). |
 | `--refresh` | Fetch metadata again for every paper not marked `locked` (finds new publications). |
-| `--add ID --to FOLDER --pdf` | Add a paper by link, arXiv ID or DOI; download its PDF, from arXiv or an open-access journal, into `papers/FOLDER`. |
+| `--add ID --to FOLDER --pdf` | Add a paper by link, arXiv ID or DOI; download its PDF, from arXiv or an open-access journal, into `papers/FOLDER`. A paper that is in the library already gets the folder as a project; its PDF stays where it is. |
 | `--dry-run` | Show what would happen; change nothing. |
 | `--offline` | Use no network. |
 | `--summarize` | Write summaries with the AI chosen in Settings (or the one whose key is set). |
@@ -885,6 +886,9 @@ Anyone else who types the address sees *This library is open only to the person 
   how far it is. You can read and take notes meanwhile.
 - **"damaged PDF"**: the file is cut off or is a web page saved as `.pdf`. Download it
   again, put it in place of this one and press *Rescan folder*: the label goes. The reader says the same if it cannot open a PDF.
+- **"password"** beside a PDF: it opens only with its password, for which the reader asks. You can
+  highlight and comment in it as usual (it stays encrypted); a search inside PDFs, the preview and
+  the AI cannot read it. Add its DOI or arXiv ID in *Details*, since the app cannot find them inside.
 - **"... is no longer where the app expected it"**: a file was moved or renamed outside
   the app while the page was open. Press *Rescan folder*, then try again.
 - **"+ Add paper" says that no free PDF could be downloaded**: only papers on arXiv and

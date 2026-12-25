@@ -13,7 +13,7 @@ from ..finding import identify_more
 from ..firststart import outside_pdfs
 from ..messages import plain_error
 from ..metadata import fetch_metadata, is_match, plain_reason, same_authors
-from ..pdfs import file_sha1, find_ids, full_text, make_thumbnail, read_pdf, usable_title
+from ..pdfs import UNREADABLE, file_sha1, find_ids, full_text, make_thumbnail, read_pdf, usable_title
 from ..supplements import looks_like_supplement
 from ..records import (
     apply_meta,
@@ -41,7 +41,7 @@ from ..settings import (
 )
 from ..text import auto_summary, first_family, name_token, squash
 from ..updates import days_since
-from .attachments import KINDS, file_kind, is_attachment, order_files
+from .attachments import KINDS, file_kind, is_attachment, note_condition, order_files
 from .copies import copy_suffix
 from .notes import join_notes
 
@@ -271,18 +271,16 @@ class ScanMixin:
     def _reread(self, rec, f):
         """Update what is known about a file whose content changed outside the app.
 
-        A damaged PDF replaced by a good one loses its label, and an unidentified paper
-        gets the identifiers of the new PDF, to be looked up in the same scan.
+        A damaged PDF, or one with a password, loses its label when a good one replaces it, and
+        an unidentified paper gets the identifiers of the new PDF, to be looked up in the same scan.
         """
         f.pop("arxiv_v", None)  # read again from the new text
         f.pop("original", None)  # "Remove my annotations" would take away the other program's too
-        if not f.get("damaged"):
+        if not (f.get("damaged") or f.get("password")):
             return
         info = read_pdf(self.pdf_path(f))
-        if info.get("damaged"):
-            f["damaged"] = info["damaged"]
+        if note_condition(f, info):
             return
-        del f["damaged"]
         ids = find_ids(f["name"], info)
         f["version"] = ids["version"]
         if rec.get("state") == "unidentified" and not (rec.get("doi") or rec.get("arxiv")):
@@ -313,8 +311,9 @@ class ScanMixin:
             before = (self.db.get("known_names") or {}).get(locs[0]["sha1"], {})   # from before going back to a backup
             entries = [{**before, **l, "version": ids["version"], "original_name": l["name"],
                         **({"arxiv_v": ids.get("arxiv_v", 0)} if ids["version"] == "arxiv" else {}),
-                        **({"role": "si"} if si else {}),
-                        **({"damaged": info["damaged"]} if info.get("damaged") else {})} for l in locs]
+                        **({"role": "si"} if si else {})} for l in locs]
+            for e in entries:
+                note_condition(e, info)
             twin = None
             if si:
                 # Its paper's title as its heading first: a DOI found further down is
@@ -346,6 +345,8 @@ class ScanMixin:
         if info.get("damaged"):
             say(f"    ! this PDF is damaged: {info['damaged']}. Download it again and put it in "
                 "place of this one.")
+        elif info["password"]:
+            say("    ! this PDF needs a password: the reader asks for it, but nothing can be read from it here.")
         if twin is not None:
             kind = file_kind(entries[0])
             if kind != "main":  # the paper may have this supplement already (downloaded twice)
@@ -372,7 +373,7 @@ class ScanMixin:
             rec["guessed"] = [ids[k] for k in ("doi", "arxiv") if ids[k] and not ids.get(k + "_trusted", True)]
             if not rec["guessed"]:
                 del rec["guessed"]
-        if not meta and not info.get("damaged"):
+        if not meta and not info["damaged"]:
             say("    ! not identified: add its DOI or arXiv ID in the app (or in "
                 f"{DB_NAME}) and run again")
         self.records.append(rec)
@@ -783,6 +784,10 @@ class ScanMixin:
             self.changes = None if self._fresh else self._count_changes(before)
             if new and not dry_run:
                 self.db["scanned"] = True  # from now on, PDFs found are new papers
+            for rec in self.records:   # perhaps this version can read it, or it only needs a password
+                for f in rec["files"]:
+                    if f.get("damaged") == UNREADABLE:
+                        self._reread(rec, f)
             self._retry(refresh)
             self._look_up_imported()
             self._finalise()

@@ -69,6 +69,7 @@ class PageMixin:
                       "version": f.get("version", ""), "arxiv_v": f.get("arxiv_v") or 0,
                       "edited": bool(f.get("original")), "marks": annotation_count(f),
                       "size": f.get("size") or 0, "mtime": f.get("mtime") or 0, "damaged": f.get("damaged", ""),
+                      "password": bool(f.get("password")),
                       "role": file_kind(f), "same_as": self._same_as(rec, f)}
                      for f in sorted(rec["files"], key=is_attachment)]
             folder_projects = sorted({f["folder"].split("/")[0] for f in files if f["folder"]},

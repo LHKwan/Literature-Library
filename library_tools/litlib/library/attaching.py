@@ -14,7 +14,7 @@ from ..pdfs import file_sha1, read_pdf
 from ..records import merge_into
 from ..settings import say
 from ..text import pieces, squash
-from .attachments import KIND_WORDS, KINDS, file_kind, is_attachment, order_files, own_files
+from .attachments import KIND_WORDS, KINDS, file_kind, is_attachment, note_condition, order_files, own_files
 
 
 def _squashed(text, chars=4000):
@@ -175,7 +175,8 @@ class AttachingMixin:
             fname = path.name
             self._write_pdf(path, data)
             try:
-                text = read_pdf(path)["text"]
+                info = read_pdf(path)
+                text = info["text"]
                 st = path.stat()
             except Exception:
                 path.unlink(missing_ok=True)  # no stray copy for the next scan to find
@@ -186,6 +187,7 @@ class AttachingMixin:
             entry = {"name": fname, "folder": folder, "sha1": file_sha1(path), "size": st.st_size,
                      "mtime": int(st.st_mtime), "version": "unknown", "original_name": fname,
                      "role": kind}
+            note_condition(entry, info)
             if keep_name:
                 entry["own_name"] = True
             notice = ""
