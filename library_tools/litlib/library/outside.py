@@ -24,7 +24,7 @@ from ..pdfs import count_annotations, find_ids, pdf_comments, read_pdf, usable_t
 from ..settings import DB_NAME, PAPERS_DIR, say, today
 from ..text import clean_ws, first_family, fold_for_search, pieces, title_in_text
 from .attaching import _squashed
-from .notes import decode_note, join_notes, note_body
+from .notes import decode_note, header_lines, join_notes, note_body
 
 LEAST_TEXT = 200   # letters needed to compare two texts
 PAST_VERSIONS = 50   # earlier contents remembered for each file
@@ -84,7 +84,7 @@ class OutsideMixin:
         if sha1:
             f["past"] = [s for s in f.get("past", []) if s != sha1][-(PAST_VERSIONS - 1):] + [sha1]
 
-    def _question_pdf(self, rec, f, old, known=False):
+    def _question_pdf(self, rec, f, old, known=False, like=None):
         """Note in a changed file's entry whether its new content is in doubt.
 
         Parameters
@@ -97,6 +97,8 @@ class OutsideMixin:
             Its entry before the change.
         known : bool
             Whether the paper has another PDF with this content: then only lost highlights count.
+        like : dict, optional
+            The paper of the library whose PDF has this content.
         """
         was = (old.get("doubt") or {}).get("was") or \
             {k: v for k, v in old.items() if k not in ("doubt", "removed_on")}
@@ -123,7 +125,7 @@ class OutsideMixin:
                 original and f["size"] < (old.get("size") or 0) and head == original["sha1"])):
             doubt = {"why": "older"}
         elif not known and not self._fits(rec, info, self._cached_text(was)):
-            like = next((r for r in self.records if r is not rec and self._names(r, info)), None)
+            like = like or next((r for r in self.records if r is not rec and self._names(r, info)), None)
             doubt = {"why": "other", "now": _headline(info), **({"like": like["id"]} if like else {})}
         if doubt:
             f["doubt"] = {**doubt, "was": was}
@@ -337,9 +339,10 @@ class OutsideMixin:
             self._see_note(rec)
             return
         mine, version = self.read_note(rec)
-        body = note_body(decode_note(path.read_bytes()).replace("\r\n", "\n"))
+        text = decode_note(path.read_bytes()).replace("\r\n", "\n")
+        body = note_body(text)
         if body not in mine:
-            self.write_note(rec, join_notes(mine, body), version)
+            self.write_note(rec, join_notes(mine, body), version, also=header_lines(text))
         self.trash_dir.mkdir(parents=True, exist_ok=True)
         shutil.move(str(path), str(free_path(self.trash_dir, f"notes_{path.name}", ".md")))
 

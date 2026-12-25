@@ -13,12 +13,12 @@ import re
 import unicodedata
 
 from .journals import abbreviate_words
-from .names import fuller_given, tidy_name
-from .text import ascii_fold, clean_ws, fix_accents, other_script, outside_math
+from .names import fuller_given, settled, tidy_name
+from .text import ascii_fold, clean_ws, fix_accents, other_script, outside_math, tex_accents
 
 # Raised when the repairs below change: entries made before are repaired once more
 # (library/repairs.py). Those older than REFETCH_VERSION are looked up again instead.
-CLEANUP_VERSION = 11
+CLEANUP_VERSION = 12
 REFETCH_VERSION = 2
 
 # Journals that publish the arXiv preprint itself (arXiv "overlay" journals): a PDF of the
@@ -68,6 +68,20 @@ def _printed_name(person):
     if (given + family).isupper() and re.search(r"[^\W\d_]{3}", given) and re.search(r"[^\W\d_]{3}", family):
         given, family = (re.sub(r"[^\W\d_]{2,}", lambda m: m[0].capitalize(), s) for s in (given, family))
     return {"given": given, "family": family}
+
+
+def _not_in_capitals(authors):
+    """A list printed in capitals all through (``MURAKAMI, M.``) as names are written: ``Murakami, M.``"""
+    people = [a for a in authors if a.get("given")]
+    letters = "".join(a["given"] + a.get("family", "") for a in people)
+    if not letters.isupper() or not any(re.search(r"[^\W\d_]{4}", a.get("family", "")) for a in people):
+        return authors
+
+    def written(name):
+        name = re.sub(r"[^\W\d_]{2,}", lambda m: m[0].capitalize(), name)
+        return re.sub(r"\bMc([a-z])(?=[a-z]{2})", lambda m: "Mc" + m[1].upper(), name)
+
+    return [{**a, "family": written(a["family"])} if a in people else a for a in authors]
 
 
 def merge_authors(crossref, arxiv, proceedings=True):
@@ -136,6 +150,46 @@ def merge_authors(crossref, arxiv, proceedings=True):
     return out
 
 
+def keep_better_names(authors, before):
+    """The authors as looked up, with what the entry had better before: a letter that the service has
+    lost, an accent, or given names written out ("Kosuke" for "K.").
+
+    Parameters
+    ----------
+    authors, before : list of dict
+        Those looked up, and the entry's. Unless both name the same people in the same order,
+        those looked up are used as they are.
+
+    Returns
+    -------
+    list of dict
+        The authors to keep.
+    """
+    if len(authors) != len(before):
+        return authors
+
+    def same(new, old):   # "\ufffd" stands for any letter
+        pattern = ".{0,2}".join(re.escape(ascii_fold(part).lower()) for part in re.split("\ufffd+", new))
+        return bool(re.fullmatch(pattern, ascii_fold(old).lower()))
+
+    def begins(short, long):   # "K. J." and "Kosuke Jan"
+        words = [re.sub(r"[^a-z]", "", w) for w in re.split(r"[\s.-]+", ascii_fold(short).lower()) if w]
+        whole = [re.sub(r"[^a-z]", "", w) for w in re.split(r"[\s.-]+", ascii_fold(long).lower()) if w]
+        return len(words) == len(whole) and all(b.startswith(a) if len(a) == 1 else a == b for a, b in zip(words, whole))
+    out = []
+    for new, old in zip(authors, before):
+        if not same(new["family"], old["family"]):
+            return authors
+        family, given = new["family"], new["given"]
+        if "\ufffd" in family or _has_accents(old["family"]) and not _has_accents(family):
+            family = old["family"]
+        if "\ufffd" in given and same(given, old["given"]) or old["given"] and begins(given, old["given"]) and (
+                len(old["given"]) > len(given) or _has_accents(old["given"]) and not _has_accents(given)):
+            given = old["given"]
+        out.append({"given": given, "family": family})
+    return out
+
+
 _WORD_RE = re.compile(r"[^\W\d_]+(?:[-’'][^\W\d_]+)*")
 
 
@@ -190,7 +244,9 @@ def tidy_title(title):
     """
     title = re.sub(r"^\s*(?:RETRACTED(?: ARTICLE)?|WITHDRAWN)\s*:\s*(?=\S)", "", title or "", flags=re.I)
     title = clean_ws(outside_math(title, lambda s: re.sub(r"\s+([:;,.?!])", r"\1", s)))
-    title = re.sub(r"(?<=[a-z]{2}|[A-Z]{2})[*\u2217\u2020\u2021]+$", "", title)   # the mark of a footnote ("EMISSION LINES*")
+    title = re.sub(r"(?<!\S)([^\W\d_]) (?=[-\u2010\u2011][a-z]{2})", r"\1", title)   # "P -adic L -functions"
+    title = re.sub(r"(?<=[a-z]{5})\.$", "", title)
+    title = re.sub(r"(?:(?<=[a-z]{2}|[A-Z]{2})|\s)[*\u2217\u2020\u2021]+$", "", title)   # the mark of a footnote ("EMISSION LINES*")
     return re.sub(r"(\w\() ([^\s()]+) \)", r"\1\2)", title)   # "SU( N )"
 
 
@@ -202,6 +258,25 @@ def _title_key(title):
 def same_letters(title, other):
     """Whether two titles read the same without regard to spaces, signs, capitals and TeX."""
     return _title_key(title) == _title_key(other)
+
+
+def _spaces_at_formulas(title, other):
+    """``CdCl$_2$Treatment`` with the space that ``other``, a title with the same letters, has beside the formula."""
+    def letters(text):
+        text = re.sub(r"\\[A-Za-z]+", lambda m: "\0" * len(m[0]), text)
+        return [m.start() for m in re.finditer(r"[^\W_]", text)]
+
+    places, theirs = letters(title), letters(other)
+    if len(places) != len(theirs):
+        return title
+    for k in range(len(places) - 1, 0, -1):
+        start, end = places[k - 1] + 1, places[k]
+        dollar = title.find("$", start, end)
+        if dollar < 0 or re.search(r"\s", title[start:end]) or not re.search(r"\s", other[theirs[k - 1] + 1:theirs[k]]):
+            continue
+        at = dollar + title[:dollar].count("$") % 2   # before a formula, or after it
+        title = title[:at] + " " + title[at:]
+    return title
 
 
 def title_with_spaces(title, *others):
@@ -221,8 +296,11 @@ def title_with_spaces(title, *others):
     """
     joined = lambda t: re.search(r"[a-z]{3}[A-Z]|\d[a-z]{4}", outside_math(t, lambda s: s))  # noqa: E731
     for other in others:
-        if other and joined(title) and not joined(other) and same_letters(title, other):
+        if not other or not same_letters(title, other):
+            continue
+        if joined(title) and not joined(other):
             return other
+        title = _spaces_at_formulas(title, other)
     return title
 
 
@@ -272,10 +350,38 @@ def title_with_capitals(title, *others):
     return title
 
 
+LOST_FORMULA_RE = re.compile(r"(?:^|(?<=\s))(?<!und )(?<!oder )[-\u2010\u2011][^\W\d_]{3,}")
+
+
+def title_with_lost_formulas(title, *others):
+    """The title of another source if this one lost its formulas: ``The -adic -functions of ...``.
+
+    Parameters
+    ----------
+    title : str
+        Title in use.
+    *others : str
+        The same paper's title elsewhere, e.g. ``The $p$-adic $L$-functions of ...``.
+
+    Returns
+    -------
+    str
+        The first of ``others`` that has all words of the title and nothing left out, else ``title``.
+    """
+    def words(text):
+        return set(re.findall(r"[^\W\d_]{3,}", re.sub(r"\$[^$]*\$", " ", text).lower()))
+
+    if not LOST_FORMULA_RE.search(title):
+        return title
+    return next((o for o in others if o and not LOST_FORMULA_RE.search(o) and words(title) <= words(o)
+                 and len(words(o) - words(title)) <= 1), title)
+
+
 def better_title(title, *others):
     """The title with the formulas (:func:`title_with_maths`) and the capitals
     (:func:`title_with_capitals`) that it lost in one source and has in another, and the spaces
     (:func:`title_with_spaces`)."""
+    title = title_with_lost_formulas(title, *others)
     return title_with_capitals(title_with_maths(title_with_spaces(title, *others), *others), *others)
 
 
@@ -298,7 +404,7 @@ def monthly_numbers(doi):
 
 
 def tidy_journal(name):
-    """Add the missing space in abbreviations such as ``Commun.Math. Phys.``.
+    """Add the missing space in abbreviations such as ``Commun.Math. Phys.``, and the capitals of ``Nat. commun.``.
 
     Parameters
     ----------
@@ -310,7 +416,8 @@ def tidy_journal(name):
     str
         E.g. ``Commun. Math. Phys.``.
     """
-    return clean_ws(re.sub(r"(?<=[A-Za-z]{2})\.(?=[A-Z])", ". ", name or ""))
+    name = re.sub(r"(?<=[A-Za-z]{2})\.(?=[A-Z])", ". ", name or "")
+    return clean_ws(re.sub(r"(?<= )[a-z](?=[a-z]+\.(?: |$))", lambda m: m[0].upper(), name))
 
 
 def abbreviate(journal, abbr="", kind="journal-article"):
@@ -342,6 +449,8 @@ def abbreviate(journal, abbr="", kind="journal-article"):
         return usual or abbr
     if usual and re.fullmatch(r"[A-Za-z]+\.?", abbr):  # letters only: "QIC.", "ApJ", "ijam"
         return usual
+    if re.search(r"\s[A-Z]\.$", abbr) and re.search(rf"\b{abbr[-2]}(?:$|:)", journal):   # "Phil. Trans. R. Soc. A."
+        abbr = abbr[:-1]
     if "." in abbr:  # "J Supercond. Nov. Magn."
         return re.sub(r"^J (?=[A-Z])", "J. ", abbr) if journal.lower().startswith("journal") else abbr
     return usual or _dot_words(abbr, journal)
@@ -359,21 +468,11 @@ def _dot_words(abbr, journal):
     return re.sub(r"\w+", dot, abbr)
 
 
-_TEX_ACCENTS = {"'": "\u0301", "`": "\u0300", '"': "\u0308", "^": "\u0302", "~": "\u0303",
-                "=": "\u0304", ".": "\u0307", "c": "\u0327", "v": "\u030c", "u": "\u0306",
-                "H": "\u030b", "r": "\u030a"}
 _TEX_STYLE = r"(?:it|em|bf|sl|rm|sc|tt|sf|textit|textbf|emph|textrm|texttt|textsc|textsl|textsf|mathrm)"
 
 
 def _plain(text):
-    # accents: \'e, \'{e}, {\'e}, \c{c}, \v s
-    def accent(m):
-        return unicodedata.normalize("NFC", m.group(2) + _TEX_ACCENTS[m.group(1)])
-    text = re.sub(r"\{\\([\'`\"^~=.])\s*\{?([A-Za-z])\}?\}", accent, text)
-    text = re.sub(r"\\([\'`\"^~=.])\s*\{?([A-Za-z])\}?", accent, text)
-    text = re.sub(r"\\([cvuHr])(?:\{([A-Za-z])\}|\s+([A-Za-z]))",
-                  lambda m: unicodedata.normalize("NFC", (m.group(2) or m.group(3)) + _TEX_ACCENTS[m.group(1)]),
-                  text)
+    text = tex_accents(text)
     for _ in range(3):  # nested styles
         text = re.sub(r"\{\\" + _TEX_STYLE + r"\s+([^{}]*)\}", r"\1", text)
         text = re.sub(r"\\" + _TEX_STYLE + r"\{([^{}]*)\}", r"\1", text)
@@ -485,7 +584,8 @@ def clean_meta(meta, cr_authors=None, ax_authors=None, text="", known_dois=(), u
         venue = meta.get("journal", "")
         meta["authors"] = merge_authors(cr_authors or [], ax_authors or [], meta.get("type") != "journal-article" or bool(
             re.search(r"proceedings|\bconf", venue, re.I) and not re.search(r"academy|royal society", venue, re.I)))
-    meta["authors"] = accents_from_text([tidy_name(a) for a in meta.get("authors", [])], text)
+    meta["authors"] = settled(meta.get("authors", []), ax_authors or [], text)
+    meta["authors"] = accents_from_text([tidy_name(a) for a in _not_in_capitals(meta.get("authors", []))], text)
     meta["title"] = tidy_title(meta.get("title", ""))
     meta["journal"] = tidy_journal(meta.get("journal", ""))
     if meta.get("published"):

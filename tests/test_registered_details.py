@@ -93,6 +93,7 @@ def test_sections_of_a_journal():
     ({}, False), ({"journal": "Proceedings of X — PoS(Lattice 2010)"}, True), ({"issue": "1"}, True), ({"title": "QED2without instantons"}, True),
     ({"issue": "1", "published": False}, False)])
 def test_entries_that_need_a_new_look_up(fields, again):
-    rec = {"published": True, "doi": "10.1/x", "title": "A title", "journal": "J", "year": 2001, "issue": "5", **fields}
+    rec = {"published": True, "doi": "10.1/x", "title": "A title", "journal": "J", "year": 2001, "issue": "5",
+           "authors": [{"given": "A.", "family": "Kitaev"}], **fields}
     repair_record(rec)
     assert (rec["meta_v"] == 1) is again

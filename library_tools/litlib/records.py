@@ -4,9 +4,9 @@ from __future__ import annotations
 import re
 import secrets
 
-from .cleanup import CLEANUP_VERSION
+from .cleanup import CLEANUP_VERSION, keep_better_names
 from .itemtypes import EXTRA_FIELDS, NOT_ARTICLES, about, item_kind
-from .settings import BOOK_TYPES, today
+from .settings import today
 from .text import clean_projects, clean_tags, clean_ws, first_family, is_others, name_token, short_title
 
 META_FIELDS = ("title", "authors", "editors_only", "year", "journal", "journal_abbr",
@@ -161,7 +161,7 @@ def venue_text(record, full_journal=False):
     """
     if item_kind(record) in NOT_ARTICLES:
         return about(record)
-    if record.get("published") and record.get("type") in BOOK_TYPES:
+    if record.get("published") and item_kind(record) == "book":
         return f"{record.get('publisher') or 'Book'} (book)"
     if record.get("published"):
         text = journal_name(record, full_journal)
@@ -241,6 +241,11 @@ def apply_meta(record, meta):
     """
     if _short_list(record, meta):
         meta = {**meta, "authors": record["authors"]}
+    if record.get("state") == "ok" and any(record.get(k) and record[k].lower() == (meta.get(k) or "").lower() for k in ("doi", "arxiv")):
+        meta = {**meta, "authors": keep_better_names(meta.get("authors") or [], record.get("authors") or []), "year": meta.get("year") or record.get("year")}
+        for field in ("title", "journal", "journal_abbr", "publisher"):   # letters that Crossref has lost
+            if "\ufffd" in (meta.get(field) or "") and record.get(field) and "\ufffd" not in record[field]:
+                meta[field] = record[field]
     for field in META_FIELDS:
         record[field] = meta.get(field, record.get(field))
     for field in EXTRA_FIELDS:   # of a book, a thesis...: kept only where there is one

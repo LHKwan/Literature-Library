@@ -1,6 +1,7 @@
 """Repair authors' names: initials without dots, given names filed under the surname."""
 from __future__ import annotations
 
+import difflib
 import re
 
 from .nametable import is_given, starts_surname
@@ -91,8 +92,11 @@ def _words(name):
 
 
 def is_doubtful(person):
-    """Whether the last given name may be the first word of the surname: "Manuel Pavon" + "Valderrama"."""
+    """Whether the last given name may be the first word of the surname: "Manuel Pavon" + "Valderrama",
+    or a particle is among the given names: "Mark de Wild" + "Propitius"."""
     last = person.get("given", "").rpartition(" ")
+    if any(w in NAME_PARTICLES for w in last[0].split(" ")[1:]):
+        return True
     return bool(last[0]) and len(last[2].strip(".")) > 2 and not is_given(ascii_fold(last[2]).lower())
 
 
@@ -111,6 +115,7 @@ def whole_surnames(authors, others):
         words have in ``others``. No surname gets shorter.
     """
     families = {tuple(_words(o["family"])) for o in others}
+    whole = {tuple(sorted(_words(f"{o['given']} {o['family']}"))): o for o in others if o["given"]}
     out = []
     for person in authors:
         given, family = person["given"].split(" "), person["family"]
@@ -119,7 +124,55 @@ def whole_surnames(authors, others):
             if tuple(_words(longer)) in families:
                 person = {"given": " ".join(given[:n]), "family": longer}
                 break
+        else:   # the same words in another order: "Mark Wild" + "de Propitius"
+            other = whole.get(tuple(sorted(_words(f"{person['given']} {family}")))) if is_doubtful(person) else None
+            if other and len(_words(other["family"])) > len(_words(family)):
+                person = dict(other)
         out.append(person)
+    return out
+
+
+def disputed(authors, others):
+    """The places in a list of authors where another list of the same people spells a surname a little differently.
+
+    Parameters
+    ----------
+    authors, others : list of dict
+        The paper's authors here (the journal's) and there (arXiv's).
+
+    Returns
+    -------
+    list of int
+        E.g. ``[1]`` for "Gaberdie" and "Gaberdiel" in second place; empty if the lists are not of the same length.
+    """
+    letters = [["".join(_words(a["family"])) for a in people] for people in (authors, others)]
+    return [n for n, (one, two) in enumerate(zip(*letters))
+            if one != two and one[:1] == two[:1] and difflib.SequenceMatcher(None, one, two).ratio() >= 0.8] \
+        if len(authors) == len(others) else []
+
+
+def settled(authors, others, text):
+    """Surnames as the paper itself prints them, where the journal's record and arXiv's differ a little.
+
+    Parameters
+    ----------
+    authors, others : list of dict
+        The paper's authors as the journal and arXiv have them.
+    text : str
+        Text of the PDF's first page.
+
+    Returns
+    -------
+    list of dict
+        ``authors``, with the surname of ``others`` in the places of :func:`disputed` where the page
+        has that one and not the other.
+    """
+    printed = None
+    out = list(authors)
+    for n in disputed(authors, others) if text else ():
+        printed = printed or set(_words(fix_accents(text)))
+        if set(_words(others[n]["family"])) <= printed and not set(_words(authors[n]["family"])) <= printed:
+            out[n] = {**authors[n], "family": others[n]["family"]}
     return out
 
 

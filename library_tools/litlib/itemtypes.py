@@ -12,14 +12,19 @@ from .settings import BOOK_TYPES
 
 STORED = {"article": "journal-article", "book": "book", "chapter": "book-chapter",
           "conference": "proceedings-article", "thesis": "dissertation", "lecture": "lecture-notes",
-          "talk": "talk", "dataset": "dataset", "preprint": "preprint", "other": "document"}
+          "talk": "talk", "dataset": "dataset", "software": "software", "preprint": "preprint", "other": "document"}
 _KIND = {**{t: "book" for t in BOOK_TYPES}, **{v: k for k, v in STORED.items()},
-         "book-section": "chapter", "book-part": "chapter", "reference-entry": "chapter"}
+         **dict.fromkeys(("book-section", "book-part", "book-track", "reference-entry"), "chapter"),
+         **dict.fromkeys(("proceedings", "book-set", "book-series"), "book"),
+         # Crossref's other kinds: a preprint of bioRxiv, a report, a standard...
+         **dict.fromkeys(("posted-content", "report", "report-component", "report-series", "standard", "peer-review",
+                          "component", "journal", "journal-volume", "journal-issue", "grant", "database", "other"), "other")}
+_CALLED = {"posted-content": "Preprint", "report": "Report", "report-component": "Report", "standard": "Standard", "peer-review": "Peer review"}
 # fields only some kinds have, kept only when they are filled in
-EXTRA_FIELDS = ("editors", "edition", "isbn", "institution", "degree", "event", "version")
+EXTRA_FIELDS = ("editors", "edition", "isbn", "institution", "degree", "event", "version", "howpublished", "note")
 DEGREES = {"phd": "PhD thesis", "master": "Master's thesis", "bachelor": "Bachelor's thesis",
            "habilitation": "Habilitation thesis", "other": "Thesis"}
-NOT_ARTICLES = {"thesis", "lecture", "talk", "dataset", "other"}
+NOT_ARTICLES = {"thesis", "lecture", "talk", "dataset", "software", "other"}
 
 
 def item_kind(rec):
@@ -63,8 +68,10 @@ def about(rec):
         parts = ["Lecture notes", rec.get("institution")]
     elif kind == "talk":
         parts = ["Talk", rec.get("event"), rec.get("institution")]
-    elif kind == "dataset":
-        parts = ["Dataset", rec.get("publisher"), rec.get("version") and "version " + re.sub(r"^v(?=\d)", "", rec["version"])]
+    elif kind in ("dataset", "software"):
+        parts = [kind.capitalize(), rec.get("publisher"), rec.get("version") and "version " + re.sub(r"^v(?=\d)", "", rec["version"])]
+    elif kind == "other":   # "Technical report CERN-95-01, CERN"
+        parts = [rec.get("howpublished") or _CALLED.get(rec.get("type")), rec.get("institution") or rec.get("publisher")]
     else:
         return ""
     return ", ".join(p for p in parts if p)

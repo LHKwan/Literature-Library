@@ -113,7 +113,8 @@ class ScanMixin:
         """All PDFs under ``papers/``, hashing only new or changed files.
 
         Unchanged files (same size and modification time as last time) are not read, so
-        OneDrive "online-only" files stay online-only.
+        OneDrive "online-only" files stay online-only. A known file (or folder) that is there but
+        cannot be read now (locked by another program, no permission) counts as unchanged, not as gone.
 
         Returns
         -------
@@ -124,12 +125,22 @@ class ScanMixin:
         if not self.papers.is_dir():
             return out
         index = {(f["folder"], f["name"]): f for r in self.records for f in r["files"]}
-        for dirpath, dirnames, filenames in os.walk(self.papers):
+
+        def as_before(f):
+            return {**{k: f.get(k) for k in ("folder", "name", "sha1")}, "size": f.get("size", 0), "mtime": f.get("mtime", 0)}
+
+        def closed(err):
+            rel = Path(err.filename).relative_to(self.papers).as_posix()
+            say(f"  ! could not read {PAPERS_DIR}/{rel}: {err.strerror}")
+            out.extend(as_before(f) for (folder, _), f in index.items()
+                       if isinstance(err, PermissionError) and f"{folder}/".startswith(f"{rel}/"))
+
+        for dirpath, dirnames, filenames in os.walk(self.papers, onerror=closed):
             dirnames[:] = sorted(d for d in dirnames if not d.startswith("."))
             rel = Path(dirpath).relative_to(self.papers).as_posix()
             folder = "" if rel == "." else rel
             for name in sorted(filenames):
-                if not name.lower().endswith(".pdf") or name.endswith(".part"):
+                if not name.lower().endswith(".pdf") or name.startswith("._"):   # what macOS leaves on other disks
                     continue
                 path = Path(dirpath) / name
                 try:
@@ -146,6 +157,8 @@ class ScanMixin:
                         sha1 = file_sha1(path)
                     except OSError as err:
                         say(f"  ! could not read {folder}/{name}: {err}")
+                        if known and known.get("sha1") and path.exists():
+                            out.append(as_before(known))
                         continue
                 out.append({"folder": folder, "name": name, "sha1": sha1,
                             "size": size, "mtime": mtime})
@@ -167,6 +180,8 @@ class ScanMixin:
         by_sha = {}
         for loc in found:
             by_sha.setdefault(loc["sha1"], []).append(loc)
+        taken, finished = self._replaced_by_known(by_sha)
+        shares = self._shares(by_sha)
         pending = []
         for rec in self.records:
             entries = {}
@@ -175,7 +190,8 @@ class ScanMixin:
             before = {f["sha1"] for f in rec["files"]}  # contents that were here at the last scan
             files, gone = [], []
             for sha1, e in entries.items():
-                locs = by_sha.pop(sha1, [])
+                locs = shares.get((rec["id"], sha1), [])
+                by_sha.pop(sha1, None)
                 if locs:
                     base = {k: v for k, v in e.items() if k != "removed_on"}
                     asked = {(f["folder"], f["name"]): f.get("doubt") for f in rec["files"] if f["sha1"] == sha1}
@@ -191,6 +207,7 @@ class ScanMixin:
         # A file whose content changed where it was (edited in another program) is the
         # same file: it keeps its paper, even if the new content cannot be identified.
         unknown = {(loc["folder"], loc["name"].lower()): loc for locs in by_sha.values() for loc in locs}
+        unknown.update({(loc["folder"], loc["name"].lower()): loc for loc, _ in taken.values()})
         texts = {}
         for rec, files, gone in pending:
             removed = []
@@ -200,13 +217,14 @@ class ScanMixin:
                     at = next((k for k, u in unknown.items() if self._continues(e, self.pdf_path(u), texts)), None)
                     loc = unknown.pop(at, None)
                 if loc is not None:
-                    by_sha[loc["sha1"]].remove(loc)
-                    if not by_sha[loc["sha1"]]:
-                        del by_sha[loc["sha1"]]
+                    if loc in by_sha.get(loc["sha1"], ()):
+                        by_sha[loc["sha1"]].remove(loc)
+                        if not by_sha[loc["sha1"]]:
+                            del by_sha[loc["sha1"]]
                     changed = _own_name({**{k: v for k, v in e.items() if k != "removed_on"}, **loc})
                     self._remember_version(changed, e["sha1"])
                     self._reread(rec, changed)
-                    self._question_pdf(rec, changed, e)
+                    self._question_pdf(rec, changed, e, like=taken.get((loc["folder"], loc["name"].lower()), (None, None))[1])
                     files.append(changed)
                     say(f"  ~ {shown_path(e['folder'], e['name'])} has changed (edited in another program?)")
                     continue
@@ -234,7 +252,81 @@ class ScanMixin:
             elif not rec.get("link_only") and rec.get("state") != "missing":
                 rec["state"] = "missing"
                 rec["removed_on"] = today()
+        for rec in [r for r in self.records if r["id"] in finished and r.get("state") == "missing"]:
+            self.records.remove(rec)   # nothing but a PDF that was still being copied
         return list(by_sha.values())
+
+    def _replaced_by_known(self, by_sha):
+        """Files that now hold a copy of another paper's PDF, saved over their own. They stay with
+        their paper until you say what they are; their locations are taken out of ``by_sha``.
+
+        Parameters
+        ----------
+        by_sha : dict
+            Locations of the files found, by content.
+
+        Returns
+        -------
+        taken : dict
+            ``{place: (location, the other paper's record)}``.
+        finished : set of str
+            Ids of entries that were only a half-copied PDF, which is complete now: a copy of one here.
+        """
+        owners = {}
+        for rec in self.records:
+            for f in rec["files"]:
+                owners.setdefault(f["sha1"], rec)
+        taken, finished = {}, set()
+        for rec in self.records:
+            for f in rec["files"]:
+                if f["sha1"] in by_sha:
+                    continue
+                place = (f["folder"], f["name"].lower())
+                sha1, loc = next(((s, x) for s, locs in by_sha.items() for x in locs if (x["folder"], x["name"].lower()) == place), ("", None))
+                other = owners.get(sha1)
+                if other is None or other is rec or len(by_sha[sha1]) < 2:   # its only copy: that PDF was moved here
+                    continue
+                if not f.get("damaged"):
+                    by_sha[sha1].remove(loc)
+                    taken[place] = (loc, other)
+                elif rec.get("state") == "unidentified" and len(rec["files"]) == 1 and not (
+                        rec.get("tags") or rec.get("projects") or rec.get("starred") or self.read_note(rec)[0]):
+                    finished.add(rec["id"])
+        return taken, finished
+
+    def _shares(self, by_sha):
+        """Which locations belong to which entry. Two papers may have the same PDF, if you said so.
+
+        Parameters
+        ----------
+        by_sha : dict
+            Locations of the files found, by content.
+
+        Returns
+        -------
+        dict
+            ``{(record id, sha1): locations}``.
+        """
+        holders, waiting = {}, {}
+        for rec in self.records:
+            for f in rec["files"]:
+                holders.setdefault(f["sha1"], {}).setdefault(rec["id"], set()).add((f["folder"], f["name"].lower()))
+            for f in rec.get("removed_files", []):
+                waiting.setdefault(f["sha1"], {}).setdefault(rec["id"], set())
+        out = {}
+        for sha1, locs in by_sha.items():
+            who = holders.get(sha1) or waiting.get(sha1)
+            if not who:
+                continue
+            left = list(locs)
+            for rid, places in who.items():
+                out[rid, sha1] = [x for x in left if (x["folder"], x["name"].lower()) in places]
+                left = [x for x in left if x not in out[rid, sha1]]
+            for rid in who:   # one that was moved goes to who misses it
+                if left and not out[rid, sha1]:
+                    out[rid, sha1].append(left.pop(0))
+            out[next(iter(who)), sha1] += left
+        return out
 
     def _continues(self, e, path, texts):
         """Whether a PDF is a known one with something added: highlights, by another program.
@@ -570,10 +662,14 @@ class ScanMixin:
                 rec["note_seen"]["file"] = new_path.name   # still missed, under the new key
             return
         body = self.read_note(old)[0]
+        if self._unread(old):   # it stays, and the page asks about it
+            if rec.get("note_seen"):
+                rec["note_seen"]["file"] = new_path.name
+            return
         mine = self.read_note(rec)[0] if new_path.exists() and new_path not in self._old_notes else ""
         self._old_notes.discard(new_path)
         if body and body not in mine:
-            self.write_note(rec, join_notes(mine, body))
+            self.write_note(rec, join_notes(mine, body), also=self._note_cache[old_path][2])
         self._old_notes.add(old_path)
         rec.pop("note_seen", None)
         self._see_note(rec)
@@ -773,6 +869,7 @@ class ScanMixin:
         with self.lock:
             State.offline = State.offline_requested
             self._fresh = not self.records  # a new library: its first scan asks before renaming
+            self.dry = dry_run
             self._gather_strays(dry_run)
             self._outside = None
             for name, n in self.outside():
@@ -803,6 +900,7 @@ class ScanMixin:
                 self._caches()
                 self._check_versions()
                 self._check_notices()
+                self._say_faults()
                 self.save()
             self._fulltext = None
             if self.serving:

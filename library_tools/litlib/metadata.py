@@ -12,7 +12,7 @@ import xml.etree.ElementTree as ET
 
 from .cleanup import better_title, clean_meta, merge_authors, same_letters
 from .formulas import mathml_to_tex, single_formulas
-from .itemtypes import EXTRA_FIELDS
+from .itemtypes import EXTRA_FIELDS, item_kind
 from .names import is_doubtful, whole_surnames
 from .pdfs import can_open, pretty_doi
 from .records import authors_text
@@ -39,8 +39,8 @@ from .settings import (
     service_name,
 )
 from .text import (
+    SUFFIX_RE,
     ascii_fold,
-    other_script,
     clean_ws,
     first_family,
     fix_accents,
@@ -48,12 +48,15 @@ from .text import (
     is_group,
     latex_to_plain,
     norm_title,
+    other_script,
+    real_tags,
     similarity,
     split_name,
     split_whole,
     strip_tags,
     title_in_text,
     without_marks,
+    without_suffix,
 )
 
 _last_call = {}
@@ -278,7 +281,7 @@ def same_authors(a, b):
     bool
         True if the sets of folded family names agree and have at least two members.
     """
-    names = lambda r: {fold_for_search(x.get("family", "")).split(" ")[-1]  # noqa: E731
+    names = lambda r: {fold_for_search(without_suffix(x.get("family", ""))).split(" ")[-1]  # noqa: E731
                        for x in r.get("authors", [])}
     na, nb = names(a), names(b)
     return len(na) >= 2 and na == nb
@@ -316,7 +319,7 @@ def is_match(hit, target):
 
 def _surname(family):
     """Last alphabetic word of a family name, for arXiv ``au:`` queries."""
-    parts = re.findall(r"[A-Za-z]+", ascii_fold(family))
+    parts = re.findall(r"[A-Za-z]+", ascii_fold(without_suffix(family)))
     return parts[-1] if parts else ""
 
 
@@ -373,10 +376,13 @@ def arxiv_search(target):
 
 def _person(a):
     """An author or editor as Crossref has them; an organisation has only a ``name``."""
-    given, family, name = (fix_accents(clean_ws(without_marks(a.get(k)))) for k in ("given", "family", "name"))
+    given, family, name, suffix = (fix_accents(clean_ws(without_marks(a.get(k)))) for k in ("given", "family", "name", "suffix"))
     if not family:
         return {"given": "", "family": name}
-    return split_whole({"given": given, "family": family})
+    person = split_whole({"given": given, "family": family})
+    if SUFFIX_RE.fullmatch(suffix) and person["given"] and without_suffix(person["family"]) == person["family"]:
+        person["family"] += " " + suffix
+    return person
 
 
 def _pages(msg):
@@ -397,7 +403,13 @@ def _year(msg):
         if parts and parts[0]:
             early = field == "published-online" and len(parts) > 1 and int(parts[1]) >= 11 and str(msg.get("issue") or "") in ("1", "2")
             return int(parts[0]) + early
-    return 0
+    # no date at all: that of the meeting, or a year in the DOI (10.1109/SFCS.1994.365700) or in the book's title
+    held = (((msg.get("event") or {}).get("start") or {}).get("date-parts") or [[None]])[0]
+    if held and held[0]:
+        return int(held[0])
+    m = re.search(r"(?<=[./(_-])(?:19|20)\d\d(?=[./)_-])", msg.get("DOI") or "") or re.search(
+        r"\b(?:19|20)\d\d\b", " ".join(msg.get("container-title") or []))
+    return int(m[0]) if m and int(m[0]) <= time.localtime().tm_year + 1 else 0
 
 
 def _series(venue, msg):
@@ -406,6 +418,13 @@ def _series(venue, msg):
     m = re.search(r"\s[\u2014\u2013-]\s*([A-Z][A-Za-z]+)\s*\(([^()]+)\)$", venue)
     pages = str(msg.get("page") or "")
     return (m[1], m[2], pages.zfill(3) if pages.isdigit() else pages) if m and not msg.get("volume") else None
+
+
+def _without_none(value):
+    """A record of a service without its empty (``null``) entries."""
+    if isinstance(value, dict):
+        return {k: _without_none(v) for k, v in value.items() if v is not None}
+    return [_without_none(v) for v in value if v is not None] if isinstance(value, list) else value
 
 
 def from_crossref(msg):
@@ -421,6 +440,7 @@ def from_crossref(msg):
     dict
         Normalised record.
     """
+    msg = _without_none(msg)
     raw_title = (msg.get("title") or [""])[0]
     subtitle = (msg.get("subtitle") or [""])[0]
     kind = msg.get("type", "")
@@ -449,10 +469,16 @@ def from_crossref(msg):
         "abstract": abstract,
         "isbn": (msg.get("ISBN") or [""])[0].rsplit("/", 1)[-1] if kind in BOOK_TYPES else "",
         "edition": str(msg.get("edition-number") or "") if kind in BOOK_TYPES else "",
-        "institution": clean_ws((msg.get("institution") or [{}])[0].get("name", "")) if kind == "dissertation" else "",
+        "institution": clean_ws(_institution(msg)) if item_kind({"type": kind, "published": True}) in ("thesis", "other") else "",
         "editors": [_person(a) for a in msg.get("editor") or [] if a.get("family")] if kind == "book-chapter" and msg.get("author") else [],
         "url": ((msg.get("resource") or {}).get("primary") or {}).get("URL", ""),
     }
+
+
+def _institution(msg):
+    """Who issued a thesis, a report or a preprint; Crossref has one or a list of them."""
+    where = msg.get("institution") or [{}]
+    return (where[0] if isinstance(where, list) else where).get("name") or ""
 
 
 def scripts_to_tex(title):
@@ -468,11 +494,20 @@ def scripts_to_tex(title):
     str
         E.g. ``La$_2$CuO$_4$``. A title whose MathML could not be read is left alone.
     """
+    title = re.sub(r"\{(sup|sub) ([^{}]*)\}", r"<\1>\2</\1>", real_tags(title))   # OSTI's "{sup 3}He"
     if "<mml:" in title or "<math" in title:
         return title
 
+    def within(m):
+        """A sub- or superscript inside another one."""
+        inside = strip_tags(m[2])
+        return ("_" if m[1].lower() == "sub" else "^") + (inside if len(inside) == 1 else "{" + inside + "}")
+
     def tex(m):
-        inside = strip_tags(m.group(3))
+        inside, last = m.group(3), ""
+        while inside != last:
+            inside, last = re.sub(r"<(sub|sup)>((?:(?!<su[bp]>).)*?)</\1>", within, inside, flags=re.I | re.S), inside
+        inside = strip_tags(inside)
         if not inside:
             return m.group(1) + m.group(4)
         body = inside if len(inside) == 1 else "{" + inside + "}"
@@ -485,7 +520,9 @@ def scripts_to_tex(title):
             after = " " if re.match(r"[a-z]{2,}", title[m.end():]) else ""
         return f"{before}${'_' if kind == 'sub' else '^'}{body}$" + after
 
-    return re.sub(r"(\s*)<(sub|sup)>(.*?)</\2>(\s*)", tex, title, flags=re.I | re.S)
+    whole = r"(\s*)<(sub|sup)>((?:(?:(?!</?su[bp]>).)|<su[bp]>(?:(?:(?!</?su[bp]>).)|<su[bp]>(?:(?!</?su[bp]>).)*</su[bp]>)*</su[bp]>)*)</\2>(\s*)"
+    title = re.sub(whole, tex, title, flags=re.I | re.S)
+    return re.sub(r"(?<!\$)(\$[_^](?:\w|\{[^{}$]*\}))\$\$(?=[_^])", r"\1", title)   # both beside one letter: one formula, "x$^2_i$"
 
 
 def crossref_work(doi):
@@ -523,7 +560,7 @@ def datacite_work(doi):
     """
     body = http_get(f"{DATACITE_API}/{urllib.parse.quote(doi, safe='/:;()')}", host_gap=0.3)
     try:
-        data = json.loads(body)["data"]["attributes"] if body else None
+        data = _without_none(json.loads(body)["data"]["attributes"]) if body else None
         title = strip_tags(data["titles"][0]["title"]) if data else ""
     except (ValueError, KeyError, IndexError, TypeError):
         return None
@@ -534,8 +571,8 @@ def datacite_work(doi):
     general, own = types.get("resourceTypeGeneral") or "", (types.get("resourceType") or "").lower()
     thesis = general == "Dissertation" or "thesis" in own or "dissertation" in own
     kind = "dissertation" if thesis else {
-        "Dataset": "dataset", "Software": "dataset", "Collection": "dataset", "Book": "book",
-        "BookChapter": "book-chapter", "JournalArticle": "journal-article",
+        "Dataset": "dataset", "Software": "software", "ComputationalNotebook": "software", "Collection": "dataset", "Book": "book",
+        "BookChapter": "book-chapter", "JournalArticle": "journal-article", "Preprint": "preprint", "ConferenceProceeding": "book",
         "ConferencePaper": "proceedings-article"}.get(general, "document")
     # the author's university, else who keeps the thesis (which says nothing if that is Zenodo)
     where = next((w for a in data.get("creators") or [] for w in a.get("affiliation") or []), "")
@@ -547,13 +584,21 @@ def datacite_work(doi):
             people.append({"given": clean_ws(a.get("givenName") or ""), "family": clean_ws(a["familyName"])})
         elif a.get("name"):
             people.append({"given": "", "family": clean_ws(a["name"])} if a.get("nameType") == "Organizational" else split_name(a["name"]))
+    book = data.get("container") or {} if kind in ARTICLE_TYPES or kind == "book-chapter" else {}
+    where = clean_ws(book.get("title") or "")
+    # "LIPIcs, Volume 79, CCC 2017" has the name of the meeting beside it
+    for item in data.get("relatedItems") or []:
+        names = {t.get("titleType") or "": clean_ws(t.get("title") or "") for t in item.get("titles") or []}
+        if item.get("relationType") == "IsPublishedIn" and kind == "proceedings-article" and names.get("") == where and names.get("Subtitle"):
+            where = names["Subtitle"]
+    first, last = (str(book.get(k) or "") for k in ("firstPage", "lastPage"))
     return {"doi": data.get("doi") or doi, "title": title, "title_has_math": False, "authors": people, "editors_only": False,
-            "journal": clean_ws((data.get("container") or {}).get("title") or "") if kind in ARTICLE_TYPES else "",
-            "journal_abbr": "", "publisher": publisher, "volume": "", "issue": "", "pages": "",
+            "journal": where, "journal_abbr": "", "publisher": publisher, "volume": str(book.get("volume") or ""),
+            "issue": str(book.get("issue") or ""), "pages": "-".join(dict.fromkeys(filter(None, (first, last)))),
             "year": int(data.get("publicationYear") or 0), "type": kind,
             "abstract": next((strip_tags(d.get("description") or "") for d in data.get("descriptions") or []
                               if d.get("descriptionType") == "Abstract"), ""),
-            "url": data.get("url") or "", "version": str(data.get("version") or "") if kind == "dataset" else "",
+            "url": data.get("url") or "", "version": str(data.get("version") or "") if kind in ("dataset", "software") else "",
             "institution": school if thesis else "",
             "degree": "" if not thesis else "master" if "master" in own else "bachelor" if "bachelor" in own else "phd"}
 
@@ -670,6 +715,8 @@ def _with_whole_names(meta, ax):
     """Ask INSPIRE where neither Crossref nor arXiv can tell: whether a word belongs to the surname ("Manuel
     Pavon Valderrama"), and who of the people listed in proceedings that arXiv does not have wrote the paper."""
     from .citations import inspire_authors   # it needs this module
+    if ax:
+        meta["authors"] = whole_surnames(meta["authors"], ax["authors"])
     editors = meta["type"] == "proceedings-article" and not ax and len(meta["authors"]) > 1
     if State.offline or not (meta["doi"] or meta["arxiv"]) or not (editors or any(map(is_doubtful, meta["authors"]))):
         return meta
@@ -741,7 +788,7 @@ def _merged(ids, info, ax, cr, partial):
         use_cr_title = False
     meta = {
         "title": better_title(cr["title"], ax["title"] if ax else "") if use_cr_title else (ax or cr)["title"],
-        "authors": (cr["authors"] if cr and cr["authors"] else ax["authors"]),
+        "authors": (cr if cr and cr["authors"] else ax or cr)["authors"],
         "editors_only": bool(cr and cr.get("editors_only")),
         "year": (cr["year"] if cr and cr["year"] else (ax["year"] if ax else 0)),
         **{k: cr[k] if cr else "" for k in ("journal", "journal_abbr", "publisher", "volume", "issue", "pages")},

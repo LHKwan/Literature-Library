@@ -100,11 +100,17 @@ you use as your library does not commit your papers.
   asking arXiv for 50 author lists at a time), and those below `REFETCH_VERSION` are fetched
   once more (`_retry`), whether or not that succeeds. A repair that only the journal's record can make
   (`_look_again` in `library/repairs.py`) sends the entry the second way.
+- What a publisher registers may hold tags of letters' style, also escaped ones: `text.strip_tags` takes them out
+  without parting the word, and `metadata.scripts_to_tex` makes formulas of raised and lowered signs. A title whose
+  formula is gone gets it from arXiv (`cleanup.title_with_lost_formulas`). A fault that nothing could mend is named
+  in a notice after the scan (`faults` in `library/repairs.py`).
 - **No fix for a single case.** A fault in a citation is corrected by a rule that holds for all papers, or not at
   all: lists of signs, accents or abbreviated words are fine, a list of titles or of people is not. What no rule can
   correct is under [Known issues](#known-issues).
 - Notes files have the name of the key, with `-` for characters that Windows does not allow (`Perez:2020fqn` is in
-  `notes/Perez-2020fqn.md`; `notes.note_name`). Files of earlier versions are renamed when the app starts.
+  `notes/Perez-2020fqn.md`; `notes.note_name`). Files of earlier versions are renamed when the app starts. Lines that
+  another program added to the header of a notes file are kept (`notes.header_lines`), and a notes file or PDF that
+  cannot be read at the moment (locked, or no permission) counts as unchanged, never as empty or gone.
 - `litlib/bibtex.py` writes the entries. Greek letters and maths signs outside `$...$` always become commands, since
   LaTeX stops at them. With `latex` on, letters and dashes outside `$...$`
   become commands, except in `doi`, `url` and `eprint`.
@@ -489,6 +495,7 @@ Built in December 2026, one pull request per feature:
 | [#67](https://github.com/LHKwan/Literature-Library/pull/67) | Reader and projects after the same test users: PDFs with a password are not called damaged and their highlights are saved (`needs_password`, `can_open`, `note_condition`; `password` in a file entry); a highlight over a page break (`overPages` in `ui/reader/highlighter.js`); a refused project or topic goes away again; the offer to move a PDF into its project stays; `--add --to` for a paper that is there already; the *Ask* tab with claude.ai by copy and paste |
 | [#68](https://github.com/LHKwan/Literature-Library/pull/68) | General rules instead of lists of single cases, checked on 625 papers of 16 fields against INSPIRE: names by a table counted from INSPIRE's authors (`litlib/nametable.py`, `scripts/author_names.py`), journal abbreviations word by word (`litlib/journals.py`), no list of publishers without volumes; formulas in registered titles (`litlib/formulas.py`), proceedings in PoS, only one author registered, exchanged names, page numbers from the DOI, the year of a volume's first issues; [known issues](#known-issues) |
 | [#69](https://github.com/LHKwan/Literature-Library/pull/69) | After the second round of test users: INSPIRE is asked for authors in doubt (`_with_whole_names`), proceedings with their editors as authors, a preprint added again by the DOI of its publication, "Family, Given M." typed by hand, every title of 625 real papers compiles in plain LaTeX, keys of ADS and DBLP, notes files with names that Windows allows, search for a single Greek letter, the two copies of a database told apart |
+| [#70](https://github.com/LHKwan/Literature-Library/pull/70) | After the third round and a review of all code for citations and files: tags and formulas in registered titles, names cut by a comma or with Jr. and III, a name in doubt decided by the first page of the PDF, more kinds and fields of a `.bib` file (software, reports, notes), names of publishers and journals escaped for LaTeX, a notice for records with a visible fault, header lines and unreadable notes files kept, a known PDF that is locked is not taken for gone |
 
 ## Known issues
 
@@ -496,8 +503,10 @@ Citations that no general rule can correct, because neither Crossref nor arXiv h
 hand in *Details*, which locks the entry. Each could only be corrected by naming the paper or the person in the
 program, which is not done without the owner's decision.
 
-- **Spelling mistakes in the journal's record** stay (one Nucl. Phys. B paper lists "Gaberdie" for Gaberdiel): where the journal and arXiv
-  differ in a letter, nothing says which is right.
+- **Spelling mistakes in the journal's record** stay (one Nucl. Phys. B paper lists "Gaberdie" for Gaberdiel), unless
+  arXiv has another spelling and the first page of the PDF has that one and not the journal's (`names.settled`).
+  INSPIRE is no third voice: it often copies arXiv's spelling, with its mistakes. The journal's website is not
+  asked: many refuse programs, and Crossref's record comes from the publisher. The owner decided to leave the rest (26 December).
 - **Given name and surname exchanged** by the journal, mostly in Chinese and Vietnamese names, are put right only with
   the arXiv entry ("Jiang" + "Ke-Xia").
 - **Surnames of several words** cut by the journal or by arXiv's plain list of names ("Bhaskar Sen" + "Gupta") are put
@@ -509,6 +518,10 @@ program, which is not done without the owner's decision.
   and quantization").
 - **The year** of a paper that went online in November or December for the next year's volume is right only if it is in
   one of the first two issues; print and online years can differ by one from INSPIRE's.
+- **Words that the publisher ran together** next to a formula ("p-adicL-functions andp-adic"), and titles registered
+  all in capitals, stay without an arXiv entry: where the words part, or which are names, cannot be told.
+- **Particles** that Crossref has put with the given name of a Portuguese or Spanish author stay a guess where INSPIRE
+  does not have the paper ("Maria de Fátima Silva" may be sorted under "de Fátima Silva").
 - **J. Stat. Mech.** is cited with the year as its volume, as the journal does; INSPIRE writes year and month ("1706").
 
 ## Limitations

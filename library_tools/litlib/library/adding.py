@@ -95,6 +95,7 @@ class AddMixin:
             self.save()
             if new:
                 self._check_notices([rec])
+                self._say_faults()
                 self.save()
         about = self._erratum_of(rec) if new else ""
         if about:   # its record in Crossref does not say so
@@ -116,11 +117,19 @@ class AddMixin:
                 notice(f"{'Added' if new else 'Already in the library:'} {rec.get('key') or 'the paper'}. {version} and no free "
                        f"PDF could be downloaded: save the journal's PDF into {where} and press Rescan folder.")
         elif pdf:
+            m = re.search(r"(?:\d{4}\.\d{4,5}|/\d{7})v(\d+)", text)
+            if m and rec.get("arxiv_latest", 0) > int(m[1]):
+                notice(f"You gave version {m[1]} of arXiv:{rec['arxiv']}. The PDF is that of the newest one, version {rec['arxiv_latest']}.")
             try:
                 self.get_pdf(rec["id"], folder)
             except (NetworkError, ValueError) as err:
                 notice(f"Added {rec.get('key') or 'the paper'}, but its PDF could not be downloaded: "
                        f"{plain_error(err)} Later, Details → Download PDF from arXiv tries again.")
+        with self.lock:   # without a PDF in the folder chosen, a tag says which project it is in
+            rec = self.find(rec["id"])
+            if top and top not in rec["projects"] + [f["folder"].split("/")[0] for f in rec["files"]]:
+                rec["projects"] = clean_projects(rec["projects"] + [top])
+                self.save()
         return rec.get("key", "")
 
     def _erratum_of(self, rec):
@@ -267,6 +276,7 @@ class AddMixin:
             self._order_copies()
             self.save()
             self._check_notices([rec])
+            self._say_faults()
             self.save()
             key = rec.get("key", "")
             say(f"  {key}: {rec['title'][:70]}")
@@ -486,6 +496,7 @@ class AddMixin:
             self._finalise()
             self.save()
             self._check_notices(new)
+            self._say_faults()
             self.save()
         say(f"Imported: {added} new, {updated} already in the library.")
         return {"added": added, "updated": updated}

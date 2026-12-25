@@ -255,7 +255,7 @@ class EditMixin:
             if f is None:
                 raise ValueError("That PDF is no longer there. Reload the page.")
             self.trash_dir.mkdir(parents=True, exist_ok=True)
-            target = self.trash_dir / f"{sha1[:12]}_{f['name']}"
+            target = free_path(self.trash_dir, f"{sha1[:12]}_{f['name']}")
             shutil.move(str(self.pdf_path(f)), str(target))
             self._list_in_trash(target, rec, f)
             say(f"  moved {f['name']} to the trash")
@@ -340,7 +340,8 @@ class EditMixin:
                 raise ValueError("This paper still has a PDF in the papers folder; move it to "
                                  "the trash first.")
             hashes = {f["sha1"] for f in rec.get("removed_files", [])}
-            for t in [t for t in self.db["trash"] if t["record"] == rid or t["sha1"] in hashes]:
+            others = {r["id"] for r in self.records if r is not rec}   # two papers may have had the same PDF
+            for t in [t for t in self.db["trash"] if t["record"] == rid or t["sha1"] in hashes and t["record"] not in others]:
                 path = self.trash_dir / t["file"]
                 if path.exists():
                     path.unlink()

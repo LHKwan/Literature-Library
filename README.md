@@ -236,6 +236,16 @@ did in the first tab is saved; *Read it here instead* brings the paper back ther
 Some PDFs have no internal links. The reader then guesses them from the text; it only links
 numbers it is sure of. In a long PDF they appear after a few seconds. *Settings → Guess links in PDFs that have none* turns this off.
 
+## Known issues
+
+- **A journal's own misspelling of an author's name can stay in the citation.** The app takes the names from
+  Crossref, where the publishers register them. It corrects a misspelled surname only if the paper is also on arXiv
+  with another spelling, and the first page of your PDF has arXiv's spelling. It does not look at the journal's
+  website: many journals refuse programs, and Crossref's record comes from the publisher anyway. If a name looks
+  wrong, compare it with your PDF or the journal's page, and correct it with *Details → Correct details…*.
+
+The other [known issues](docs/technical.md#known-issues) are in the technical notes.
+
 ## Documentation
 
 - [User guide](library_tools/README.md): every feature, step by step.

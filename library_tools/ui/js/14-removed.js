@@ -87,4 +87,5 @@ function renderDups() {
         if (await act('/api/keep_both', {id: p.id}, 'Kept all copies')) reload(); }}, 'Keep all copies')) : null));
   }
   put($('main'), ...parts);
+  typeset($('main'));
 }

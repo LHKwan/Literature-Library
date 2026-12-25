@@ -84,6 +84,8 @@ class DatabaseMixin:
         outputs : bool
             Also rewrite library.html and library.bib.
         """
+        if self.dry:   # "change nothing on disk"
+            return
         with self.lock:
             self.check_there()
             for rec in self.records:  # a paper given a topic has been looked at

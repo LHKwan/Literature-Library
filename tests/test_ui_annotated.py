@@ -59,7 +59,7 @@ def test_whole_project_with_an_image(demo_library, start_app, open_page):
     page.locator("#mbox", has_text="ZIP file with 1 image").wait_for()
     with page.expect_download() as got:
         page.locator("#mbox button", has_text="Download").click()
-    assert got.value.suggested_filename == "Annotated bibliography spin-dynamics.zip"
+    assert got.value.suggested_filename == "Annotated bibliography spin-dynamics (Markdown).zip"
     assert sorted(zipfile.ZipFile(got.value.path()).namelist()) == ["Annotated bibliography spin-dynamics.md", "images/a.png"]
     assert ui.errors == []
 

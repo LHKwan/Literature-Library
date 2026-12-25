@@ -4,14 +4,14 @@ from __future__ import annotations
 import re
 import unicodedata
 
-from .bibtex import braces_match
+from .bibtex import braces_match, from_latex
 from .cleanup import abbreviate, tex_to_text, tidy_journal, tidy_title
 from .finding import mistyped_isbn
 from .itemtypes import STORED
 from .names import tidy_name
 from .pdfs import ids_from_text, is_arxiv_doi
 from .settings import ARXIV_ID_RE, ARXIV_URL_RE, DOI_RE
-from .text import OTHERS, bare_doi, clean_ws, is_others, norm_title, split_name
+from .text import OTHERS, bare_doi, clean_ws, is_others, norm_title, split_name, tex_accents
 
 _START = re.compile(r"@\s*([A-Za-z]+)\s*([{(])")
 _LINE_START = re.compile(r"^[ \t]*@\s*[A-Za-z]+\s*[{(]", re.M)
@@ -19,10 +19,7 @@ _FIELD = re.compile(r"\s*([^\s=,{}\"#]+)\s*=\s*")
 _MONTHS = {m: m for m in "jan feb mar apr may jun jul aug sep oct nov dec".split()}
 
 # --- TeX ------------------------------------------------------------------------------------
-_MARKS = {"'": "\u0301", "`": "\u0300", '"': "\u0308", "^": "\u0302", "~": "\u0303", "=": "\u0304",
-          ".": "\u0307", "c": "\u0327", "v": "\u030c", "u": "\u0306", "H": "\u030b", "r": "\u030a",
-          "d": "\u0323", "k": "\u0328", "b": "\u0331"}
-_SIGNS = {"ss": "ß", "o": "ø", "O": "Ø", "l": "ł", "L": "Ł", "ae": "æ", "AE": "Æ", "oe": "œ", "OE": "Œ",
+_SIGNS = {"ss": "ß", "ng": "ŋ", "NG": "Ŋ", "o": "ø", "O": "Ø", "l": "ł", "L": "Ł", "ae": "æ", "AE": "Æ", "oe": "œ", "OE": "Œ",
           "aa": "å", "AA": "Å", "i": "ı", "j": "ȷ", "dh": "ð", "DH": "Ð", "th": "þ", "TH": "Þ", "dj": "đ",
           "DJ": "Đ", "S": "§", "P": "¶", "ldots": "…", "dots": "…", "textellipsis": "…", "textendash": "–",
           "textemdash": "—", "textquoteright": "’", "textquoteleft": "‘", "textquotedblleft": "“",
@@ -35,14 +32,8 @@ _LATER = {"textbackslash": "\\", "backslash": "\\", "textasciitilde": "~", "text
           "textunderscore": "_", "textdollar": "$", "{": "{", "}": "}", "$": "$", "~": "~"}
 _HELD = {name: chr(0xE000 + i) for i, name in enumerate(_LATER)}   # private characters stand for them
 _FORMULA = re.compile(r"(?<!\\)(\$\$?)((?:\\.|[^\\$])+?)\1", re.S)
-_ACCENT = re.compile(r"\\(?:([\'`\"^~=.])\s*|([cvuHrdkb])(?![A-Za-z])\s*)(?:\{\s*(?:\\([ij])(?![A-Za-z])\s*|([A-Za-z]))\s*\}|\\([ij])(?![A-Za-z])\s*|([A-Za-z]))")
 _GREEK = ("alpha|beta|gamma|delta|epsilon|zeta|eta|theta|kappa|lambda|mu|nu|xi|pi|rho|sigma|tau|upsilon|phi|chi|psi|omega")
 _COMMAND = re.compile(r"\\([A-Za-z]+)\*?\s*(\{\})?")
-
-
-def _accent(m):
-    letter = m[3] or m[4] or m[5] or m[6]
-    return unicodedata.normalize("NFC", letter + _MARKS[m[1] or m[2]])
 
 
 def _words(text):
@@ -50,7 +41,7 @@ def _words(text):
     text = re.sub(r"\\(?:url|path)\s*\{([^{}]*)\}", r"\1", text)
     text = re.sub(r"\\href\s*\{[^{}]*\}\s*\{([^{}]*)\}", r"\1", text)
     text = re.sub(r"\\([{}$~])(?!\{\})", lambda m: _HELD[m[1]] if m[1] != "~" else m[0], text)
-    text = _ACCENT.sub(_accent, text)
+    text = tex_accents(from_latex(text))
     text = re.sub(r"\\([~^])\{\}", lambda m: _HELD["~" if m[1] == "~" else "textasciicircum"], text)
     text = re.sub(r"\\[,;: ]|\\\\", " ", re.sub(r"\\[-/!]", "", text))
 
@@ -265,11 +256,15 @@ def inherit(entries):
         fill(entry)
 
 
+_LINK = re.compile(r"https?://[^\s{}]+")
+
 # --- what an entry says ---------------------------------------------------------------------
 _TYPES = {"article": "article", "book": "book", "booklet": "book", "mvbook": "book", "collection": "book",
           "mvcollection": "book", "proceedings": "book", "inbook": "chapter", "incollection": "chapter",
           "bookinbook": "chapter", "inreference": "chapter", "inproceedings": "conference", "conference": "conference",
-          "phdthesis": "thesis", "mastersthesis": "thesis", "thesis": "thesis", "dataset": "dataset", "software": "dataset"}
+          "phdthesis": "thesis", "mastersthesis": "thesis", "thesis": "thesis", "dataset": "dataset", "software": "software"}
+# what kinds of entry are called that the library has no kind of its own for
+_CALLED = {"techreport": "Technical report", "report": "Report", "patent": "Patent", "standard": "Standard", "manual": "Manual"}
 # journals as commands, as the Astrophysics Data System writes them
 _JOURNALS = {"prl": "Physical Review Letters", "rmp": "Reviews of Modern Physics", "physrep": "Physics Reports",
              "apj": "The Astrophysical Journal", "apjl": "The Astrophysical Journal Letters", "aj": "The Astronomical Journal",
@@ -448,11 +443,13 @@ def describe(entry):
     doi, arxiv = _numbers(get)
     m = re.search(r"(?<!\d)(1[0-9]|20)\d\d(?!\d)", get("year") or get("date"))
     series = get("series") if entry["type"] in ("inproceedings", "conference") and get("volume") else ""
+    kind = _TYPES.get(entry["type"], "other")
+    if kind == "book":
+        series = get("series")
     journal = clean_ws(get("journal", "journaltitle") or series or get("booktitle"))   # "PoS LATTICE2019, 276"
     macro = re.fullmatch(r"\{?\\([A-Za-z]+)\}?", journal)
     journal = tidy_journal(_JOURNALS.get(macro[1].lower(), macro[1]) if macro else plain(journal))
     on_arxiv = bool(arxiv) and (not journal or bool(re.match(r"arxiv|corr\b", journal, re.I)))
-    kind = _TYPES.get(entry["type"], "other")
     if on_arxiv and kind in ("article", "other"):
         kind, journal = "preprint", ""
     elif kind == "other" and journal:
@@ -464,26 +461,42 @@ def describe(entry):
         title += (" " if title[-1] in ":?!.\u2013\u2014" else ": ") + subtitle
     meta = {"title": tidy_title(title), "authors": authors or editors, "year": int(m[0]) if m else 0,
             "journal": journal, "journal_abbr": short or (journal if "." in journal else abbreviate(journal, kind=STORED.get(kind, kind))),
-            "volume": plain(get("volume")), "issue": plain(get("number", "issue")) if kind == "article" else "",
+            "volume": plain(get("volume") or (get("number") if kind == "book" and journal else "")), "issue": plain(get("number", "issue")) if kind == "article" else "",
             "pages": re.sub(r"\s*[-\u2013\u2014]+\s*", "-", plain(get("pages"))) or plain(get("eid")),
             "publisher": plain(get("publisher")) if kind != "preprint" else "", "doi": doi, "arxiv": arxiv,
             "abstract": plain(get("abstract")), "published": kind != "preprint"}
+    if arxiv:
+        meta["arxiv_category"] = plain(get("primaryclass", "eprintclass"))
     if editors and not authors:
         meta["editors_only"] = True
     isbn = plain(get("isbn")).split(" ")[0]
     extra = {"editors": editors if authors else [], "edition": plain(get("edition")), "isbn": "" if mistyped_isbn(isbn) else isbn,
-             "institution": plain(get("school", "institution")) if kind in ("thesis", "other") else "",
+             "institution": plain(get("school", "institution", "organization", "holder")) if kind in ("thesis", "other") else "",
              "event": plain(get("eventtitle")), "version": plain(get("version"))}
     if kind == "thesis":
-        extra["degree"] = "master" if re.search("master", entry["type"] + get("type"), re.I) else "phd"
+        said = entry["type"] + " " + plain(get("type"))
+        extra["degree"] = next((d for d, words in (("master", r"master|\bm\.?sc|diplom|magister"), ("bachelor", r"bachelor|\bb\.?sc"),
+                                                   ("habilitation", "habilitation")) if re.search(words, said, re.I)), "phd")
+    if not (doi or arxiv):   # no service knows more: what the file says of it is all there is
+        how = _LINK.sub("", plain(get("howpublished"))).strip(" ,;:.")
+        note = [plain(get("note", "addendum")), f"Accessed {plain(get('urldate'))}" if get("urldate") else ""]
+        if kind == "other":
+            called = plain(get("type")) if " " in get("type") else ""   # not BibLaTeX's own words, such as "techreport"
+            called = called or _CALLED.get(entry["type"], "")
+            how = how or clean_ws(f"{called} {plain(get('number', 'version'))}" if called else "")
+        else:
+            note.insert(0, how)
+        extra["howpublished"] = how if kind == "other" else ""
+        extra["note"] = ". ".join(dict.fromkeys(n.rstrip(".") for n in note if n and not re.match(r"cited by", n, re.I) and not _LINK.fullmatch(n)))
     for name, value in extra.items():
         if value:
             meta[name] = value
     for name, value in meta.items():   # one brace too many would break library.bib
         if isinstance(value, str) and name != "abstract" and not braces_match(value):
             meta[name] = re.sub(r"[{}]", "", value)
-    url = plain(get("url", "link"))
-    if re.match(r"https?://[^\s{}]+$", url) and not re.search(r"//(dx\.)?doi\.org/|//arxiv\.org/", url):
+    links = _LINK.search(plain(get("url", "link"))), _LINK.search(plain(get("howpublished"))), _LINK.fullmatch(plain(get("note")))
+    url = next((m[0].rstrip(".,;") for m in links if m), "")
+    if url and not re.search(r"//(dx\.)?doi\.org/|//arxiv\.org/", url):
         meta["url"] = url
     own = _list(get("mendeley-tags"))
     notes = [plain(v, lines=True) for n in ("annote", "annotation", "comment") for v in fields.get(n, ())]

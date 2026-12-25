@@ -98,7 +98,7 @@ def test_import_list_preview(ui):
 
 def test_project_picker_knows_the_folder(ui):
     page = ui.page
-    page.locator("tr.paper").last.click()
+    page.locator("tr.paper").first.click()
     box = page.locator("tr.details .field", has_text="Project").locator(".tp input").first
     box.click()
     box.type("open-sys", delay=20)
