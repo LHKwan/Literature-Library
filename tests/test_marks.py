@@ -59,8 +59,8 @@ def test_saved_elsewhere_right_after_the_app_saved(lib, monkeypatch):
     rec, save = lib.records[0], notes.save_text
     path = lib.note_path(rec)
 
-    def and_vs_code(target, text):
-        out = save(target, text)
+    def and_vs_code(target, text, **how):
+        out = save(target, text, **how)
         target.write_text(text + "\nfrom VS Code\n", encoding="utf-8")
         return out
 
