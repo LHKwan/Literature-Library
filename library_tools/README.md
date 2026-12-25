@@ -889,8 +889,8 @@ Anyone else who types the address sees *This library is open only to the person 
   how far it is. You can read and take notes meanwhile.
 - **"damaged PDF"**: the file is cut off or is a web page saved as `.pdf`. Download it
   again, put it in place of this one and press *Rescan folder*: the label goes. The reader says the same if it cannot open a PDF.
-- **"password"** beside a PDF: it opens only with its password, for which the reader asks. Search does not find its text or your comments in it. You can
-  highlight and comment in it as usual (it stays encrypted); a search inside PDFs, the preview and
+- **"password"** beside a PDF: it opens only with its password, for which the reader asks. You can
+  highlight and comment in it as usual (it stays encrypted); search (also for your comments in it), the preview and
   the AI cannot read it. Add its DOI or arXiv ID in *Details*, since the app cannot find them inside.
 - **"... is no longer where the app expected it"**: a file was moved or renamed outside
   the app while the page was open. Press *Rescan folder*, then try again.

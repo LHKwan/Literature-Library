@@ -64,8 +64,9 @@ def _mark(body):
 
 
 @lru_cache(maxsize=8)
-def _papers_in(path, changed):
-    """See :meth:`OutsideMixin._about_database`; read once per change."""
+def _papers_in(path, changed, size):
+    """See :meth:`OutsideMixin._about_database`; read once per change
+    (the size too: Windows gives two quick changes the same time)."""
     papers = len(json.loads(path.read_text(encoding="utf-8")).get("papers") or [])
     return f"{papers} paper{'s' * (papers != 1)}, saved {time.strftime('%d %b %Y, %H:%M', time.localtime(changed / 1e9))}"
 
@@ -377,7 +378,8 @@ class OutsideMixin:
     def _about_database(path):
         """How many papers a library.json has and when it was written, to tell two copies apart."""
         try:
-            return _papers_in(path, path.stat().st_mtime_ns)
+            st = path.stat()
+            return _papers_in(path, st.st_mtime_ns, st.st_size)
         except (OSError, ValueError, AttributeError):
             return "cannot be read"
 
