@@ -3,20 +3,14 @@ from __future__ import annotations
 
 import re
 
+from .nametable import is_given, starts_surname
+from .settings import NAME_PARTICLES
 from .text import ascii_fold, clean_ws, fix_accents, is_group, without_marks
 
 # Initials written with two letters in names transliterated from Russian ("A. Yu. Kitaev")
 _PAIRS = {"Yu", "Ya", "Ye", "Zh", "Kh", "Ts", "Ch", "Sh"}
 _ONE_RE = re.compile(r"[A-Z](?:-[A-Z])?")             # "A", "J-P"
 _INITIAL_RE = re.compile(r"[A-Z]\.?(?:-[A-Z]\.?)?")   # with or without dots
-# Given names that are not also common surnames: "J." + "Ignacio Cirac" is "J. Ignacio" + "Cirac",
-# but "J." + "García Ripoll" is a double surname and stays.
-_GIVEN = {"angel", "antonio", "carlos", "eduardo", "enrique", "fernando", "francisco", "guillermo",
-          "ignacio", "javier", "joaquin", "jose", "juan", "luis", "manuel", "maria", "pablo",
-          "rafael", "ricardo", "sergio"}
-# Surnames of two words without a hyphen that Crossref and arXiv cut in two ("S. Das" + "Sarma").
-# No rule can tell them from a middle name, so each one is listed: (end of the given names, surname).
-_CUT_SURNAMES = {("Das", "Sarma")}
 
 
 def dot_initials(given):
@@ -40,19 +34,23 @@ def dot_initials(given):
                     for w in words)
 
 
-def tidy_name(person):
+def tidy_name(person, typed=False):
     """Repair one author's name.
 
     Parameters
     ----------
     person : dict
         ``{"given": ..., "family": ...}``.
+    typed : bool
+        Whether a person split the name ("Family, Given"): given names and surname stay apart as typed.
 
     Returns
     -------
     dict
         The same, with initials taken out of the surname (``A J Daley``), given names moved
-        back from it (``J.`` + ``Ignacio Cirac``), ``'t`` put before it, dots after initials,
+        back from it (``J.`` + ``Ignacio Cirac``, ``Juan`` + ``M. Maldacena``), particles moved to it
+        (``Carsten van de`` + ``Bruck``), a cut surname put together (``S. Das`` + ``Sarma``,
+        see :mod:`~litlib.nametable`), ``'t`` put before it, dots after initials,
         and without HTML and loose accents.
     """
     given, family = (clean_ws(fix_accents(without_marks(person.get(k)))) for k in ("given", "family"))
@@ -65,11 +63,23 @@ def tidy_name(person):
         while n < len(words) - 1 and (_INITIAL_RE.fullmatch(words[n]) or (n and words[n] in _PAIRS)):
             n += 1
         given, words = " ".join(words[:n]), words[n:]
-    elif all(_INITIAL_RE.fullmatch(w) for w in given.split(" ")):
-        while len(words) > 1 and ascii_fold(words[0]).lower() in _GIVEN:
+    elif not typed and all(_INITIAL_RE.fullmatch(w) for w in given.split(" ")):
+        while len(words) > 1 and (_INITIAL_RE.fullmatch(words[0]) or is_given(ascii_fold(words[0]).lower())
+                                  or (words[0] in _PAIRS and _INITIAL_RE.fullmatch(given.split(" ")[-1]) and not given.endswith("."))):
             given += " " + words.pop(0)
+    elif not typed:
+        n = 0
+        while n < len(words) - 1 and re.fullmatch(r"[A-Z]\.(?:-?[A-Z]\.)*", words[n]):   # "Juan" + "M. Maldacena"
+            n += 1
+        given, words = " ".join([given, *words[:n]]), words[n:]
+    names = given.split(" ")
+    while len(names) > 1 and names[-1].islower() and names[-1] in NAME_PARTICLES:   # "Carsten van de" + "Bruck"
+        words.insert(0, names.pop())
+    given = " ".join(names)
     first, _, last = given.rpartition(" ")
-    if (last, " ".join(words)) in _CUT_SURNAMES or (first and last in ("'t", "\u2019t")):   # G. 't Hooft
+    initials = all(_INITIAL_RE.fullmatch(w) for w in first.split(" "))
+    if first and (last in ("'t", "\u2019t")   # G. 't Hooft
+                  or not typed and words[0][:1].isupper() and words[0] != last and starts_surname(ascii_fold(last).lower(), sure=not initials)):
         given, words = first, [last, *words]
     if re.fullmatch(r"[A-Z]{2,3}", given) and not " ".join(words).isupper():   # "AJ" of "Wakefield AJ"
         given = " ".join(given)

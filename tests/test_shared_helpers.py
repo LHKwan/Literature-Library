@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from litlib import files, names, server
+from litlib import files, server
 from litlib.text import outside_math
 
 
@@ -36,13 +36,6 @@ def test_patiently_waits_for_a_file_in_use(monkeypatch):
 def test_outside_math_leaves_formulas_alone():
     assert outside_math("a $a$ a", str.upper) == "A $a$ A"
     assert outside_math("a $a$ a", str.upper, lambda s: "[" + s + "]") == "A [$a$] A"
-
-
-def test_cut_surnames_are_the_only_named_people():
-    """Two-word surnames that Crossref cuts in two are listed one by one: no rule can tell
-    "S. Das" + "Sarma" from a middle name."""
-    assert names.tidy_name({"given": "S. Das", "family": "Sarma"}) == {"given": "S.", "family": "Das Sarma"}
-    assert names.tidy_name({"given": "S. Das", "family": "Gupta"}) == {"given": "S. Das", "family": "Gupta"}
 
 
 def test_every_address_of_the_page_is_known_to_the_server():

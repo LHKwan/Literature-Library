@@ -54,7 +54,7 @@ def test_middle_initials_come_from_the_same_person():
     ("Nature Communications", "Nat Commun", "Nat. Commun."), ("Annals of Physics", "Annals of Physics", "Ann. Phys."),
     ("Scientific Reports", "Sci Rep", "Sci. Rep."), ("npj Quantum Materials", "npj Quantum Mater", "npj Quantum Mater."),
     ("Nature", "Nature", "Nature"), ("Physical Review B", "Phys. Rev. B", "Phys. Rev. B"),
-    ("Europhysics Letters", "EPL", "EPL"), ("Journal of Nothing", "", ""),
+    ("Europhysics Letters", "EPL", "EPL"), ("Journal of Nothing", "", "J. Nothing"), ("Nothing", "", ""),
 ])
 def test_abbreviations(journal, crossref, expected):
     assert abbreviate(journal, crossref) == expected

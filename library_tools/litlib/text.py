@@ -6,6 +6,7 @@ import html
 import re
 import unicodedata
 
+from .nametable import starts_surname
 from .settings import NAME_PARTICLES, STOPWORDS, TITLE_CHARS
 
 
@@ -38,7 +39,8 @@ def strip_tags(text):
     str
         Plain text.
     """
-    return clean_ws(html.unescape(re.sub(r"<[^>]+>", " ", text or "")))
+    text = re.sub(r"\$(apos|quot|amp)\$", r"&\1;", re.sub(r"<[^>]+>", " ", text or ""))   # "Man$apos$ko"
+    return clean_ws(html.unescape(text))
 
 
 def ascii_fold(text):
@@ -395,7 +397,7 @@ def without_marks(name):
     str
         E.g. ``Virgo Collaboration``: links and superscripts are footnote marks and go with their text.
     """
-    if "<" not in (name or ""):
+    if not re.search(r"[<$]", name or ""):
         return name or ""
     return strip_tags(re.sub(r"(?is)<(a|sup)\b[^>]*>.*?</\1\s*>", " ", name)).rstrip(" ,;")
 
@@ -420,6 +422,7 @@ def split_name(full):
     -------
     dict
         ``{"given": ..., "family": ...}``; particles such as "van" go with the family name,
+        a surname of two words is recognised by the first one (see :mod:`~litlib.nametable`),
         and a group (see :func:`is_group`) is one family name.
     """
     full = clean_ws(full)
@@ -433,6 +436,8 @@ def split_name(full):
     if len(parts) > 2 and parts[-1].rstrip(".").lower() in {"jr", "sr", "ii", "iii"}:
         suffix = " " + parts.pop()
     i = len(parts) - 1
+    if i > 1 and starts_surname(ascii_fold(parts[i - 1]).lower()):
+        i -= 1
     while i > 1 and parts[i - 1].lower() in NAME_PARTICLES:
         i -= 1
     return {"given": " ".join(parts[:i]), "family": " ".join(parts[i:]) + suffix}

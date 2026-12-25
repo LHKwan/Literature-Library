@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 import secrets
 
-from .cleanup import CLEANUP_VERSION, NO_VOLUME_DOI_PREFIXES, doi_starts
+from .cleanup import CLEANUP_VERSION
 from .itemtypes import EXTRA_FIELDS, NOT_ARTICLES, about, item_kind
 from .settings import BOOK_TYPES, today
 from .text import clean_projects, clean_tags, clean_ws, first_family, is_others, name_token, short_title
@@ -259,8 +259,8 @@ def volume_pending(rec):
     """Whether a published journal article still lacks its volume or pages.
 
     Journals (e.g. APS) register a paper's DOI when it is published online, often before
-    it is in an issue; Crossref then has no volume or article number yet. Series without
-    volumes (SciPost Physics Lecture Notes, Codebases) never count.
+    it is in an issue; Crossref then has no volume or article number yet. A paper of an
+    earlier year that has its article number is complete: some series have no volumes.
 
     Parameters
     ----------
@@ -273,8 +273,7 @@ def volume_pending(rec):
         True if the citation is still incomplete.
     """
     return bool(rec.get("published") and rec.get("type") == "journal-article" and rec.get("doi")
-                and not doi_starts(rec["doi"], NO_VOLUME_DOI_PREFIXES)
-                and not (rec.get("volume") and rec.get("pages")))
+                and not (rec.get("pages") and (rec.get("volume") or int(rec.get("year") or 0) < int(today()[:4]) - 1)))
 
 
 def same_paper(rec, meta):

@@ -15,6 +15,7 @@ works inside, and how it is tested. For step-by-step use of every feature, see t
 - [How it works](#how-it-works)
 - [Development and tests](#development-and-tests)
 - [History](#history)
+- [Known issues](#known-issues)
 - [Limitations](#limitations)
 - [Third-party software](#third-party-software)
 
@@ -46,7 +47,7 @@ Literature/                     (any name)
     ├── library_reader.html     additions to the PDF viewer (comments, saving)
     ├── pdfjs/                  Mozilla pdf.js 6.5 (the PDF viewer)
     ├── mathjax/                MathJax 3.2.2 (maths): tex-chtml-full.js and its fonts
-    ├── data/                   which Physical Review papers have an erratum
+    ├── data/                   which Physical Review papers have an erratum; words of authors' names
     ├── environment.yml         the conda environment
     ├── README.md               the user manual
     ├── library.json            the database: entries, tags, summaries, dates, the
@@ -74,27 +75,32 @@ you use as your library does not commit your papers.
 - Published papers give `@article` (author, title, journal, volume, pages, year, DOI); books
   `@book`; preprints arXiv's `@misc` with `eprint`.
 - Journals often register a DOI before the paper is in an issue; such papers are labelled
-  *volume pending* and checked weekly until the volume and page appear. DOIs under
-  `NO_VOLUME_DOI_PREFIXES` (SciPost Lecture Notes, Codebases) never are.
+  *volume pending* and checked weekly until the volume and page appear. A paper of an earlier year
+  that has pages but no volume (SciPost Lecture Notes) is complete.
 - `litlib/cleanup.py` repairs fetched metadata (`clean_meta`, called at the end of
   `fetch_metadata`): authors appended after arXiv's authors are dropped (proceedings that
   deposit their editors as authors), initials are split from surnames, accents are taken
   from arXiv or the PDF's first page, spacing in titles and journal abbreviations is
-  tidied, journals without a Crossref abbreviation get one from `JOURNAL_ABBREVIATIONS`,
+  tidied, journals without a Crossref abbreviation get one word by word after ISO 4 (`litlib/journals.py`;
+  `JOURNAL_ABBREVIATIONS` holds only the journals that go by another short name, such as JHEP and EPL),
   TeX in abstracts becomes text outside `$...$`, a missing volume is read from AIP's URL or
   arXiv's journal reference, and the DOI keeps the capitals of the PDF or arXiv. Names are
-  repaired in `litlib/names.py`: a given name is moved out of the surname only if it is on a
-  short list of names that are not surnames ("J." + "García Ripoll" stays), and "Yu" counts
-  as an initial only among undotted single letters. Two lists there name words instead of
-  following a rule, because the services' data does not hold the answer: `_GIVEN` (20 Spanish
-  given names) and `_CUT_SURNAMES` (surnames cut in two, so far only "S. Das" + "Sarma");
-  a name missing from them stays as registered and can be corrected by hand in *Details*. JHEP and
+  repaired in `litlib/names.py`: a given name is moved out of the surname only if it is hardly ever
+  a surname ("J." + "García Ripoll" stays), a surname cut in two ("S. Das" + "Sarma") is put together, and "Yu" counts
+  as an initial only among undotted single letters. Which words are given names, and which begin a surname of
+  two words, is counted, not listed by hand: `scripts/author_names.py` writes `data/author-names.txt` from INSPIRE's
+  list of authors (`litlib/nametable.py` reads it). Names that you typed as "Family, Given" are left as typed.
+  Formulas in titles come as MathML or as Springer's doubled TeX (`litlib/formulas.py`). JHEP and
   JCAP papers get volume (the month), page and year from their DOI (`monthly_numbers`), and a title keeps the
   formulas that arXiv or an imported `.bib` file has when it otherwise reads the same (`title_with_maths`). A name in braces, or one that ends with
   "Collaboration", "Consortium", "Group" or "Team", is one family name (`text.is_group`). Records carry `meta_v`; those below
   `CLEANUP_VERSION` (unlocked) are repaired once by the next scan (`library/repairs.py`,
   asking arXiv for 50 author lists at a time), and those below `REFETCH_VERSION` are fetched
-  once more (`_retry`), whether or not that succeeds.
+  once more (`_retry`), whether or not that succeeds. A repair that only the journal's record can make
+  (`_look_again` in `library/repairs.py`) sends the entry the second way.
+- **No fix for a single case.** A fault in a citation is corrected by a rule that holds for all papers, or not at
+  all: lists of signs, accents or abbreviated words are fine, a list of titles or of people is not. What no rule can
+  correct is under [Known issues](#known-issues).
 - `litlib/bibtex.py` writes the entries. With `latex` on, letters and dashes outside `$...$`
   become commands, except in `doi`, `url` and `eprint`.
 - arXiv overlay journals (`OVERLAY_DOI_PREFIXES`, e.g. Quantum): a PDF marked "Accepted in
@@ -475,6 +481,27 @@ Built in December 2026, one pull request per feature:
 | [#65](https://github.com/LHKwan/Literature-Library/pull/65) | Page and messages after the test users of 25 December: a locked `library.html` or `library.bib` no longer turns a saved change into an error (`_write_copy`, `unwritten`); summaries from the abstract are marked in the bibliography; the map draws what you chose and says which reference lists are not fetched or uncertain (`reference_state`); *Paper* suggested for the first PDF; ISBNs in reading lists; task cards fold; labels in `$$...$$`; sentences with initials; MNRAS |
 | [#66](https://github.com/LHKwan/Literature-Library/pull/66) | Citations after the second round of test users of 25 December: HTML in names (`without_marks`), "and others" and `collaboration` of a `.bib` file (`_with_group`, `is_others`; `apply_meta` keeps a short list), capitals inside words of a title (`title_with_capitals`), 't Hooft, loose accents, an article made a preprint or a chapter in the form; entries already in a library are repaired once (`CLEANUP_VERSION` 9); a note or PDF that another program saves at the moment the app writes it is not written over (`put_in_place`) |
 | [#67](https://github.com/LHKwan/Literature-Library/pull/67) | Reader and projects after the same test users: PDFs with a password are not called damaged and their highlights are saved (`needs_password`, `can_open`, `note_condition`; `password` in a file entry); a highlight over a page break (`overPages` in `ui/reader/highlighter.js`); a refused project or topic goes away again; the offer to move a PDF into its project stays; `--add --to` for a paper that is there already; the *Ask* tab with claude.ai by copy and paste |
+| [#68](https://github.com/LHKwan/Literature-Library/pull/68) | General rules instead of lists of single cases, checked on 625 papers of 16 fields against INSPIRE: names by a table counted from INSPIRE's authors (`litlib/nametable.py`, `scripts/author_names.py`), journal abbreviations word by word (`litlib/journals.py`), no list of publishers without volumes; formulas in registered titles (`litlib/formulas.py`), proceedings in PoS, only one author registered, exchanged names, page numbers from the DOI, the year of a volume's first issues; [known issues](#known-issues) |
+
+## Known issues
+
+Citations that no general rule can correct, because neither Crossref nor arXiv has the right data. Correct them by
+hand in *Details*, which locks the entry. Each could only be corrected by naming the paper or the person in the
+program, which is not done without the owner's decision.
+
+- **Spelling mistakes in the journal's record** stay (one Nucl. Phys. B paper lists "Gaberdie" for Gaberdiel): where the journal and arXiv
+  differ in a letter, nothing says which is right.
+- **Given name and surname exchanged** by the journal, mostly in Chinese and Vietnamese names, are put right only with
+  the arXiv entry ("Jiang" + "Ke-Xia").
+- **Surnames of several words** cut by the journal are put together after an initial if the first word is often the
+  start of a surname ("S. Das" + "Sarma"). After a full given name the same word is often a middle name, so "Sankar
+  Das" + "Sarma" and "E. R. Bezerra" + "de Mello" stay as registered. Tried: the count of
+  INSPIRE's authors, which has as many people with "Das" as a middle name.
+- **A formula that the publisher lost** stays lost if arXiv's title differs in another word as well ("representation of
+  and quantization").
+- **The year** of a paper that went online in November or December for the next year's volume is right only if it is in
+  one of the first two issues; print and online years can differ by one from INSPIRE's.
+- **J. Stat. Mech.** is cited with the year as its volume, as the journal does; INSPIRE writes year and month ("1706").
 
 ## Limitations
 
