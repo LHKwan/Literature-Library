@@ -44,10 +44,25 @@ def _version(st):
     return f"{int(st.st_mtime * 1000)}-{st.st_size}"
 
 
+_HEADER_RE = re.compile(r"---[ \t]*\n((?:(?:[A-Za-z_][\w-]*:(?:[ \t].*)?|[ \t]+\S.*|- .*|#.*|[ \t]*)\n)+?)---[ \t]*(?:\n|$)")
+
+
 def note_body(text):
-    """A note's text without the header the app writes."""
-    m = re.match(r"---\n.*?\n---[ \t]*\n", text, re.S)
+    """A note's text without its header (lines such as ``year: 2003`` between two lines ``---``)."""
+    m = _HEADER_RE.match(text)
     return (text[m.end():] if m else text).strip("\n")
+
+
+def header_lines(text):
+    """The lines of a note's header that the app did not write: ``tags: [anyons]`` of another program."""
+    m = _HEADER_RE.match(text)
+    out, ours = [], False
+    for line in m[1].splitlines() if m else ():
+        if re.match(r"[A-Za-z_]", line):
+            ours = line.partition(":")[0] in ("paper", "title", "authors", "year")
+        if not ours and line.strip():
+            out.append(line)
+    return out
 
 
 def join_notes(*texts):
@@ -80,14 +95,16 @@ class NotesMixin:
         return self.notes_dir / note_name(rec.get("key") or "_unidentified-" + rec["id"])
 
     @staticmethod
-    def _front_matter(rec):
-        """Header written at the top of a note file (for reading it outside the app)."""
+    def _front_matter(rec, more=()):
+        """Header written at the top of a note file (for reading it outside the app), with the lines
+        that were added to it in another program."""
         short, full = authors_text(rec, limit=99)
         return ("---\n"
                 f"paper: {rec.get('key') or rec['id']}\n"
                 f"title: {json.dumps(rec.get('title', ''), ensure_ascii=False)}\n"
                 f"authors: {json.dumps(full, ensure_ascii=False)}\n"
                 f"year: {rec.get('year') or ''}\n"
+                + "".join(line + "\n" for line in more) +
                 "---\n\n")
 
     def read_note(self, rec):
@@ -123,11 +140,15 @@ class NotesMixin:
             self._note_cache.pop(path, None)
             return "", version
         body = note_body(text)
-        self._note_cache[path] = (version, body)
+        self._note_cache[path] = (version, body, header_lines(text))
         return body, version
 
-    def write_note(self, rec, body, base=None):
-        """Save a paper's notes (an empty text deletes the file).
+    def _unread(self, rec):
+        """Whether a paper has notes that cannot be read now (see :meth:`read_note`)."""
+        return bool(self.read_note(rec)[1]) and self.note_path(rec) not in self._note_cache
+
+    def write_note(self, rec, body, base=None, also=()):
+        """Save a paper's notes (an empty text deletes the file, unless its header has lines of yours).
 
         Parameters
         ----------
@@ -138,6 +159,8 @@ class NotesMixin:
         base : str, optional
             Version the editor started from; if the file has changed since (e.g. it
             was edited in VS Code), nothing is written.
+        also : iterable of str
+            Lines for the header, from another notes file that joins this one.
 
         Returns
         -------
@@ -161,12 +184,13 @@ class NotesMixin:
                 raise ValueError(f"The note file {path.name} cannot be read now (open in another program, or not "
                                  "downloaded by OneDrive yet?), so nothing was saved. Try again in a moment.")
             body = str(body).replace("\r\n", "\n").strip("\n")
-            if not body.strip():
+            more = list(dict.fromkeys([*(self._note_cache[path][2] if path.exists() else ()), *also]))
+            if not body.strip() and not more:
                 if path.exists():
                     path.unlink()
                     rec.pop("note_seen", None)
                 return ""
-            version = _version(save_text(path, self._front_matter(rec) + body + "\n", unchanged=unchanged))
+            version = _version(save_text(path, self._front_matter(rec, more) + (body + "\n" if body else ""), unchanged=unchanged))
             self._old_notes.discard(path)
             self._see_note(rec)
             return version   # not that of the file now: another program may have saved it meanwhile
@@ -207,24 +231,27 @@ class NotesMixin:
         before : dict
             ``{record id: (note file, notes)}`` from just before.
         """
+        more = {path: header_lines(decode_note(path.read_bytes()).replace("\r\n", "\n")) for path, _ in before.values()}
         moved = [(rec, *before[rec["id"]]) for rec in self.records
                  if rec["id"] in before and before[rec["id"]][0] != self.note_path(rec)]
         old = {path for _, path, _ in moved}
-        for rec, _, body in moved:
+        for rec, was, body in moved:
             path = self.note_path(rec)
             mine = self.read_note(rec)[0] if path.exists() and path not in old else ""
-            self.write_note(rec, join_notes(mine, "" if body in mine else body))
+            self.write_note(rec, join_notes(mine, "" if body in mine else body), also=more[was])
         self._old_notes |= old - {self.note_path(rec) for rec in self.records}
 
     def _merge_notes(self, keep, other):
         """Append the notes of ``other`` to those of ``keep`` and remove its file."""
         if other.get("noted"):
             keep["noted"] = self._join_noted(other["noted"], keep.get("noted") or [])
+        path = self.note_path(other)
         body, _ = self.read_note(other)
+        if self._unread(other) or self._unread(keep):
+            return   # the file stays, and the page asks whose notes it has
         if body:
             mine, _ = self.read_note(keep)
             if body not in mine:
-                self.write_note(keep, join_notes(mine, body))
-        path = self.note_path(other)
+                self.write_note(keep, join_notes(mine, body), also=self._note_cache[path][2])
         if path.exists() and path != self.note_path(keep):
             path.unlink()

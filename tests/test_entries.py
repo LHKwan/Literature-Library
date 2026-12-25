@@ -84,5 +84,5 @@ def test_older_records_keep_their_kind():
     assert item_kind({"type": "", "published": True, "journal": "X"}) == "article"
     assert item_kind({"type": "preprint", "arxiv": "2001.00001"}) == "preprint"
     assert item_kind({"arxiv": "2001.00001"}) == "preprint" and item_kind({}) == "other"
-    assert item_kind({"type": "report", "published": True, "doi": "10.1/x"}) == "article" and about({"type": "monograph"}) == ""
+    assert item_kind({"type": "report", "published": True, "doi": "10.1/x"}) == "other" and about({"type": "monograph"}) == ""
     assert all(item_kind({"type": t, "published": k != "preprint"}) == k for k, t in STORED.items())

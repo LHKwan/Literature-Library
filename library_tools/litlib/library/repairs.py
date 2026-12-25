@@ -3,11 +3,20 @@ from __future__ import annotations
 
 import re
 
-from ..cleanup import CLEANUP_VERSION, REFETCH_VERSION, abbreviate, better_title, merge_authors, monthly_numbers, tidy_title
+from ..cleanup import (
+    CLEANUP_VERSION,
+    LOST_FORMULA_RE,
+    REFETCH_VERSION,
+    abbreviate,
+    better_title,
+    merge_authors,
+    monthly_numbers,
+    tidy_title,
+)
 from ..metadata import arxiv_entries
 from ..names import is_doubtful, tidy_name
 from ..pdfs import pretty_doi
-from ..settings import NetworkError, State, say
+from ..settings import NetworkError, State, notice, say
 from ..text import split_whole
 from .versions import BATCH
 
@@ -15,11 +24,13 @@ from .versions import BATCH
 def _look_again(rec):
     """Whether an entry may have one of the faults that only a new look-up can correct: the name of
     a series in the book's title, words run together where a formula was, the year of a paper in
-    a volume's first issues, and names that INSPIRE may know better."""
+    a volume's first issues, spaces beside letters in italics ("SU( N )", "E. coli -based"), something
+    missing (see :func:`faults`), and names that INSPIRE may know better."""
     return bool((rec.get("doi") or rec.get("arxiv")) and rec.get("published") and (
         re.search(r"\s[\u2014\u2013-]\s*[A-Z][A-Za-z]+\s*\([^()]+\)$", rec.get("journal") or "")
         or re.search(r"\$\$|[a-z]{3}[A-Z]|\d[a-z]{4}", rec.get("title") or "")
         or str(rec.get("issue") or "") in ("1", "2")
+        or re.search(r"\(\s|\s\$[_^]", rec.get("title") or "") or faults(rec)
         or rec.get("type") == "proceedings-article" and not rec.get("arxiv")) or any(map(is_doubtful, rec.get("authors") or [])))
 
 
@@ -54,8 +65,46 @@ def repair_record(rec, ax_authors=(), ax_title=""):
     return changed
 
 
+def faults(rec):
+    """What an entry lacks to be cited: only you can add it, since no service has it.
+
+    Parameters
+    ----------
+    rec : dict
+        Identified record.
+
+    Returns
+    -------
+    list of str
+        In a few words each; empty if nothing is missing.
+    """
+    lost_formula = LOST_FORMULA_RE.search(rec.get("title") or "")   # "The -adic -functions"
+    names = " ".join(f"{a.get('given', '')} {a.get('family', '')}" for a in rec.get("authors") or [])
+    out = ["no authors"] if not names.strip() else []
+    out += [] if rec.get("year") else ["no year"]
+    lost = next((what for what, text in (("title", rec.get("title")), ("authors", names), ("journal", rec.get("journal")))
+                 if "\ufffd" in (text or "")), "")
+    out += ["a formula of its title is missing"] if lost_formula else []
+    return out + ([f"a letter of its {lost} is lost (\ufffd)"] if lost else [])
+
+
 class RepairMixin:
     """Part of :class:`Library`: newer repairs of :mod:`litlib.cleanup` for older entries."""
+
+    def _say_faults(self):
+        """Name, once, the entries that need a correction by hand before they are cited (see :func:`faults`)."""
+        found = []
+        for rec in self.records:
+            now = faults(rec) if rec.get("state") == "ok" and not (rec.get("locked") or rec.get("imported") or rec.get("not_paper")) else []
+            if now and now != rec.get("faults_told"):
+                found.append(f"{rec.get('key')} ({', '.join(now)})")
+            if now:
+                rec["faults_told"] = now
+            else:
+                rec.pop("faults_told", None)
+        if found:
+            notice("Check before you cite: " + ", ".join(found[:8]) + (f" and {len(found) - 8} more" if len(found) > 8 else "")
+                   + ". Crossref and arXiv do not have it: add it under Details → Correct details…")
 
     def _repair_details(self):
         """Repair names, journal abbreviations and DOIs once per entry, unless it is locked.

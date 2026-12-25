@@ -110,6 +110,20 @@ def _one_each(people):
     return out
 
 
+def _without_edition(title):
+    """A book's title and its edition, which library catalogues may keep in it ("... - 10. ed.")."""
+    m = re.search(r"\s*(?:[-\u2013,;:/]\s*|\s[(\[]\s*)(\d+(?:st|nd|rd|th|\.)?|first|second|third|(?:four|fif|six|seven|eigh|nin|ten|eleven|twelf)th)\s*(?:(?:rev(?:ised|\.)?|expanded|enlarged)\s*)?"
+                  r"(?:ed\.?|edn\.?|edition|aufl(?:age|\.)?)\s*[)\]]?$", title, re.I)
+    return (title[:m.start()], m[1].rstrip(".")) if m and m.start() else (title, "")
+
+
+def _persons(names, publisher):
+    """The authors without the publisher, which a catalogue may list among them in capitals ("CAMBRIDGE INDIA")."""
+    house = set(re.findall(r"[a-z]{4,}", fold_for_search(publisher)))
+    others = [n for n in names if not (n.isupper() and house & set(re.findall(r"[a-z]{4,}", fold_for_search(n))))]
+    return others or names
+
+
 def book_by_isbn(code):
     """A book by its ISBN, from Crossref or else Open Library.
 
@@ -144,8 +158,11 @@ def book_by_isbn(code):
         return []
     year = re.search(r"\b(1[5-9]|20)\d\d\b", str(book.get("publish_date") or ""))
     title = ": ".join(clean_ws(book[k]) for k in ("title", "subtitle") if book.get(k))
-    return [{"title": title, "authors": _one_each([split_name(a["name"]) for a in book.get("authors") or [] if a.get("name")]),
-             "publisher": clean_ws(((book.get("publishers") or [{}])[0]).get("name", "")), "type": "book",
+    title, edition = _without_edition(title)
+    publisher = clean_ws(((book.get("publishers") or [{}])[0]).get("name", ""))
+    people = [clean_ws(a["name"]) for a in book.get("authors") or [] if a.get("name")]
+    return [{"title": title, "authors": _one_each([split_name(n) for n in _persons(people, publisher)]),
+             "publisher": publisher, "type": "book", **({"edition": edition} if edition else {}),
              "year": int(year[0]) if year else 0, "isbn": code, "doi": "", "arxiv": "", "published": True}]
 
 

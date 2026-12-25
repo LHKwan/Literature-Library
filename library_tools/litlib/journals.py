@@ -30,12 +30,23 @@ optoelectronic optoelectron | organic org | particle part | philosoph philos | p
 physics= phys | physik= phys | physiolog physiol | polymer polym | probability probab | problem probl | proceedings proc | processing process
 programm program | progress prog | psycholog psychol | publication publ | pure= pure | quarterly q | radiation radiat
 radiophysic radiophys | recherche rech | record rec | relativity relativ | report rep | research res | review rev | royal r
-russian russ | satellite satell | scandinav scand | science sci | scientific sci | semiconductor semicond | sensor sens
+russian russ | satellite satell | scandinav scand | science sci | scientifi sci | semiconductor semicond | sensor sens
 series ser | simulation simul | society soc | software softw | soviet sov | space= space | spectroscop spectrosc
 state= state | statistic stat | structur struct | studies stud | superconductiv supercond | supplement suppl | surface surf
 survey surv | symposi symp | system syst | technical tech | technique tech | technolog technol | temperature temp
 theoretical theor | theory= theory | thermal therm | thermodynamic thermodyn | topic top | topolog topol
 transaction trans | transport transp | ultrasonic ultrason | universit univ | vacuum vac | vibration vib | zeitschrift z
+aerospace aerosp | agricultur agric | antibiotic antibiot | antimicrob antimicrob | automati autom | bacteriolog bacteriol
+bioengineer bioeng | biotechnolog biotechnol | botan bot | cardiolog cardiol | chemotherap chemother | climat clim
+cognit cogn | comparat comp | deutsch dtsch | disease dis | divers divers | ecosystem ecosyst | electrical electr
+endocrinolog endocrinol | entomolog entomol | epidemiolog epidemiol | expression expr | genetic genet | genom genom
+geograph geogr | hydrolog hydrol | immunit immun | immunolog immunol | infecti infect | inorganic inorg | institut inst
+knowledge knowl | learning learn | linguistic linguist | liquid liq | luminescen lumin | manufactur manuf | marin mar
+memoir mem | metabol metab | metallurg metall | microbiolog microbiol | neurolog neurol | network netw | nutrition nutr
+oncolog oncol | optimi optim | parasitolog parasitol | patholog pathol | pharmaceut pharm | pharmacolog pharmacol
+photochemi photochem | product prod | psychiatr psychiatr | purificat purif | rational ration | robotic robot | safety saf | spacecraft spacecr
+stochastic stoch | sustainab sustain | textile text | toxicolog toxicol | tradition tradit | tropic trop | veterinar vet
+virolog virol | zoolog zool
 """
 _BEGINNINGS = dict(entry.split() for entry in _WORDS.replace("\n", " | ").split(" | ") if entry.strip())
 _SMALL = {"a", "its", "an", "the", "of", "in", "on", "for", "to", "and", "&", "with", "at", "by", "from", "de", "des", "du", "la", "le", "les",
@@ -66,11 +77,12 @@ def abbreviate_words(journal):
     str
         E.g. ``J. Mod. Opt.``; "" if the name has one word only, or no word that is known.
     """
-    journal = re.sub(r"\bSection (?=[A-Z]\b)", "", journal or "")   # "... Research Section A: Accelerators, ..."
+    name, journal = journal, re.sub(r"\bSection (?=[A-Z]\b)", "", journal or "")   # "... Research Section A: Accelerators, ..."
     journal = re.sub(r"(?<=\s[A-Z]):.*", "", journal)   # the letter names it: "Physica A", "J. Phys. A"
+    journal = re.sub(r"\b[ldLD]['\u2019](?=\w)", "", journal)   # "Annales de l'Institut Fourier"
     words = re.findall(r"[^\s,]+", journal)
     kept = [w for i, w in enumerate(words) if w.lower() not in _SMALL or (len(w) == 1 and w.isupper() and i)]   # "Physical Review A"
     if len(kept) < 2 or journal.isupper():
         return ""
     short = re.sub(r"\.\.+", ".", " ".join(re.sub(r"[^\W\d_]+", lambda m: _word(m[0]), w) for w in kept))
-    return short if short != " ".join(words) else ""
+    return short if short != name else ""

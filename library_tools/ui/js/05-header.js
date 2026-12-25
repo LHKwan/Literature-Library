@@ -12,6 +12,7 @@ function rescan() {
       many(count(p => before.get(p.id) === 'unidentified' && p.state === 'ok'), 'identified'),
       many(count(p => p.state === 'missing' && before.has(p.id) && before.get(p.id) !== 'missing'), 'without its PDF (see Removed)'),
       many(count(p => before.get(p.id) === 'missing' && p.state !== 'missing'), 'back'),
+      many(Math.max(0, (changes.new || 0) - DATA.papers.reduce((n, p) => n + (before.has(p.id) ? 0 : p.files.length), 0)), 'more PDF for papers here'),
       many(changes.moved, 'moved or renamed'), many(changes.changed, 'changed by another program'),
       many(Array.from(before.keys()).filter(id => !now.has(id)).length, 'joined with another entry')].filter(Boolean);
     card.querySelector('.jhead span').textContent = '✓ Rescanned: ' + (said.length ? said.join(', ') : 'nothing new');

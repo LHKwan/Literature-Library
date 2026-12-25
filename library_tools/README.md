@@ -254,8 +254,9 @@ what no service knows. Choose the kind first; the form then asks for what its ci
 | Thesis | degree, university | `@phdthesis`, `@mastersthesis` |
 | Lecture notes | course or school | `@misc` |
 | Talk | conference or seminar, place | `@misc` |
-| Data set or software | where it is kept, version | `@misc` |
-| Other | (title, authors, year, DOI, link) | `@misc` |
+| Data set | where it is kept, version | `@misc` |
+| Software | where it is kept, version | `@misc` |
+| Other, such as a report | published as (*Technical report CERN-95-01*), institution, note | `@misc` |
 
 To take an entry without a PDF out again, press *Delete entry…* in its Details (its notes go to
 `library_tools/trash/`).
@@ -531,6 +532,7 @@ yellow line above the list says so, and **Look…** shows the questions.
 | Replace a PDF with a cut-off or damaged one | Warns; put a good copy in its place. |
 | **Notes: go ahead** | |
 | Edit, empty or replace the text of `notes/<Key>.md`, in any editor | Shows the new text. If you typed in the app too, you choose what to keep. |
+| Add lines of your own to the header of a notes file (`tags:` in Obsidian) | Keeps them. The lines that the app writes there (title, authors, …) are renewed. |
 | **Notes: the app asks** | |
 | **Rename** or **delete** a notes file | *Use it as the notes again*, *Leave it alone*, or *I deleted it*. |
 | A **second** notes file of a paper (OneDrive's `…-LAPTOP.md`, your own copy) | *Add its text to the notes* or *Leave it alone*. |
@@ -692,7 +694,10 @@ takes as it is (*New project → Upload project*). Nothing in the library change
   leave it out. *Settings → BibTeX: add the arXiv number…* switches it off.
 - Accents are written as they are (`Schollwöck`), which biblatex/biber and current LaTeX
   read. For an older BibTeX setup, *Settings → BibTeX: write accents as LaTeX commands*
-  gives `Schollw{\"o}ck`, and `--` for a dash.
+  gives `Schollw{\"o}ck`, and `--` for a dash. A few letters (ą, đ, þ) then need
+  `\usepackage[T1]{fontenc}` in your document.
+- *Check before you cite* names papers whose record at the journal has a visible fault, such as a lost letter
+  or a missing formula. Compare them with the PDF, and put them right with *Correct details…*.
 - Preprints get published over time. Each preprint is checked for a published version
   about once a month, when the app starts or you press *Rescan folder*; it then switches to
   the journal citation, keeping its key, tags and notes.

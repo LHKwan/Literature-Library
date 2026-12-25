@@ -9,11 +9,12 @@ function authorLines(p) {
 }
 // The kinds of entries and the fields of each (see litlib/itemtypes.py).
 const KINDS_OF_ENTRY = {article: 'Journal article', book: 'Book', chapter: 'Book chapter', conference: 'Conference paper', thesis: 'Thesis',
-  lecture: 'Lecture notes', talk: 'Talk', dataset: 'Data set or software', preprint: 'Preprint', other: 'Other'};
+  lecture: 'Lecture notes', talk: 'Talk', dataset: 'Data set', software: 'Software', preprint: 'Preprint', other: 'Other'};
 const FIELDS_OF = {
   article: ['journal', 'journal_abbr', 'volume', 'issue', 'pages'], book: ['editors_only', 'publisher', 'edition', 'isbn'],
   chapter: ['book', 'editors', 'publisher', 'volume', 'pages', 'isbn'], conference: ['proceedings', 'volume', 'pages'],
-  thesis: ['degree', 'school'], lecture: ['course'], talk: ['event', 'place'], dataset: ['repository', 'version'], preprint: [], other: [],
+  thesis: ['degree', 'school'], lecture: ['course'], talk: ['event', 'place'], dataset: ['repository', 'version'], software: ['repository', 'version'],
+  preprint: [], other: ['howpublished', 'org', 'note'],
 };
 const DEGREE_WORDS = {phd: 'PhD', master: 'Master', bachelor: 'Bachelor', habilitation: 'Habilitation', other: 'Other'};
 // One dialog for three uses: correct an entry (p), describe an unidentified PDF (p, with what was
@@ -35,7 +36,7 @@ function editMetaDialog(p, start, more) {
   // label, the field it is stored in, its box; two labels can share a box (a chapter's book is its "journal")
   const journal = box(was.journal), publisher = box(was.publisher), institution = box(was.institution);
   const hint = {journal: 'e.g. Physical Review B', book: 'e.g. Topological Insulators', proceedings: 'e.g. Proceedings of SPIE',
-    publisher: 'e.g. Springer', repository: 'e.g. Zenodo', school: 'e.g. ETH Zurich', course: 'e.g. Les Houches summer school', place: 'e.g. Denver'};
+    publisher: 'e.g. Springer', repository: 'e.g. Zenodo', school: 'e.g. ETH Zurich', course: 'e.g. Les Houches summer school', place: 'e.g. Denver', org: 'e.g. CERN'};
   const F = {
     journal: ['Journal', 'journal', journal], book: ['Book', 'journal', journal], proceedings: ['Proceedings', 'journal', journal],
     journal_abbr: ['Abbreviation', 'journal_abbr', box(was.journal_abbr, 'e.g. Phys. Rev. B')],
@@ -48,12 +49,15 @@ function editMetaDialog(p, start, more) {
     school: ['University', 'institution', institution], course: ['Course or school', 'institution', institution],
     event: ['Conference or seminar', 'event', box(was.event, 'e.g. APS March Meeting')], place: ['Place', 'institution', institution],
     version: ['Version', 'version', box(was.version)],
+    howpublished: ['Published as', 'howpublished', box(was.howpublished, 'e.g. Technical report CERN-95-01')],
+    org: ['Institution', 'institution', institution], note: ['Note', 'note', box(was.note, 'e.g. in preparation')],
   };
   const doi = box(was.doi, 'e.g. 10.1103/PhysRevB.102.014303'), url = box(was.url, 'https://…'), key = box(named ? p.key : '');
   const own = el('div', {class: 'form-grid'});
+  const fieldsOf = k => [...FIELDS_OF[k] || [], ...was.note && !(FIELDS_OF[k] || []).includes('note') ? ['note'] : []];
   const draw = () => {
     const rows = [el('label', {}, 'Kind'), kind, el('label', {}, 'Title'), title, el('label', {}, 'Authors'), authors, el('label', {}, 'Year'), year];
-    for (const f of FIELDS_OF[kind.value] || []) {
+    for (const f of fieldsOf(kind.value)) {
       const [label, , input] = F[f];
       if (hint[f]) input.placeholder = hint[f];
       rows.push(el('label', {}, label), f === 'editors_only' ? el('label', {class: 'toggle'}, input, 'the names above are the editors') : input);
@@ -74,7 +78,7 @@ function editMetaDialog(p, start, more) {
       fields[name] = list && input.value === people(was[name]) ? was[name] || [] : input.value;
     };
     put1('authors', authors, true);
-    for (const f of FIELDS_OF[kind.value] || []) {
+    for (const f of fieldsOf(kind.value)) {
       const [, name, input] = F[f];
       if (f === 'editors_only') fields.editors_only = input.checked; else put1(name, input, f === 'editors');
     }

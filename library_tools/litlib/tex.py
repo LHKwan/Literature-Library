@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 import unicodedata
 
-from .bibtex import SIGNS, _latex_char, braces_match
+from .bibtex import SCRIPTS, SIGNS, _latex_char, braces_match, script_tex
 
 _ESCAPES = {"\\": r"\textbackslash{}", "{": r"\{", "}": r"\}", "$": r"\$", "&": r"\&", "#": r"\#", "%": r"\%",
             "_": r"\_", "^": r"\textasciicircum{}", "~": r"\textasciitilde{}"}
@@ -21,6 +21,11 @@ PAGE_LINK = re.compile(r"\[([^\]\n]+)\]\(#page=\d+(?:&file=[^()\s]+)?\)")   # to
 _ITEM = re.compile(r"(\s*)([-*+]|\d+[.)])\s+(.*)$")
 _RULE = re.compile(r"\s{0,3}(?:-\s*){3,}$|\s{0,3}(?:\*\s*){3,}$")
 _TABLE = re.compile(r"\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$")
+# the environments of LaTeX, amsmath, mathtools and amscd that can stand in maths
+_ENVIRONMENTS = {"array", "subarray", "cases", "split", "CD", "math", "displaymath", "smallmatrix", "matrix", "multlined", "lgathered", "rgathered",
+                 *(name + star for name in ("align", "alignat", "flalign", "gather", "multline", "equation", "eqnarray", "dcases", "rcases", "drcases")
+                   for star in ("", "*")), "aligned", "alignedat", "gathered",
+                 *(kind + size + star for kind in "pbBvV" for size in ("matrix", "smallmatrix") for star in ("", "*")), "matrix*", "smallmatrix*"}
 _WIDE_TABLE = 80   # characters in a row; a wider table gets columns with line breaks
 _DEEPEST = 4       # LaTeX nests lists no deeper
 
@@ -35,7 +40,8 @@ _PACKAGES = [
     ("mathrsfs", r"\\mathscr(?![A-Za-z])"), ("bm", r"\\bm(?![A-Za-z])"), ("cancel", r"\\[bx]?cancel(?![A-Za-z])"),
     ("slashed", r"\\slashed(?![A-Za-z])"), ("xcolor", r"\\(?:text|f?colorbox|color)(?:color)?(?=\s*[\[{][\w!#.,]+[\]}])"),
     ("mhchem", r"\\ce(?![A-Za-z])"), ("ulem", r"\\sout(?![A-Za-z])"), ("bbm", r"\\mathbbm(?![A-Za-z])"),
-    ("dsfont", r"\\mathds(?![A-Za-z])"), ("adjustbox", r"\\includegraphics")]
+    ("dsfont", r"\\mathds(?![A-Za-z])"), ("adjustbox", r"\\includegraphics"),
+    ("amscd", r"\\begin\{CD\}")]
 _OPTIONS = {"mhchem": "[version=4]", "ulem": "[normalem]", "adjustbox": "[export]"}
 # \braket{a}{b} as in physics next to \braket{a|b} of braket, as on the page
 _BRAKET = r"""\DeclareDocumentCommand\braket{m g}{\IfNoValueTF{#2}{\left\langle #1\right\rangle}{\left\langle #1\middle|#2\right\rangle}}"""
@@ -45,10 +51,7 @@ def _character(ch):
     """A character that is not ASCII, for text (itself if there is no command)."""
     if ch in SIGNS:
         return rf"$\{SIGNS[ch]}$"
-    raised = re.fullmatch(r"<(super|sub)> ([0-9A-F]{4})", unicodedata.decomposition(ch))
-    if raised:
-        return "$" + ("^" if raised[1] == "super" else "_") + "{" + _latex_char(chr(int(raised[2], 16))).strip("$") + "}$"
-    return _latex_char(ch)
+    return script_tex(ch) if SCRIPTS.fullmatch(ch) else _latex_char(ch)
 
 
 def text_to_tex(text, code=False):
@@ -56,14 +59,17 @@ def text_to_tex(text, code=False):
     if code:   # quotation marks stay straight
         return text_to_tex(text.replace('"', "\1")).replace("\1", r"\textquotedbl{}")
     text = re.sub(r'(^|[\s(\[{\0])"(?=\S)', r"\1“", text).replace('"', "”")
-    return "".join(_ESCAPES.get(c, c) if c.isascii() else _character(c) for c in unicodedata.normalize("NFC", text))
+    out = []
+    for piece in re.split(f"({SCRIPTS.pattern})", unicodedata.normalize("NFC", text)):
+        out += [script_tex(piece)] if SCRIPTS.fullmatch(piece) else [_ESCAPES.get(c, c) if c.isascii() else _character(c) for c in piece]
+    return "".join(out)
 
 
 def _sound(maths):
     """Whether maths can go into a document: a brace left open would break all that follows."""
     bare = re.sub(r"\\[\\{}%#&$]", "", maths)
     count = lambda what: len(re.findall(what, maths))  # noqa: E731
-    return (braces_match(bare) and not re.search(r"\\[\[\]()]", re.sub(r"\\\\", "", maths)) and "#" not in bare and "%" not in bare and "$" not in re.sub(r"\\text\w*\{[^{}]*\}", "", bare)
+    return (braces_match(bare) and not re.search(r"[_^]\s*(?:$|[_^}&])", bare) and not re.search(r"\\[\[\]()]", re.sub(r"\\\\", "", maths)) and "#" not in bare and "%" not in bare and "$" not in re.sub(r"\\text\w*\{[^{}]*\}", "", bare)
             and count(r"\\begin\{") == count(r"\\end\{") and count(r"\\left(?![A-Za-z])") == count(r"\\right(?![A-Za-z])"))
 
 
@@ -71,12 +77,16 @@ def _maths(found, prefix):
     """One piece of maths of a note as LaTeX, and whether it stands on lines of its own."""
     display = found.startswith(("$$", r"\[", r"\begin"))
     body = found[2:-2] if found.startswith(("$$", r"\[", r"\(")) else found if found[0] == "\\" else found[1:-1]
-    if not _sound(body):
+    if display and set(re.findall(r"\\begin\{([^{}]*)\}", body)) - _ENVIRONMENTS:   # LaTeX would stop at it: as it was typed
+        return "\\begin{flushleft}\\ttfamily\n" + "\\\\\n".join(
+            text_to_tex(re.sub(r"^ +", lambda m: "\u00a0" * len(m[0]), line), code=True) for line in found.split("\n") if line.strip()) + "\n\\end{flushleft}", True
+    if not _sound(body) or set(re.findall(r"\\begin\{([^{}]*)\}", body)) - _ENVIRONMENTS:
         return rf"\texttt{{{text_to_tex(re.sub(chr(10), ' ', found))}}}", False
 
     def command(m):
         plain = _character(m[1]).strip("$")
         return plain + (" " if m[2] and re.search(r"\\[A-Za-z]+$", plain) else "")
+    body = SCRIPTS.sub(lambda m: script_tex(m[0], inside=True), body)
     body = re.sub(r"([^\x00-\x7f])(?=([A-Za-z])?)", command, body)
     body = re.sub(r"\\(label|ref|eqref)\{", lambda m: f"\\{m[1]}{{{prefix}:", body)   # two notes may use one label
     body = re.sub(r"\n\s*(?=\n)", "", body).strip()   # LaTeX allows no empty line there
@@ -91,7 +101,7 @@ def _maths(found, prefix):
         return f"\\begin{{equation}}\n{body}\n\\end{{equation}}", True
     if display:
         return f"\\[\n{body}\n\\]", True
-    return "$" + re.sub(r"\\label\{[^{}]*\}", "", body) + "$", False
+    return "$" + re.sub(r"\\(?:label|tag\*?)\{[^{}]*\}", "", body) + "$", False
 
 
 def _address(url):
@@ -379,6 +389,12 @@ def document(title, date, body, macros=""):
             sign = rf"\ensuremath{{{sign.strip('$')}}}" if sign != c and sign[0] == "$" else "" if unicodedata.combining(c) else f"[U+{ord(c):04X}]"
             head.append(rf"\DeclareUnicodeCharacter{{{ord(c):04X}}}{{{sign}}}")
         head.append(r"\fi")
+    given = set(re.findall(r"\\(?:(?:re|provide)?newcommand\*?|DeclareMathOperator\*?|def|let)\s*\{?\\([A-Za-z]+)", body + own))
+    names = sorted(set(re.findall(r"\\([A-Za-z]+)", re.sub(r"\\\\", " ", body))) - given)
+    if names:
+        head += ["% a command that nothing above defines prints its name instead of stopping LaTeX", r"\makeatletter",
+                 r"\@for\x:=" + ",%\n".join(",".join(names[k:k + 12]) for k in range(0, len(names), 12)) + r"\do{\@ifundefined{\x}{%",
+                 r"  \expandafter\edef\csname\x\endcsname{\noexpand\texttt{\noexpand\textbackslash\x}}}{}}", r"\makeatother"]
     if own:
         head += ["% my macros", own]
     return "\n".join([*head, rf"\title{{{text_to_tex(title)}}}", r"\author{}", rf"\date{{{text_to_tex(date)}}}", "",

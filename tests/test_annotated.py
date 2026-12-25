@@ -85,7 +85,7 @@ def test_markdown_file(lib):
     assert "*J. Illus. Phys.* **13**, 050302 (2025)" in text and "[doi:10.5555/jip.2025.050302](https://doi.org/10.5555/jip.2025.050302)" in text
     assert "Key: `Dummy2025`" in text and "**Summary.** Introduces" in text and "Abstract" not in text
     assert "### Main idea\nSee Dummy2025 and there, p. 2, `[[code]]`." in text, "headings go below the paper's, app links become words"
-    assert out["images"] == 1 and out["name"] == "My list.zip" and "data" not in out
+    assert out["images"] == 1 and out["name"] == "My list (Markdown).zip" and "data" not in out
 
 
 def test_latex_file_with_images(lib):

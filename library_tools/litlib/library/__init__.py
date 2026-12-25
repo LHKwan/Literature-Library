@@ -65,6 +65,7 @@ class Library(DatabaseMixin, NotesMixin, NoteImagesMixin, ScanMixin, SummaryMixi
         self.lock = threading.RLock()
         self._fulltext = None
         self.serving = False
+        self.dry = False   # a scan that changes nothing on disk (--dry-run)
         self._note_cache = {}
         self._old_notes = set()   # note files moved to another name, deleted once library.json is saved
         self._comment_cache = {}

@@ -46,14 +46,17 @@ function tagPicker({kind, value, fixed, onChange, placeholder, extra, autofocus}
       tags.map(v => chip(v, kind, null, () => { set(tags.filter(t => t !== v)); inp.focus(); })));
   }
   // picked: the choice was made with Enter or a click, so the menu closes (typing opens it again)
-  function add(v, picked) {
+  // several at once are one change: each change is saved, and draws the page anew
+  function add(names, picked) {
     inp.value = '';
-    v = norm(v);
-    if (v && !taken(v)) {
-      const pool = tagPool(kind, extra);
+    const pool = tagPool(kind, extra), fresh = [];
+    for (let v of [names].flat()) {
+      v = norm(v);
       const known = pool.find(x => x.name.toLowerCase() === v.toLowerCase()) || pool.find(x => same(x.name, v));
-      set([...tags, known ? known.name : v]);
+      if (known) v = known.name;
+      if (v && !taken(v) && !fresh.some(t => same(t, v))) fresh.push(v);
     }
+    if (fresh.length) set([...tags, ...fresh]);
     inp.value = ''; inp.focus(); if (picked) close(); else refresh();
   }
   function close() {
@@ -110,8 +113,12 @@ function tagPicker({kind, value, fixed, onChange, placeholder, extra, autofocus}
   }
   inp.addEventListener('focus', refresh);
   inp.addEventListener('click', () => { if (!menu) refresh(); });
-  inp.addEventListener('input', () => {
-    if (inp.value.includes(',')) { const parts = inp.value.split(','); inp.value = parts.pop(); parts.forEach(v => { if (v.trim()) add(v); }); }
+  inp.addEventListener('input', e => {
+    const parts = inp.value.split(/[,;]/);
+    if (parts.length > 1) {   // a list that was pasted is complete; of what is typed, the last name is not
+      const rest = e.inputType === 'insertFromPaste' ? '' : parts.pop();
+      add(parts); inp.value = rest;
+    }
     refresh();
   });
   inp.addEventListener('blur', () => { if (inp.value.trim()) add(inp.value); close(); });

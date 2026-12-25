@@ -87,6 +87,8 @@ class AttachmentMixin:
     def _keep_head(self, sha1, text):
         """Keep a new PDF's opening text with its lines (the search text has none), so a
         supplement can be matched to its paper in a later scan without reading the PDF."""
+        if self.dry:
+            return
         try:
             self.head_dir.mkdir(parents=True, exist_ok=True)
             save_text(self.head_dir / f"{sha1}.txt", (text or "")[:4000])

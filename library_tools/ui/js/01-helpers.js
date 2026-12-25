@@ -17,7 +17,7 @@ function el(tag, attrs, ...kids) {
 const $ = id => document.getElementById(id);
 // replaceChildren would insert the text "null" for empty slots: drop them first
 const put = (node, ...kids) => node.replaceChildren(...kids.flat(Infinity).filter(k => k !== null && k !== undefined && k !== false));
-function fold(s) { return (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+function fold(s) { return (s || '').normalize('NFD').replace(/[ϕϵϑϱϖϰς]/g, c => ({ϕ: 'φ', ϵ: 'ε', ϑ: 'θ', ϱ: 'ρ', ϖ: 'π', ϰ: 'κ', ς: 'σ'}[c])).replace(/[\u0300-\u036f]/g, '')
   .replace(/[\u2018\u2019\u02bc\u2032\u00b4`]/g, "'").replace(/[\u201c\u201d\u201e\u00ab\u00bb]/g, '"').replace(/[\u2010-\u2014\u2212]/g, '-').toLowerCase()
   .replace(/[\u2070\u00b9\u00b2\u00b3\u2074-\u2079\u2080-\u2089]/g, c => c.normalize('NFKC'))   // CuO₂ is found as CuO2
   .replace(/[øłđıßæœ]/g, c => ({ø: 'o', ł: 'l', đ: 'd', ı: 'i', ß: 'ss', æ: 'ae', œ: 'oe'}[c])); }

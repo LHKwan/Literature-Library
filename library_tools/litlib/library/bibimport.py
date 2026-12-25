@@ -339,6 +339,7 @@ class BibImportMixin:
             self._rename(False)
             self._caches()
             self._order_copies()
+            self._say_faults()
             self.save()
 
     @staticmethod
@@ -393,7 +394,11 @@ class BibImportMixin:
                 if rec.get("published") and not meta.get("published"):   # its DOI is unknown there
                     meta = {**{k: rec.get(k) for k in meta}, **{k: meta[k] for k in ("arxiv", "arxiv_category", "arxiv_latest", "abstract")}}
                 meta["abstract"] = meta.get("abstract") or rec.get("abstract", "")
-                meta["title"] = better_title(meta["title"], rec["title"])
+                for k in ("year", "journal", "journal_abbr", "volume", "pages", "publisher"):   # what only the file has
+                    if meta.get("published") == rec.get("published"):
+                        meta[k] = meta.get(k) or rec.get(k)
+                if "\ufffd" not in meta["title"]:
+                    meta["title"] = better_title(meta["title"], rec["title"])
                 apply_meta(rec, meta)
                 say(f"  {rec.get('key')}: {rec['title'][:70]}")
             done.append(rec)

@@ -179,6 +179,8 @@ def main(argv=None):
     parser.add_argument("--summarize", action="store_true",
                         help="summarise placeholder entries with the AI chosen in Settings (or GEMINI_API_KEY / ANTHROPIC_API_KEY)")
     args = parser.parse_args(argv)
+    if (args.to or args.pdf) and not args.add:
+        parser.error("--to and --pdf only say what to do with the paper of --add")
 
     script_dir = PROGRAM_DIR
     remembered = None if args.library else remembered_library(script_dir)

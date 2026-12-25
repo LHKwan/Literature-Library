@@ -68,7 +68,7 @@ function attachDialog(p, dropped, kindOf) {
   const status = el('span', {class: 'small muted'});
   const go = el('button', {class: 'primary', onclick: async () => {
     const pdfs = files.filter(f => /\.pdf$/i.test(f.name) || f.type === 'application/pdf');
-    if (!pdfs.length) { status.textContent = 'Choose a PDF first.'; return; }
+    if (!pdfs.length) { status.textContent = files.length ? 'That is not a PDF.' : 'Choose a PDF first.'; return; }
     go.disabled = true;
     const notices = [];
     let ran = false;

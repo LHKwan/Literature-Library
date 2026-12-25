@@ -6,7 +6,7 @@ import html
 import re
 import unicodedata
 
-from .nametable import starts_surname
+from .nametable import is_given, starts_surname
 from .settings import NAME_PARTICLES, STOPWORDS, TITLE_CHARS
 
 
@@ -39,8 +39,37 @@ def strip_tags(text):
     str
         Plain text.
     """
-    text = re.sub(r"\$(apos|quot|amp)\$", r"&\1;", re.sub(r"<[^>]+>", " ", text or ""))   # "Man$apos$ko"
+    text = re.sub(rf"(</(?:{_INLINE})>)\s*\n\s*(?=[-\u2010-\u2015),.;:])", r"\1", text or "", flags=re.I)
+    text = re.sub(rf"<(/?)(?:{_INLINE})\b[^>]*>", _beside, _small_capitals(real_tags(text)), flags=re.I)
+    text = re.sub(r"\$(apos|quot|amp)\$", r"&\1;", re.sub(r"<[^>]+>", " ", text))   # "Man$apos$ko"
     return clean_ws(html.unescape(text))
+
+
+# tags of the letters' style, which stand inside words and formulas: "<i>p</i>-wave"
+_INLINE = r"i|b|em|strong|u|tt|sc|scp|span|font|(?:jats:)?(?:italic|bold|roman|sc|monospace|sans-serif|styled-content|underline)"
+
+
+def real_tags(text):
+    """The tags of style that a publisher escaped, once or twice, as tags: ``&amp;lt;i&amp;gt;``."""
+    return re.sub(rf"&(?:amp;)*lt;(/?(?:{_INLINE}|sub|sup))&(?:amp;)*gt;", r"<\1>", text or "", flags=re.I)
+
+
+def _small_capitals(text):
+    """A Roman number in small capitals as capitals: the gas ``H<sc>i</sc>`` is "HI"."""
+    return re.sub(r"<((?:jats:)?scp?)>([ivx]+)</\1>", lambda m: m[2].upper(), text)
+
+
+def _beside(tag):
+    """What a tag of style becomes: nothing, or the space that the publisher left out ("of the<i>M</i>matrix").
+    One is missing where whole words meet at the tag, but not in "<i>n</i>th" or "<i>m</i>RNA". White space with
+    a line break only comes from the publisher's file, so none stays before a hyphen ("<i>p</i> -adic")."""
+    before, after = tag.string[:tag.start()], tag.string[tag.end():]
+    if "sc" in re.findall(r"[a-z]+", tag[0].lower())[-1:] or "scp" in tag[0].lower():
+        return ""
+    if tag[1]:
+        words = r"(?!(?:th|st|nd|rd|s)\b)[a-z]{2}" + (r"|[A-Z][a-z]" if re.search(r"[a-z]{2}$", before) else "")
+        return " " if re.search(r"\w$", before) and re.match(words, after) else ""
+    return " " if re.search(r"(?:[a-z]{2}|\ba)$", before) and re.match(r"\w", after) else ""
 
 
 def ascii_fold(text):
@@ -344,6 +373,40 @@ def fix_accents(name):
     return unicodedata.normalize("NFC", re.sub("[\u00b4\u00a8\u02dc\u02c6]+$", "", name))   # "Gergely\u00b4"
 
 
+_TEX_MARKS = {"'": "\u0301", "`": "\u0300", '"': "\u0308", "^": "\u0302", "~": "\u0303", "=": "\u0304",
+              ".": "\u0307", "c": "\u0327", "v": "\u030c", "u": "\u0306", "H": "\u030b", "r": "\u030a",
+              "d": "\u0323", "k": "\u0328", "b": "\u0331", "h": "\u0309", "textcommabelow": "\u0326"}
+_TEX_ACCENT = re.compile(r"\\(?:(['`\"^~=.])\s*|([cvuHrdkbh]|textcommabelow)(?![A-Za-z])\s*)"
+                         r"(?:\{\s*(?:\\([ij])(?![A-Za-z])\s*|([^\W\d_][\u0300-\u036f]*))\s*\}|\\([ij])(?![A-Za-z])\s*|([^\W\d_][\u0300-\u036f]*))")
+_TEX_ACCENT_BRACED = re.compile(r"(\\[A-Za-z]+\s*)?\{(" + re.sub(r"\((?!\?)", "(?:", _TEX_ACCENT.pattern) + r")\}")
+
+
+def tex_accents(text):
+    """Letters with TeX's accents as letters, also with two of them.
+
+    Parameters
+    ----------
+    text : str
+        E.g. ``Schr{\\"o}dinger`` or ``Nguy{\\~{\\^e}}n``.
+
+    Returns
+    -------
+    str
+        E.g. ``Schrödinger`` or ``Nguyễn``.
+    """
+    def letter(m):
+        return unicodedata.normalize("NFC", (m[3] or m[4] or m[5] or m[6]) + _TEX_MARKS[m[1] or m[2]])
+
+    def whole(m):   # its braces go too, unless they belong to a command before them
+        inside = _TEX_ACCENT.sub(letter, m[2])
+        return f"{m[1]}{{{inside}}}" if m[1] else inside
+    before = None
+    while before != text:   # from the inside out
+        before = text
+        text = _TEX_ACCENT.sub(letter, _TEX_ACCENT_BRACED.sub(whole, text))
+    return text
+
+
 MATH_RE = re.compile(r"(\$\$?)(?:\\.|[^\\$])+?\1")   # $...$ and $$...$$
 
 
@@ -447,14 +510,28 @@ def split_name(full):
         return {"given": given, "family": family}
     parts = full.split(" ")
     suffix = ""
-    if len(parts) > 2 and parts[-1].rstrip(".").lower() in {"jr", "sr", "ii", "iii"}:
+    if len(parts) > 2 and SUFFIX_RE.fullmatch(parts[-1]):
         suffix = " " + parts.pop()
     i = len(parts) - 1
     if i > 1 and starts_surname(ascii_fold(parts[i - 1]).lower()):
         i -= 1
     while i > 1 and parts[i - 1].lower() in NAME_PARTICLES:
         i -= 1
+    for j in range(1, i):   # "Mark de Wild Propitius", but "Maria de Fátima Silva"
+        between = parts[j + 1:i]
+        if parts[j] in NAME_PARTICLES and between and not any(len(w.strip(".")) < 2 or is_given(ascii_fold(w).lower()) for w in between):
+            i = j
+            break
     return {"given": " ".join(parts[:i]), "family": " ".join(parts[i:]) + suffix}
+
+
+SUFFIX_RE = re.compile(r"(?:[JjSs][Rr]\.?|II|III|IV)")
+
+
+def without_suffix(family):
+    """A surname without the "Jr." or "III" after it."""
+    first, _, last = clean_ws(family).rpartition(" ")
+    return first.rstrip(",") if first and SUFFIX_RE.fullmatch(last) else family
 
 
 def split_whole(author):
@@ -505,9 +582,9 @@ def name_token(family):
     Returns
     -------
     str
-        Alphanumeric token, each part capitalised.
+        Alphanumeric token, each part capitalised; without "Jr.".
     """
-    parts = re.findall(r"[A-Za-z0-9]+", ascii_fold(family))
+    parts = re.findall(r"[A-Za-z0-9]+", ascii_fold(without_suffix(family)))
     return "".join(p[:1].upper() + p[1:] for p in parts) or "Unknown"
 
 

@@ -66,7 +66,7 @@ function mentionedIn(p) {
     list.map(({p: q, line}) => {
       const name = q.key || q.title;
       return el('div', {class: 'mention'}, APP ? el('a', {class: 'paperlink', href: linkHref(q), 'data-link': q.id, title: q.title}, name) : el('b', {}, name),
-        el('span', {class: 'small muted nomath'}, ' ' + line.replace(/^\[[ xX-]\]\s+/, '').replace(LINK_RE, (all, no, key, part, words) => words || (paperOfKey(key) || {}).key || key)));
+        el('span', {class: 'small muted nomath'}, ' ' + line.replace(/^\[[ xX-]\]\s+/, '').replace(LINK_RE, (all, no, key, part, words) => paperOfKey(key) ? words || paperOfKey(key).key : all)));
     }));
 }
 

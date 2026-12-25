@@ -69,7 +69,7 @@ def markdown(title, date, entries, paper):
         where = (f"*{_plain_markdown(name)}*" if name else "") + (f" **{volume}**" if volume else "") + rest
         year = f"({rec['year']})" if rec.get("year") else ""
         links = " · ".join(f"[{_plain_markdown(words)}]({url})" for words, url in _links(rec))
-        first = ". ".join(filter(None, [_plain_markdown(_people(rec)), clean_ws(f"{where} {year}")]))
+        first = (". " if where else " ").join(filter(None, [_plain_markdown(_people(rec)), clean_ws(f"{where} {year}")]))
         out.append("## " + _plain_markdown(strip_tags(rec.get("title") or "Untitled")))
         out.append("  \n".join(filter(None, [first, links, f"Key: `{rec['key']}`" if rec.get("key") else ""])))
         out += [f"**{words}** [Notice]({url})" for words, url in e["notices"]]
@@ -89,7 +89,7 @@ def latex(title, date, entries, paper, image, macros):
         where = (rf"\emph{{{text_to_tex(name)}}}" if name else "") + (rf" \textbf{{{text_to_tex(volume)}}}" if volume else "") + text_to_tex(rest)
         year = f"({rec['year']})" if rec.get("year") else ""
         links = r" $\cdot$ ".join(tex_link(url, text_to_tex(words)) for words, url in _links(rec))
-        first = ". ".join(filter(None, [text_to_tex(_people(rec)), clean_ws(f"{where} {year}")]))
+        first = (". " if where else " ").join(filter(None, [text_to_tex(_people(rec)), clean_ws(f"{where} {year}")]))
         lines = [first, links, rf"Key: \texttt{{{text_to_tex(rec['key'])}}}" if rec.get("key") else ""]
         out.append(r"\phantomsection" + (rf"\label{{paper:{rec['key']}}}" if rec.get("key") else "") + "\n"
                    rf"\section*{{{tex.line(strip_tags(rec.get('title') or 'Untitled'))}}}")

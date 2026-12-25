@@ -8,7 +8,7 @@ async function startJob(body, label, onDone) {
 // scroll. Two or more finished ones can be closed together.
 function fitCards() {
   const all = $('job'), done = all.querySelectorAll('.jobcard.done');
-  all.style.maxHeight = Math.max(140, innerHeight - 26 - Math.max(60, document.querySelector('header').getBoundingClientRect().bottom)) + 'px';
+  all.style.maxHeight = Math.max(140, (innerWidth < 800 ? .4 : 1) * innerHeight - 26 - Math.max(60, document.querySelector('header').getBoundingClientRect().bottom)) + 'px';
   let bar = all.querySelector('.closeall');
   if (done.length < 2) { if (bar) bar.remove(); return; }
   if (!bar) {

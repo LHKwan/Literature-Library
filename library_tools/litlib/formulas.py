@@ -104,7 +104,8 @@ def mathml_to_tex(title):
             return m[0]
         tex = re.sub(r"(\\[A-Za-z]+) (?![A-Za-z])", r"\1", tex)
         before = " " if re.search(r"[^\W\d_]{2}$|\ba$|[,;:]$", m[1]) or (m[1][-1:].isspace() and not m[1].rstrip().endswith("(")) else ""
-        after = " " if m[3][:1].isalnum() else "" if re.match(r"\s*[-\u2010-\u2015),.;:]", m[3]) else m[3][:len(m[3]) - len(m[3].lstrip())]
+        isotope = re.fullmatch(r"\^(?:\d|\{\d+\})", tex) and m[3][:1].isupper()   # "$^3$He"
+        after = "" if isotope else " " if m[3][:1].isalnum() else "" if re.match(r"\s*[-\u2010-\u2015),.;:]", m[3]) else m[3][:len(m[3]) - len(m[3].lstrip())]
         return m[1].rstrip() + before + (f"${tex}$" if tex else "") + after + m[3].lstrip()
 
     formula_re = re.compile(r"(?s)(.*?)(<(?:\w+:)?math\b.*?</(?:\w+:)?math>)(.*)")

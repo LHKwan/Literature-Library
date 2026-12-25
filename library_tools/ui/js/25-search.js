@@ -4,6 +4,9 @@
 // The text a paper is searched by: without LaTeX commands ("Z2" finds $\mathbb{Z}_2$) and, where
 // there are any, also as typed (so that \chi or W^{II} is found). White space is one space, and
 // parts are kept on lines of their own so that a phrase never runs from one into the next.
+const GREEK = {alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε', zeta: 'ζ', eta: 'η', theta: 'θ', iota: 'ι', kappa: 'κ', lambda: 'λ', mu: 'μ',
+  nu: 'ν', xi: 'ξ', pi: 'π', rho: 'ρ', sigma: 'σ', tau: 'τ', upsilon: 'υ', phi: 'φ', chi: 'χ', psi: 'ψ', omega: 'ω'};
+const GREEK_COMMAND = new RegExp('\\\\(?:var)?(' + Object.keys(GREEK).join('|') + ')(?![a-z])', 'gi');
 function searchKey(parts) {
   const tidy = s => fold(s).replace(/\s+/g, ' ').trim();
   const out = [];
@@ -11,6 +14,8 @@ function searchKey(parts) {
     if (!s) continue;
     out.push(tidy(plain(s)));
     if (/[\\$^_{]/.test(s)) out.push(tidy(s));
+    const greek = String(s).replace(GREEK_COMMAND, (_, name) => GREEK[name.toLowerCase()]);   // ψ finds \psi
+    if (greek !== String(s)) out.push(tidy(plain(greek)));
     // a formula is one word, however it was typed: ${\rm Cu O}_2$ is found as CuO2
     if (/\$[^$]*\s[^$]*\$/.test(s)) out.push(tidy(plain(s.replace(/\$([^$]+)\$/g, (_, m) => plain(m).replace(/\s+/g, '')))));
   }

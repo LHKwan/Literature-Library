@@ -10,13 +10,13 @@ from ..finding import find_papers, mistyped_isbn
 from ..names import tidy_name
 from ..records import authors_text, new_record, same_paper, venue_text
 from ..settings import DOI_RE, STATUSES, State, say
-from ..text import bare_doi, clean_projects, clean_tags, clean_ws, is_group, similarity, split_name
+from ..text import SUFFIX_RE, bare_doi, clean_projects, clean_tags, clean_ws, is_group, similarity, split_name
 from .notes import note_name
 
 KEY_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_:.+\-/&']*")   # also "2009CQGra..26p3001B", "DBLP:conf/x/Y20"
 RENAMING = ("keep_mine", "all", "off")
 TEXT_FIELDS = ("title", "journal", "journal_abbr", "volume", "issue", "pages", "publisher", "edition",
-               "isbn", "institution", "event", "version")
+               "isbn", "institution", "event", "version", "howpublished", "note")
 
 
 def _turned(name):
@@ -26,10 +26,10 @@ def _turned(name):
     parts = [p.strip() for p in name.split(",")]
     if len(parts) == 3:
         for suffix, given in ((parts[2], parts[1]), (parts[1], parts[2])):
-            if re.fullmatch(r"(?i)(jr|sr)\.?|II|III", suffix):
+            if SUFFIX_RE.fullmatch(suffix):
                 return f"{parts[0]} {suffix}, {given}"
     m = re.fullmatch(r"(.*[a-z]{2}[^\s,.]*) ((?:[A-Z]\.?[ -]?){1,3})", name)
-    if m and "," not in name and not is_group(name) and not re.search(r"(^| )(II|III)$", name):
+    if m and "," not in name and not is_group(name) and not re.search(r"(^| )(II|III|IV)$", name):
         return f"{m[1]}, {m[2]}"
     return name
 
@@ -219,7 +219,7 @@ class HandEditMixin:
             Any of ``kind`` (see :data:`~litlib.itemtypes.STORED`), ``title``, ``authors``
             and ``editors`` (see :func:`parse_authors`), ``editors_only``, ``year``, ``journal``,
             ``journal_abbr``, ``volume``, ``issue``, ``pages``, ``publisher``, ``edition``,
-            ``isbn``, ``institution``, ``degree``, ``event``, ``version``, ``doi``, ``url``,
+            ``isbn``, ``institution``, ``degree``, ``event``, ``version``, ``howpublished``, ``note``, ``doi``, ``url``,
             ``key``, ``not_paper``.
 
         Returns
@@ -245,7 +245,7 @@ class HandEditMixin:
             if "journal" in new and "journal_abbr" not in fields and new["journal"] != rec.get("journal", ""):
                 new["journal_abbr"] = abbreviate(new["journal"], kind=new.get("type") or rec.get("type"))
             if "type" in new and rec.get("type"):   # a thesis has a school, a book has not
-                new = {**{f: "" for f in EXTRA_FIELDS}, **new}
+                new = {**{f: "" for f in (*EXTRA_FIELDS, "journal", "journal_abbr", "volume", "issue", "pages", "publisher")}, **new}
             changed = {k: v for k, v in new.items() if v != rec.get(k) and (v or rec.get(k))}
             rec.update(changed)
             for field in EXTRA_FIELDS:

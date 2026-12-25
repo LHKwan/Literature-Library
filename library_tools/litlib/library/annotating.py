@@ -76,7 +76,7 @@ class AnnotatingMixin:
             text = annotated(form, title, f"{now.day} {now:%B %Y}", papers, self._paper_named({p["record"]["id"] for p in papers}),
                              lambda path: images[path][1] if path in images else None, self.db.get("macros", ""), self.full_journal())
         name = re.sub(r'[\\/:*?"<>|\s\x00-\x1f]+', " ", title).strip(" .") or "Annotated bibliography"
-        out = {"text": text, "name": name + (".zip" if images else FORMS[form]), "images": len(images), "bare": bare, "unread": unread}
+        out = {"text": text, "name": name + (f" ({form})".replace("latex", "LaTeX").replace("markdown", "Markdown") + ".zip" if images else FORMS[form]), "images": len(images), "bare": bare, "unread": unread}
         if whole:
             data = text.encode("utf-8")
             if images:
