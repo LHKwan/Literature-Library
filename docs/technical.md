@@ -54,7 +54,7 @@ Literature/                     (any name)
     ├── places.json             last page and zoom of each PDF, and when it was open
     ├── cache/                  previews, search text and the comments in PDFs
     │                           (rebuilt if deleted)
-    ├── backups/                hourly copies of library.json (up to 30)
+    ├── backups/                copies of library.json, hourly and before an import from .bib (up to 30)
     └── trash/                  removed PDFs, until you delete them for good
 ```
 
@@ -470,6 +470,7 @@ Built in December 2026, one pull request per feature:
 | [#61](https://github.com/LHKwan/Literature-Library/pull/61) | *Recently read* in the reading status menu: papers opened in the last 30 days, the latest first, with the time and page (`last_read` in `places.py`, `37-recent.js`); a refused request is read to its end first, so that Windows does not cut off the answer |
 | [#62](https://github.com/LHKwan/Literature-Library/pull/62) | *Find a free PDF* for a published paper that is not on arXiv: from an open-access journal, arXiv or another archive (`openaccess.py`, `get_free_pdf` in `adding.py`) |
 | [#63](https://github.com/LHKwan/Literature-Library/pull/63) | Citations after the test users of 25 December: JHEP and JCAP, article numbers, a preprint made an article by hand, names with Chinese characters or in capitals, formulas in titles (`cleanup.py`) |
+| [#64](https://github.com/LHKwan/Literature-Library/pull/64) | Import after the test users of 25 December: the file's keys also for papers already here (`known_keys`), or a list of the keys that differ; `crossref` (`inherit` in `bibfile.py`) and `subtitle`; letters such as å or ł in Mendeley's paths; a backup before each import; an entry in *Removed* is in `library.bib` again as soon as it has its PDF (`_has_pdf_again`) |
 
 ## Limitations
 

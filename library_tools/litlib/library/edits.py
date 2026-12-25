@@ -362,16 +362,19 @@ class EditMixin:
             Record id.
         """
         with self.lock:
-            rec = self.find(rid)
-            # its folder was its project: keep that as a tag, now that no PDF says so
-            folders = [f.get("folder", "") for f in rec.get("removed_files", [])] + \
-                [t.get("folder", "") for t in self.db["trash"] if t.get("record") == rid]
-            rec["projects"] = clean_projects(rec.get("projects", []) + [
-                f.split("/")[0] for f in folders if f])
-            rec["link_only"] = True
-            rec["state"] = "ok" if rec.get("key") else "unidentified"
-            rec.pop("removed_on", None)
+            self._keep_entry(self.find(rid))
             self.save()
+
+    def _keep_entry(self, rec):
+        """Take an entry out of *Removed*, as a paper without a PDF (not saved yet)."""
+        # its folder was its project: keep that as a tag, now that no PDF says so
+        folders = [f.get("folder", "") for f in rec.get("removed_files", [])] + \
+            [t.get("folder", "") for t in self.db["trash"] if t.get("record") == rec["id"]]
+        rec["projects"] = clean_projects(rec.get("projects", []) + [
+            f.split("/")[0] for f in folders if f])
+        rec["link_only"] = True
+        rec["state"] = "ok" if rec.get("key") else "unidentified"
+        rec.pop("removed_on", None)
 
     def keep_both(self, rid):
         """Accept a record's current PDFs as intended duplicates.

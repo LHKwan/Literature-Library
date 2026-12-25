@@ -113,6 +113,14 @@ class AttachingMixin:
                 f"({where}); this one was added as {word} too. Move one to the trash if you "
                 f"do not need both.")
 
+    @staticmethod
+    def _has_pdf_again(rec):
+        """An entry that waited in *Removed* is a paper like the others once it has a PDF."""
+        rec["link_only"] = False
+        if rec.get("state") == "missing":
+            rec["state"] = "ok" if rec.get("key") else "unidentified"
+            rec.pop("removed_on", None)
+
     def attach_pdf(self, rid, kind, name, data, folder="", keep_name=False):
         """Add a PDF from your computer to a paper, as one of its attachments.
 
@@ -186,7 +194,7 @@ class AttachingMixin:
                     entry["similar_to"] = twin["sha1"]
                 notice = self._notice(rec, kind, {**twin, "_identical": twin["sha1"] == sha1})
             rec["files"] = order_files(rec["files"] + [entry])
-            rec["link_only"] = False
+            self._has_pdf_again(rec)
             self._forget_removed(sha1, keep=rec)
             say(f"  + {fname} attached to {rec.get('key') or rec['title'][:60]} as {KIND_WORDS[kind]}")
             self._rename(False)
@@ -260,7 +268,7 @@ class AttachingMixin:
                 self._retire_key(rec.get("key"), rec, target)
                 self.records.remove(rec)
             target["files"] = order_files(target["files"] + [entry])
-            target["link_only"] = False
+            self._has_pdf_again(target)
             self._forget_removed(sha1, keep=target)
             say(f"  {entry['name']} now with {target.get('key') or target['title'][:60]} "
                 f"as {KIND_WORDS[kind]}")

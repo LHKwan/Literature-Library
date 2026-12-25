@@ -7,7 +7,7 @@ import posixpath
 import re
 from pathlib import Path
 
-from ..bibfile import describe, read_bib
+from ..bibfile import describe, inherit, read_bib
 from ..cleanup import CLEANUP_VERSION, title_with_maths
 from ..itemtypes import STORED
 from ..messages import plain_error
@@ -81,10 +81,12 @@ class BibImportMixin:
         -------
         tuple of (list of dict, list of str)
             Output of :func:`~litlib.bibfile.describe`, with ``rec`` (the library's entry or None),
-            ``topics`` (keyword -> topic), ``projects`` and ``times`` (how often the file has it);
+            ``topics`` (keyword -> topic), ``projects``, ``times`` (how often the file has it)
+            and ``other_keys`` (its keys there after the first);
             and the entries that cannot be read.
         """
         entries, unread = read_bib(text)
+        inherit(entries)
         have = _Index(r for r in self.records if r.get("state") in ("ok", "missing"))
         papers, seen = [], _Index()
         for paper in map(describe, entries):
@@ -95,6 +97,8 @@ class BibImportMixin:
             twin = seen.get(meta)
             if twin:
                 twin["times"] += 1
+                if paper["key"] and paper["key"] != twin["key"]:
+                    twin["other_keys"].append(paper["key"])
                 for name in ("doi", "arxiv"):
                     meta[name] = twin["meta"][name] = twin["meta"][name] or meta[name]
                 for name in ("keywords", "own_keywords", "groups"):
@@ -104,7 +108,7 @@ class BibImportMixin:
                     twin["notes"] = join_notes(twin["notes"], paper["notes"])
                 seen.add(meta, twin)
                 continue
-            papers.append({**paper, "times": 1})
+            papers.append({**paper, "times": 1, "other_keys": []})
             seen.add(meta, papers[-1])
         for paper in papers:
             paper["rec"] = have.get(paper["meta"])
@@ -170,13 +174,15 @@ class BibImportMixin:
             The file.
         choices : dict
             ``skip`` (places in the preview not to import), ``topics`` (those to take over),
-            ``projects`` (for every paper), ``groups`` (whether groups become projects) and
-            ``own_keys`` (whether the citation keys of the file are kept).
+            ``projects`` (for every paper), ``groups`` (whether groups become projects),
+            ``own_keys`` (whether the citation keys of the file are kept) and ``known_keys`` (whether
+            papers that the library has already get them too).
 
         Returns
         -------
         dict
-            ``added``, ``known`` (counts); ``rekeyed`` (keys of the file that could not be kept);
+            ``added``, ``known`` (counts); ``rekeyed`` (``[key in the file, key here]`` where they differ,
+            if the file's were to be kept);
             ``files``: per PDF ``id`` and ``paper`` (whose it is), ``about``, ``name``, ``paths`` and ``here``
             (whether the app can copy it itself).
         """
@@ -184,7 +190,9 @@ class BibImportMixin:
         with self.lock:
             everywhere = self.check_projects(list(choices.get("projects") or []))
             papers, _ = self._bib_papers(text)
-            added, known, rekeyed, files, new = 0, 0, [], [], []
+            if len(skip) < len(papers) and self.db_path.exists():   # so that the import can be undone
+                self._backup(self.db_path.read_text(encoding="utf-8"), force=True)
+            added, known, files, new = 0, 0, [], []
             for n, p in enumerate(papers):
                 if n in skip:
                     continue
@@ -193,14 +201,18 @@ class BibImportMixin:
                     rec = p["rec"] = self._from_bib(p)
                     self.records.append(rec)
                     new.append(rec)
-                    if choices.get("own_keys") and p["key"] and not self._keep_key(rec, p["key"]):
-                        rekeyed.append(p["key"])
                     added += 1
                 else:
                     known += 1
+                    if rec.get("state") == "missing":   # it waited in Removed, and is wanted
+                        self._keep_entry(rec)
+                if choices.get("own_keys") and p["key"] and (rec in new or choices.get("known_keys")):
+                    self._keep_key(rec, p["key"])
                 rec["tags"] = clean_tags(rec["tags"] + [t for t in p["topics"].values() if t in topics])
                 rec["projects"] = clean_projects(rec["projects"] + everywhere + (p["projects"] if choices.get("groups") else []))
             self._finalise()   # keys, which name the notes
+            rekeyed = [[key, p["rec"].get("key", "")] for n, p in enumerate(papers) if n not in skip and choices.get("own_keys")
+                       for key in (p["key"], *p["other_keys"]) if key and key != p["rec"].get("key")]
             unsaved = []
             for n, p in enumerate(papers):
                 if n in skip:
@@ -229,7 +241,10 @@ class BibImportMixin:
         return rec
 
     def _keep_key(self, rec, key):
-        """Give a new record the key it had in the file; False if it cannot be used here."""
+        """Give a record the key it has in the file; False if it cannot be used here."""
+        old = rec.get("key", "")
+        if key == old:
+            return True
         try:
             self._check_key(rec, key)
         except ValueError:
@@ -237,7 +252,11 @@ class BibImportMixin:
         retired = self.db.setdefault("retired_keys", {})
         for k in [k for k in retired if k.lower() == key.lower()]:
             del retired[k]
+        if old:
+            self._retire_key(old, rec, rec)   # it may be cited, and links in notes still lead here
         rec["key"], rec["own_key"] = key, "imported"   # kept, but it does not name the PDF
+        if old:
+            self._move_note(rec, old)
         return True
 
     def _add_bib_notes(self, rec, notes):
@@ -332,7 +351,7 @@ class BibImportMixin:
     def _look_up_imported(self):
         """Ask arXiv and Crossref about the papers that only a ``.bib`` file has described so far
         (with the lock held). Those that no service answers for wait for the next rescan."""
-        todo, done = [r for r in self.records if r.get("imported")], []
+        todo, done, joined = [r for r in self.records if r.get("imported")], [], []
         for n, rec in enumerate(todo, 1):
             if State.offline:
                 break
@@ -365,7 +384,10 @@ class BibImportMixin:
                        f"“{meta['title'][:80]}”.")
                 rec["locked"] = True
             elif twin is not None:
+                old = rec.get("key") if rec.get("own_key") else ""
                 self._absorb(twin, rec)
+                if old:
+                    joined.append(f"{old} is now {twin.get('key')}")
                 continue
             else:
                 if rec.get("published") and not meta.get("published"):   # its DOI is unknown there
@@ -377,5 +399,7 @@ class BibImportMixin:
             done.append(rec)
             if len(done) % SAVE_EVERY == 0:
                 self.save()
+        if joined:
+            notice("The file had these papers twice, or the library had them already, under another key: " + ", ".join(joined) + ".")
         if done:
             self._check_notices([r for r in done if r in self.records])

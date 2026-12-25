@@ -312,6 +312,8 @@ A preview shows the papers, whether their PDFs were found and which papers you h
 - **PDF names**: *Rename* gives them the library's names (`Kitaev2003_Fault-Tolerant_….pdf`), *Keep their names* leaves
   them as they are, also at later rescans. If *Settings → File names* renames all PDFs or none, that holds here too.
 - **Citation keys**: keep those of the file, so that your LaTeX documents still compile, or get new ones such as `Kitaev2003`.
+  Papers already in the library keep the key they have, unless you tick *also for … already here*. At the end the app
+  lists every paper whose key differs from the file's, with both keys.
 - **Project** for all the papers; the PDFs go into its folder. *Groups* of Mendeley or JabRef can become projects.
   Zotero does not write its collections into a `.bib` file: export one collection at a time and give each its project.
 - **Topics**: click the keywords that you want as topics. Only tags you gave yourself in Mendeley are chosen beforehand.
@@ -814,7 +816,7 @@ reader are checked to be complete PDFs. The reader itself runs no scripts in PDF
 `library.json` (tags, summaries, dates) and `notes/` hold everything that cannot be
 recreated. A cloud folder keeps the version history of both; the app also keeps up to 30
 copies of `library.json` in `library_tools/backups/`, at most one an hour (so the changes of the last hour
-may be missing in the newest); and a private Git repository
+may be missing in the newest) and always one just before an import from a `.bib` file; and a private Git repository
 can hold the database and the notes (not the PDFs, which can be downloaded again).
 
 To go back, open *Settings → Backups of the library* and choose a date. Topics, summaries,
