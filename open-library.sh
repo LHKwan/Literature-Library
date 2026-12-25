@@ -3,6 +3,11 @@
 # Keep this terminal open while you use the app; it stops by itself when you close the page.
 # Usage: ./open-library.sh [library folder]   (default: the remembered library, else this folder)
 # To make a library elsewhere the default:  ./open-library.sh ~/OneDrive/Papers --remember
+# a folder is meant as seen from where you are
+case "${1:-}" in
+  ""|/*|-*) ;;
+  *) if [ -d "$1" ]; then folder="$(cd "$1" && pwd)"; shift; set -- "$folder" "$@"; fi ;;
+esac
 cd "$(dirname "$0")" || exit 1
 PY=""
 # 1. conda's own list of environments (the newest "literature" environment wins)

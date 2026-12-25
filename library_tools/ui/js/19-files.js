@@ -59,7 +59,7 @@ const showNotice = j => { if (j && j.notice) alert(j.notice); };
 // Attach PDFs from this computer: chosen with the button, or dropped on the paper's Files.
 function attachDialog(p, dropped, kindOf) {
   const input = el('input', {type: 'file', accept: 'application/pdf,.pdf', multiple: true});
-  const kind = kindSelect(kindOf || 'si');
+  const kind = kindSelect(kindOf || (mainCount(p) ? 'si' : 'main'));
   const chosen = el('div', {class: 'small muted'});
   let files = dropped ? Array.from(dropped) : [];
   const show = () => { chosen.textContent = files.length ? files.map(f => f.name).join(', ') : 'No file chosen yet.'; };

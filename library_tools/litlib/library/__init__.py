@@ -69,6 +69,7 @@ class Library(DatabaseMixin, NotesMixin, NoteImagesMixin, ScanMixin, SummaryMixi
         self._old_notes = set()   # note files moved to another name, deleted once library.json is saved
         self._comment_cache = {}
         self.reference_dir = self.tools / CACHE_DIR / "references"  # what each paper cites
+        self.unwritten = []   # library.html or library.bib, if it could not be written at the last save
         self._references = None   # those files, once read
         self._network = (None, None)   # what citations() was made from, and its answer
         self.watch_path = self.tools / CACHE_DIR / "arxiv-watch.json"  # new papers on arXiv

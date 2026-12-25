@@ -54,6 +54,9 @@ function renderNotes(text, p) {
   const math = [];
   const keep = m => {
     if (m[0] === '`') return m;
+    if (/^(\$\$|\\\[)/.test(m) && /\\label\{/.test(m) && !/\\(tag|begin\{(align|alignat|gather|equation|multline|flalign|eqnarray|aligned|gathered)\*?\})/.test(m)) {
+      m = '\\begin{equation}' + m.slice(2, -2) + '\\end{equation}';   // a label needs a number to refer to
+    }
     math.push(m === '\\$' || m === '$' ? DOLLAR : esc(m)); return '\u0000' + (math.length - 1) + '\u0000';
   };
   let src = String(text || '').replace(/\r\n/g, '\n')

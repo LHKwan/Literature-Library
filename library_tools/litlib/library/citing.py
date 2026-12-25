@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 
 from ..citations import (BATCH, crossref_descriptions, crossref_references, inspire_descriptions, inspire_references, names_of, network,
                          semantic_descriptions, semantic_references)
@@ -11,6 +12,7 @@ from ..text import first_family
 from ..updates import days_since
 
 TITLES = "titles"   # beside the lists: title, author, year and abstract of the papers to suggest
+_JOURNAL_DOI = re.compile(r"10\.\d{4,9}/[a-z.\-]+")   # 10.1146/conmatphys: a paper's has a number
 NAMED_AT_ONCE = 20 * BATCH   # papers looked up in one task, the most cited first; the others the next time
 
 
@@ -59,6 +61,27 @@ class CitingMixin:
         if kept and any(kept.get(k) and kept[k] == (rec.get(k) or "").lower() for k in ("doi", "arxiv")):
             return kept
         return None
+
+    def reference_state(self):
+        """What to know about the reference lists that are not certain.
+
+        Returns
+        -------
+        dict
+            Record id -> ``unasked`` (not fetched yet), ``partial`` (a service that may have a better
+            list did not answer) or ``none`` (there is no list).
+        """
+        out = {}
+        for rec in self.records:
+            if rec.get("state") == "ok":
+                kept = self._references_of(rec)
+                if kept is None:
+                    out[rec["id"]] = "unasked" if rec.get("doi") or rec.get("arxiv") else "none"
+                elif not kept["refs"]:
+                    out[rec["id"]] = "none"
+                elif not kept.get("sure"):
+                    out[rec["id"]] = "partial"
+        return out
 
     def _without_references(self):
         """Papers whose reference list is to be asked for."""
@@ -220,6 +243,8 @@ class CitingMixin:
             kept = {r["id"]: self._references_of(r) for r in self.records if r["id"] in names}
             out = network(names, {rid: k["refs"] for rid, k in kept.items() if k})
             titles = self._reference_files().get(TITLES) or {}
+            # some lists name a journal by its own DOI: nothing to add to a library
+            out["outside"] = [e for e in out["outside"] if not _JOURNAL_DOI.fullmatch(e.get("doi") or "")]
             out["outside"] = [{**e, **{k: v for k, v in titles.get(_number(e), {}).items() if k not in ("asked", "sure")}}
                               for e in out["outside"]]
             self._network = (names, out)
@@ -233,10 +258,12 @@ class CitingMixin:
         dict
             ``near`` and ``outside`` of :meth:`citations`, ``due`` (number of papers whose list is
             still to be fetched), ``untitled`` (number of papers to suggest still to be looked up),
-            ``offline`` and ``unlisted`` (ids of papers without a list).
+            ``offline``, and the ids of papers ``unlisted``, ``unasked`` and ``partial`` (see
+            :meth:`reference_state`).
         """
         out = self.citations()
+        state = self.reference_state()
         return {"near": out["near"], "outside": out["outside"], "due": len(self._without_references()),
                 "untitled": len(self._without_title()), "offline": State.offline,
-                "unlisted": [r["id"] for r in self.records
-                             if r.get("state") == "ok" and not (self._references_of(r) or {}).get("refs")]}
+                **{name: [rid for rid, s in state.items() if s == of]
+                   for name, of in (("unlisted", "none"), ("unasked", "unasked"), ("partial", "partial"))}}

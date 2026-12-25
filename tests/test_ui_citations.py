@@ -16,9 +16,9 @@ def cited(demo_library):
     papers = {r["key"]: r for r in json.loads((demo_library / "library_tools" / "library.json").read_text(encoding="utf-8"))["papers"]}
     folder = demo_library / "library_tools" / "cache" / "references"
     folder.mkdir(parents=True, exist_ok=True)
-    classic = {"doi": "10.5555/classic", "title": "A classic on $x$ <b>chains</b>", "author": "Elder", "year": "1961"}
+    classic = {"doi": "10.5555/classic1", "title": "A classic on $x$ <b>chains</b>", "author": "Elder", "year": "1961"}
     for key, rid in IDS.items():
-        refs = [{"doi": papers[k]["doi"].lower()} for k in CITES.get(key, [])] + ([classic, {"doi": "10.5555/other"}] if key in CITES else [])
+        refs = [{"doi": papers[k]["doi"].lower()} for k in CITES.get(key, [])] + ([classic, {"doi": "10.5555/other1"}] if key in CITES else [])
         if key != "Placeholder2023":   # its list was not fetched
             (folder / f"{rid}.json").write_text(json.dumps({"doi": papers[key]["doi"].lower(), "arxiv": "", "asked": "2026-12-24",
                                                             "sure": True, "refs": refs}), encoding="utf-8")
@@ -46,7 +46,7 @@ def test_the_map_draws_papers_and_citations(ui):
     radius = {k: float(dot(ui, k).get_attribute("r")) for k in ("Mock2022", "Example2024", "Dummy2025")}
     assert radius["Mock2022"] > radius["Example2024"] > radius["Dummy2025"], "larger the more cite it"
     side = page.locator(".mapside")
-    assert "No reference list for 3 papers" in side.inner_text()
+    assert "No reference list for 2 papers" in side.inner_text() and "1 reference list not fetched yet" in side.inner_text()
     assert ui.errors == []
 
 
@@ -71,20 +71,20 @@ def test_a_click_shows_what_a_paper_cites(ui):
 def test_often_cited_papers_are_only_suggested(ui):
     page = open_map(ui)
     classic = page.locator(".classic")
-    assert classic.count() == 2 and "10.5555/other" in classic.first.inner_text() and "cited by 3 of yours" in classic.first.inner_text()
+    assert classic.count() == 2 and "10.5555/other1" in classic.first.inner_text() and "cited by 3 of yours" in classic.first.inner_text()
     named = classic.filter(has_text="Elder")
     assert "chains" in named.inner_text() and "<b>" not in named.inner_text()
-    assert named.locator("a").get_attribute("href") == "https://doi.org/10.5555/classic"
+    assert named.locator("a").get_attribute("href") == "https://doi.org/10.5555/classic1"
     named.locator("button", has_text="Add").click()
-    assert page.locator("#mbox input[type=text]").first.input_value() == "10.5555/classic"
+    assert page.locator("#mbox input[type=text]").first.input_value() == "10.5555/classic1"
     page.keyboard.press("Escape")
     assert len(ui.db()) == 6
 
 
 def test_pointing_at_a_suggestion_shows_its_abstract(cited, start_app, open_page):
     (cited / "library_tools" / "cache" / "references" / "titles.json").write_text(json.dumps({
-        "10.5555/other": {"title": "The other classic", "author": "Senior", "year": "1955", "abstract": "We solve it.", "asked": "2026-12-24", "sure": True},
-        "10.5555/classic": {"asked": "2026-12-24", "sure": True}}), encoding="utf-8")
+        "10.5555/other1": {"title": "The other classic", "author": "Senior", "year": "1955", "abstract": "We solve it.", "asked": "2026-12-24", "sure": True},
+        "10.5555/classic1": {"asked": "2026-12-24", "sure": True}}), encoding="utf-8")
     ui = open_page(start_app(cited))
     page = open_map(ui)
     row = page.locator(".classic", has_text="The other classic")
@@ -111,7 +111,7 @@ def test_the_filters_leave_papers_out_of_the_map(ui):
     assert page.locator(".classic").count() == 0, "fewer than 3 of the papers shown cite it"
     assert "often cited" in page.locator(".mapside").inner_text().lower(), "the paper picked is left out too"
     page.fill("#q", "no such words")
-    page.locator(".mapview", has_text="None of the papers shown").wait_for()
+    page.locator(".mapview", has_text="No paper matches").wait_for()
     page.fill("#q", "")
     dot(ui, "Mock2022").wait_for()
     assert dot(ui, "Mock2022").get_attribute("cx") == before, "the whole map looks as before"

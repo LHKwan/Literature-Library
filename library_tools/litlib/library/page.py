@@ -59,6 +59,7 @@ class PageMixin:
         full_journal = self.full_journal()
         cites = self.citations()["cites"]
         last_read = self.last_read()
+        lists = self.reference_state()
         for rec in self.records:
             notes, notes_version = self.read_note(rec)
             self._see_note(rec)
@@ -105,6 +106,7 @@ class PageMixin:
                 "duplicate": len(own) > 1 and bool(more),
                 "volume_pending": volume_pending(rec),
                 "versions": self.version_info(rec), "notices": self.notices(rec), "cites": cites.get(rec["id"], []),
+                "refs": lists.get(rec["id"], ""),
                 "unchecked": bool(rec.get("state") == "ok" and rec.get("doi") and not rec.get("notices_on")),
                 "bibtex": self.bibtex(rec) if rec.get("state") == "ok" else "",
                 "first_author": first_family(rec),
@@ -122,7 +124,7 @@ class PageMixin:
         return {"papers": rows, "trash": trash, "folders": self.folders(), "outside": self.outside(),
                 "questions": self.questions(), "changes": self.changes or {},
                 "colors": dict(self.db.get("colors") or {}), "old_keys": self.old_keys(),
-                "watch": self.watch()}
+                "watch": self.watch(), "unwritten": list(self.unwritten)}
 
     def page(self, mode, token=""):
         """The library page.
@@ -157,7 +159,7 @@ class PageMixin:
         }
         rows = self.rows()
         if mode != "app":   # library.html can be shared: what you look for on arXiv, and what you read when, stays here
-            del rows["watch"]
+            del rows["watch"], rows["unwritten"]
             for row in rows["papers"]:
                 del row["read"]
         safe = lambda obj: json.dumps(obj, ensure_ascii=False).replace("</", "<\\/")  # noqa: E731

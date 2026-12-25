@@ -60,11 +60,11 @@ class AnnotatingMixin:
                 note, version = self.read_note(rec) if "notes" in parts else ("", "")
                 if version and self.note_path(rec) not in self._note_cache:
                     unread.append(rec.get("key") or rec.get("title") or rec["id"])
-                texts = [(name, rec[part].strip()) for part, name in (("summary", "Summary"), ("abstract", "Abstract"))
+                auto = rec.get("summary_source", "auto") == "auto"   # the first sentences of the abstract, not your words
+                texts = [(name, rec[part].strip()) for part, name in (("summary", "Summary (from the abstract)" if auto else "Summary"), ("abstract", "Abstract"))
                          if part in parts and (rec.get(part) or "").strip()
                          # a summary the app took from the abstract says nothing more than that
-                         and not (part == "summary" and "abstract" in parts and rec.get("abstract")
-                                  and rec.get("summary_source", "auto") == "auto")]
+                         and not (part == "summary" and "abstract" in parts and rec.get("abstract") and auto)]
                 bare += not (texts or note.strip())
                 for path in images_of(note):
                     found = self.note_image(f"{NOTES_DIR}/{path}")

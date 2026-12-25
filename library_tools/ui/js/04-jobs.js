@@ -22,8 +22,11 @@ function watchJob(id, label, onDone) {
   const box = el('div', {class: 'jobcard'}); $('job').append(box); fitCards();
   const close = () => { box.remove(); fitCards(); };
   const what = el('span', {text: label + '…'});
-  const head = el('div', {class: 'jhead'}, el('span', {class: 'spin'}), what);
-  const log = el('pre'); put(box, head, log);
+  // its lines can be folded away (also for the tasks after it), so that it covers little of the page
+  const fold = el('button', {class: 'link small', onclick: () => { const on = !box.classList.contains('folded'); store.set('jobfold', on ? '1' : '0'); showFold(on); }});
+  const showFold = on => { box.classList.toggle('folded', on); fold.textContent = on ? 'Show steps' : 'Hide steps'; fitCards(); };
+  const head = el('div', {class: 'jhead'}, el('span', {class: 'spin'}), what, el('span', {class: 'spacer'}), fold);
+  const log = el('pre'); put(box, head, log); showFold(store.get('jobfold') === '1');
   $('job').scrollTop = $('job').scrollHeight;
   const tick = async () => {
     let job;
@@ -37,7 +40,11 @@ function watchJob(id, label, onDone) {
     const ok = job.state === 'done';
     put(head, el('span', {text: ok ? '✓ ' + label + ': done' : '✗ ' + label + ' did not work: ' + job.error}),
       el('button', {class: 'close', title: 'Close', onclick: close}, '×'));
-    box.classList.add('done'); fitCards();
+    box.classList.add('done');
+    if (job.notice) {   // said already by a task before it: once is enough
+      for (const old of $('job').querySelectorAll('.jobcard.done')) if (old !== box && (old.querySelector('.jnotice') || {}).textContent === job.notice) old.remove();
+    }
+    fitCards();
     // a note to read (e.g. "Added, but no arXiv PDF exists") stays until closed, like an error
     if (job.notice) box.insertBefore(el('div', {class: 'jnotice'}, job.notice), log);
     if (box === $('job').lastElementChild) $('job').scrollTop = $('job').scrollHeight;

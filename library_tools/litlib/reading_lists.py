@@ -33,6 +33,10 @@ A_REMARK = "a remark, not a paper"
 _LABEL_RE = re.compile(r"(?:to-?do|title|authors?|abstract|comments?|journal(?:-ref)?|notes?|subjects?|"
                        r"categories|date|year|doi|url|links?|report-no|msc-class)\s*:", re.I)
 
+# "+ Add paper" looks books up, and a list of papers does not
+A_BOOK = "a book: add it with \u201c+ Add paper\u201d, which takes its ISBN"
+_BOOK_RE = re.compile(r"\bISBN(?:-1[03])?\s*:?\s*\d[\d -]{7,}[\dX]|^\W*97[89][ -]?\d[\d -]{8,13}\W*$", re.I)
+
 EMPTY_HEADING = "a heading with no paper under it"
 
 
@@ -114,6 +118,9 @@ def parse_reading_list(text):
         bullet = BULLET_RE.match(line)
         if not papers and _LABEL_RE.match(_CHECKBOX_RE.sub("", bullet.group(2)) if bullet else line):
             topic(clean_ws(line).lstrip("-*+ "), A_REMARK)
+            continue
+        if not papers and _BOOK_RE.search(line):
+            topic(clean_ws(line).lstrip("-*+ "), A_BOOK)
             continue
         if bullet:
             indent = len(bullet.group(1).expandtabs(4))

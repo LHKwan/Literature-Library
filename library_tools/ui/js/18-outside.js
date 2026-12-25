@@ -15,6 +15,9 @@ function showOutside() {
       ' ' + (n === 1 ? 'is' : 'are') + ' outside the ' + CFG.papersDir + ' folder, so not in the library. To add them, move them into ' +
       CFG.papersDir + '/ and press Rescan folder.'));
   }
+  const locked = DATA.unwritten || [];
+  if (locked.length) lines.push(el('div', {class: 'unwritten'}, locked.join(' and ') + ' could not be written: open in another program, or read-only? ' +
+    'Your changes are saved in the app; ' + (locked.length > 1 ? 'these files follow' : 'this file follows') + ' at the next change once ' + (locked.length > 1 ? 'they are' : 'it is') + ' free.'));
   put(b, lines); b.hidden = !lines.length;
 }
 function seenChanges() { if (Object.keys(DATA.changes || {}).length) { DATA.changes = {}; api('/api/seen_changes', {}).catch(() => {}); showOutside(); } }

@@ -58,7 +58,7 @@ function showImportPreview(res, before) {
     const failed = items.filter(i => i.failed);
     if (failed.length) parts.push(el('div', {class: 'jnotice', id: 'lookupfailed'},
       plural(failed.length, 'paper') + ' could not be looked up. ' + failed[0].failed + ' ',
-      el('button', {onclick: () => lookUpList(Object.fromEntries(items.filter(i => i.meta).flatMap(i => i.urls.map(u => [u, i.meta]))), {map, secs, items})}, 'Try again')));
+      el('button', {onclick: () => lookUpList(Object.fromEntries(items.filter(i => i.meta || i.unknown).flatMap(i => i.urls.map(u => [u, i.meta || null]))), {map, secs, items})}, 'Try again')));
     if (res.unused.length) parts.push(el('div', {class: 'section-title'}, 'Lines not used'),
       el('table', {class: 'plain', id: 'unused'}, el('tbody', {}, res.unused.map(u =>
         el('tr', {}, el('td', {style: 'width:40%'}, u.text), el('td', {class: 'muted'}, u.reason))))));

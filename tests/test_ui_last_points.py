@@ -63,6 +63,7 @@ def test_cards_never_cover_the_buttons(ui):
     page.route("**/api/job", lambda r: r.fulfill(json={"job": "x"}))
     page.route("**/api/job/x", lambda r: r.fulfill(json=job))
     for n in range(8):
+        job["notice"] = f"Added, but there is no PDF of paper {n} on arXiv."
         page.click("header button:has-text('Rescan')")
         page.wait_for_function("n => document.querySelectorAll('#job .jobcard.done').length === n", arg=n + 1)
     boxes = page.evaluate("""() => { const b = q => document.querySelector(q).getBoundingClientRect();
