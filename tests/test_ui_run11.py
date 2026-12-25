@@ -30,7 +30,7 @@ def test_a_pasted_list_of_topics(page_with, pasted):
     field = page.locator("tr.details .field", has_text="Topics").locator(".tp input")
     field.click()
     page.evaluate("t => navigator.clipboard.writeText(t)", pasted)
-    page.keyboard.press("Control+v")
+    page.keyboard.press("ControlOrMeta+v")
     page.wait_for_timeout(900)
     tags = ui.db()["Example2024b"]["tags"]
     assert {"spin-glass", "ageing"} <= set(tags) and len(tags) == len(set(tags))
