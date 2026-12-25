@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import os
 import re
 import struct
@@ -32,6 +33,8 @@ from .settings import (
 from .cleanup import OVERLAY_MARK_RE
 from .text import clean_ws, join_hyphens
 
+UNREADABLE = "it cannot be read"   # as in "This PDF is damaged: ..."
+
 
 def file_sha1(path):
     """SHA-1 of a file's content.
@@ -53,6 +56,58 @@ def file_sha1(path):
     return digest.hexdigest()
 
 
+def needs_password(source):
+    """Whether a PDF opens only with a password (many encrypted PDFs open without one).
+
+    Parameters
+    ----------
+    source : Path or bytes
+        The file, or its content.
+
+    Returns
+    -------
+    bool
+        False also for a file that cannot be read for another reason.
+    """
+    try:
+        if pdfium is not None:
+            try:
+                pdfium.PdfDocument(source if isinstance(source, bytes) else str(source)).close()
+            except pdfium.PdfiumError as err:
+                return "password" in str(err).lower()
+        elif pypdf is not None:
+            reader = pypdf.PdfReader(io.BytesIO(source) if isinstance(source, bytes) else str(source))
+            return bool(reader.is_encrypted and not reader.decrypt(""))
+    except Exception:  # not a PDF, or one that pypdf cannot decrypt
+        pass
+    return False
+
+
+def can_open(data):
+    """Whether pdfium opens a PDF, or would with its password.
+
+    Parameters
+    ----------
+    data : bytes
+        The file.
+
+    Returns
+    -------
+    bool
+        False also without pdfium.
+    """
+    if pdfium is None:
+        return False
+    try:
+        doc = pdfium.PdfDocument(data)
+        try:
+            return len(doc) > 0
+        finally:
+            doc.close()
+    except Exception:
+        return needs_password(data)
+
+
 def read_pdf(path, pages=2):
     """Metadata and first-page text of a PDF.
 
@@ -66,10 +121,14 @@ def read_pdf(path, pages=2):
     Returns
     -------
     dict
-        ``title``, ``subject``, ``doi`` (from the PDF metadata) and ``text``.
+        ``title``, ``subject``, ``doi`` (from the PDF metadata) and ``text``; ``damaged``, why
+        the file cannot be shown ("" if it can); ``password``, whether it needs a password (the
+        rest is empty then).
     """
-    info = {"title": "", "subject": "", "doi": "", "text": "", "damaged": ""}
-    info["damaged"] = damage(path)
+    info = {"title": "", "subject": "", "doi": "", "text": "", "damaged": damage(path), "password": False}
+    if not info["damaged"] and needs_password(path):
+        info["password"] = True
+        return info
     try:
         if pypdf is not None:
             reader = pypdf.PdfReader(str(path))
@@ -85,6 +144,10 @@ def read_pdf(path, pages=2):
                     except Exception:  # damaged page: skip it
                         pass
                 info["text"] = "\n".join(chunks)
+    except Exception:  # pdfium reads files that pypdf cannot (some encrypted ones)
+        if pdfium is None:
+            info["damaged"] = info["damaged"] or UNREADABLE
+    try:
         if pdfium is not None:
             doc = pdfium.PdfDocument(str(path))
             try:
@@ -97,7 +160,7 @@ def read_pdf(path, pages=2):
             finally:
                 doc.close()
     except Exception:  # the caller tells the user, with what to do
-        info["damaged"] = info["damaged"] or "it cannot be read"
+        info["damaged"] = info["damaged"] or UNREADABLE
     return info
 
 
@@ -212,7 +275,7 @@ def damage(path):
             fh.seek(max(0, fh.tell() - 4096))
             tail = fh.read()
     except OSError:
-        return "it cannot be read"
+        return UNREADABLE
     if b"%PDF" not in head:
         return "it is not a PDF (perhaps a web page saved with a .pdf name)"
     if b"%%EOF" not in tail:
@@ -288,7 +351,8 @@ def page_texts(path):
                     pages.append("")
     except Exception:
         if not damage(path):  # a damaged PDF was named already, with what to do
-            say(f"    ! no text could be read from {Path(path).name}: a search inside PDFs will not find it")
+            why = "it needs a password" if needs_password(path) else "no text could be read from it"
+            say(f"    ! {Path(path).name}: {why}, so a search inside PDFs will not find it")
         return []
     return [clean_ws(unicodedata.normalize("NFKC", join_hyphens(t))) for t in pages]
 

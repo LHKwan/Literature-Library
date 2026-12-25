@@ -83,6 +83,11 @@ class AddMixin:
             rec["projects"] = clean_projects(rec["projects"] + list(projects))
             if status in STATUSES:
                 rec["reading_status"] = status
+            top = folder.split("/")[0]
+            if not new and not pdf and top and top not in rec["projects"] + [f["folder"].split("/")[0] for f in rec["files"]]:
+                rec["projects"] = clean_projects(rec["projects"] + [top])
+                notice(f"{rec.get('key') or 'This paper'} was in the library already: it is now in the project {top}"
+                       + (", and its PDF stays where it is." if rec["files"] else "."))
             self._finalise()
             self.save()
             if new:

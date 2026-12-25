@@ -10,9 +10,10 @@ from pathlib import Path
 
 from ..files import free_path, put_in_place, same_file
 from ..metadata import check_pdf
-from ..pdfs import file_sha1
+from ..pdfs import file_sha1, read_pdf
 from ..settings import ARXIV_ID_RE, ARXIV_URL_RE, LIBRARY_TITLE, STATUSES, ConflictError, say, today
 from ..text import bare_doi, clean_projects, clean_tags, clean_ws
+from .attachments import note_condition
 
 
 def _starts_with(data, original):
@@ -634,7 +635,7 @@ class EditMixin:
             if not (folder / name).exists():
                 break
             n += 1
-        copy = {k: v for k, v in f.items() if k not in ("app_name", "own_name", "original", "damaged", "doubt")}
+        copy = {k: v for k, v in f.items() if k not in ("app_name", "own_name", "original", "damaged", "password", "doubt")}
         copy.update(name=name, own_name=True)
         # "Remove my annotations" goes back to the other program's version if the reader showed that one
         there = {"size": f["size"], "sha1": f["sha1"]}
@@ -642,6 +643,7 @@ class EditMixin:
         if _starts_with(data, original):
             copy["original"] = original
         self._write_pdf(folder / name, data)
+        note_condition(copy, read_pdf(folder / name))
         self._file_changed(rec, copy, f["folder"], "")
         rec["files"].insert(rec["files"].index(f) + 1, copy)
         say(f"  {f['name']} was changed by another program while it was open: your highlights are in {name}")

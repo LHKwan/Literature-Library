@@ -1,4 +1,5 @@
 // ---------- details panel ----------
+const passwordBadge = () => el('span', {class: 'badge', title: 'The reader asks for its password. A search inside PDFs, the preview and the AI cannot read this file.'}, 'password');
 function editableChips(p, field, kind, inList) {
   const fixed = field === 'projects' ? p.folder_projects : [];
   if (!APP) {
@@ -12,16 +13,17 @@ function editableChips(p, field, kind, inList) {
   const offer = el('div', {class: 'hint'});
   const picker = tagPicker({kind, value: p[field].filter(v => !fixed.includes(v)), fixed,
     onChange: async list => {
-      const before = p[field];
-      const added = list.filter(v => !before.includes(v));
-      if (await updateQuiet(p, {[field]: [...keep, ...list]}) && field === 'projects') offerMove(p, added[0], offer);
+      const saved = await updateQuiet(p, {[field]: [...keep, ...list]});
+      if (saved && field === 'projects') offerMove(p, offer);
+      return saved;
     }});
+  if (field === 'projects') offerMove(p, offer);
   return field === 'projects' ? el('div', {}, picker.node, offer) : picker.node;
 }
-// A project given to a paper whose PDF is in no project folder: offer to file the PDF there.
-function offerMove(p, project, where) {
-  put(where);
-  const f = p.files.find(x => !isAttachment(x));
+// Below the projects: what a project folder does or, for a paper whose PDF is in none, the offer to file it there.
+function offerMove(p, where) {
+  put(where, 'PDFs in papers/<project>/ belong to that project automatically.');
+  const project = p.projects.at(-1), f = p.files.find(x => !isAttachment(x));   // the project added last
   if (!project || !f || reader || p.files.some(x => x.folder)) return;   // never while it is open in the reader
   put(where, 'The PDF is still in papers/. ', el('button', {class: 'link', onclick: async () => {
     for (const x of p.files) if (!(await act('/api/move_file', {id: p.id, sha1: x.sha1, folder: x.folder, project}))) break;
@@ -126,8 +128,7 @@ function detailsGrid(p, withNotes) {
     seg.append(b);
   }
   right.append(el('div', {class: 'field'}, el('div', {class: 'lbl'}, 'Reading status'), seg));
-  right.append(el('div', {class: 'field'}, el('div', {class: 'lbl'}, 'Projects'), editableChips(p, 'projects', 'project', withNotes),
-    APP ? el('div', {class: 'hint'}, 'PDFs in papers/<project>/ belong to that project automatically.') : null));
+  right.append(el('div', {class: 'field'}, el('div', {class: 'lbl'}, 'Projects'), editableChips(p, 'projects', 'project', withNotes)));
   right.append(el('div', {class: 'field'}, el('div', {class: 'lbl'}, 'Topics'), editableChips(p, 'tags', 'topic', withNotes)));
   const files = el('div', {class: 'field'}, el('div', {class: 'lbl'}, p.files.length > 1 ? 'Files' : 'PDF'));
   if (!p.files.length) files.append(el('div', {class: 'small muted'}, 'No PDF stored. ', onlineHref(p) ? el('a', {href: onlineHref(p), target: '_blank', rel: 'noopener'}, 'Open online') : null,
@@ -141,6 +142,7 @@ function detailsGrid(p, withNotes) {
       f.same_as ? el('span', {class: 'badge warn', title: 'This paper already has ' + f.same_as + ', which looks the same. Move one to the trash if you do not need both.'}, 'same as ' + f.same_as.split('/').pop()) : null,
       annotated(f) ? el('span', {class: 'badge', title: 'Highlights, notes or drawings in this PDF'}, 'annotated') : null,
       f.damaged ? el('span', {class: 'badge warn', title: 'Download it again and put it in place of this one'}, 'damaged: ' + f.damaged) : null,
+      f.password ? passwordBadge() : null,
       APP && f.edited ? el('button', {class: 'link small', title: 'Restore the PDF exactly as it was before you annotated it',
         onclick: () => undoEdits(p, f)}, 'Remove my annotations') : null,
       fileActions(p, f),

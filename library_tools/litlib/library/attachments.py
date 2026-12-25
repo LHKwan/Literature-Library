@@ -42,6 +42,28 @@ def order_files(files):
     return sorted(files, key=is_attachment)
 
 
+def note_condition(f, info):
+    """Note in a file entry whether its PDF is damaged or needs a password.
+
+    Parameters
+    ----------
+    f : dict
+        File entry; ``damaged`` (why) and ``password`` are set or taken out.
+    info : dict
+        What :func:`~litlib.pdfs.read_pdf` found.
+
+    Returns
+    -------
+    bool
+        True if nothing can be read from the PDF, for either reason.
+    """
+    for what in ("damaged", "password"):
+        f.pop(what, None)
+        if info[what]:
+            f[what] = info[what]
+    return bool(info["damaged"] or info["password"])
+
+
 class AttachmentMixin:
     """Part of :class:`Library`: supplementary material kept with its paper."""
 
