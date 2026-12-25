@@ -266,7 +266,8 @@ two tables in `server.py`, `ACTIONS` (answered with *ok*) and
   Of two lists the one with more DOIs and arXiv numbers is kept, because Semantic Scholar's is cut short for some
   publishers. Each is a file `cache/references/<id>.json`, asked for again only if
   it is empty (after `RECHECK_DAYS`), if a service was down (`sure`; the next day), or at once if the paper's
-  numbers were corrected. A worse list never replaces a better one.
+  numbers were corrected. A worse list never replaces a better one. `reference_state` tells the page which lists are
+  not fetched, uncertain or missing. A DOI without a digit is a journal's and never suggested.
   References are the same paper if they share a DOI, an arXiv number, a title with its first author, or a journal
   with volume and page; what one list says of a paper (DOI and arXiv number) joins the others. A
   short title, or one without an author, is not enough: a wrong link is worse than none.
@@ -471,6 +472,7 @@ Built in December 2026, one pull request per feature:
 | [#62](https://github.com/LHKwan/Literature-Library/pull/62) | *Find a free PDF* for a published paper that is not on arXiv: from an open-access journal, arXiv or another archive (`openaccess.py`, `get_free_pdf` in `adding.py`) |
 | [#63](https://github.com/LHKwan/Literature-Library/pull/63) | Citations after the test users of 25 December: JHEP and JCAP, article numbers, a preprint made an article by hand, names with Chinese characters or in capitals, formulas in titles (`cleanup.py`) |
 | [#64](https://github.com/LHKwan/Literature-Library/pull/64) | Import after the test users of 25 December: the file's keys also for papers already here (`known_keys`), or a list of the keys that differ; `crossref` (`inherit` in `bibfile.py`) and `subtitle`; letters such as å or ł in Mendeley's paths; a backup before each import; an entry in *Removed* is in `library.bib` again as soon as it has its PDF (`_has_pdf_again`) |
+| [#65](https://github.com/LHKwan/Literature-Library/pull/65) | Page and messages after the test users of 25 December: a locked `library.html` or `library.bib` no longer turns a saved change into an error (`_write_copy`, `unwritten`); summaries from the abstract are marked in the bibliography; the map draws what you chose and says which reference lists are not fetched or uncertain (`reference_state`); *Paper* suggested for the first PDF; ISBNs in reading lists; task cards fold; labels in `$$...$$`; sentences with initials; MNRAS |
 
 ## Limitations
 

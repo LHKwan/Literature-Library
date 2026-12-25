@@ -360,8 +360,8 @@ class AddMixin:
         text : str
             The reading list.
         known : dict, optional
-            Address -> metadata of papers found in an earlier preview of the list, which are
-            not looked up again.
+            Address -> metadata of papers found in an earlier preview of the list (None if no
+            paper has that number), which are not looked up again.
 
         Returns
         -------
@@ -387,7 +387,7 @@ class AddMixin:
                 items.append({**item, "meta": {k: here.get(k) for k in META_FIELDS}})
                 continue
             meta, failed = (known or {}).get(item["url"]), ""
-            if not meta:
+            if not meta and item["url"] not in (known or {}):
                 try:
                     meta = fetch_metadata(ids, {})
                 except NetworkError as err:

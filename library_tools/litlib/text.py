@@ -577,7 +577,10 @@ def auto_summary(abstract, max_chars=400):
     str
         Excerpt of the abstract.
     """
-    sentences = re.split(r"(?<=[.!?])\s+(?=[A-Z])", clean_ws(abstract))
+    # not after an initial ("G. Jackeli") or "et al.", but after "phase B. We ..."
+    sentences = re.split(r"(?:(?<=[.!?])(?<!\b[A-Z]\.)(?<!\bal\.)(?<!\b(?:Eq|vs|Dr)\.)(?<!\b(?:Fig|Ref)\.)"
+                         r"|(?<=\b[A-Z]\.)(?=\s+(?:We|The|This|These|Here|In|It|Our|Its|For|Using|By|As|A|An)\s))"
+                         r"\s+(?=[A-Z])", clean_ws(abstract))
     out = ""
     for count, sentence in enumerate(sentences):
         if out and (count >= 2 or len(out) + len(sentence) > max_chars):

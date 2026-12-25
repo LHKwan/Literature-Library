@@ -31,7 +31,7 @@ def patiently(func, *args, tries=6):
             time.sleep(0.5)
 
 
-def save_text(path, text):
+def save_text(path, text, tries=6):
     """Write a text file atomically (temporary file, then replace).
 
     Parameters
@@ -40,6 +40,8 @@ def save_text(path, text):
         Destination.
     text : str
         Content.
+    tries : int
+        How often to try while another program holds the file (see :func:`patiently`).
 
     Returns
     -------
@@ -51,7 +53,11 @@ def save_text(path, text):
     with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(text)
     written = os.stat(tmp)
-    patiently(os.replace, tmp, path)  # OneDrive or an editor may hold the file for a moment
+    try:
+        patiently(os.replace, tmp, path, tries=tries)  # OneDrive or an editor may hold the file for a moment
+    except OSError:
+        tmp.unlink(missing_ok=True)
+        raise
     return written
 
 

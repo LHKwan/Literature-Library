@@ -17,7 +17,7 @@ from .text import ascii_fold, clean_ws, fix_accents, outside_math
 
 # Raised when the repairs below change: entries made before are repaired once more
 # (library/repairs.py). Those older than REFETCH_VERSION are looked up again instead.
-CLEANUP_VERSION = 7
+CLEANUP_VERSION = 8
 REFETCH_VERSION = 2
 
 # Journals that publish the arXiv preprint itself (arXiv "overlay" journals): a PDF of the
@@ -52,6 +52,7 @@ JOURNAL_ABBREVIATIONS = {
     "journal of physics: condensed matter": "J. Phys.: Condens. Matter",
     "journal of statistical mechanics: theory and experiment": "J. Stat. Mech.",
     "journal of statistical physics": "J. Stat. Phys.",
+    "monthly notices of the royal astronomical society": "Mon. Not. R. Astron. Soc.",
     "nature": "Nature",
     "nature communications": "Nat. Commun.",
     "nature physics": "Nat. Phys.",

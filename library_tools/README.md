@@ -290,7 +290,7 @@ Someday
 A preview opens before anything is added. There you can untick papers, rename a topic, turn
 it into a project or drop it, and see which papers you already have (these only get the
 topics and status). *Lines not used* lists every line that gave nothing, with the reason. No
-PDFs are downloaded. If arXiv or Crossref does not answer, the preview says how many papers
+PDFs are downloaded. Books are not looked up from a list: add them with *+ Add paper*, by ISBN. If arXiv or Crossref does not answer, the preview says how many papers
 could not be looked up; *Try again* asks for those only and keeps your choices. *Back to the
 list* returns to what you pasted, which stays until its papers are imported.
 
@@ -488,7 +488,7 @@ to see the paper's *Files*: each file can be marked *supplementary* or *main PDF
 **Other files of a paper.** Besides supplementary material, a paper can keep corrections,
 your own notes (say, a scan of handwritten pages) or any other PDF. In the paper's
 *Details*, press **Attach a PDF…** (or drop PDFs onto its *Files*) and choose what it is:
-*Supplementary*, *Correction*, *My notes* or *Other*. The app keeps a copy in the paper's
+*Paper* (suggested if the entry has no PDF yet), *Supplementary*, *Correction*, *My notes* or *Other*. The app keeps a copy in the paper's
 folder named `Key_Short_Title_Correction.pdf`, `..._Notes.pdf`, `..._Attachment.pdf` (`2`,
 `3`, ... for more). A PDF you put into `papers/` that became an entry of its own can join
 its paper with **Attach to another paper…** in its *Details* (its notes and topics come
@@ -587,7 +587,7 @@ above them otherwise; it grows with the text. *Hide typing box* (or Esc) leaves 
 formatted notes.
 
 **Formatting.** Notes and summaries accept LaTeX: `$...$` inline and `$$...$$` displayed.
-Numbered equations can have a `\label` and be cited with `\eqref`; every note has its own
+An equation with a `\label` gets a number and can be cited with `\eqref`; every note has its own
 numbers. A blank line starts a new paragraph, and this Markdown works:
 
 | You type | You get |
@@ -661,6 +661,7 @@ project) and copy them all.
 **Annotated bibliography.** Tick papers and press *Bibliography…*, or choose a project in the
 *All projects* menu and press *Annotated bibliography…* for all its papers. You get one file with
 each paper's reference, key, summary and notes, in the order of the list; abstracts can be added. A
+summary that you did not write is marked *from the abstract*, whose first sentences it is. A
 preview shows the text, then *Copy* or *Download* it:
 
 - **Markdown** for Obsidian, VS Code or GitHub. Headings of your notes go below the paper's title,
@@ -731,7 +732,7 @@ The *Map* tab shows how your papers hang together.
 - **Click a dot** to see what it cites (blue) and what cites it (orange), and its closest papers by
   shared references. *Open* opens it. Click it again, or *← Back*, to see the whole map.
 - Drag to move the map, turn the mouse wheel to look closer: more names appear. *Fit* shows all of it.
-- **The search box and the menus above choose the papers**: pick a project or a topic to see only its papers, drawn anew.
+- **The search box and the menus above choose the papers**: pick a project or a topic to see only its papers, drawn anew. If none of them has a link, they are drawn as dots.
 - A map with many lines draws them faint. Point at a dot to see its own.
 - **Often cited, not in your library** lists papers that at least 3 of yours cite (or 3 of the papers shown,
   when you choose a project). Point at one to read its abstract. They are suggestions: nothing is added unless you press *Add…*.
@@ -739,10 +740,11 @@ The *Map* tab shows how your papers hang together.
 When you open the tab, the app fetches the reference lists it does not have yet, 25 papers at a time; a
 list is fetched only once. They come from Semantic Scholar, Crossref and INSPIRE, which are asked by DOI or arXiv
 number. A free service can be busy: the app then uses the others, and asks it again when you open the map on another day.
-A few papers have no list anywhere (the tab says which), and lists can miss a reference, so a missing line
+The tab says which lists are not fetched yet, which may be incomplete because a service did not answer, and which
+papers have no list anywhere. Lists can also miss a reference, so a missing line
 does not prove that a paper is not cited.
 
-*Details* of a paper has the same links, under *Cites* and *Cited by*, also in `library.html`.
+*Details* of a paper has the same papers, under *Cites* and *Cited by* (in `library.html` as names, not links).
 
 ### When the details are wrong
 
@@ -862,6 +864,8 @@ Anyone else who types the address sees *This library is open only to the person 
 
 ## Troubleshooting
 
+- **“library.html could not be written”** (or `library.bib`) in the yellow line: another program holds the file, or it
+  is read-only. Your change is saved; the file is written again at the next change once it is free.
 - **"unidentified"**: the PDF has no arXiv ID or DOI the app can read (a scan, a thesis).
   Open *Details*, enter its DOI or arXiv ID, and press *Look it up*.
 - **"could not rename ... (open elsewhere?)"**: Windows does not rename a file that is open.

@@ -76,6 +76,9 @@ class DatabaseMixin:
     def save(self, outputs=True):
         """Write library.json (keeping backups) and, by default, the page and .bib.
 
+        Those two are only copies of what library.json has: if one cannot be written (locked, or
+        read-only), the change is saved all the same, and the page says so (``unwritten``).
+
         Parameters
         ----------
         outputs : bool
@@ -98,10 +101,23 @@ class DatabaseMixin:
             while self._old_notes:
                 self._old_notes.pop().unlink(missing_ok=True)
             if outputs:
-                save_text(self.root / HTML_NAME, self.page("static"))
                 entries = [self.bibtex(r) for r in sorted(self.shown(), key=lambda r: r.get("key", ""))
                            if r.get("state") == "ok" and r.get("key")]
-                save_text(self.root / BIB_NAME, "\n\n".join(entries) + "\n")
+                self._write_copy(BIB_NAME, "\n\n".join(entries) + "\n")
+                self._write_copy(HTML_NAME, self.page("static"))
+
+    def _write_copy(self, name, text):
+        """Write library.bib or library.html; one that cannot be written is noted in ``unwritten``."""
+        waiting = name in self.unwritten
+        try:
+            save_text(self.root / name, text, tries=1 if waiting else 6)   # not again a wait at every change
+        except OSError as err:
+            if not waiting:
+                self.unwritten.append(name)
+                say(f"  ! {name} could not be written ({err}). Everything is saved in the app; it is written at the next change.")
+        else:
+            if waiting:
+                self.unwritten.remove(name)
 
     def _backup(self, old_text, force=False):
         """Keep a dated copy of the previous library.json (at most one per hour, or ``force``)."""

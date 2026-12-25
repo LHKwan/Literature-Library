@@ -7,17 +7,20 @@ function paperLink(p, words) {
 }
 // In Details: the papers of the library that this one cites, and those that cite it.
 function citationLines(p) {
-  const field = (label, tip, list) => {
-    if (!list.length) return null;
+  const field = (label, tip, list, but) => {   // but: why papers may be missing here
+    if (!list.length && !but) return null;
     const line = q => el('div', {class: 'mention'}, paperLink(q), el('span', {class: 'small muted nomath'}, ' ' + plain(q.title)));
     list = list.sort((a, b) => b.year - a.year);
     return el('div', {class: 'field'}, el('div', {class: 'lbl', title: tip}, label), list.slice(0, 6).map(line),
-      list.length > 6 ? el('details', {}, el('summary', {class: 'small', style: 'cursor:pointer;color:var(--accent)'}, (list.length - 6) + ' more'), list.slice(6).map(line)) : null);
+      list.length > 6 ? el('details', {}, el('summary', {class: 'small', style: 'cursor:pointer;color:var(--accent)'}, (list.length - 6) + ' more'), list.slice(6).map(line)) : null,
+      but && el('div', {class: 'small muted'}, but));
   };
-  return [field('Cites', 'Papers of your library in its reference list', (p.cites || []).map(byId).filter(Boolean)),
-    field('Cited by', 'Papers of your library whose reference list has this one', citedBy(p))].filter(Boolean);
+  const cited = citedBy(p), unasked = cited.length ? livePapers().filter(q => q.refs === 'unasked').length : 0;
+  return [field('Cites', 'Papers of your library in its reference list', (p.cites || []).map(byId).filter(Boolean), p.refs === 'partial' && MAY_LACK),
+    field('Cited by', 'Papers of your library whose reference list has this one', cited, unasked && plural(unasked, 'reference list') + ' not fetched yet: open the Map to get ' + (unasked > 1 ? 'them.' : 'it.'))].filter(Boolean);
 }
 
+const MAY_LACK = 'May be incomplete: a service with reference lists did not answer. It is asked again when you open the Map another day.';
 const MAP = {data: null, of: null, asked: false, at: new Map(), home: new Map(), whole: '', shape: '', on: null, view: null, more: 0};
 async function loadMap() {
   const now = DATA;
@@ -39,10 +42,11 @@ function renderMap() {
   $('count').textContent = (all ? '' : shown.length + ' of ') + live.length + ' papers';
   main.style.setProperty('--above', Math.round(main.getBoundingClientRect().top + window.scrollY + 38) + 'px');   // the filters can take two lines
   const g = mapGraph(MAP.data, shown);
+  if (!all && !g.nodes.length) g.nodes = shown;   // what you chose is drawn, also without any line
   if (MAP.on && !byId(MAP.on)) MAP.on = null;
   const side = el('div', {class: 'mapside'});
   if (!g.nodes.length) {
-    put(main, el('div', {class: 'map'}, el('div', {class: 'mapview'}, el('div', {class: 'empty'}, !all ? 'None of the papers shown cite each other or share references.' : MAP.data.due ? 'The map appears here once the reference lists of your papers are fetched' + (MAP.data.offline ? ', which needs the internet.' : '.') :
+    put(main, el('div', {class: 'map'}, el('div', {class: 'mapview'}, el('div', {class: 'empty'}, !all ? 'No paper matches.' : MAP.data.due ? 'The map appears here once the reference lists of your papers are fetched' + (MAP.data.offline ? ', which needs the internet.' : '.') :
       'None of your papers cite each other or share references yet.')), side));
   } else {
     const shape = g.nodes.map(p => p.id).join() + '|' + g.links.length + '|' + g.near.length;
@@ -194,7 +198,9 @@ function paperSide(side, p) {
   put(side, el('button', {class: 'link small', onclick: () => { MAP.on = null; renderMap(); }}, '← Back'),
     el('div', {style: 'font-weight:650;margin-top:8px'}, p.title), el('div', {class: 'small muted'}, aboutLine(p)),
     el('div', {class: 'row', style: 'margin-top:8px'}, el('button', {class: 'primary', onclick: () => openPaper(p)}, 'Open')),
-    MAP.data.unlisted.includes(p.id) ? el('p', {class: 'muted small'}, 'There is no reference list for this paper, so what it cites is not known.') : null,
+    MAP.data.unlisted.includes(p.id) ? el('p', {class: 'muted small'}, 'There is no reference list for this paper, so what it cites is not known.')
+      : MAP.data.unasked.includes(p.id) ? el('p', {class: 'muted small'}, 'Its reference list is not fetched yet.')
+      : MAP.data.partial.includes(p.id) ? el('p', {class: 'muted small'}, MAY_LACK) : null,
     part('Cites', (p.cites || []).map(byId).filter(q => q && q.state !== 'missing'), 'cto'), part('Cited by', citedBy(p).filter(q => q.state !== 'missing'), 'cfrom'),
     near.length ? part('Closest by shared references', near) : null);
   typeset(side);
@@ -205,7 +211,8 @@ function classicsSide(side, g) {
   const shown = new Set(livePapers().filter(matches).map(p => p.id));   // only what these cite
   const list = MAP.data.outside.map(c => ({...c, by: c.by.filter(id => shown.has(id))})).filter(c => c.by.length >= 3).sort((a, b) => b.by.length - a.by.length);
   const some = list.slice(0, 15 + MAP.more), names = ids => ids.map(byId).filter(Boolean).map(p => p.key || p.title).join(', ');
-  const unlisted = MAP.data.unlisted.map(byId).filter(p => p && shown.has(p.id)), alone = g.alone.filter(p => shown.has(p.id) && !MAP.data.unlisted.includes(p.id));
+  const [unlisted, unasked, partial] = ['unlisted', 'unasked', 'partial'].map(k => MAP.data[k].map(byId).filter(p => p && shown.has(p.id)));
+  const alone = g.alone.filter(p => shown.has(p.id) && !unlisted.includes(p) && !unasked.includes(p));
   const few = (text, papers) => papers.length ? el('details', {class: 'small muted'}, el('summary', {style: 'cursor:pointer'}, text), papers.map(p => el('div', {class: 'mention'}, paperLink(p)))) : null;
   put(side, el('div', {class: 'section-title'}, 'Often cited, not in your library'),
     list.length ? null : el('p', {class: 'muted small'}, 'Papers that at least 3 of ' + (shown.size < livePapers().length ? 'the papers shown' : 'your papers') + ' cite appear here.'),
@@ -220,5 +227,7 @@ function classicsSide(side, g) {
     el('div', {class: 'section-title'}, 'How to read the map'),
     el('p', {class: 'small muted', style: 'margin-top:0'}, 'A line joins two papers when one cites the other. Papers that share many references lie close together. The larger a dot, the more of your papers cite it. Click one to see its citations.'),
     few(plural(alone.length, 'paper has', 'papers have') + ' no link to the others', alone),
+    few(plural(unasked.length, 'reference list') + ' not fetched yet', unasked),
+    few(plural(partial.length, 'reference list') + ' may be incomplete: a service did not answer', partial),
     few('No reference list for ' + plural(unlisted.length, 'paper'), unlisted));
 }

@@ -128,31 +128,31 @@ def cite_classics(services, *dois):
 
 def test_what_many_cite_gets_title_and_abstract(lib, services):
     """From INSPIRE; Crossref is asked for what it lacks, and nothing is asked twice."""
-    cite_classics(services, "10.1000/CLASSIC", "10.1000/maths")
-    services.about = {"10.1000/classic": {"titles": [{"title": "The <i>classic</i>"}], "authors": [{"full_name": "Old, A."}],
+    cite_classics(services, "10.1000/CLASSIC1", "10.1000/maths1", "10.1146/conmatphys")   # the last is a journal
+    services.about = {"10.1000/classic1": {"titles": [{"title": "The <i>classic</i>"}], "authors": [{"full_name": "Old, A."}],
                                           "publication_info": [{}, {"year": 1961}],
                                           "abstracts": [{"source": "APS", "value": "Theirs"}, {"source": "arXiv", "value": "<p>Abstract We find $x$.</p>"}]}}
-    services.crossref = {"10.1000/maths": {"title": ["Sheaves"], "author": [{"family": "Lemma"}], "issued": {"date-parts": [[1950, 2]]}}}
+    services.crossref = {"10.1000/maths1": {"title": ["Sheaves"], "author": [{"family": "Lemma"}], "issued": {"date-parts": [[1950, 2]]}}}
     lib.fetch_references()
     found = {e["doi"]: [e.get(k) for k in ("title", "author", "year", "abstract", "by")] for e in lib.map()["outside"]}
-    assert found == {"10.1000/classic": ["The classic", "Old", "1961", "We find $x$.", ["a", "b", "p"]],
-                     "10.1000/maths": ["Sheaves", "Lemma", "1950", None, ["a", "b", "p"]]}
+    assert found == {"10.1000/classic1": ["The classic", "Old", "1961", "We find $x$.", ["a", "b", "p"]],
+                     "10.1000/maths1": ["Sheaves", "Lemma", "1950", None, ["a", "b", "p"]]}
     services.asked.clear()
     assert lib.map()["untitled"] == 0 and lib.fetch_references() == 0 and services.asked == []
     assert len(lib.records) == 4, "only suggestions"
 
 
 def test_a_title_is_looked_up_again_if_a_service_was_down(lib, services, monkeypatch):
-    cite_classics(services, "10.1000/classic")
+    cite_classics(services, "10.1000/classic1")
     lib.fetch_references()   # nobody knows it
     assert lib.map()["untitled"] == 0
     titles = kept(lib, "titles")
-    lib._keep_references("titles", {"10.1000/classic": {"title": "Old title", "asked": "2020-01-01", "sure": True}})
+    lib._keep_references("titles", {"10.1000/classic1": {"title": "Old title", "asked": "2020-01-01", "sure": True}})
     assert lib.map()["untitled"] == 1, "no abstract yet: asked again after some months"
     services.down = {"inspire", "semantic", "crossref"}
     lib.fetch_references()
     assert lib.map()["untitled"] == 0 and lib.map()["outside"][0]["title"] == "Old title", "tomorrow again, and nothing is lost"
-    assert titles["10.1000/classic"]["sure"] and not kept(lib, "titles")["10.1000/classic"]["sure"]
+    assert titles["10.1000/classic1"]["sure"] and not kept(lib, "titles")["10.1000/classic1"]["sure"]
 
 
 def test_offline_nothing_is_asked(lib, monkeypatch):

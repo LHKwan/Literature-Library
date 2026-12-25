@@ -94,6 +94,8 @@ def _maths(found, prefix):
     # inside other maths, such an environment has another name
     body = re.sub(r"\\(begin|end)\{(align|flalign|eqnarray|gather|multline)\*?\}", lambda m: f"\\{m[1]}{{{_INSIDE[m[2]]}}}", body)
     body = re.sub(r"\\(?:begin|end)\{equation\*?\}", "", body)
+    if display and "\\label{" in body and not re.search(r"\\tag\b|\\begin\{aligned|\\begin\{gathered", body):   # so that \eqref has a number
+        return f"\\begin{{equation}}\n{body}\n\\end{{equation}}", True
     if display:
         return f"\\[\n{body}\n\\]", True
     return "$" + re.sub(r"\\label\{[^{}]*\}", "", body) + "$", False

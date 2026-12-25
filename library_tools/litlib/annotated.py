@@ -25,7 +25,7 @@ def _venue(rec, full_journal):
     name, volume = journal_name(rec, full_journal), str(rec.get("volume") or "")
     if volume and name and text.startswith(f"{name} {volume}"):
         return name, volume, text[len(name) + 1 + len(volume):]
-    return text, "", ""
+    return re.sub(r" \(book\)$", "", text), "", ""
 
 
 def _links(rec):
