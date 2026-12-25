@@ -7,7 +7,7 @@ import unicodedata
 from .records import journal_name
 from .itemtypes import NOT_ARTICLES, bib_kind, item_kind
 from .settings import BOOK_TYPES
-from .text import is_group, outside_math
+from .text import is_group, is_others, outside_math
 
 _ACCENTS = {"\u0300": "`", "\u0301": "'", "\u0302": "^", "\u0303": "~", "\u0304": "=", "\u0306": "u",
             "\u0307": ".", "\u0308": '"', "\u030a": "r", "\u030b": "H", "\u030c": "v", "\u0323": "d",
@@ -89,7 +89,9 @@ def _balanced(text):
 
 
 def _bib_name(person):
-    """One name as BibTeX writes it: "Family, Given", or a group in braces."""
+    """One name as BibTeX writes it: "Family, Given", a group in braces, or the "others" of "and others"."""
+    if is_others(person):
+        return "others"
     family, given = _balanced(person.get("family", "")), _balanced(person.get("given", ""))
     whole = f"{person.get('given', '')} {person.get('family', '')}".strip()
     if is_group(whole):

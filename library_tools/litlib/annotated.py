@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 import urllib.parse
 
-from .records import journal_name, venue_text
+from .records import journal_name, names_text, venue_text
 from .tex import IMAGE, LINK, PAGE_LINK, NoteTex, document, tex_link, text_to_tex
 from .text import clean_ws, outside_math, strip_tags
 
@@ -14,8 +14,7 @@ FORMS = {"markdown": ".md", "latex": ".tex"}
 
 def _people(rec):
     """The authors with their given names."""
-    names = [clean_ws(f"{a.get('given', '')} {a.get('family', '')}") for a in rec.get("authors") or []]
-    text = ", ".join(names[:MANY_AUTHORS]) + (" et al." if len(names) > MANY_AUTHORS else "")
+    text = names_text(rec.get("authors") or [], MANY_AUTHORS)
     return text + (" (eds.)" if text and rec.get("editors_only") else "")
 
 

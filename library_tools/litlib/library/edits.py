@@ -8,10 +8,10 @@ import shutil
 import stat
 from pathlib import Path
 
-from ..files import free_path, patiently
+from ..files import free_path, put_in_place, same_file
 from ..metadata import check_pdf
 from ..pdfs import file_sha1
-from ..settings import ARXIV_ID_RE, ARXIV_URL_RE, LIBRARY_TITLE, STATUSES, say, today
+from ..settings import ARXIV_ID_RE, ARXIV_URL_RE, LIBRARY_TITLE, STATUSES, ConflictError, say, today
 from ..text import bare_doi, clean_projects, clean_tags, clean_ws
 
 
@@ -398,15 +398,15 @@ class EditMixin:
 
     def _write_pdf(self, path, data):
         """Replace a PDF's content safely (temporary file, then rename; retries while locked)."""
+        unchanged = same_file(path)
         self._check_writable(path)
         tmp = path.with_name(path.name + ".part")
         tmp.write_bytes(data)
         if path.exists():
             shutil.copymode(path, tmp)
         try:
-            patiently(os.replace, tmp, path)
+            put_in_place(tmp, path, unchanged)
         except PermissionError:
-            tmp.unlink()
             raise ValueError("Could not save: the PDF is open in another program, "
                              "or this computer does not allow changing it.")
 
@@ -720,7 +720,10 @@ class EditMixin:
                 f.pop("original", None)
             else:
                 f["original"] = original
-            self._write_pdf(path, data)
+            try:
+                self._write_pdf(path, data)
+            except ConflictError:   # another program saved it at this moment: both versions stay
+                return self.save_pdf(rid, sha1, folder, data, name)
             new_sha1 = self._file_changed(rec, f, folder, sha1)
             say(f"  saved your edits to {f['name']}"
                 + ("" if original else " (previous version in the trash)"))

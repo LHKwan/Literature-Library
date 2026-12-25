@@ -10,7 +10,7 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 
-from .cleanup import clean_meta, title_with_maths
+from .cleanup import better_title, clean_meta
 from .itemtypes import EXTRA_FIELDS
 from .pdfs import pretty_doi
 from .records import authors_text
@@ -50,6 +50,7 @@ from .text import (
     split_whole,
     strip_tags,
     title_in_text,
+    without_marks,
 )
 
 _last_call = {}
@@ -363,9 +364,10 @@ def arxiv_search(target):
 
 def _person(a):
     """An author or editor as Crossref has them; an organisation has only a ``name``."""
-    if not a.get("family"):
-        return {"given": "", "family": fix_accents(clean_ws(a.get("name", "")))}
-    return split_whole({"given": fix_accents(clean_ws(a.get("given", ""))), "family": fix_accents(clean_ws(a["family"]))})
+    given, family, name = (fix_accents(clean_ws(without_marks(a.get(k)))) for k in ("given", "family", "name"))
+    if not family:
+        return {"given": "", "family": name}
+    return split_whole({"given": given, "family": family})
 
 
 def _pages(msg):
@@ -691,7 +693,7 @@ def _merged(ids, info, ax, cr, partial):
     if use_cr_title and ax and cr["title"].isupper() and not ax["title"].isupper():
         use_cr_title = False   # printed in capitals by the journal
     meta = {
-        "title": title_with_maths(cr["title"], ax["title"] if ax else "") if use_cr_title else (ax or cr)["title"],
+        "title": better_title(cr["title"], ax["title"] if ax else "") if use_cr_title else (ax or cr)["title"],
         "authors": (cr["authors"] if cr and cr["authors"] else ax["authors"]),
         "editors_only": bool(cr and cr.get("editors_only")),
         "year": (cr["year"] if cr and cr["year"] else (ax["year"] if ax else 0)),

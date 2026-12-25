@@ -321,6 +321,8 @@ A preview shows the papers, whether their PDFs were found and which papers you h
 The papers appear at once with what the file says. Then arXiv and Crossref are asked about those with a DOI or an arXiv number, a few
 seconds each; you can go on working. The others stay as in the file, like entries typed by hand. Papers you have already keep
 their data and only get the topics, projects, notes and PDF that they lack, so importing the same file again does no harm.
+An author list that ends with "and others" stays that short, with the collaboration that the file names; a full list would be up to
+a thousand names for a paper of LIGO or CERN.
 Your files in Zotero or Mendeley are only read. The `note` field and links to web pages saved by Zotero are not taken over.
 
 ### New papers on arXiv
@@ -755,14 +757,15 @@ names without their accents (taken from arXiv or the PDF's first page), "Commun.
 Phys.", "Colloquium : ...", TeX such as `{\it ...}` in abstracts, a missing volume for AIP
 Conference Proceedings, DOIs in lower case, initials without dots ("A Yu"), a given name
 filed under the surname ("Ignacio Cirac, J."), a middle initial that only arXiv has, and
-abbreviations such as "Nat Commun", names in capitals or with a second spelling in Chinese
+abbreviations such as "Nat Commun", web links that a journal registered in a name, capitals inside a word of the title (dS/CFT, which only
+arXiv has right), names in capitals or with a second spelling in Chinese
 characters (which LaTeX cannot print), and JHEP and JCAP papers registered with the year as the
 volume (they are cited as JHEP **05** (2011) 036). Papers already in your library are repaired once, at
 the next start or rescan, except those you corrected by hand.
 
 Anything else you correct by hand: Details → *Correct details…* (next to the BibTeX key)
 lets you change what kind of entry it is, the title, authors (one per line, `Alexei Kitaev` or `Daley, A. J.`; a
-collaboration in braces, `{LIGO Scientific Collaboration}`), year,
+collaboration in braces, `{LIGO Scientific Collaboration}`; `others` in the last line gives "et al."), year,
 journal and its abbreviation, volume, pages, DOI, link and key (each kind has its own
 fields, see *By hand* in *Adding papers*). A DOI typed here is only stored;
 to look the paper up by another DOI, use *Wrong paper?*. That one changes the entry only

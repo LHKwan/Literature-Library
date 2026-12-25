@@ -7,7 +7,7 @@ import secrets
 from .cleanup import CLEANUP_VERSION, NO_VOLUME_DOI_PREFIXES, doi_starts
 from .itemtypes import EXTRA_FIELDS, NOT_ARTICLES, about, item_kind
 from .settings import BOOK_TYPES, today
-from .text import clean_projects, clean_tags, clean_ws, first_family, name_token, short_title
+from .text import clean_projects, clean_tags, clean_ws, first_family, is_others, name_token, short_title
 
 META_FIELDS = ("title", "authors", "editors_only", "year", "journal", "journal_abbr",
                "publisher", "volume", "issue", "pages", "doi", "type", "arxiv",
@@ -176,6 +176,26 @@ def venue_text(record, full_journal=False):
     return ""
 
 
+def names_text(authors, limit=0):
+    """Authors with their given names, in one line.
+
+    Parameters
+    ----------
+    authors : list of dict
+        ``{"given": ..., "family": ...}`` each.
+    limit : int
+        Number of names before "et al." (0: all there are).
+
+    Returns
+    -------
+    str
+        E.g. ``Alexei Kitaev, John Preskill``.
+    """
+    names = [clean_ws(f"{a.get('given', '')} {a.get('family', '')}") for a in authors if not is_others(a)]
+    shown = names[:limit] if limit else names
+    return ", ".join(shown) + (" et al." if len(authors) > len(shown) else "")
+
+
 def authors_text(record, limit=3):
     """Short and full author strings.
 
@@ -192,16 +212,25 @@ def authors_text(record, limit=3):
         ``(short, full)``.
     """
     authors = record.get("authors", [])
-    families = [a.get("family", "") for a in authors]
-    short = ", ".join(families[:limit]) + (" et al." if len(families) > limit else "")
-    full = ", ".join(clean_ws(f"{a.get('given', '')} {a.get('family', '')}") for a in authors)
+    families = [a.get("family", "") for a in authors if not is_others(a)]
+    short = ", ".join(families[:limit]) + (" et al." if len(authors) > min(limit, len(families)) else "")
+    full = names_text(authors)
     if record.get("editors_only") and short:
         short += " (eds.)"
     return short, full
 
 
+def _short_list(record, meta):
+    """Whether the record's "First Author and others" stands for the authors in ``meta``: the same
+    paper, whose list (often of a large collaboration) you keep short."""
+    mine, theirs = record.get("authors") or [], meta.get("authors") or []
+    return (record.get("state") == "ok" and len(mine) > 1 and is_others(mine[-1]) and len(theirs) >= len(mine)
+            and any(record.get(k) and record[k].lower() == (meta.get(k) or "").lower() for k in ("doi", "arxiv")))
+
+
 def apply_meta(record, meta):
-    """Copy fetched metadata into a record and mark it identified.
+    """Copy fetched metadata into a record and mark it identified. A list of authors that ends
+    with "and others" stays as it is.
 
     Parameters
     ----------
@@ -210,6 +239,8 @@ def apply_meta(record, meta):
     meta : dict
         Output of :func:`fetch_metadata`.
     """
+    if _short_list(record, meta):
+        meta = {**meta, "authors": record["authors"]}
     for field in META_FIELDS:
         record[field] = meta.get(field, record.get(field))
     for field in EXTRA_FIELDS:   # of a book, a thesis...: kept only where there is one

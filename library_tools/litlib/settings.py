@@ -81,7 +81,7 @@ STOPWORDS = {
 }
 NAME_PARTICLES = {
     "van", "von", "de", "der", "den", "del", "della", "di", "da", "dos", "du", "la",
-    "le", "ter", "ten", "zu", "op", "het", "mac", "st.",
+    "le", "ter", "ten", "zu", "op", "het", "mac", "st.", "'t", "\u2019t",
 }
 ARTICLE_TYPES = {"journal-article", "proceedings-article", "book-chapter"}
 BOOK_TYPES = {"book", "monograph", "edited-book", "reference-book"}

@@ -3,6 +3,9 @@ from __future__ import annotations
 
 import os
 import time
+from pathlib import Path
+
+from .settings import ConflictError
 
 
 def patiently(func, *args, tries=6):
@@ -31,7 +34,62 @@ def patiently(func, *args, tries=6):
             time.sleep(0.5)
 
 
-def save_text(path, text, tries=6):
+def same_file(path):
+    """A check, to be made later, that no other program has written a file since now.
+
+    Parameters
+    ----------
+    path : Path
+        The file; it may not exist yet.
+
+    Returns
+    -------
+    callable
+        Without arguments; True while the file has the same time and size (or is still missing).
+    """
+    def state():
+        try:
+            st = os.stat(path)
+        except OSError:
+            return None
+        return st.st_mtime_ns, st.st_size
+    before = state()
+    return lambda: state() == before
+
+
+def put_in_place(tmp, path, unchanged=None, tries=6):
+    """Replace a file by a new version of it, waiting while another program holds it.
+
+    Parameters
+    ----------
+    tmp, path : Path
+        The new version (removed if this fails), and the file.
+    unchanged : callable, optional
+        Asked before each try: when it answers False, the other program has saved the file
+        meanwhile, and that is never written over.
+    tries : int
+        How often to try (see :func:`patiently`).
+
+    Raises
+    ------
+    ConflictError
+        If another program changed the file.
+    PermissionError
+        If the file is still held at the last try.
+    """
+    def replace():
+        if unchanged is not None and not unchanged():
+            raise ConflictError("The file was changed in another program at the same moment, so nothing was "
+                                "saved. Try again.")
+        os.replace(tmp, path)
+    try:
+        patiently(replace, tries=tries)
+    except (OSError, ConflictError):
+        Path(tmp).unlink(missing_ok=True)
+        raise
+
+
+def save_text(path, text, tries=6, unchanged=None):
     """Write a text file atomically (temporary file, then replace).
 
     Parameters
@@ -42,6 +100,8 @@ def save_text(path, text, tries=6):
         Content.
     tries : int
         How often to try while another program holds the file (see :func:`patiently`).
+    unchanged : callable, optional
+        See :func:`put_in_place`; for files that people edit in other programs too.
 
     Returns
     -------
@@ -53,11 +113,7 @@ def save_text(path, text, tries=6):
     with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(text)
     written = os.stat(tmp)
-    try:
-        patiently(os.replace, tmp, path, tries=tries)  # OneDrive or an editor may hold the file for a moment
-    except OSError:
-        tmp.unlink(missing_ok=True)
-        raise
+    put_in_place(tmp, path, unchanged, tries)  # OneDrive or an editor may hold the file for a moment
     return written
 
 

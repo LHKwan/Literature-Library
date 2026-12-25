@@ -6,7 +6,7 @@ import json
 import re
 import time
 
-from ..files import save_text
+from ..files import same_file, save_text
 from ..records import authors_text
 from ..settings import NOTES_DIR, ConflictError, say
 
@@ -145,6 +145,7 @@ class NotesMixin:
         """
         with self.lock:
             path = self.note_path(rec)
+            unchanged = same_file(path)
             current = self.read_note(rec)[1]
             if base is not None and current != base:
                 raise ConflictError("These notes were changed in another program since you "
@@ -159,7 +160,7 @@ class NotesMixin:
                     path.unlink()
                     rec.pop("note_seen", None)
                 return ""
-            version = _version(save_text(path, self._front_matter(rec) + body + "\n"))
+            version = _version(save_text(path, self._front_matter(rec) + body + "\n", unchanged=unchanged))
             self._old_notes.discard(path)
             self._see_note(rec)
             return version   # not that of the file now: another program may have saved it meanwhile
