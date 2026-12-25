@@ -70,7 +70,7 @@ def test_plain_text(tex, text):
 
 
 @pytest.mark.parametrize("field, names", [
-    (r"Schollw{\"o}ck, Ulrich and {LIGO Scientific Collaboration} and others", ["Ulrich|Schollwöck", "|LIGO Scientific Collaboration"]),
+    (r"Schollw{\"o}ck, Ulrich and {LIGO Scientific Collaboration} and others", ["Ulrich|Schollwöck", "|LIGO Scientific Collaboration", "|others"]),
     ("van der Waals, J. D. and King, Jr., Martin Luther", ["J. D.|van der Waals", "Martin Luther|King Jr."]),
     (r"Alexei Kitaev and Ludwig {van Beethoven} and {\"O}zg{\"u}r, A and {Smith and Co}", ["Alexei|Kitaev", "Ludwig|van Beethoven", "A.|Özgür", "|Smith and Co"]),
     ("family=Beijeren, given=H., prefix=van, useprefix=true AND Plato", ["H.|van Beijeren", "|Plato"]),

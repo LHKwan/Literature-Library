@@ -1,7 +1,7 @@
 """Repairs of details already in the library, without looking every paper up again."""
 from __future__ import annotations
 
-from ..cleanup import CLEANUP_VERSION, REFETCH_VERSION, abbreviate, merge_authors, monthly_numbers, tidy_title, title_with_maths
+from ..cleanup import CLEANUP_VERSION, REFETCH_VERSION, abbreviate, better_title, merge_authors, monthly_numbers, tidy_title
 from ..metadata import arxiv_entries
 from ..names import tidy_name
 from ..pdfs import pretty_doi
@@ -31,7 +31,7 @@ def repair_record(rec, ax_authors=(), ax_title=""):
     if len(authors) > 1 and not any(a.get("given") for a in authors):   # Crossref gave whole names only
         authors = [split_whole(a) for a in authors]
     authors = [tidy_name(a) for a in merge_authors(authors, ax_authors if rec.get("published") else [])]
-    new = {"authors": authors, "title": tidy_title(title_with_maths(rec.get("title", ""), ax_title)), "doi": pretty_doi(rec.get("doi") or "")}
+    new = {"authors": authors, "title": tidy_title(better_title(rec.get("title", ""), ax_title)), "doi": pretty_doi(rec.get("doi") or "")}
     if rec.get("published"):
         new["journal_abbr"] = abbreviate(rec.get("journal", ""), rec.get("journal_abbr", ""))
         new.update(monthly_numbers(new["doi"]))

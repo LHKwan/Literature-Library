@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 
-from .text import ascii_fold, clean_ws, is_group
+from .text import ascii_fold, clean_ws, fix_accents, is_group, without_marks
 
 # Initials written with two letters in names transliterated from Russian ("A. Yu. Kitaev")
 _PAIRS = {"Yu", "Ya", "Ye", "Zh", "Kh", "Ts", "Ch", "Sh"}
@@ -52,9 +52,10 @@ def tidy_name(person):
     -------
     dict
         The same, with initials taken out of the surname (``A J Daley``), given names moved
-        back from it (``J.`` + ``Ignacio Cirac``) and dots after initials.
+        back from it (``J.`` + ``Ignacio Cirac``), ``'t`` put before it, dots after initials,
+        and without HTML and loose accents.
     """
-    given, family = clean_ws(person.get("given", "")), clean_ws(person.get("family", ""))
+    given, family = (clean_ws(fix_accents(without_marks(person.get(k)))) for k in ("given", "family"))
     whole = clean_ws(f"{given} {family}")
     if is_group(whole):  # also one that was once split into {"given": "{LIGO", "family": "Collaboration}"}
         return {"given": "", "family": whole.strip("{}")}
@@ -68,7 +69,7 @@ def tidy_name(person):
         while len(words) > 1 and ascii_fold(words[0]).lower() in _GIVEN:
             given += " " + words.pop(0)
     first, _, last = given.rpartition(" ")
-    if (last, " ".join(words)) in _CUT_SURNAMES:
+    if (last, " ".join(words)) in _CUT_SURNAMES or (first and last in ("'t", "\u2019t")):   # G. 't Hooft
         given, words = first, [last, *words]
     if re.fullmatch(r"[A-Z]{2,3}", given) and not " ".join(words).isupper():   # "AJ" of "Wakefield AJ"
         given = " ".join(given)

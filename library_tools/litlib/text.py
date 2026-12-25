@@ -323,9 +323,9 @@ def fix_accents(name):
     str
         The name with proper accented letters.
     """
-    name = re.sub("([\u00b4\u00a8\u02dc\u02c6])\\s?([A-Za-z])",
-                  lambda m: m.group(2) + _LOOSE_ACCENTS[m.group(1)], name or "")
-    return unicodedata.normalize("NFC", name)
+    name = re.sub("([\u00b4\u00a8\u02dc\u02c6])\\s?([A-Za-z\u0131])",   # also before a dotless i
+                  lambda m: m.group(2).replace("\u0131", "i") + _LOOSE_ACCENTS[m.group(1)], name or "")
+    return unicodedata.normalize("NFC", re.sub("[\u00b4\u00a8\u02dc\u02c6]+$", "", name))   # "Gergely\u00b4"
 
 
 MATH_RE = re.compile(r"(\$\$?)(?:\\.|[^\\$])+?\1")   # $...$ and $$...$$
@@ -380,6 +380,32 @@ def is_group(name):
     """
     name = clean_ws(name)
     return bool(re.fullmatch(r"\{.+\}", name) or (" " in name and "," not in name and _GROUP_RE.search(name)))
+
+
+def without_marks(name):
+    """A name without the HTML that some publishers register in it.
+
+    Parameters
+    ----------
+    name : str
+        E.g. ``Virgo Collaboration <a href="#n1">1, </a><a href="#n2">2</a>``.
+
+    Returns
+    -------
+    str
+        E.g. ``Virgo Collaboration``: links and superscripts are footnote marks and go with their text.
+    """
+    if "<" not in (name or ""):
+        return name or ""
+    return strip_tags(re.sub(r"(?is)<(a|sup)\b[^>]*>.*?</\1\s*>", " ", name)).rstrip(" ,;")
+
+
+OTHERS = {"given": "", "family": "others"}   # the end of a list that names only its first authors
+
+
+def is_others(person):
+    """Whether this is the "and others" at the end of a list of authors, as BibTeX writes "et al."."""
+    return not person.get("given") and person.get("family", "").lower() == "others"
 
 
 def split_name(full):

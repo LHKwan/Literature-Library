@@ -17,7 +17,7 @@ from .text import ascii_fold, clean_ws, fix_accents, outside_math
 
 # Raised when the repairs below change: entries made before are repaired once more
 # (library/repairs.py). Those older than REFETCH_VERSION are looked up again instead.
-CLEANUP_VERSION = 8
+CLEANUP_VERSION = 9
 REFETCH_VERSION = 2
 
 # Journals that publish the arXiv preprint itself (arXiv "overlay" journals): a PDF of the
@@ -250,6 +250,38 @@ def title_with_maths(title, *others):
     if "$" in title:
         return title
     return next((o for o in others if o and re.search(r"\$[^$]+\$", o) and _title_key(o) == _title_key(title)), title)
+
+
+def title_with_capitals(title, *others):
+    """The title with the capitals inside its words that another source has: ``dS/CFT``, not ``DS/CFT``.
+
+    Parameters
+    ----------
+    title : str
+        Title in use.
+    *others : str
+        The same paper's title elsewhere.
+
+    Returns
+    -------
+    str
+        The title, where words that differ from another source only in capitals are spelled as there if
+        only there small and capital letters are mixed. Unchanged if no other title has the same words.
+    """
+    word = re.compile(r"[^\W\d_]+")
+    mixed = lambda w: not w.isupper() and not w[1:].islower() and len(w) > 1  # noqa: E731
+    for other in others:
+        theirs = word.findall(other or "")
+        if [w.lower() for w in word.findall(title)] == [w.lower() for w in theirs]:
+            spelled = iter(theirs)
+            title = word.sub(lambda m: (lambda w: w if mixed(w) and not mixed(m[0]) else m[0])(next(spelled)), title)
+    return title
+
+
+def better_title(title, *others):
+    """The title with the formulas (:func:`title_with_maths`) and the capitals
+    (:func:`title_with_capitals`) that it lost in one source and has in another."""
+    return title_with_capitals(title_with_maths(title, *others), *others)
 
 
 def monthly_numbers(doi):

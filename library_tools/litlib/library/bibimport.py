@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 
 from ..bibfile import describe, inherit, read_bib
-from ..cleanup import CLEANUP_VERSION, title_with_maths
+from ..cleanup import CLEANUP_VERSION, better_title
 from ..itemtypes import STORED
 from ..messages import plain_error
 from ..metadata import fetch_metadata
@@ -393,7 +393,7 @@ class BibImportMixin:
                 if rec.get("published") and not meta.get("published"):   # its DOI is unknown there
                     meta = {**{k: rec.get(k) for k in meta}, **{k: meta[k] for k in ("arxiv", "arxiv_category", "arxiv_latest", "abstract")}}
                 meta["abstract"] = meta.get("abstract") or rec.get("abstract", "")
-                meta["title"] = title_with_maths(meta["title"], rec["title"])
+                meta["title"] = better_title(meta["title"], rec["title"])
                 apply_meta(rec, meta)
                 say(f"  {rec.get('key')}: {rec['title'][:70]}")
             done.append(rec)

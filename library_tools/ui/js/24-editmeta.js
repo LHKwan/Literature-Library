@@ -12,7 +12,7 @@ const KINDS_OF_ENTRY = {article: 'Journal article', book: 'Book', chapter: 'Book
   lecture: 'Lecture notes', talk: 'Talk', dataset: 'Data set or software', preprint: 'Preprint', other: 'Other'};
 const FIELDS_OF = {
   article: ['journal', 'journal_abbr', 'volume', 'issue', 'pages'], book: ['editors_only', 'publisher', 'edition', 'isbn'],
-  chapter: ['book', 'editors', 'publisher', 'pages', 'isbn'], conference: ['proceedings', 'volume', 'pages'],
+  chapter: ['book', 'editors', 'publisher', 'volume', 'pages', 'isbn'], conference: ['proceedings', 'volume', 'pages'],
   thesis: ['degree', 'school'], lecture: ['course'], talk: ['event', 'place'], dataset: ['repository', 'version'], preprint: [], other: [],
 };
 const DEGREE_WORDS = {phd: 'PhD', master: 'Master', bachelor: 'Bachelor', habilitation: 'Habilitation', other: 'Other'};
@@ -27,7 +27,7 @@ function editMetaDialog(p, start, more) {
   const kind = el('select', {}, named || was.kind ? null : el('option', {value: ''}, 'choose…'), Object.entries(KINDS_OF_ENTRY).map(([k, v]) => el('option', {value: k}, v)));
   kind.value = was.kind || '';
   const title = box(was.title, named ? '' : 'e.g. My notes on matrix product states');
-  const authors = area(was.authors, 'One author per line: Alexei Kitaev, or Daley, A. J. A group: {LIGO Scientific Collaboration}');
+  const authors = area(was.authors, 'One author per line: Alexei Kitaev, or Daley, A. J. A group: {LIGO Scientific Collaboration}. For “et al.”: others');
   const year = box(was.year, 'e.g. 2009');
   const degree = el('select', {}, Object.entries(DEGREE_WORDS).map(([k, v]) => el('option', {value: k}, v)));
   degree.value = was.degree || 'phd';
@@ -80,7 +80,7 @@ function editMetaDialog(p, start, more) {
     }
     if (kind.value) Object.assign(fields, {doi: doi.value, url: url.value});
     if (named) fields.key = key.value;
-    if (kind.value === 'preprint' && named) delete fields.kind;   // still one until it has a journal
+    if (kind.value === 'preprint' && named && was.kind === 'preprint') delete fields.kind;   // unchanged
     save.disabled = true;
     const j = p ? await act('/api/edit_meta', {id: p.id, fields}, 'Saved') : await act('/api/new_entry', {fields, ...more.body}, 'Added');
     save.disabled = false;

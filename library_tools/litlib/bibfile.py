@@ -10,7 +10,7 @@ from .finding import mistyped_isbn
 from .names import tidy_name
 from .pdfs import ids_from_text, is_arxiv_doi
 from .settings import ARXIV_ID_RE, ARXIV_URL_RE, DOI_RE
-from .text import bare_doi, clean_ws, norm_title, split_name
+from .text import OTHERS, bare_doi, clean_ws, is_others, norm_title, split_name
 
 _START = re.compile(r"@\s*([A-Za-z]+)\s*([{(])")
 _LINE_START = re.compile(r"^[ \t]*@\s*[A-Za-z]+\s*[{(]", re.M)
@@ -297,12 +297,16 @@ def people(value):
     Returns
     -------
     list of dict
-        ``{"given": ..., "family": ...}`` per person.
+        ``{"given": ..., "family": ...}`` per person; the last is ``OTHERS`` for "and others".
     """
     out = []
     for name in _split(value, r"(?i:(?<=\s)and(?=\s))"):
         parts = _split(name, ",")
-        if name.lower() == "others" or not parts:
+        if not parts:
+            continue
+        if name.lower() == "others":
+            if out:
+                out.append(dict(OTHERS))
             continue
         named = dict(p.split("=", 1) for p in parts if re.match(r"(family|given|prefix|suffix|useprefix)=", p))
         if named:   # BibLaTeX: family=Beijeren, given=H., prefix=van
@@ -320,6 +324,34 @@ def people(value):
             out.append(tidy_name(person) if person["family"] and person["given"]
                        else {"given": "", "family": person["family"] or person["given"]})
     return out
+
+
+def _with_group(authors, value):
+    """The authors with the collaboration that INSPIRE and REVTeX keep in a field of its own.
+
+    Parameters
+    ----------
+    authors : list of dict
+        See :func:`people`.
+    value : str
+        E.g. ``LIGO Scientific, Virgo``.
+
+    Returns
+    -------
+    list of dict
+        With ``LIGO Scientific and Virgo Collaborations`` after the persons, unless it is there.
+    """
+    word = r"(?i)\b(?:the|collaborations?)\b"
+    names = [clean_ws(re.sub(word, "", plain(v))) for v in _split(value, r",|;|(?i:(?<=\s)and(?=\s))")]
+    names = list(dict.fromkeys(filter(None, names)))
+    there = " ".join(a["family"] for a in authors if not a["given"]).lower()
+    if not names or all(n.lower() in there for n in names):
+        return authors
+    whole = " and ".join(names)
+    if not re.search(r"(?i)\b(consortium|group|team)$", whole):
+        whole += " Collaborations" if len(names) > 1 else " Collaboration"
+    at = len(authors) - (1 if authors and is_others(authors[-1]) else 0)
+    return authors[:at] + [{"given": "", "family": whole}] + authors[at:]
 
 
 def _numbers(get):
@@ -423,7 +455,7 @@ def describe(entry):
         kind, journal = "preprint", ""
     elif kind == "other" and journal:
         kind = "article"
-    authors, editors = people(get("author")), people(get("editor"))
+    authors, editors = _with_group(people(get("author")), get("collaboration")), people(get("editor"))
     short = plain(get("shortjournal", "journalabbreviation"))
     title, subtitle = plain(get("title")), plain(get("subtitle"))   # BibLaTeX
     if title and subtitle and norm_title(subtitle) not in norm_title(title):
