@@ -10,7 +10,7 @@ from .finding import mistyped_isbn
 from .names import tidy_name
 from .pdfs import ids_from_text, is_arxiv_doi
 from .settings import ARXIV_ID_RE, ARXIV_URL_RE, DOI_RE
-from .text import bare_doi, clean_ws, split_name
+from .text import bare_doi, clean_ws, norm_title, split_name
 
 _START = re.compile(r"@\s*([A-Za-z]+)\s*([{(])")
 _LINE_START = re.compile(r"^[ \t]*@\s*[A-Za-z]+\s*[{(]", re.M)
@@ -230,6 +230,40 @@ def read_bib(text):
             at = after.start()
 
 
+# what an entry with ``crossref`` takes over from the entry it names, if it lacks it
+_INHERITED = ("journal", "journaltitle", "shortjournal", "year", "date", "publisher", "editor", "volume", "number", "series",
+              "isbn", "edition", "eventtitle", "school", "institution")
+
+
+def inherit(entries):
+    """Fill in what entries take over by ``crossref``, as BibTeX and biber do (in place).
+
+    Parameters
+    ----------
+    entries : list of dict
+        Those of :func:`read_bib`. The title of the named volume becomes ``booktitle``.
+    """
+    by_key = {}
+    for entry in entries:
+        by_key.setdefault(entry["key"].lower(), entry)
+
+    def fill(entry, below=()):
+        named = next((v.strip() for v in entry["fields"].get("crossref", ()) if v.strip()), "")
+        parent = by_key.get(named.lower())
+        if parent is None or parent is entry or any(parent is e for e in below):
+            return
+        fill(parent, (*below, entry))
+        mine, theirs = entry["fields"], parent["fields"]
+        if parent["type"] != "article":
+            mine.setdefault("booktitle", theirs.get("booktitle") or theirs.get("title") or [""])
+        dated = "year" in mine or "date" in mine
+        for name in _INHERITED:
+            if name in theirs and not (dated and name in ("year", "date")):
+                mine.setdefault(name, theirs[name])
+    for entry in entries:
+        fill(entry)
+
+
 # --- what an entry says ---------------------------------------------------------------------
 _TYPES = {"article": "article", "book": "book", "booklet": "book", "mvbook": "book", "collection": "book",
           "mvcollection": "book", "proceedings": "book", "inbook": "chapter", "incollection": "chapter",
@@ -313,6 +347,11 @@ def _numbers(get):
     return doi, arxiv
 
 
+def _letters(path):
+    """A path with ``{\\aa}`` or ``{\\"{o}}`` as letters; other backslashes stay, as Windows has them."""
+    return re.sub(r"\{\\(?:[A-Za-z]+|[^\sA-Za-z0-9])\s*(?:[A-Za-z]|\{[^{}]*\})?\}", lambda m: plain(m[0]), path)
+
+
 def _attached(value):
     """The PDFs of a ``file`` field.
 
@@ -340,9 +379,11 @@ def _attached(value):
         if not re.search(r"\.pdf$", path, re.I) and "pdf" not in kind.lower() or not path:
             continue
         usual = re.sub(r"\\([\\:;])", r"\1", path)
-        forms = [usual, plain(re.sub(r"\\(?=[A-Za-z0-9])", r"{\\textbackslash}", usual)), path]
+        forms = [usual, plain(re.sub(r"\\(?=[A-Za-z0-9])", r"{\\textbackslash}", _letters(usual))), path]
         if re.match(r"(Users|home|Volumes|media|mnt)/", usual):   # Mendeley and JabRef drop the first slash
             forms = ["/" + usual, "/" + forms[1], usual]
+        elif len(parts) > 2 and not about and "/" in usual and not re.match(r"[\\/]|[A-Za-z]:", usual):
+            forms += ["/" + f for f in forms[:2]]   # the same for a library kept elsewhere
         out.append({"about": plain(about), "paths": list(dict.fromkeys(forms))})
     return out
 
@@ -384,7 +425,10 @@ def describe(entry):
         kind = "article"
     authors, editors = people(get("author")), people(get("editor"))
     short = plain(get("shortjournal", "journalabbreviation"))
-    meta = {"title": tidy_title(plain(get("title"))), "authors": authors or editors, "year": int(m[0]) if m else 0,
+    title, subtitle = plain(get("title")), plain(get("subtitle"))   # BibLaTeX
+    if title and subtitle and norm_title(subtitle) not in norm_title(title):
+        title += (" " if title[-1] in ":?!.\u2013\u2014" else ": ") + subtitle
+    meta = {"title": tidy_title(title), "authors": authors or editors, "year": int(m[0]) if m else 0,
             "journal": journal, "journal_abbr": short or (journal if "." in journal else abbreviate(journal)),
             "volume": plain(get("volume")), "issue": plain(get("number", "issue")) if kind == "article" else "",
             "pages": re.sub(r"\s*[-\u2013\u2014]+\s*", "-", plain(get("pages"))) or plain(get("eid")),

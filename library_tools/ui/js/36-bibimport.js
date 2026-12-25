@@ -67,6 +67,12 @@ function showBibPreview(text, {items, unread}, beside) {
   if (policy !== 'keep_mine') { names.value = policy === 'off' ? 'keep' : 'rename'; names.disabled = true; names.title = 'Settings → File names decides this for every PDF'; }
   const withKey = items.find(it => it.key && it.key !== it.usual) || example;
   const keys = choice(was.includes('usual') ? 'usual' : 'own', [['own', 'Keep those of the file' + (withKey.key ? ', like ' + withKey.key : '')], ['usual', 'New ones, like ' + withKey.usual]]);
+  // papers of the library that the file has under another key
+  const differ = items.filter(it => it.existing && it.key && it.existing.key && it.key !== it.existing.key), knownKeys = el('input', {type: 'checkbox', id: 'knownkeys'});
+  const knownKeysToo = differ.length ? el('label', {class: 'toggle', title: 'The keys they have now are kept for them, so links in your notes still work'}, knownKeys,
+    ' also for ' + plural(differ.length, 'paper') + ' already here: ' + differ[0].existing.key + ' becomes ' + differ[0].key) : null;
+  const showKnownKeys = () => { if (knownKeysToo) knownKeysToo.hidden = keys.value !== 'own'; };
+  keys.addEventListener('change', showKnownKeys); showKnownKeys();
   const asProjects = el('input', {type: 'checkbox', checked: was.includes('groups')});
   const chips = el('div', {class: 'pickchips'});
   const drawChips = () => put(chips, words.slice(0, shown).map(([t, n]) => el('button', {class: 'chip', 'aria-pressed': String(topics.has(t)),
@@ -101,7 +107,7 @@ function showBibPreview(text, {items, unread}, beside) {
       : 'Go back and choose the whole folder that has the .bib file and the PDFs, or import now without.')) : null,
     unread.length ? [el('div', {class: 'section-title'}, 'Entries that cannot be read'), el('table', {class: 'plain'}, el('tbody', {}, unread.map(u => el('tr', {}, el('td', {}, u)))))] : null,
     el('table', {class: 'plain', id: 'bibchoices'}, el('tbody', {},
-      line('PDF names', names), line('Citation keys', keys),
+      line('PDF names', names), line('Citation keys', keys, knownKeysToo),
       line('Project', tagPicker({kind: 'project', value: [], placeholder: 'for all of them…', onChange: v => { projects = v; }}).node),
       groups.length ? line('Groups', el('label', {class: 'toggle'}, asProjects, ' become projects: ' + groups.slice(0, 8).join(', ') + (groups.length > 8 ? '…' : ''))) : null,
       words.length ? line('Topics', chips) : null)),
@@ -110,7 +116,7 @@ function showBibPreview(text, {items, unread}, beside) {
   commit.addEventListener('click', () => {
     if (!names.disabled) store.set('bibimport', [names.value, keys.value, asProjects.checked ? 'groups' : ''].join(' '));
     importBib(text, beside, names.value === 'keep' && !(names.disabled && policy === 'all'), {
-      skip: items.flatMap((it, i) => it.include ? [] : [i]), topics: [...topics], projects, groups: asProjects.checked, own_keys: keys.value === 'own'});
+      skip: items.flatMap((it, i) => it.include ? [] : [i]), topics: [...topics], projects, groups: asProjects.checked, own_keys: keys.value === 'own', known_keys: knownKeys.checked});
   });
   redraw();
   openModal('Import from a .bib file', body, [el('button', {onclick: openImport}, 'Back'), commit], true);
@@ -136,7 +142,7 @@ async function importBib(text, beside, keep, choices) {
   const here = res.files.filter(f => f.here), list = (title, all) => all.length ? [el('div', {class: 'section-title'}, title), el('ul', {class: 'small'}, all.map(x => el('li', {}, x)))] : null;
   const report = el('div', {}, el('p', {}, plural(res.added, 'paper') + ' added' + (res.known ? ', ' + res.known + ' already in the library' : '') + (mine.length ? ', ' + plural(mine.length - failed.length, 'PDF') + ' copied' : '') + '. ' +
     (res.added || here.length ? 'Now ' + (here.length ? 'the other PDFs are copied and ' : '') + 'arXiv and Crossref are asked about the new papers, a few seconds each. You can go on working; what is not done when you close the app goes on at the next Rescan folder.' : '')),
-  list('PDFs not copied', failed), list('Notes not saved', res.unsaved), list('Citation keys that could not be kept (taken, or not possible here)', res.rekeyed));
+  list('PDFs not copied', failed), list('Notes not saved', res.unsaved), list('Papers with another citation key here than in the file', res.rekeyed.map(([file, here]) => file + ' is ' + here)));
   if (!$('modal').hidden && $('mbox').contains(status)) { status.replaceWith(report); foot.disabled = false; }
   else if (failed.length) alert('PDFs not copied:\n\n' + failed.join('\n'));
   await reload();

@@ -90,6 +90,39 @@ def test_file_alone_in_an_old_encoding(demo_library, tmp_path, start_app, open_p
     assert ui.errors == []
 
 
+def test_keys_of_papers_known_already(demo_library, start_app, open_page):
+    ui = open_page(start_app(demo_library))
+    page = ui.page
+    key = next(p["key"] for p in ui.db().values() if p.get("doi") and p["state"] == "ok")
+    doi = next(p["doi"] for p in ui.db().values() if p.get("key") == key)
+    text = "@article{mine:1, title={A}, doi={%s}}\n@article{mine_2, title={A}, doi={%s}}" % (doi, doi)
+
+    def preview(text):
+        page.click("header button:has-text('Import list')")
+        page.fill("#mbox textarea", text)
+        page.click("#mbox button:has-text('Look up the papers')")
+        page.locator("#bibpreview").wait_for()
+
+    preview(text.replace("mine:1", "mine_1"))
+    also = page.locator("label:has(#knownkeys)")
+    assert f"also for 1 paper already here: {key} becomes mine_1" in also.inner_text()
+    page.locator("#bibchoices select").nth(1).select_option("usual")
+    assert not also.is_visible()
+    page.locator("#bibchoices select").nth(1).select_option("own")
+    page.locator("#mbox button", has_text="Import 1 paper").click()
+    page.locator("#mbox .mfoot button:enabled", has_text="Close").wait_for()
+    report = page.locator("#mbox .mbody").inner_text()
+    assert f"mine_1 is {key}" in report and f"mine_2 is {key}" in report
+    page.locator("#mbox .mfoot button").click()
+    preview(text.replace("mine:1", "mine_1"))
+    page.check("#knownkeys")
+    page.locator("#mbox button", has_text="Import 1 paper").click()
+    page.locator("#mbox .mfoot button:enabled", has_text="Close").wait_for()
+    assert "mine_2 is mine_1" in page.locator("#mbox .mbody").inner_text()
+    assert "mine_1" in {p.get("key") for p in ui.db().values()}
+    assert ui.errors == []
+
+
 def test_pasted_entries(demo_library, start_app, open_page):
     ui = open_page(start_app(demo_library))
     page = ui.page
