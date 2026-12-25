@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import re
 
+from .text import ascii_fold
+
 # Beginnings of words and their abbreviations, from the standard's list of title words; the longest
 # beginning that fits counts. "=" after a beginning: the whole word only.
 _WORDS = """
@@ -47,6 +49,7 @@ oncolog oncol | optimi optim | parasitolog parasitol | patholog pathol | pharmac
 photochemi photochem | product prod | psychiatr psychiatr | purificat purif | rational ration | robotic robot | safety saf | spacecraft spacecr
 stochastic stoch | sustainab sustain | textile text | toxicolog toxicol | tradition tradit | tropic trop | veterinar vet
 virolog virol | zoolog zool
+astroparticle astropart | facult fac | ecole ec | normale norm | superieur super | societ soc | academi acad | comptes c | rendus r
 """
 _BEGINNINGS = dict(entry.split() for entry in _WORDS.replace("\n", " | ").split(" | ") if entry.strip())
 _SMALL = {"a", "its", "an", "the", "of", "in", "on", "for", "to", "and", "&", "with", "at", "by", "from", "de", "des", "du", "la", "le", "les",
@@ -55,12 +58,13 @@ _SMALL = {"a", "its", "an", "the", "of", "in", "on", "for", "to", "and", "&", "w
 
 def _word(word):
     """One word of a title: abbreviated with a dot, or as it is when nothing is known of it."""
-    low = word.lower()
+    low = ascii_fold(word).lower()
     known = _BEGINNINGS.get(low + "=") or next(
         (_BEGINNINGS[low[:n]] for n in range(len(low), 2, -1) if low[:n] in _BEGINNINGS), None)
     if not known or len(known) >= len(low) or word.isupper():
         return word
-    short = known.capitalize() if word[0].isupper() else known
+    short = word[:len(known)] if len(low) == len(word) and low.startswith(known) else known   # with its accents
+    short = short[0].upper() + short[1:]   # also "mathematicae": such names are cited with capitals
     return short if low.startswith(known) and low[len(known):] == "s" else short + "."
 
 
@@ -80,7 +84,7 @@ def abbreviate_words(journal):
     name, journal = journal, re.sub(r"\bSection (?=[A-Z]\b)", "", journal or "")   # "... Research Section A: Accelerators, ..."
     journal = re.sub(r"(?<=\s[A-Z]):.*", "", journal)   # the letter names it: "Physica A", "J. Phys. A"
     journal = re.sub(r"\b[ldLD]['\u2019](?=\w)", "", journal)   # "Annales de l'Institut Fourier"
-    words = re.findall(r"[^\s,]+", journal)
+    words = re.findall(r"[^\s,:]+", re.sub(r"(?<=\w{4})\. ", " ", journal))   # "Comptes Rendus. Mathématique"
     kept = [w for i, w in enumerate(words) if w.lower() not in _SMALL or (len(w) == 1 and w.isupper() and i)]   # "Physical Review A"
     if len(kept) < 2 or journal.isupper():
         return ""

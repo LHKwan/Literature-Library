@@ -13,7 +13,7 @@ from ..records import (META_FIELDS, apply_meta, authors_text, file_stem, has_pdf
 from ..messages import plain_error
 from ..settings import (ARXIV_ID_RE, ARXIV_URL_RE, NO_TAG_HEADINGS, PAPERS_DIR, STATUS_WORDS, STATUSES,
                         NetworkError, ServiceBusyError, State, notice, progress, say, today)
-from ..text import (clean_projects, clean_tags, first_family, fold_for_search, similarity, slug,
+from ..text import (ascii_fold, clean_projects, clean_tags, first_family, fold_for_search, similarity, slug,
                     title_in_text)
 from ..updates import APS_PREFIX, aps_targets
 from .projects import check_folder_name
@@ -445,10 +445,16 @@ class AddMixin:
         sections = list(dict.fromkeys(it["section"] for it in merged if it["section"]))
         return {
             "items": merged, "unused": unused,
-            "headings": [{"name": h, "tag": "" if h.lower() in NO_TAG_HEADINGS else slug(h), "slug": slug(h),
+            "headings": [{"name": h, "tag": "" if h.lower() in NO_TAG_HEADINGS else self._topic(h), "slug": self._topic(h),
                           "kind": "topic"} for h in headings],
             "sections": [{"name": s, "status": STATUS_WORDS.get(s.lower(), "")} for s in sections],
         }
+
+    def _topic(self, name):
+        """The topic that a heading or keyword stands for: one that the library has, also with other accents, or a new one."""
+        new = slug(name)
+        known = {t for r in self.records for t in r.get("tags") or []}
+        return new if new in known else next((t for t in sorted(known) if ascii_fold(t).lower() == ascii_fold(new)), new)
 
     def import_commit(self, items):
         """Add the papers chosen in the import preview.

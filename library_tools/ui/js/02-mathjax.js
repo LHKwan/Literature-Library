@@ -48,6 +48,23 @@ function defineMacros(text) {
 // Notes: Markdown (headings, nested lists, tables, quotes, code, links, images, **bold**, *italic*, ~~struck~~) with $...$ and $$...$$ maths.
 // A $ that is not maths stays a dollar sign: \$, one in `code`, and prices ($5 and $6: as in Pandoc,
 // a closing $ is never followed by a digit, nor preceded by a space unless the opening one has one too).
+function bracesMatch(text) {
+  let depth = 0;
+  for (const c of text.replace(/\\[\s\S]/g, '')) { depth += (c === '{') - (c === '}'); if (depth < 0) return false; }
+  return !depth;
+}
+// The other ways to write an image or a link to notes (Obsidian's ![[my figure.png|300]], ![](<my figure.png>),
+// [words](Key.md)) as those that renderNotes knows; the same as standard_links in litlib/tex.py.
+function standardLinks(text) {
+  const safe = path => path.trim().replace(/[ ()]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+  return text.split(/(`[^`\n]+`)/).map((part, i) => i % 2 ? part : part
+    .replace(/!\[\[([^\[\]|#\n]+\.(?:png|jpe?g|gif|webp))(?:\|([^\[\]\n]*))?\]\]/gi, (_, path, alt) => '![' + (/^[0-9x]*$/.test(alt || '') ? '' : alt) + '](' + safe(path) + ')')
+    .replace(/(!\[(?:[^\[\]\n]|\[[^\[\]\n]*\])*\]\()(?:<([^<>\n]+)>|((?:[^()\n]|\([^()\n]*\))+?\.(?:png|jpe?g|gif|webp)))\)/gi, (_, start, a, b) => start + safe(a || b) + ')')
+    .replace(/\[([^\]\n]+)\]\(<?([^()<>\n:]+)\.md>?\)/g, (all, words, name) => {
+      try { name = decodeURIComponent(name); } catch (e) { return all; }
+      return paperOfKey(name) ? '[[' + name + '|' + words + ']]' : all;
+    })).join('');
+}
 const DOLLAR = '<span class="nomath">$</span>';
 // p: the paper, for links to pages of its PDFs ([p. 5](#page=5), see 30-marks.js).
 function renderNotes(text, p) {
@@ -57,10 +74,13 @@ function renderNotes(text, p) {
     if (/^(\$\$|\\\[)/.test(m) && /\\label\{/.test(m) && !/\\(tag|begin\{(align|alignat|gather|equation|multline|flalign|eqnarray|aligned|gathered)\*?\})/.test(m)) {
       m = '\\begin{equation}' + m.slice(2, -2) + '\\end{equation}';   // a label needs a number to refer to
     }
+    if (m.length > 2 && !bracesMatch(m)) {   // MathJax would look for the end in the text that follows
+      math.push('<span class="nomath macrobad" title="A brace { or } is missing in this formula">' + esc(m) + '</span>'); return '\u0000' + (math.length - 1) + '\u0000';
+    }
     math.push(m === '\\$' || m === '$' ? DOLLAR : esc(m)); return '\u0000' + (math.length - 1) + '\u0000';
   };
   let src = String(text || '').replace(/\r\n/g, '\n')
-    .replace(/^```[\s\S]*?^```|`[^`\n]+`|\\\$|\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$(?!\d[^$\n\\^_={}<>+*\/]*\s[A-Za-z]{3,}\b[^$\n\\^_={}<>+*\/]*\$)(?:\s(?:\\.|[^$\\\n`])*\s|(?:\\.|[^$\\\n`])*(?:\\.|[^$\\\n`\s]))\$(?!\d)|\$/gm, keep);
+    .replace(/^```[\s\S]*?^```|`[^`\n]+`|\\\$|\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$(?!\d[^$\n\\^_={}<>+*\/]*\s[A-Za-z]{3,}\b[^$\n\\^_={}<>+*\/]*\$)(?:\s(?:\\.|[^$\\\n`])*\s|(?:\\.|[^$\\\n`])*(?:\\.|[^$\\\n`\s]))\$(?!\d)|\$(?=[^$\n`]*[\\^_=])(?:\\.|[^$\\\n`])+\s\$(?![\w\\$])|\$/gm, keep);
   const stash = html => { math.push(html); return '\u0000' + (math.length - 1) + '\u0000'; };   // safe from the rules below
   // an image beside the notes (![caption](images/x.png)); a click opens it in full size
   const image = (all, alt, src) => {
@@ -70,7 +90,7 @@ function renderNotes(text, p) {
     return stash('<a class="noteimg" href="notes/' + src + '" target="_blank" rel="noopener" title="Open in full size"><img src="notes/' + src + '" alt="' + (alt || 'image') + '"></a>' + caption);
   };
   const anchor = url => stash('<a href="' + url + '" target="_blank" rel="noopener">');
-  const inline = t => esc(t)
+  const inline = t => esc(standardLinks(t))
     .replace(/!\[((?:[^\[\]\n]|\[[^\[\]\n]*\])*)\]\(([^)\s]+)\)/g, image)
     .replace(/`([^`\n]+)`/g, (_, code) => stash('<code>' + code + '</code>'))
     .replace(LINK_RE, (all, no, name, part, words) => {   // a link to another paper (31-links.js)

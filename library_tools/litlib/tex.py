@@ -3,8 +3,9 @@ from __future__ import annotations
 
 import re
 import unicodedata
+import urllib.parse
 
-from .bibtex import SCRIPTS, SIGNS, _latex_char, braces_match, script_tex
+from .bibtex import SCRIPTS, SIGNS, _latex_char, braces_match, latex_only, script_tex
 
 _ESCAPES = {"\\": r"\textbackslash{}", "{": r"\{", "}": r"\}", "$": r"\$", "&": r"\&", "#": r"\#", "%": r"\%",
             "_": r"\_", "^": r"\textasciicircum{}", "~": r"\textasciitilde{}"}
@@ -12,11 +13,15 @@ _ESCAPES = {"\\": r"\textbackslash{}", "{": r"\{", "}": r"\}", "$": r"\$", "&": 
 _MATHS = re.compile(r"""^```[\s\S]*?^```|`[^`\n]+`|\\\$|\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)
     |\\begin\{(?P<env>[a-z]+\*?)\}[\s\S]+?\\end\{(?P=env)\}|\\(?:eq)?ref\{[^{}\n]+\}
     |\$(?!\d[^$\n\\^_={}<>+*/]*\s[A-Za-z]{3,}\b[^$\n\\^_={}<>+*/]*\$)
-     (?:\s(?:\\.|[^$\\\n`])*\s|(?:\\.|[^$\\\n`])*(?:\\.|[^$\\\n`\s]))\$(?!\d)|\$""", re.M | re.X)
+     (?:\s(?:\\.|[^$\\\n`])*\s|(?:\\.|[^$\\\n`])*(?:\\.|[^$\\\n`\s]))\$(?!\d)
+    |\$(?=[^$\n`]*[\\^_=])(?:\\.|[^$\\\n`])+\s\$(?![\w\\$])|\$""", re.M | re.X)
 _OWN_DISPLAY = re.compile(r"\\begin\{((?:align|alignat|gather|equation|multline|flalign|eqnarray)\*?)\}(?:(?!\\begin\{\1\})[\s\S])*\\end\{\1\}")
 _INSIDE = {"align": "aligned", "flalign": "aligned", "eqnarray": "aligned", "gather": "gathered", "multline": "gathered"}
 LINK = re.compile(r"(!?)\[\[([^\[\]|#\n]+)(#[^\[\]|\n]*)?(?:\\?\|([^\[\]\n]+))?\]\]")   # to another paper
 IMAGE = re.compile(r"!\[((?:[^\[\]\n]|\[[^\[\]\n]*\])*)\]\(([^)\s]+)\)")
+_EMBED = re.compile(r"!\[\[([^\[\]|#\n]+\.(?:png|jpe?g|gif|webp))(?:\|([^\[\]\n]*))?\]\]", re.I)   # Obsidian's
+_SPACED = re.compile(r"(!\[(?:[^\[\]\n]|\[[^\[\]\n]*\])*\]\()(?:<([^<>\n]+)>|((?:[^()\n]|\([^()\n]*\))+?\.(?:png|jpe?g|gif|webp)))\)", re.I)
+_TO_NOTE = re.compile(r"\[([^\]\n]+)\]\(<?([^()<>\n:]+)\.md>?\)")
 PAGE_LINK = re.compile(r"\[([^\]\n]+)\]\(#page=\d+(?:&file=[^()\s]+)?\)")   # to a page of the paper's own PDF
 _ITEM = re.compile(r"(\s*)([-*+]|\d+[.)])\s+(.*)$")
 _RULE = re.compile(r"\s{0,3}(?:-\s*){3,}$|\s{0,3}(?:\*\s*){3,}$")
@@ -86,7 +91,7 @@ def _maths(found, prefix):
     def command(m):
         plain = _character(m[1]).strip("$")
         return plain + (" " if m[2] and re.search(r"\\[A-Za-z]+$", plain) else "")
-    body = SCRIPTS.sub(lambda m: script_tex(m[0], inside=True), body)
+    body = SCRIPTS.sub(lambda m: script_tex(m[0], inside=True), latex_only(body))
     body = re.sub(r"([^\x00-\x7f])(?=([A-Za-z])?)", command, body)
     body = re.sub(r"\\(label|ref|eqref)\{", lambda m: f"\\{m[1]}{{{prefix}:", body)   # two notes may use one label
     body = re.sub(r"\n\s*(?=\n)", "", body).strip()   # LaTeX allows no empty line there
@@ -112,6 +117,33 @@ def _address(url):
 def tex_link(url, words):
     """A link; ``words`` are LaTeX already."""
     return rf"\href{{{_address(url)}}}{{{words}}}"
+
+
+def standard_links(text, paper=lambda name: None):
+    """The other ways to write an image or a link to notes, as the one that the rest knows.
+
+    Parameters
+    ----------
+    text : str
+        Markdown, without its maths.
+    paper : callable
+        See :class:`NoteTex`.
+
+    Returns
+    -------
+    str
+        ``![[my figure.png|300]]`` and ``![](<my figure.png>)`` as ``![](my%20figure.png)``, and
+        ``[words](Key.md)`` as ``[[Key|words]]`` if there is such a paper.
+    """
+    def safe(path):
+        return re.sub(r"[ ()]", lambda c: f"%{ord(c[0]):02X}", path.strip())
+
+    def link(m):
+        name = urllib.parse.unquote(m[2])
+        return f"[[{name}|{m[1]}]]" if paper(name) else m[0]
+    text = _EMBED.sub(lambda m: f"![{'' if re.fullmatch(r'[0-9x]*', m[2] or '') else m[2]}]({safe(m[1])})", text)
+    text = _SPACED.sub(lambda m: f"{m[1]}{safe(m[2] or m[3])})", text)
+    return _TO_NOTE.sub(link, text)
 
 
 class NoteTex:
@@ -175,7 +207,7 @@ class NoteTex:
             return m[0]
         name = self.image(m[2])
         shown = (rf"\includegraphics[max width=\linewidth,max height=.35\textheight]{{{name}}}"
-                 if name and re.search(r"\.(png|jpe?g)$", name, re.I) else rf"\fbox{{image \texttt{{{text_to_tex(m[2])}}}}}")
+                 if name and re.search(r"\.(png|jpe?g)$", name, re.I) else rf"\fbox{{image \texttt{{{text_to_tex(urllib.parse.unquote(m[2]))}}}}}")
         caption = m[1].strip()
         return self._keep("\\begin{center}\n" + shown + ("\\\\\n\\small " + self._inline(caption) if caption else "") + "\n\\end{center}", True)
 
@@ -203,7 +235,8 @@ class NoteTex:
         return self._keep(f"\\{command}{{") + words + self._keep("}")
 
     def _inline(self, text):
-        text = IMAGE.sub(self._picture, text)
+        text = IMAGE.sub(self._picture, "".join(part if part[:1] == "`" else standard_links(part, self.paper)
+                                                for part in re.split(r"(`[^`\n]+`)", text)))
         text = re.sub(r"`([^`\n]+)`", lambda m: self._keep(rf"\texttt{{{text_to_tex(m[1], code=True)}}}"), text)
         text = LINK.sub(self._paper, text)
         text = re.sub(r"\[([^\]\n]+)\]\((https?://(?:[^()\s]|\([^()\s]*\))+)\)",

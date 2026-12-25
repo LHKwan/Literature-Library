@@ -524,7 +524,7 @@ yellow line above the list says so, and **Look…** shows the questions.
 | Replace a PDF with another version of the same paper | Shows the new version. |
 | Copy a PDF | Both are listed under *Duplicates*. |
 | Delete a PDF or a folder of them | The entries wait in *Removed*, with their notes; put a PDF back and its paper returns. |
-| Mark a PDF read-only | Leaves it as it is, and says so when you highlight. |
+| Mark a PDF or a notes file read-only | Leaves it as it is, and says so when you highlight or type. |
 | **PDFs: the app asks** | |
 | Save **another paper** under the name of a PDF | *It is still …* or *It is another paper*. The second gives the file an entry of its own; the old paper waits in *Removed*. |
 | Swap names **and** edit the files | The same question, naming the paper it looks like. |
@@ -605,7 +605,7 @@ numbers. A blank line starts a new paragraph, and this Markdown works:
 | a line of cells with a bar between them, then a line of dashes and bars, then more cells | a table |
 | `https://...` or `[words](https://...)` | links |
 | `[[Wurtz2020]]` | a link to another paper (see above) |
-| `![caption](images/x.png)` | an image with its caption |
+| `![caption](images/x.png)`, or Obsidian's `![[x.png]]` | an image with its caption |
 | `> quote`, `---` | a quotation, a line across |
 
 A table looks like this:
@@ -686,6 +686,8 @@ takes as it is (*New project → Upload project*). Nothing in the library change
   that paper again gives it back; one typed by hand is known by its title, first author and year). The one exception: if you correct a wrong match
   (*Wrong paper?*), the paper gets a key for its real first author and year, and the app
   tells you. A key you chose yourself stays.
+- Of more than 50 authors, the entry names the first (and the collaboration, if it comes first) `and others`,
+  which prints as *et al.*; Details has them all. An issue number is given only where there is no volume.
 - Published papers give `@article` (author, title, journal, volume, pages, year, DOI),
   books `@book`, preprints arXiv's `@misc` with `eprint`. Theses, chapters, talks and data
   sets: see the table in *Adding papers*.

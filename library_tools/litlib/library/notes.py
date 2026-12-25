@@ -5,6 +5,7 @@ import codecs
 import contextlib
 import json
 import re
+import stat
 import time
 
 from ..files import same_file, save_text
@@ -147,6 +148,11 @@ class NotesMixin:
         """Whether a paper has notes that cannot be read now (see :meth:`read_note`)."""
         return bool(self.read_note(rec)[1]) and self.note_path(rec) not in self._note_cache
 
+    def _read_only(self, rec):
+        """Whether a paper's notes file is marked read-only."""
+        path = self.note_path(rec)
+        return path.exists() and not path.stat().st_mode & stat.S_IWUSR
+
     def write_note(self, rec, body, base=None, also=()):
         """Save a paper's notes (an empty text deletes the file, unless its header has lines of yours).
 
@@ -183,6 +189,12 @@ class NotesMixin:
             if path.exists() and path not in self._note_cache:   # never write over what cannot be read
                 raise ValueError(f"The note file {path.name} cannot be read now (open in another program, or not "
                                  "downloaded by OneDrive yet?), so nothing was saved. Try again in a moment.")
+            windows = False
+            if path.exists():
+                if self._read_only(rec):   # replacing it would drop the mark
+                    raise ValueError(f"notes/{path.name} is read-only, so the app leaves it as it is. To save changes, "
+                                     "remove the read-only mark (Windows: right-click, Properties).")
+                windows = b"\r\n" in path.read_bytes()
             body = str(body).replace("\r\n", "\n").strip("\n")
             more = list(dict.fromkeys([*(self._note_cache[path][2] if path.exists() else ()), *also]))
             if not body.strip() and not more:
@@ -190,7 +202,8 @@ class NotesMixin:
                     path.unlink()
                     rec.pop("note_seen", None)
                 return ""
-            version = _version(save_text(path, self._front_matter(rec, more) + (body + "\n" if body else ""), unchanged=unchanged))
+            version = _version(save_text(path, self._front_matter(rec, more) + (body + "\n" if body else ""), unchanged=unchanged,
+                                         newline="\r\n" if windows else "\n"))
             self._old_notes.discard(path)
             self._see_note(rec)
             return version   # not that of the file now: another program may have saved it meanwhile
@@ -247,7 +260,7 @@ class NotesMixin:
             keep["noted"] = self._join_noted(other["noted"], keep.get("noted") or [])
         path = self.note_path(other)
         body, _ = self.read_note(other)
-        if self._unread(other) or self._unread(keep):
+        if self._unread(other) or self._unread(keep) or body and self._read_only(keep):
             return   # the file stays, and the page asks whose notes it has
         if body:
             mine, _ = self.read_note(keep)

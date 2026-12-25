@@ -70,7 +70,8 @@ function attachDialog(p, dropped, kindOf) {
     const pdfs = files.filter(f => /\.pdf$/i.test(f.name) || f.type === 'application/pdf');
     if (!pdfs.length) { status.textContent = files.length ? 'That is not a PDF.' : 'Choose a PDF first.'; return; }
     go.disabled = true;
-    const notices = [];
+    const others = files.filter(f => !pdfs.includes(f)).map(f => f.name);
+    const notices = others.length ? ['Not attached, since only PDFs can be: ' + others.join(', ') + '.'] : [];
     let ran = false;
     await withReaderClosed(p, async () => {
       ran = true;

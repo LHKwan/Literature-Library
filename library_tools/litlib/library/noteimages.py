@@ -98,6 +98,8 @@ class NoteImagesMixin:
             return None
         try:
             target, base = (self.root / rel).resolve(), self.notes_dir.resolve()
+            if target.is_relative_to(base) and not target.is_file():   # Obsidian names it without its folder
+                target = next((p.resolve() for p in sorted(base.rglob("*")) if p.name == target.name), target)
             inside = target.is_relative_to(base) and target.is_file()
         except (OSError, ValueError):
             return None

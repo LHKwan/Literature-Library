@@ -5,6 +5,7 @@ import base64
 import datetime as _dt
 import io
 import re
+import urllib.parse
 import zipfile
 
 from ..annotated import FORMS, annotated, images_of
@@ -67,9 +68,9 @@ class AnnotatingMixin:
                          and not (part == "summary" and "abstract" in parts and rec.get("abstract") and auto)]
                 bare += not (texts or note.strip())
                 for path in images_of(note):
-                    found = self.note_image(f"{NOTES_DIR}/{path}")
+                    found = self.note_image(f"{NOTES_DIR}/{urllib.parse.unquote(path)}")
                     if found:   # a name that LaTeX takes; the Markdown text keeps its links
-                        images[path] = (found[0], re.sub(r"[^\w./-]", "-", path, flags=re.A) if form == "latex" else path)
+                        images[path] = (found[0], re.sub(r"[^\w./-]", "-", path, flags=re.A) if form == "latex" else urllib.parse.unquote(path))
                 papers.append({"record": rec, "texts": texts, "note": note.strip(), "notices": [
                     (f"This paper {WORDS[n['type']]}.", f"https://doi.org/{n['doi']}") for n in self.notices(rec) if n["type"] != "online"]})
             now = _dt.date.today()

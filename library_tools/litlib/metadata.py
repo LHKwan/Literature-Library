@@ -244,6 +244,7 @@ def arxiv_entries(params, patient=True):
                         for a in entry.findall("a:author", ATOM_NS)],
             "year": int(get("a:published")[:4] or 0),
             "submitted": get("a:published")[:10],
+            "revised": int(get("a:updated")[:4] or 0),
             "doi": get("x:doi"),
             "journal_ref": get("x:journal_ref"),
             "arxiv_category": category.get("term", "") if category is not None else "",
@@ -377,8 +378,8 @@ def arxiv_search(target):
 def _person(a):
     """An author or editor as Crossref has them; an organisation has only a ``name``."""
     given, family, name, suffix = (fix_accents(clean_ws(without_marks(a.get(k)))) for k in ("given", "family", "name", "suffix"))
-    if not family:
-        return {"given": "", "family": name}
+    if not family:   # "(LIGO Scientific Collaboration"
+        return {"given": "", "family": name.strip("() ") if name.count("(") != name.count(")") or re.fullmatch(r"\([^()]*\)", name) else name}
     person = split_whole({"given": given, "family": family})
     if SUFFIX_RE.fullmatch(suffix) and person["given"] and without_suffix(person["family"]) == person["family"]:
         person["family"] += " " + suffix
@@ -446,6 +447,9 @@ def from_crossref(msg):
     kind = msg.get("type", "")
     if subtitle and kind in BOOK_TYPES:
         raw_title = f"{raw_title}: {subtitle}"
+    elif subtitle and subtitle[0] != "(" and norm_title(strip_tags(subtitle)) not in norm_title(strip_tags(raw_title)):
+        # "Planck 2018 results" + "VI. Cosmological parameters"
+        raw_title = raw_title.rstrip(" .:") + (". " if re.match(r"[IVXLC]+\.", subtitle) else ": ") + subtitle
     venues, short = msg.get("container-title") or [""], msg.get("short-container-title") or [""]
     if kind in ("book-chapter", "proceedings-article") and len(venues) > 1:   # the series, then the book
         venues, short = venues[-1:], short[-1:] if len(short) == len(venues) else [""]
@@ -738,6 +742,9 @@ def plain_reason(err):
             else f"{service_name(host)} could not be reached")
 
 
+REPRINT_YEARS = 5   # after its last version on arXiv: a paper found by its title only is then a reprint
+
+
 def _find_published(ids, info, ax):
     """Crossref's record of a paper, given arXiv's (``ax``, or None); None if it has none."""
     cr = None
@@ -762,6 +769,9 @@ def _find_published(ids, info, ax):
         break
     if ax and not cr:
         cr = crossref_search(ax, ax["year"] - 1)
+        if cr and cr["year"] - max(ax["year"], ax.get("revised") or 0) > REPRINT_YEARS:
+            say(f"    printed again in {cr['journal']} ({cr['year']}), long after it was written: cited as the preprint of {ax['year']}")
+            cr = None
     if not ax and not cr:
         guesses = list(ids.get("titles") or [])
         if info.get("title") and info["title"] not in guesses:

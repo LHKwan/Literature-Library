@@ -122,6 +122,7 @@ function notesBox(p, compact) {
     });
     view.insertBefore(el('div', {class: 'editor'}, ta, el('div', {class: 'hint', style: 'margin:3px 0 6px'}, NOTES_HINT + ' Paste (Ctrl+V) or drop an image to add it. Esc hides this box.')), rendered);
     label(); ta.focus();
+    if (APP) reloadNote();   // it may have been changed in another program since the page was drawn
   }
   async function closeEditor() {
     do {   // again for what was typed or added while it was being saved

@@ -5,7 +5,7 @@ import re
 import urllib.parse
 
 from .records import journal_name, names_text, venue_text
-from .tex import IMAGE, LINK, PAGE_LINK, NoteTex, document, tex_link, text_to_tex
+from .tex import IMAGE, LINK, PAGE_LINK, NoteTex, document, standard_links, tex_link, text_to_tex
 from .text import clean_ws, outside_math, strip_tags
 
 MANY_AUTHORS = 10   # a longer list is cut after the first ones
@@ -44,13 +44,19 @@ def _outside_code(text, pattern, change):
     return re.sub(rf"^```[\s\S]*?^```|`[^`\n]+`|{pattern}", lambda m: m[0] if m[0][0] == "`" else change(m), text, flags=re.M)
 
 
+def _standard(text, paper=lambda name: None):
+    """:func:`standard_links` for the parts of a note that are not code."""
+    return "".join(part if part[:1] == "`" else standard_links(part, paper)
+                   for part in re.split(r"(^```[\s\S]*?^```|`[^`\n]+`)", text, flags=re.M))
+
+
 def _markdown_note(text, paper):
     """A note that goes below the heading of its paper, without links that work only in the app."""
     def link(m):
         known = paper(m[2])
         page = re.fullmatch(r"#page=(\d+)", m[3] or "")
         return m[0] if not known else m[4] or known[0] + (f", p. {page[1]}" if page else "")
-    text = _outside_code(text, LINK.pattern, link)
+    text = _outside_code(_standard(text, paper), LINK.pattern, link)
     text = _outside_code(text, PAGE_LINK.pattern, lambda m: re.match(PAGE_LINK, m[0])[1])
     return _outside_code(text, r"^#{1,4}(?=\s)", lambda m: m[0] + "##").strip()
 
@@ -134,5 +140,5 @@ def annotated(form, title, date, papers, paper, image, macros="", full_journal=F
 def images_of(note):
     """Paths of the images that a note shows."""
     found = []
-    _outside_code(note, IMAGE.pattern, lambda m: found.append(m.group(m.re.groups)) or m[0])
+    _outside_code(_standard(note), IMAGE.pattern, lambda m: found.append(m.group(m.re.groups)) or m[0])
     return found
