@@ -82,8 +82,8 @@ def faults(rec):
     names = " ".join(f"{a.get('given', '')} {a.get('family', '')}" for a in rec.get("authors") or [])
     out = ["no authors"] if not names.strip() else []
     out += [] if rec.get("year") else ["no year"]
-    lost = next((what for what, text in (("title", rec.get("title")), ("authors", names), ("journal", rec.get("journal")))
-                 if "\ufffd" in (text or "")), "")
+    lost = " and ".join(what for what, text in (("title", rec.get("title")), ("authors", names), ("journal", rec.get("journal")))
+                        if "\ufffd" in (text or ""))
     out += ["a formula of its title is missing"] if lost_formula else []
     return out + ([f"a letter of its {lost} is lost (\ufffd)"] if lost else [])
 

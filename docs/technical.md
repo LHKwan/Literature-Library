@@ -104,13 +104,19 @@ you use as your library does not commit your papers.
   without parting the word, and `metadata.scripts_to_tex` makes formulas of raised and lowered signs. A title whose
   formula is gone gets it from arXiv (`cleanup.title_with_lost_formulas`). A fault that nothing could mend is named
   in a notice after the scan (`faults` in `library/repairs.py`).
+- A paper found by its title only, printed more than `REPRINT_YEARS` after its last version on arXiv, is a reprint: the
+  arXiv entry is cited (`_find_published`). An imported `.bib` entry keeps a longer title or the last page where the
+  journal's record has only their beginning (`_fuller` in `library/bibimport.py`).
 - **No fix for a single case.** A fault in a citation is corrected by a rule that holds for all papers, or not at
   all: lists of signs, accents or abbreviated words are fine, a list of titles or of people is not. What no rule can
   correct is under [Known issues](#known-issues).
 - Notes files have the name of the key, with `-` for characters that Windows does not allow (`Perez:2020fqn` is in
   `notes/Perez-2020fqn.md`; `notes.note_name`). Files of earlier versions are renamed when the app starts. Lines that
   another program added to the header of a notes file are kept (`notes.header_lines`), and a notes file or PDF that
-  cannot be read at the moment (locked, or no permission) counts as unchanged, never as empty or gone.
+  cannot be read at the moment (locked, or no permission) counts as unchanged, never as empty or gone; a PDF that
+  was renamed as well is known by its size and time. A read-only notes file is never written (`_read_only`), and Windows line ends stay.
+  Images and links as Obsidian writes them (`![[a b.png]]`, `[words](Key.md)`) are read by `tex.standard_links` and by
+  `standardLinks` on the page, which must agree.
 - `litlib/bibtex.py` writes the entries. Greek letters and maths signs outside `$...$` always become commands, since
   LaTeX stops at them. With `latex` on, letters and dashes outside `$...$`
   become commands, except in `doi`, `url` and `eprint`.
@@ -496,6 +502,7 @@ Built in December 2026, one pull request per feature:
 | [#68](https://github.com/LHKwan/Literature-Library/pull/68) | General rules instead of lists of single cases, checked on 625 papers of 16 fields against INSPIRE: names by a table counted from INSPIRE's authors (`litlib/nametable.py`, `scripts/author_names.py`), journal abbreviations word by word (`litlib/journals.py`), no list of publishers without volumes; formulas in registered titles (`litlib/formulas.py`), proceedings in PoS, only one author registered, exchanged names, page numbers from the DOI, the year of a volume's first issues; [known issues](#known-issues) |
 | [#69](https://github.com/LHKwan/Literature-Library/pull/69) | After the second round of test users: INSPIRE is asked for authors in doubt (`_with_whole_names`), proceedings with their editors as authors, a preprint added again by the DOI of its publication, "Family, Given M." typed by hand, every title of 625 real papers compiles in plain LaTeX, keys of ADS and DBLP, notes files with names that Windows allows, search for a single Greek letter, the two copies of a database told apart |
 | [#70](https://github.com/LHKwan/Literature-Library/pull/70) | After the third round and a review of all code for citations and files: tags and formulas in registered titles, names cut by a comma or with Jr. and III, a name in doubt decided by the first page of the PDF, more kinds and fields of a `.bib` file (software, reports, notes), names of publishers and journals escaped for LaTeX, a notice for records with a visible fault, header lines and unreadable notes files kept, a known PDF that is locked is not taken for gone |
+| [#71](https://github.com/LHKwan/Literature-Library/pull/71) | After the fourth round: second halves of titles, long author lists end with "others", reprints, issue numbers where there is no volume, signs that only MathJax or only Unicode knows, French journals, imported data that says more than the journal's; read-only and Windows notes, Obsidian's images and links, formulas with a missing brace, topics with accents |
 
 ## Known issues
 
@@ -523,6 +530,8 @@ program, which is not done without the owner's decision.
 - **Particles** that Crossref has put with the given name of a Portuguese or Spanish author stay a guess where INSPIRE
   does not have the paper ("Maria de Fátima Silva" may be sorted under "de Fátima Silva").
 - **J. Stat. Mech.** is cited with the year as its volume, as the journal does; INSPIRE writes year and month ("1706").
+- **Titles that lost their second half** before #71 ("Planck 2018 results", without "VI. Cosmological parameters") get it
+  back when the entry is fetched again (`--refresh`); the program cannot see that something is missing.
 
 ## Limitations
 

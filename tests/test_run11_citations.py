@@ -34,7 +34,7 @@ def entry(kind, **fields):
 def test_every_letter_with_known_accents_is_a_command_and_can_be_read_back():
     letters = [c for c in map(chr, [*range(0xc0, 0x180), *range(0x1ea0, 0x1efa)]) if c.isalpha()]
     odd = "ĦħĸĲĳĿŀŉŦŧſ"
-    assert "".join(c for c in letters if not to_latex(c).isascii()) == "ĦĸŉŦŧ"
+    assert "".join(c for c in letters if not to_latex(c).isascii()) == "ĦĸŦŧ"
     assert [c for c in letters if c not in odd and plain(to_latex(c)) != c] == []
 
 

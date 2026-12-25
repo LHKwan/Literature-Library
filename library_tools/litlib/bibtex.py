@@ -7,7 +7,7 @@ from functools import lru_cache
 
 from .records import journal_name
 from .itemtypes import NOT_ARTICLES, bib_kind, item_kind
-from .text import SUFFIX_RE, is_group, is_others, outside_math
+from .text import OTHERS, SUFFIX_RE, is_group, is_others, norm_title, outside_math
 
 _ACCENTS = {"\u0300": "`", "\u0301": "'", "\u0302": "^", "\u0303": "~", "\u0304": "=", "\u0306": "u",
             "\u0307": ".", "\u0308": '"', "\u030a": "r", "\u030b": "H", "\u030c": "v", "\u0323": "d",
@@ -16,6 +16,7 @@ _LETTERS = {"ß": r"{\ss}", "ø": r"{\o}", "Ø": r"{\O}", "ł": r"{\l}", "Ł": r
             "Æ": r"{\AE}", "œ": r"{\oe}", "Œ": r"{\OE}", "å": r"{\aa}", "Å": r"{\AA}", "ı": r"{\i}",
             "đ": r"{\dj}", "Đ": r"{\DJ}", "ð": r"{\dh}", "Ð": r"{\DH}", "þ": r"{\th}", "Þ": r"{\TH}", "ŋ": r"{\ng}", "Ŋ": r"{\NG}",
             "ħ": r"$\hbar$", "ẞ": "SS",
+            "\u02b9": "'", "\u02bc": "'", "\u02be": "'", "\u02bb": "`", "\u02bf": "`",   # letters that look like quotation marks
             "\u2010": "-", "\u2011": "-", "\u2013": "--", "\u2014": "---", "\u2212": "$-$",
             "\u2018": "`", "\u2019": "'", "\u201c": "``", "\u201d": "''", "\u00a0": "~", "\u2026": r"{\ldots}",
             "\u221e": r"$\infty$", "\u00b1": r"$\pm$", "\u00d7": r"$\times$", "\u2192": r"$\to$",
@@ -45,6 +46,7 @@ SIGNS = {"≠": "neq", "≡": "equiv", "∝": "propto", "≪": "ll", "≫": "gg"
           "♢": "diamondsuit", "♣": "clubsuit", "ϑ": "vartheta", "ϱ": "varrho", "ϖ": "varpi", "ϰ": "varkappa", "ς": "varsigma",
           "ϒ": "Upsilon", "≇": "ncong", "∄": "nexists", "⊈": "nsubseteq", "⊉": "nsupseteq", "‡": "ddagger", "⋂": "bigcap",
           "⋃": "bigcup", "⨁": "bigoplus", "⨂": "bigotimes", "∐": "coprod", "⊞": "boxplus", "⊠": "boxtimes", "≊": "approxeq"}
+_MARKS = "\u02b9\u02bb\u02bc\u02be\u02bf"   # "D\u02bcAuria"
 _TEXT_SIGNS = "\u00b1\u00d7\u00b7\u00b0"   # LaTeX knows these outside maths
 
 
@@ -139,6 +141,8 @@ def script_tex(run, inside=False):
 def _sign(m):
     """A Greek letter or a sign outside maths as its command: LaTeX stops at the character itself."""
     ch = _latex_char(m[0])
+    if m[0] in _MARKS:
+        return ch
     return ch if (ch.isascii() and ch[0] == "$" or ch.isalnum()) and m[0] not in _TEXT_SIGNS else m[0]
 
 
@@ -174,8 +178,14 @@ def _script(m):
     return m[0] if m[0] in "\u00b9\u00b2\u00b3\u00aa\u00ba" else script_tex(m[0])
 
 
+def latex_only(maths):
+    r"""Maths without the commands that MathJax has and LaTeX has not: ``\lt`` and ``\gt`` for "<" and ">"."""
+    return re.sub(r"\\([lg])t(?![A-Za-z]) ?", lambda m: "<>"[m[1] == "g"], maths)
+
+
 def _math_text(text):
     """Maths with its Greek letters and signs as commands (LaTeX does not know the letters there)."""
+    text = latex_only(text)
     def command(m):
         plain = _latex_char(m[1]).strip("$")
         return plain + (" " if m[2] and re.search(r"\\[A-Za-z]+$", plain) else "")
@@ -226,6 +236,9 @@ def _bib_name(person):
     return f"{family}, {given}" if given else "{" + family + "}"
 
 
+MANY_AUTHORS = 50   # longer lists are cut in the entry (not in the library)
+
+
 def bibtex(record, full_journal=False, eprint=True, latex=False):
     """BibTeX entry with the essential fields only.
 
@@ -250,7 +263,11 @@ def bibtex(record, full_journal=False, eprint=True, latex=False):
         The entry.
     """
     def people_of(field):
-        return " and ".join(_bib_name(a) for a in record.get(field) or [])
+        people = record.get(field) or []
+        if len(people) > MANY_AUTHORS:   # a reference list prints "et al.": the group and the first person will do
+            first = next((i for i, a in enumerate(people) if a.get("given")), 0)
+            people = [*people[:first + 1], OTHERS]
+        return " and ".join(map(_bib_name, people))
 
     people = "editor" if record.get("editors_only") else "author"
     fields = [(people, people_of("authors")),
@@ -267,7 +284,7 @@ def bibtex(record, full_journal=False, eprint=True, latex=False):
             fields.append(("url", record.get("url", "")))
     elif record.get("published") and item_kind(record) == "book":
         kind = "book"
-        fields += [("series", _bib_text(journal_name(record, full_journal))), ("volume", _bib_text(record.get("volume", "")))] if record.get("journal") else []
+        fields += [("series", _bib_text(journal_name(record, full_journal))), ("volume", _bib_text(record.get("volume", "")))] if record.get("journal") and norm_title(record["journal"]) != norm_title(record.get("title", "")) else []
         fields += [publisher, ("edition", _bib_text(record.get("edition", ""))), year, isbn, doi]
         fields += arxiv if eprint else []
     elif record.get("published") and (record.get("doi") or record.get("journal")):
@@ -281,7 +298,9 @@ def bibtex(record, full_journal=False, eprint=True, latex=False):
             pages = pages.replace("-", "--")
         if kind == "incollection":
             fields += [("editor", people_of("editors")), publisher, isbn]
-        fields += [("volume", _bib_text(record.get("volume", ""))), ("pages", _bib_text(pages)), year, doi]
+        # the issue says nothing that volume and pages do not say, unless there is no volume (Publ. Math. IHES 52)
+        issue = "" if record.get("volume") or kind != "article" else record.get("issue") or ""
+        fields += [("volume", _bib_text(record.get("volume", ""))), ("number", _bib_text(str(issue))), ("pages", _bib_text(pages)), year, doi]
         fields += arxiv if eprint else []
     elif arxiv:
         kind = "misc"

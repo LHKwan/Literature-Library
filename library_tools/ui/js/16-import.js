@@ -115,8 +115,10 @@ function showImportPreview(res, before) {
 }
 
 async function quit() {
+  const busy = $('job').querySelector('.jobcard:not(.done)');
+  if (busy && !confirm('The app is still working (see the box at the bottom). If you stop it now, that is not finished. Stop it?')) return;
   const saved = await saveAllText('Stop the app');   // 'asked': the person has confirmed already
-  if (!saved || (saved !== 'asked' && !confirm('Stop the library app? (Your changes are saved.)'))) return;
+  if (!saved || (saved !== 'asked' && !busy && !confirm('Stop the library app? (Your changes are saved.)'))) return;
   try { await api('/api/quit', {}); } catch (e) {}
   document.body.append(el('div', {class: 'stopped'}, el('div', {}, 'The library app has stopped. You can close this tab.',
     el('div', {class: 'small muted', style: 'margin-top:8px'}, 'To open it again, ' + CFG.startHint + '.'))));

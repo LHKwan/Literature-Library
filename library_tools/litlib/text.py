@@ -629,9 +629,9 @@ def slug(text, limit=32):
     Returns
     -------
     str
-        Lower-case words joined by hyphens.
+        Lower-case words joined by hyphens; letters keep their accents.
     """
-    out = re.sub(r"[^a-z0-9]+", "-", ascii_fold(text).lower()).strip("-")
+    out = re.sub(r"[\W_]+", "-", unicodedata.normalize("NFC", text).lower()).strip("-")
     if len(out) > limit:
         out = out[:limit + 1].rsplit("-", 1)[0] if "-" in out[:limit + 1] else out[:limit]
     return out.rstrip("-")

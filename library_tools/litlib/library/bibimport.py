@@ -15,7 +15,7 @@ from ..metadata import fetch_metadata
 from ..records import apply_meta, authors_text, file_stem, has_pdf, make_key, new_record, venue_text
 from ..settings import NetworkError, ServiceBusyError, State, notice, progress, say, today
 from ..supplements import looks_like_supplement, supplement_name
-from ..text import clean_projects, clean_tags, first_family, norm_title, similarity, slug, title_in_text
+from ..text import clean_projects, clean_tags, first_family, norm_title, similarity, title_in_text
 from .attachments import own_files
 from .notes import join_notes
 from .projects import check_folder_name
@@ -34,6 +34,19 @@ def _same(meta):
     out += [("arxiv", meta["arxiv"])] if meta.get("arxiv") else []
     title = norm_title(meta.get("title", ""))
     return out + ([("title", title, first_family(meta).lower())] if len(title) > 8 else [])
+
+
+def _fuller(new, old):
+    """What the file says where the journal's record says only the beginning of it: a title that goes on
+    ("..., I, II"), or the last page too."""
+    out = {}
+    title, before = norm_title(new.get("title", "")), norm_title(old.get("title", ""))
+    if before != title and before.startswith(title + " "):
+        out["title"] = old["title"]
+    first, pages = str(new.get("pages") or ""), str(old.get("pages") or "")
+    if re.fullmatch(r"\w+", first) and re.match(rf"{re.escape(first)}\s*[-\u2010-\u2014]", pages):
+        out["pages"] = pages
+    return out
 
 
 def _agree(a, b):
@@ -112,7 +125,7 @@ class BibImportMixin:
             seen.add(meta, papers[-1])
         for paper in papers:
             paper["rec"] = have.get(paper["meta"])
-            paper["topics"] = {k: slug(k) or k for k in paper["keywords"]}
+            paper["topics"] = {k: self._topic(k) or k for k in paper["keywords"]}
             paper["projects"] = list(filter(None, map(_project, paper["groups"])))
         return papers, unread
 
@@ -376,6 +389,9 @@ class BibImportMixin:
                 break
             if rec not in self.records or rec.get("locked") or (asked["doi"], asked["arxiv"]) != (rec.get("doi", ""), rec.get("arxiv", "")):
                 continue   # changed by hand meanwhile
+            if meta and meta.get("partial") and rec.get("published") and not meta.get("published"):
+                say(f"  {rec.get('key')} is looked up again at the next Rescan folder: its journal's record is still missing")
+                continue
             rec.pop("imported", None)
             twin = self._known(meta, but=rec) if meta else None
             if not meta:
@@ -394,9 +410,10 @@ class BibImportMixin:
                 if rec.get("published") and not meta.get("published"):   # its DOI is unknown there
                     meta = {**{k: rec.get(k) for k in meta}, **{k: meta[k] for k in ("arxiv", "arxiv_category", "arxiv_latest", "abstract")}}
                 meta["abstract"] = meta.get("abstract") or rec.get("abstract", "")
-                for k in ("year", "journal", "journal_abbr", "volume", "pages", "publisher"):   # what only the file has
+                for k in ("year", "journal", "journal_abbr", "volume", "issue", "pages", "publisher"):   # what only the file has
                     if meta.get("published") == rec.get("published"):
                         meta[k] = meta.get(k) or rec.get(k)
+                meta.update(_fuller(meta, rec))
                 if "\ufffd" not in meta["title"]:
                     meta["title"] = better_title(meta["title"], rec["title"])
                 apply_meta(rec, meta)

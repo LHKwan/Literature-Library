@@ -159,6 +159,11 @@ class ScanMixin:
                         say(f"  ! could not read {folder}/{name}: {err}")
                         if known and known.get("sha1") and path.exists():
                             out.append(as_before(known))
+                        elif isinstance(err, PermissionError):   # moved or renamed as well: known by its size and time
+                            twins = [f for f in index.values() if f.get("sha1") and (f.get("size"), f.get("mtime")) == (size, mtime)
+                                     and not os.path.lexists(self.pdf_path(f))]
+                            if len({f["sha1"] for f in twins}) == 1:
+                                out.append({**as_before(twins[0]), "folder": folder, "name": name})
                         continue
                 out.append({"folder": folder, "name": name, "sha1": sha1,
                             "size": size, "mtime": mtime})
@@ -662,7 +667,7 @@ class ScanMixin:
                 rec["note_seen"]["file"] = new_path.name   # still missed, under the new key
             return
         body = self.read_note(old)[0]
-        if self._unread(old):   # it stays, and the page asks about it
+        if self._unread(old) or self._read_only(rec):   # it stays, and the page asks about it
             if rec.get("note_seen"):
                 rec["note_seen"]["file"] = new_path.name
             return

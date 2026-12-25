@@ -89,7 +89,7 @@ def put_in_place(tmp, path, unchanged=None, tries=6):
         raise
 
 
-def save_text(path, text, tries=6, unchanged=None):
+def save_text(path, text, tries=6, unchanged=None, newline="\n"):
     """Write a text file atomically (temporary file, then replace).
 
     Parameters
@@ -102,6 +102,8 @@ def save_text(path, text, tries=6, unchanged=None):
         How often to try while another program holds the file (see :func:`patiently`).
     unchanged : callable, optional
         See :func:`put_in_place`; for files that people edit in other programs too.
+    newline : str
+        How lines end in the file.
 
     Returns
     -------
@@ -110,7 +112,7 @@ def save_text(path, text, tries=6, unchanged=None):
     """
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
-    with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
+    with open(tmp, "w", encoding="utf-8", newline=newline) as fh:
         fh.write(text)
     written = os.stat(tmp)
     put_in_place(tmp, path, unchanged, tries)  # OneDrive or an editor may hold the file for a moment
