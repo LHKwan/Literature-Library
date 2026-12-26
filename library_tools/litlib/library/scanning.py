@@ -606,6 +606,8 @@ class ScanMixin:
         merge_into(twin, rec)
         self._retire_key(rec.get("key"), rec.get("rekey") or rec, None if rec.get("rekey") else twin)
         self.records.remove(rec)
+        if twin.get("state") == "missing" and rec.get("state") != "missing":   # it waited in Removed
+            self._keep_entry(twin)
         say(f"  ~ merged into {twin.get('key')} (same paper)")
 
     @staticmethod
@@ -904,9 +906,7 @@ class ScanMixin:
                     self._see_note(rec)
                 self._caches()
                 self._check_versions()
-                self._check_notices()
-                self._say_faults()
-                self._say_waiting()
+                self._check_new()
                 self.save()
             self._fulltext = None
             if self.serving:

@@ -625,6 +625,7 @@ ACTIONS = {   # answered with "ok" alone
     "/api/forget": lambda lib, d: lib.forget(d["id"]),
     "/api/keep_link": lambda lib, d: lib.keep_as_link(d["id"]),
     "/api/keep_both": lambda lib, d: lib.keep_both(d["id"]),
+    "/api/accept_details": lambda lib, d: lib.accept_details(d["id"]),
     "/api/trash": lambda lib, d: lib.trash_file(*_the_file(d), str(d.get("name") or "")),
     "/api/file_role": lambda lib, d: lib.set_file_role(*_the_file(d), d["role"]),
     "/api/undo_edits": lambda lib, d: lib.undo_edits(*_the_file(d)),

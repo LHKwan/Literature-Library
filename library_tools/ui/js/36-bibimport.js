@@ -142,7 +142,7 @@ async function importBib(text, beside, keep, choices) {
   const here = res.files.filter(f => f.here), list = (title, all) => all.length ? [el('div', {class: 'section-title'}, title), el('ul', {class: 'small'}, all.map(x => el('li', {}, x)))] : null;
   const report = el('div', {}, el('p', {}, plural(res.added, 'paper') + ' added' + (res.known ? ', ' + res.known + ' already in the library' : '') + (mine.length ? ', ' + plural(mine.length - failed.length, 'PDF') + ' copied' : '') + '. ' +
     (res.added || here.length ? 'Now ' + (here.length ? 'the other PDFs are copied and ' : '') + 'arXiv and Crossref are asked about the new papers, a few seconds each. You can go on working; what is not done when you close the app goes on at the next Rescan folder.' : '')),
-  list('PDFs not copied', failed), list('Notes not saved', res.unsaved), list('Papers with another citation key here than in the file', res.rekeyed.map(([file, here]) => file + ' is ' + here)));
+  list('Papers already here, whose details differ from the file (marked “check details”)', res.differ), list('PDFs not copied', failed), list('Notes not saved', res.unsaved), list('Papers with another citation key here than in the file', res.rekeyed.map(([file, here]) => file + ' is ' + here)));
   if (!$('modal').hidden && $('mbox').contains(status)) { status.replaceWith(report); foot.disabled = false; }
   else if (failed.length) alert('PDFs not copied:\n\n' + failed.join('\n'));
   await reload();

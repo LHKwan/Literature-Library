@@ -107,8 +107,9 @@ function showImportPreview(res, before) {
   commit.addEventListener('click', async () => {
     const payload = items.filter(i => i.include).map(i => ({include: true, meta: i.meta, url: i.url, text: i.text,
       existing: i.existing, failed: i.failed, tags: i.tags, projects: i.projects, status: i.status}));
-    closeModal();
-    if (await startJob({type: 'import_commit', items: payload}, 'Importing')) importText = '';
+    commit.disabled = true;
+    if (await startJob({type: 'import_commit', items: payload}, 'Importing')) { importText = ''; closeModal(); }
+    else commit.disabled = false;   // refused, as another task runs: the choices stay
   });
   draw();
   openModal('Import preview', body, [el('button', {onclick: openImport}, 'Back to the list'), commit], true);

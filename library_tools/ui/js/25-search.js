@@ -62,7 +62,7 @@ function apsShort(p) {
 }
 // An address, "doi:" or a version number around a DOI or arXiv number typed in the box.
 function bareId(term) {
-  return term.replace(/^(?:https?:\/\/)?(?:www\.|dx\.|export\.)?(?:doi\.org\/|arxiv\.org\/(?:abs|pdf|html)\/)(?=.)/, '').replace(/^doi:(?=.)/, '')
+  return term.replace(/^(?:https?:\/\/)?(?:www\.|dx\.|export\.)?(?:doi\.org\/|arxiv\.org\/(?:abs|pdf|html)\/)(?=.)/, '').replace(/^doi:(?=.)/, '').replace(/^10\.48550\/(?=arxiv\.)/, '').replace(/^arxiv\.(?=.)/, 'arxiv:')
     .replace(/^((?:arxiv:)?(?:\d{4}\.\d{4,5}|[a-z-]+(?:\.[a-z]{2})?\/\d{7}))(?:v\d+)?(?:\.pdf)?$/, '$1');
 }
 // The words and "quoted phrases" of a query, folded. Curly quotation marks count as straight

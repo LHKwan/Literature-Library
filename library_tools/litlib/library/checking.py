@@ -1,0 +1,101 @@
+"""Whether the sources of a paper's details agree, asked when it is added or its details change."""
+from __future__ import annotations
+
+from ..citations import BATCH, inspire_records
+from ..crosscheck import disagreements
+from ..settings import NetworkError, State, notice, progress, say
+
+
+def _about(rec):
+    """What a check was made for: another one is due when this changes."""
+    return "|".join(str(v or "") for v in (*(rec.get(k) for k in ("doi", "arxiv", "volume", "pages", "year")), len(rec.get("authors") or []),
+                                           next((f["sha1"][:8] for f in rec.get("files") or []), "")))
+
+
+class CheckMixin:
+    """Part of :class:`Library`: the checks of new papers.
+
+    ``doubts`` of a record are what INSPIRE, arXiv's journal reference and the PDF say otherwise (see
+    :mod:`litlib.crosscheck`), found for ``sources_for``; ``file_says`` is what an imported ``.bib`` file
+    said otherwise; ``agreed`` those that you have looked at.
+    """
+
+    def _check_new(self, only=None):
+        """All checks after papers were added or looked up: errata, sources that disagree, what is missing.
+
+        Parameters
+        ----------
+        only : list of dict, optional
+            Just these papers.
+        """
+        self._check_notices(only)
+        self._check_sources(only)
+        self._say_faults()
+        self._say_waiting()
+
+    def _check_sources(self, only=None):
+        """Compare each entry whose details are new with its other sources."""
+        todo = [r for r in (self.records if only is None else only) if r.get("state") == "ok" and (r.get("doi") or r.get("arxiv"))
+                and not (r.get("locked") or r.get("imported") or r.get("partial")) and r.get("sources_for") != _about(r)]
+        before = {r["id"]: self.doubts(r) for r in self.records if r.get("sources_for")}
+        if State.offline:
+            return
+        if len(todo) > BATCH:
+            say(f"  comparing the sources of {len(todo)} papers ...")
+        for start in range(0, len(todo), BATCH):
+            chunk = [(r, _about(r)) for r in todo[start:start + BATCH]]
+            if len(todo) > BATCH:
+                progress(start, len(todo), "comparing sources")
+            try:
+                with self.unlocked():
+                    found = inspire_records([{k: (r.get(k) or "").lower() for k in ("doi", "arxiv")} for r, _ in chunk], patient=False)
+            except NetworkError as err:
+                say(f"  ! INSPIRE could not be reached ({err}); sources are compared next time")
+                break
+            for (rec, about), theirs in zip(chunk, found):
+                if _about(rec) != about or rec.get("locked"):
+                    continue   # changed meanwhile
+                rec["sources_for"] = about
+                rec["doubts"] = disagreements(rec, theirs, self._own_text(rec))
+                if not rec["doubts"]:
+                    del rec["doubts"]
+        new = [r for r in self.records if self.doubts(r) and self.doubts(r) != before.get(r["id"]) and (only is None or r in only)
+               and not r.get("doubts_told") == self.doubts(r)]
+        for rec in new:
+            rec["doubts_told"] = self.doubts(rec)
+        if new:
+            notice("The sources disagree, so compare with the paper before you cite: "
+                   + "; ".join(f"{r.get('key')} ({', '.join(self.doubts(r))})" for r in new[:5])
+                   + (f"; and {len(new) - 5} more, marked “check details”" if len(new) > 5 else "") + ". Details → Correct details… changes the entry.")
+
+    @staticmethod
+    def doubts(rec):
+        """What the sources of an entry disagree about, unless you corrected or accepted it.
+
+        Parameters
+        ----------
+        rec : dict
+            Library record.
+
+        Returns
+        -------
+        list of str
+            See :func:`litlib.crosscheck.disagreements`.
+        """
+        if rec.get("locked") or rec.get("state") != "ok":
+            return []
+        agreed = rec.get("agreed") or []
+        return [d for d in [*(rec.get("file_says") or []), *(rec.get("doubts") or [])] if d not in agreed]
+
+    def accept_details(self, rid):
+        """Take an entry as right although its sources disagree.
+
+        Parameters
+        ----------
+        rid : str
+            Record id.
+        """
+        with self.lock:
+            rec = self.find(rid)
+            rec["agreed"] = list(dict.fromkeys([*(rec.get("agreed") or []), *self.doubts(rec)]))
+            self.save()

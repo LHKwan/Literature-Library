@@ -259,7 +259,7 @@ what no service knows. Choose the kind first; the form then asks for what its ci
 | Other, such as a report | published as (*Technical report CERN-95-01*), institution, note | `@misc` |
 
 To take an entry without a PDF out again, press *Delete entry…* in its Details (its notes go to
-`library_tools/trash/`).
+`library_tools/trash/`). A paper that waits in *Removed* comes back, with its notes and tags, when you add or import it again.
 
 Only the title is needed. To add its PDF, open its Details, press *Attach a PDF…* and choose
 *Paper*. *Correct details…* opens the same form later, so you can also change the kind.
@@ -323,8 +323,8 @@ A preview shows the papers, whether their PDFs were found and which papers you h
 The papers appear at once with what the file says. Then arXiv and Crossref are asked about those with a DOI or an arXiv number, a few
 seconds each; you can go on working. The others stay as in the file, like entries typed by hand. Papers you have already keep
 their data and only get the topics, projects, notes and PDF that they lack, so importing the same file again does no harm.
-If the record of the DOI has another year, volume, page or title than the file, the record is taken and a notice names the
-difference. If the number leads to another printing, or to the book instead of your chapter, the file's data stay.
+If the record of the DOI has another first author, title, year, volume or page than the file, the record is taken and the paper is marked
+*check details*, with what the file says. The same goes for papers you have already. If the number leads to another printing, or to the book instead of your chapter, the file's data stay.
 An author list that ends with "and others" stays that short, with the collaboration that the file names; a full list would be up to
 a thousand names for a paper of LIGO or CERN.
 Your files in Zotero or Mendeley are only read. The `note` field and links to web pages saved by Zotero are not taken over.
@@ -759,6 +759,16 @@ papers have no list anywhere. Lists can also miss a reference, so a missing line
 does not prove that a paper is not cited.
 
 *Details* of a paper has the same papers, under *Cites* and *Cited by* (in `library.html` as names, not links).
+
+### When the sources disagree
+
+Crossref, which has what the publishers register, is not always right. So each paper that you add or import is
+compared at once with INSPIRE, with the journal reference on arXiv and with the first pages of its PDF. If none of them
+confirms a volume, page, year or list of authors, and one says something else, the entry gets the badge **check
+details**, and *Details* names both: "year 2015 (INSPIRE: 2014)". The app does not choose for you, since the others are
+wrong about as often. Compare with the paper, then press *It is right*, or *Correct details…* to change it. To see all
+such papers, search for `check details`. Papers that INSPIRE does not have, mostly outside high-energy physics,
+astronomy and their neighbours, are compared with arXiv and the PDF only.
 
 ### When the details are wrong
 

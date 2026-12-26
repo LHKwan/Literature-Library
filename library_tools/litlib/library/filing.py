@@ -38,6 +38,8 @@ class FilingMixin:
             f = self._find_file(rec, sha1, folder)
             # an existing folder that differs only in capitals is the same one on Windows and macOS
             project = next((d for d in self.folders() if d.lower() == project.lower()), project)
+            if f["folder"].lower() == project.lower():   # there already
+                return f"{f['folder']}/{f['name']}"
             target_dir = self.papers / project
             target_dir.mkdir(parents=True, exist_ok=True)
             target = free_path(target_dir, f["name"])

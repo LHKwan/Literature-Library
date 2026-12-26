@@ -70,7 +70,12 @@ class AnnotatingMixin:
                 for path in images_of(note):
                     found = self.note_image(f"{NOTES_DIR}/{urllib.parse.unquote(path)}")
                     if found:   # a name that LaTeX takes; the Markdown text keeps its links
-                        images[path] = (found[0], re.sub(r"[^\w./-]", "-", path, flags=re.A) if form == "latex" else urllib.parse.unquote(path))
+                        name = urllib.parse.unquote(path)
+                        if form == "latex":
+                            name = re.sub(r"[^\w./-]", "-", path, flags=re.A)
+                            while any(to == name and source != found[0] for source, to in images.values()):
+                                name = "-" + name if "/" not in name else name.replace("/", "/-", 1)
+                        images[path] = (found[0], name)
                 papers.append({"record": rec, "texts": texts, "note": note.strip(), "notices": [
                     (f"This paper {WORDS[n['type']]}.", f"https://doi.org/{n['doi']}") for n in self.notices(rec) if n["type"] != "online"]})
             now = _dt.date.today()
@@ -84,7 +89,7 @@ class AnnotatingMixin:
                 packed = io.BytesIO()
                 with zipfile.ZipFile(packed, "w", zipfile.ZIP_DEFLATED) as z:
                     z.writestr(name + FORMS[form], data)
-                    for path, to in dict(images.values()).items():
+                    for path, to in dict.fromkeys(images.values()):
                         z.write(path, to)
                 data = packed.getvalue()
             out["data"] = base64.b64encode(data).decode("ascii")

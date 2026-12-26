@@ -113,15 +113,19 @@ ARXIV_STAMP_RE = re.compile(r"arXiv:\s*(" + _OLD_ID + "|" + _NEW_ID + r")(v\d+)?
 ARXIV_STAMP_END_RE = re.compile(r"\s*(?:\[[\w.\-]+\]\s*)?\d{1,2}\s+[A-Z][a-z]{2}\w*\s+\d{4}")
 ARXIV_NEW_NAME_RE = re.compile(r"^(" + _NEW_ID + r")(v\d+)?$")
 ARXIV_OLD_NAME_RE = re.compile(r"^([a-z][a-z\-]+(?:\.[A-Z]{2})?)[_\-](\d{7})(v\d+)?$")
-ARXIV_URL_RE = re.compile(r"arxiv\.org/(?:abs|pdf|html)/(" + _OLD_ID + "|" + _NEW_ID + r")(v\d+)?", re.I)
+# a page of arXiv, or the DOI that arXiv gives each paper: 10.48550/arXiv.2101.00001
+ARXIV_URL_RE = re.compile(r"(?:(?:ar|alpha)xiv\.org/(?:abs|pdf|html|format|e-print|src)/|\b10\.48550/arxiv\.)("
+                          + _OLD_ID + "|" + _NEW_ID + r")(v\d+)?", re.I)
 ARXIV_ID_RE = re.compile(r"^(?:arxiv:\s*)?(" + _OLD_ID + "|" + _NEW_ID + r")(v\d+)?$", re.I)
 APS_RE = re.compile(
     r"(?<![A-Za-z])(PhysRev(?:Lett|Research|Applied|Materials|Fluids|[A-EX])|PRXQuantum"
     r"|RevModPhys|PRResearch|PRApplied|PRXQ|PR[A-EXLR]|RMP)\.(\d+)\.(\d+)(?!\d)"
 )
-DOI_RE = re.compile(r"\b(10\.\d{4,9}/[^\s\"'<>]+)")
+# Older DOIs of Wiley and others end in "<3::AID-PROP3>3.0.CO;2-0"
+_SICI_END = r"\d\.\d\.[A-Z]{2};\d(?:-[\w#])?"
+DOI_RE = re.compile(r"\b(10\.\d{4,9}/[^\s\"'<>]+(?:<[^\s\"'<>]+>" + _SICI_END + ")?)")
 LINK_RE = re.compile(r"\[((?:[^\[\]]|\[[^\[\]]*\])*)\]\((https?://(?:[^\s()]|\([^\s()]*\))+)\)")
-URL_RE = re.compile(r"https?://(?:[^\s()\]>]|\([^\s()]*\))+")   # brackets in pairs: 0550-3213(84)90052-X
+URL_RE = re.compile(r"https?://(?:[^\s()\]>]|\([^\s()]*\)|>(?=" + _SICI_END + "))+")   # brackets in pairs: 0550-3213(84)90052-X
 BULLET_RE = re.compile(r"^(\s*)(?:[*+\-]|\d+[.)])\s+(.*)$")
 HEADING_RE = re.compile(r"^(#{1,6})\s+(.*)$")
 

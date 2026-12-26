@@ -494,12 +494,34 @@ def make_thumbnail(path, out):
         return False
 
 
-def _clean_doi(doi):
-    """Strip trailing punctuation picked up with a DOI."""
+def clean_doi(doi):
+    """A DOI without the punctuation after it; a bracket that closes one inside it stays.
+
+    Parameters
+    ----------
+    doi : str
+        A DOI as found in a text, e.g. ``10.1103/PhysRevB.102.014303).``
+
+    Returns
+    -------
+    str
+        The DOI.
+    """
     doi = doi.strip()
-    while doi and doi[-1] in ".,;:)]}>":
+    while doi and (doi[-1] in ".,;:]}>" or (doi[-1] == ")" and doi.count(")") > doi.count("("))):
         doi = doi[:-1]
     return doi
+
+
+# What publishers' addresses put after the DOI: ".../10.1088/1367-2630/ab1234/pdf"
+_AFTER_DOI_RE = re.compile(r"(?:/(?:e?pdf|pdfdirect|full|full-?text|abstract|abs|meta|html?|figures|references|summary))+/?$"
+                           r"|\.(?:pdf|html?)$|/$", re.I)
+
+
+def _doi_in_address(path):
+    """The DOI in the address of a publisher's page, ``""`` if there is none."""
+    m = DOI_RE.search(path)
+    return clean_doi(_AFTER_DOI_RE.sub("", m[1])) if m else ""
 
 
 def is_arxiv_doi(doi):
@@ -583,10 +605,11 @@ def find_ids(filename, info):
     for source in (info["doi"], info["subject"]):
         m = DOI_RE.search(source)
         if m and not is_arxiv_doi(m.group(1)):
-            ids["doi"], ids["doi_trusted"] = _clean_doi(m.group(1)), True
+            ids["doi"], ids["doi_trusted"] = clean_doi(m.group(1)), True
             break
-        if m and not ids["arxiv"]:
-            ids["arxiv"] = _clean_doi(m.group(1)).split("arXiv.", 1)[-1]
+        own = ARXIV_URL_RE.search(source)
+        if own and not ids["arxiv"]:
+            ids["arxiv"], ids["arxiv_v"] = own[1], int((own[2] or "v0")[1:])
     if not ids["arxiv"] and mentions:   # maybe its own, maybe a reference: to be checked
         ids["arxiv"], ids["arxiv_trusted"] = mentions[0].group(1), False
     if not ids["doi"]:
@@ -600,7 +623,7 @@ def find_ids(filename, info):
     if not ids["doi"]:
         for m in DOI_RE.finditer(info["text"]):
             if not is_arxiv_doi(m.group(1)):
-                ids["doi"] = _clean_doi(m.group(1))
+                ids["doi"] = clean_doi(m.group(1))
                 break
 
     own = ids["arxiv"] and ids["arxiv_trusted"]
@@ -684,7 +707,7 @@ def ids_from_text(text, link_text=""):
     where = urllib.parse.unquote(url.path) if url else text
     m = re.search(r"nature\.com/articles/([A-Za-z0-9.\-]+)", text)
     if m:
-        ids["doi"] = "10.1038/" + m.group(1)
+        ids["doi"] = "10.1038/" + _AFTER_DOI_RE.sub("", m.group(1))
         return ids
     # these journals' pages have the end of the DOI in their address
     m = re.search(r"quantum-journal\.org/(?:papers|views)/(q[vt]?-\d{4}-\d{2}-\d{2}-\d+)", text, re.I)
@@ -697,7 +720,7 @@ def ids_from_text(text, link_text=""):
         return ids
     m = DOI_RE.search(where)
     if m and not is_arxiv_doi(m.group(1)):
-        ids["doi"] = _clean_doi(m.group(1))
+        ids["doi"] = _doi_in_address(where) if url and not re.fullmatch(r"(?:dx\.)?doi\.org", url.hostname or "") else clean_doi(m[1])
         return ids
     m = APS_RE.search(where)
     if m:

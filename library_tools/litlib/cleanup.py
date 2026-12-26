@@ -18,7 +18,7 @@ from .text import ascii_fold, clean_ws, fix_accents, other_script, outside_math,
 
 # Raised when the repairs below change: entries made before are repaired once more
 # (library/repairs.py). Those older than REFETCH_VERSION are looked up again instead.
-CLEANUP_VERSION = 13
+CLEANUP_VERSION = 14
 REFETCH_VERSION = 2
 
 # Journals that publish the arXiv preprint itself (arXiv "overlay" journals): a PDF of the
@@ -43,7 +43,7 @@ JOURNAL_ABBREVIATIONS = {
 }
 
 
-def _name_key(name):
+def surname_key(name):
     """Compare names regardless of accents, case and German-style ``oe`` spellings."""
     key = ascii_fold(fix_accents(name)).lower()
     key = key.replace("oe", "o").replace("ue", "u").replace("ae", "a")
@@ -122,18 +122,18 @@ def merge_authors(crossref, arxiv, proceedings=True):
         return crossref
     if all(other_script(a["family"]) for a in crossref):   # registered in Russian
         return arxiv
-    if len(crossref) == 1 < len(arxiv) and any(_name_key(a["family"]) == _name_key(crossref[0]["family"]) for a in arxiv):
+    if len(crossref) == 1 < len(arxiv) and any(surname_key(a["family"]) == surname_key(crossref[0]["family"]) for a in arxiv):
         return arxiv   # some publishers register the first author only
-    turned = {(_name_key(a["given"]), _name_key(a["family"])): a for a in arxiv if a["given"]}
-    crossref = [turned.get((_name_key(a["family"]), _name_key(a["given"])), a) for a in crossref]   # "Jiang" + "Ke-Xia"
-    cr_keys = [_name_key(a["family"]) for a in crossref]
-    ax_keys = [_name_key(a.get("family", "")) for a in arxiv]
+    turned = {(surname_key(a["given"]), surname_key(a["family"])): a for a in arxiv if a["given"]}
+    crossref = [turned.get((surname_key(a["family"]), surname_key(a["given"])), a) for a in crossref]   # "Jiang" + "Ke-Xia"
+    cr_keys = [surname_key(a["family"]) for a in crossref]
+    ax_keys = [surname_key(a.get("family", "")) for a in arxiv]
     if proceedings and len(ax_keys) < len(cr_keys) and cr_keys[:len(ax_keys)] == ax_keys:
         crossref, cr_keys = crossref[:len(ax_keys)], ax_keys
     out = []
     for i, a in enumerate(crossref):
-        key = _name_key(a["family"])
-        same = [b for b in arxiv if _name_key(b["family"]) == key]
+        key = surname_key(a["family"])
+        same = [b for b in arxiv if surname_key(b["family"]) == key]
         # the same place in the same list of names, else the only author of that name
         twin = arxiv[i] if cr_keys == ax_keys else same[0] if len(same) == 1 else None
         if "\ufffd" in a["family"] + a["given"] and len(arxiv) == len(crossref) and re.fullmatch(

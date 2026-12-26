@@ -5,6 +5,7 @@ import difflib
 import html
 import re
 import unicodedata
+import urllib.parse
 
 from .nametable import is_given, starts_surname
 from .settings import NAME_PARTICLES, STOPWORDS, TITLE_CHARS
@@ -40,11 +41,14 @@ def strip_tags(text):
         Plain text.
     """
     text = re.sub(rf"(</(?:{_INLINE})>)\s*\n\s*(?=[-\u2010-\u2015),.;:])", r"\1", text or "", flags=re.I)
-    text = re.sub(rf"<(/?)(?:{_INLINE})\b[^>]*>", _beside, _small_capitals(real_tags(text)), flags=re.I)
-    text = re.sub(r"\$(apos|quot|amp)\$", r"&\1;", re.sub(r"<[^>]+>", " ", text))   # "Man$apos$ko"
+    text = re.sub(rf"<(/?)(?:{_INLINE}){_ATTRIBUTES}>", _beside, _small_capitals(real_tags(text)), flags=re.I)
+    text = re.sub(r"\$(apos|quot|amp)\$", r"&\1;", TAG_RE.sub(" ", text))   # "Man$apos$ko"
     return clean_ws(html.unescape(text))
 
 
+# a tag, not what is between two signs: "phases for U<0 and U>0"
+_ATTRIBUTES = r"(?:\s+[\w:.-]+\s*=\s*(?:\"[^\"]*\"|'[^']*'|[^\s>]+))*\s*/?"
+TAG_RE = re.compile(rf"</?[A-Za-z][\w:.-]*{_ATTRIBUTES}>|<[!?][^>]*>")
 # tags of the letters' style, which stand inside words and formulas: "<i>p</i>-wave"
 _INLINE = r"i|b|em|strong|u|tt|sc|scp|span|font|(?:jats:)?(?:italic|bold|roman|sc|monospace|sans-serif|styled-content|underline)"
 
@@ -87,7 +91,8 @@ def ascii_fold(text):
     """
     text = (text or "").translate(str.maketrans(
         {"ß": "ss", "ø": "o", "Ø": "O", "ł": "l", "Ł": "L", "æ": "ae", "Æ": "AE",
-         "đ": "d", "Đ": "D", "œ": "oe", "Œ": "OE", "ı": "i"}))
+         "đ": "d", "Đ": "D", "œ": "oe", "Œ": "OE", "ı": "i", "ð": "d", "Ð": "D", "þ": "th", "Þ": "Th",
+         "ħ": "h", "Ħ": "H", "ŋ": "n", "Ŋ": "N", "ŧ": "t", "Ŧ": "T", "ĸ": "k", "ə": "e", "Ə": "E", "ƒ": "f"}))
     text = unicodedata.normalize("NFKD", text)
     return text.encode("ascii", "ignore").decode("ascii")
 
@@ -437,7 +442,9 @@ def outside_math(text, func, inside=str):
 
 def bare_doi(value):
     """A typed DOI without its web address or "doi:"."""
-    return re.sub(r"^(https?://(dx\.)?doi\.org/|doi:\s*)", "", clean_ws(str(value or "")), flags=re.I)
+    value = clean_ws(str(value or ""))
+    m = re.match(r"(?:https?://)?(?:dx\.|www\.)?doi\.org/", value, re.I)
+    return urllib.parse.unquote(value[m.end():]) if m else re.sub(r"^doi(?::\s*|\s+(?=10\.))", "", value, flags=re.I)
 
 
 _GROUP_RE = re.compile(r"\b(?:collaborations?|consortium|group|team)$", re.I)

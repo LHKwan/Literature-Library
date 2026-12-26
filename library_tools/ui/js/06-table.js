@@ -145,7 +145,7 @@ function buildRow(p) {
     p.state === 'ok' && p.versions && p.versions.arxiv_only && !p.versions.newer ? el('span', {class: 'badge',
       title: 'Published' + (p.venue ? ' in ' + p.venue : '') + ', but the PDF here is the arXiv version. The published version opens from the DOI link in Details.'}, 'arXiv PDF') : null,
     p.state === 'ok' && p.volume_pending ? el('span', {class: 'badge', title: 'The journal has not given this paper a volume and page (article) number yet, so its citation has only the journal and DOI. The library checks again every week.'}, 'volume pending') : null,
-    noticeBadge(p),
+    noticeBadge(p), doubtBadge(p),
     p.link_only ? el('span', {class: 'badge', title: 'No PDF stored: the title opens the online version'}, 'no PDF') : null,
     APP && p.new && S.tab !== 'new' ? el('span', {class: 'badge', title: 'In the New tab until you give it a topic or press Done there'}, 'new') : null,
     mainCount(p) > 1 ? el('span', {class: 'badge', title: 'This paper has ' + mainCount(p) + ' PDFs'}, mainCount(p) + ' PDFs') : null,
@@ -162,7 +162,7 @@ function buildRow(p) {
     S.status === 'recent' ? el('span', {class: 'muted small'}, '  ·  ' + whenRead(p)) : null));
   const jour = el('td', {class: 'c-jour'}, el('div', {}, p.venue || '—'),
     el('div', {class: 'links'},
-      p.doi ? el('a', {href: 'https://doi.org/' + p.doi, target: '_blank', rel: 'noopener', title: 'Journal page'}, 'DOI') : null,
+      p.doi ? el('a', {href: doiHref(p.doi), target: '_blank', rel: 'noopener', title: 'Journal page'}, 'DOI') : null,
       p.arxiv ? el('a', {href: 'https://arxiv.org/abs/' + p.arxiv, target: '_blank', rel: 'noopener', title: 'arXiv page'}, 'arXiv') : null,
       !p.doi && !p.arxiv && p.url ? el('a', {href: p.url, target: '_blank', rel: 'noopener'}, 'Link') : null));
   if (p.journal && p.published) jour.title = p.journal;

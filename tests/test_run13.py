@@ -9,7 +9,7 @@ from litlib.annotated import annotated
 from litlib.bibtex import bibtex
 from litlib.cleanup import tidy_journal, tidy_title
 from litlib.journals import abbreviate_words
-from litlib.library import bibimport, database, repairs
+from litlib.library import bibimport, checking, database, repairs
 from litlib.library.bibimport import _another_work, _changed, _in_file_order
 from litlib.records import new_record
 from litlib.settings import MANY_AUTHORS
@@ -20,7 +20,7 @@ ADA = {"given": "Ada", "family": "Byron"}
 FIRST = {"doi": "10.1000/first", "title": "The limit", "journal": "Adv. Phys.", "volume": "2", "pages": "231-252", "year": 1998, "type": "journal-article",
          "authors": [ADA], "published": True}
 AGAIN = {**FIRST, "doi": "10.1000/again", "journal": "Int. J. Phys.", "volume": "38", "pages": "1113-1133", "year": 1999}
-ARXIV = {"doi": "10.1000/again", "title": "The limit", "year": 1997, "authors": [ADA], "journal_ref": "Adv.Phys.2:231-252,1998"}
+ARXIV = {"arxiv": "9711200", "doi": "10.1000/again", "title": "The limit", "year": 1997, "authors": [ADA], "journal_ref": "Adv.Phys.2:231-252,1998"}
 
 
 # --- which printing -------------------------------------------------------------------------
@@ -65,12 +65,15 @@ def test_the_order_of_the_names_in_the_file():
 
 def test_the_changes_are_named():
     assert _changed(FIRST, {**FIRST, "pages": "231", "title": "The Limit"}) == []
-    assert _changed(FIRST, AGAIN) == ["year 1998 → 1999", "volume 2 → 38", "pages 231-252 → 1113-1133"]
+    assert _changed(FIRST, AGAIN) == ["year 1999 (your .bib file: 1998)", "volume 38 (your .bib file: 2)", "pages 1113-1133 (your .bib file: 231-252)"]
+    preprint = {**FIRST, "published": False, "doi": "", "year": 1997, "authors": [{"given": "B.", "family": "Smith"}]}
+    assert _changed(preprint, FIRST) == ["first author Byron (your .bib file: Smith)"]
+    assert _changed({**preprint, "doi": FIRST["doi"]}, FIRST)[1] == "year 1998 (your .bib file: 1997)"
 
 
 def import_bib(lib, text, monkeypatch, meta):
     said = []
-    for module in (bibimport, repairs):
+    for module in (bibimport, checking, repairs):
         monkeypatch.setattr(module, "notice", said.append)
     monkeypatch.setattr(bibimport, "fetch_metadata", lambda ids, info: dict(meta))
     lib.bib_import(text, {"own_keys": True})
@@ -94,7 +97,7 @@ def test_editors_of_the_file_stay(library, scan, monkeypatch):
             "year=1997, doi={10.1000/x}}")
     rec, said = import_bib(lib, text, monkeypatch, {**FOUND, **FIRST, "doi": "10.1000/x", "type": "book-chapter", "journal": "Fields"})
     assert [e["family"] for e in rec["editors"]] == ["Greene", "Efthimiou"]
-    assert any("year 1997 → 1998" in s for s in said)
+    assert any("year 1998 (your .bib file: 1997)" in s for s in said)
 
 
 def test_entries_that_wait_for_a_service_are_named(library, fake_meta, scan, monkeypatch):

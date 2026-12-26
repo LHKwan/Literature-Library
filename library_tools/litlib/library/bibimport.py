@@ -65,13 +65,20 @@ def _another_work(rec, meta):
 
 
 def _changed(rec, meta):
-    """What the look-up changes in an entry that a reader would notice: ``["year 1998 → 1999"]``."""
+    """What the entry of the file (``rec``) says otherwise than the look-up, for a reader to compare:
+    ``["year 1999 (your .bib file: 1998)"]``."""
     out = []
-    for what in ("year", "volume", "pages"):
+    printed = rec.get("published") and meta.get("published") or (rec.get("doi") or "").lower() == (meta.get("doi") or "-").lower()
+    for what in ("year", "volume", "pages") if printed else ():   # the year of a preprint is another one
         old, new = (re.split(r"[-\u2010-\u2014]", str(r.get(what) or ""))[0].strip().lstrip("0").lower() for r in (rec, meta))
         if old and new and old != new:
-            out.append(f"{what} {rec[what]} → {meta[what]}")
-    return (["title"] if rec.get("title") not in (rec.get("doi"), rec.get("arxiv")) and similarity(rec["title"], meta["title"]) < 0.7 else []) + out
+            out.append(f"{what} {meta[what]} (your .bib file: {rec[what]})")
+    if rec.get("title") not in (None, "", rec.get("doi"), rec.get("arxiv")) and similarity(rec["title"], meta["title"]) < 0.7:
+        out.insert(0, f"title (your .bib file: “{rec['title'][:80]}”)")
+    one, two = (fold_for_search(first_family(r)).split(" ")[-1] for r in (rec, meta))
+    if one and two and one != two and similarity(one, two) < 0.7:
+        out.insert(0, f"first author {first_family(meta)} (your .bib file: {first_family(rec)})")
+    return out
 
 
 def _agree(a, b):
@@ -221,6 +228,7 @@ class BibImportMixin:
         dict
             ``added``, ``known`` (counts); ``rekeyed`` (``[key in the file, key here]`` where they differ,
             if the file's were to be kept);
+            ``differ``: what the file says otherwise about papers that were here already;
             ``files``: per PDF ``id`` and ``paper`` (whose it is), ``about``, ``name``, ``paths`` and ``here``
             (whether the app can copy it itself).
         """
@@ -230,7 +238,7 @@ class BibImportMixin:
             papers, _ = self._bib_papers(text)
             if len(skip) < len(papers) and self.db_path.exists():   # so that the import can be undone
                 self._backup(self.db_path.read_text(encoding="utf-8"), force=True)
-            added, known, files, new = 0, 0, [], []
+            added, known, files, new, differ = 0, 0, [], [], []
             for n, p in enumerate(papers):
                 if n in skip:
                     continue
@@ -242,8 +250,11 @@ class BibImportMixin:
                     added += 1
                 else:
                     known += 1
-                    if rec.get("state") == "missing":   # it waited in Removed, and is wanted
-                        self._keep_entry(rec)
+                    self._wanted(rec)
+                    said = _changed({**p["meta"], "type": STORED[p["kind"]]}, rec)
+                    rec["file_says"] = [s for s in said if s not in rec.get("agreed", [])]
+                    if self.doubts(rec) and rec["file_says"]:
+                        differ.append((rec, rec["file_says"]))
                 if choices.get("own_keys") and p["key"] and (rec in new or choices.get("known_keys")):
                     self._keep_key(rec, p["key"])
                 rec["tags"] = clean_tags(rec["tags"] + [t for t in p["topics"].values() if t in topics])
@@ -264,7 +275,8 @@ class BibImportMixin:
                                "name": ntpath.basename(posixpath.basename(f["paths"][0])), "paths": f["paths"],
                                "here": bool(self._on_disk(f))} for f in p["files"]]
             self.save()
-        return {"added": added, "known": known, "rekeyed": rekeyed, "unsaved": unsaved, "files": files}
+        return {"added": added, "known": known, "rekeyed": rekeyed, "unsaved": unsaved, "files": files,
+                "differ": [f"{rec.get('key')}: {'; '.join(said)}" for rec, said in differ]}
 
     @staticmethod
     def _from_bib(paper):
@@ -372,13 +384,12 @@ class BibImportMixin:
             notice(f"{len(failed)} PDF(s) could not be copied. " + " ".join(failed[:5]) + (" ..." if len(failed) > 5 else ""))
         with self.lock:
             State.offline = State.offline_requested
-            self._look_up_imported()
+            done = self._look_up_imported()
             self._finalise()
             self._rename(False)
             self._caches()
             self._order_copies()
-            self._say_faults()
-            self._say_waiting()
+            self._check_new([r for r in done if r in self.records])
             self.save()
 
     @staticmethod
@@ -390,8 +401,8 @@ class BibImportMixin:
 
     def _look_up_imported(self):
         """Ask arXiv and Crossref about the papers that only a ``.bib`` file has described so far
-        (with the lock held). Those that no service answers for wait for the next rescan."""
-        todo, done, joined, changed = [r for r in self.records if r.get("imported")], [], [], []
+        (with the lock held), and return those done. Those that no service answers for wait for the next rescan."""
+        todo, done, joined = [r for r in self.records if r.get("imported")], [], []
         for n, rec in enumerate(todo, 1):
             if State.offline:
                 break
@@ -447,17 +458,12 @@ class BibImportMixin:
                 meta.update(_fuller(meta, rec))
                 if "\ufffd" not in meta["title"]:
                     meta["title"] = better_title(meta["title"], rec["title"])
-                if _changed(rec, meta):
-                    changed.append(f"{rec.get('key')} ({', '.join(_changed(rec, meta))})")
+                rec["file_says"] = _changed(rec, meta)
                 apply_meta(rec, meta)
                 say(f"  {rec.get('key')}: {rec['title'][:70]}")
             done.append(rec)
             if len(done) % SAVE_EVERY == 0:
                 self.save()
-        if changed:
-            notice("The record of the DOI or arXiv number says something else than your file: " + ", ".join(changed[:8])
-                   + (f" and {len(changed) - 8} more" if len(changed) > 8 else "") + ". If your file is right, put it back with Correct details…")
         if joined:
             notice("The file had these papers twice, or the library had them already, under another key: " + ", ".join(joined) + ".")
-        if done:
-            self._check_notices([r for r in done if r in self.records])
+        return [r for r in done if r in self.records]
