@@ -33,7 +33,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import build_library as b  # noqa: E402
 from helpers import FakeMetadata, read_saved  # noqa: E402
-from litlib.library import adding, notices, scanning  # noqa: E402
+from litlib import citations  # noqa: E402
+from litlib.library import adding, checking, notices, scanning  # noqa: E402
 
 
 def nothing_free(rec):
@@ -55,6 +56,8 @@ def _isolated(monkeypatch, tmp_path):
     monkeypatch.setattr(notices, "aps_newer", lambda since: [])
     monkeypatch.setattr(scanning, "identify_more", lambda path, info, ids: None)
     monkeypatch.setattr(adding, "free_pdf", nothing_free)
+    for module in (checking, citations):   # INSPIRE knows none of the papers
+        monkeypatch.setattr(module, "inspire_records", lambda papers, patient=True: [{} for _ in papers])
 
 
 @pytest.fixture

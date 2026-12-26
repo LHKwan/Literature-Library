@@ -109,6 +109,16 @@ you use as your library does not commit your papers.
 - A paper found by its title only, printed more than `REPRINT_YEARS` after its last version on arXiv, is a reprint: the
   arXiv entry is cited (`_find_published`). An imported `.bib` entry keeps a longer title or the last page where the
   journal's record has only their beginning (`_fuller` in `library/bibimport.py`).
+- **Sources are compared when a paper is new** (`litlib/crosscheck.py`, `library/checking.py`): the entry as Crossref and
+  arXiv gave it, INSPIRE's record (`citations.inspire_records`, 50 papers per request), arXiv's journal reference and the first
+  pages of the PDF. A volume, page or year that any second source confirms is taken as right; otherwise it is named in
+  `doubts` with what the other source says. The number of authors and surnames spelled a little differently are compared
+  with INSPIRE, unless the PDF has the entry's spelling. Nothing is changed by itself: on 625 papers INSPIRE differed in about 2 %, and each side
+  was wrong about as often. `sources_for` keeps what was compared, so only new or changed details are compared again, and `agreed` what you
+  took as right. An imported `.bib` file is one more source (`file_says`). Locked and hand-made entries are left alone.
+- **The year** is that of the journal's issue. If the registry has no printed date, the issue's online date comes before the paper's.
+- **DOIs** are read in all their forms by `text.bare_doi` and `pdfs.find_ids`: in a publisher's address (without its ending, such
+  as `/full` or `.pdf`), with percent codes, arXiv's own DOIs, and those of 1995 to 2005 with `<...>` in them (SICI).
 - **No fix for a single case.** A fault in a citation is corrected by a rule that holds for all papers, or not at
   all: lists of signs, accents or abbreviated words are fine, a list of titles or of people is not. What no rule can
   correct is under [Known issues](#known-issues).
@@ -204,7 +214,7 @@ Crossref asks for and rewards with faster service), `THUMB_WIDTH`
   - `export.arxiv.org` and `api.crossref.org`, to identify papers and check for published or newer versions, errata and retractions (with `--offline`, never);
   - `export.arxiv.org`, once a day with the keywords and authors of the arXiv watch, only if you turned it on;
   - `inspirehep.net`, `openlibrary.org` and `api.datacite.org`, when you search by title or ISBN, and for a new PDF or DOI that arXiv and Crossref do not know;
-  - `inspirehep.net`, for the authors of a paper with a name that can be split in two ways: only its DOI or arXiv number is sent;
+  - `inspirehep.net`, to compare the details of each new paper, and for its authors if a name can be split in two ways: only its DOI or arXiv number is sent;
   - `api.semanticscholar.org`, `api.crossref.org` and `inspirehep.net`, for reference lists, titles and abstracts, when you open the *Map* tab: only DOIs and arXiv numbers are sent;
   - `arxiv.org`, to download a PDF you asked for;
   - `api.crossref.org`, `api.semanticscholar.org`, `doi.org` and the journal or archive that has the PDF, when you press *Find a free PDF* or add a paper with its PDF that is not on arXiv: only the DOI is sent;
@@ -507,6 +517,7 @@ Built in December 2026, one pull request per feature:
 | [#70](https://github.com/LHKwan/Literature-Library/pull/70) | After the third round and a review of all code for citations and files: tags and formulas in registered titles, names cut by a comma or with Jr. and III, a name in doubt decided by the first page of the PDF, more kinds and fields of a `.bib` file (software, reports, notes), names of publishers and journals escaped for LaTeX, a notice for records with a visible fault, header lines and unreadable notes files kept, a known PDF that is locked is not taken for gone |
 | [#71](https://github.com/LHKwan/Literature-Library/pull/71) | After the fourth round: second halves of titles, long author lists end with "others", reprints, issue numbers where there is no volume, signs that only MathJax or only Unicode knows, French journals, imported data that says more than the journal's; read-only and Windows notes, Obsidian's images and links, formulas with a missing brace, topics with accents |
 | [#72](https://github.com/LHKwan/Literature-Library/pull/72) | After the fifth round: your DOI before arXiv's, the original printing where arXiv names a reprint, collaborations in long author lists, editors, kinds and order of names of a `.bib` file kept, a notice for what the look-up changed and for entries that wait for a service; a `library.json` changed from outside is kept, notes whose file is renamed while you type; formulas with `&` outside a matrix, macros in the Markdown bibliography |
+| [#73](https://github.com/LHKwan/Literature-Library/pull/73) | The sources of a paper are compared when it is added or imported, and an entry on which they disagree is marked *check details*, with what each says (`litlib/crosscheck.py`, `library/checking.py`). A review of all code: DOIs in publishers' addresses, arXiv's own DOIs and old DOIs with `<...>`, titles with a real "<" kept, letters such as ð and ħ in keys and search, a removed paper that is added again comes back, a reading list brings a preprint up to its published version, PDFs in their folder already are not moved, search after files changed hands, images with two names in the bibliography's ZIP |
 
 ## Known issues
 
@@ -516,7 +527,8 @@ program, which is not done without the owner's decision.
 
 - **Spelling mistakes in the journal's record** stay (one Nucl. Phys. B paper lists "Gaberdie" for Gaberdiel), unless
   arXiv has another spelling and the first page of the PDF has that one and not the journal's (`names.settled`).
-  INSPIRE is no third voice: it often copies arXiv's spelling, with its mistakes. The journal's website is not
+  INSPIRE does not decide it, since it often copies arXiv's spelling, with its mistakes; but where it differs, the entry is
+  marked *check details* when it is added (#73). The journal's website is not
   asked: many refuse programs, and Crossref's record comes from the publisher. The owner decided to leave the rest (26 December).
 - **Given name and surname exchanged** by the journal, mostly in Chinese and Vietnamese names, are put right only with
   the arXiv entry ("Jiang" + "Ke-Xia").
@@ -528,7 +540,7 @@ program, which is not done without the owner's decision.
 - **A formula that the publisher lost** stays lost if arXiv's title differs in another word as well ("representation of
   and quantization").
 - **The year** of a paper that went online in November or December for the next year's volume is right only if it is in
-  one of the first two issues; print and online years can differ by one from INSPIRE's.
+  one of the first two issues; print and online years can differ by one from INSPIRE's (then marked *check details*).
 - **Words that the publisher ran together** next to a formula ("p-adicL-functions andp-adic"), and titles registered
   all in capitals, stay without an arXiv entry: where the words part, or which are names, cannot be told.
 - **Particles** that Crossref has put with the given name of a Portuguese or Spanish author stay a guess where INSPIRE

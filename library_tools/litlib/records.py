@@ -17,7 +17,7 @@ FIELD_ORDER = ("id", "key", "state", "title", "authors", "year", "journal", "jou
                "arxiv_latest", "journal_ref", "url", "type", "published", "projects", "tags",
                "reading_status", "starred", "summary", "summary_source", "notes", "abstract",
                "link_only", "locked", "not_paper", "own_key", "meta_v", "partial", "imported", "added", "inbox", "checked",
-               "versions_checked", "notices", "notices_for", "notices_on", "removed_on", "keep_both", "files", "removed_files")
+               "versions_checked", "notices", "notices_for", "notices_on", "doubts", "file_says", "agreed", "sources_for", "doubts_told", "removed_on", "keep_both", "files", "removed_files")
 
 
 def ordered(record):

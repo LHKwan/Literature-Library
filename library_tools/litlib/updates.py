@@ -15,7 +15,7 @@ import urllib.parse
 
 from .metadata import http_get
 from .settings import CROSSREF_API, PROGRAM_DIR, NetworkError
-from .text import clean_ws, latex_to_plain, squash, strip_tags
+from .text import TAG_RE, clean_ws, latex_to_plain, squash, strip_tags
 
 APS_PREFIX = "10.1103/"
 APS_FILE = PROGRAM_DIR / "data" / "aps-errata.tsv"
@@ -67,7 +67,7 @@ def aps_targets(doi, title):
         ``"physrevb.86.054504"`` for each paper named in the title, or else
         ``"physrevb:titleofthepaper"``; empty if the title says neither.
     """
-    text = clean_ws(re.sub(r"<[^>]+>", " ", _CODES.sub("", title or "")).replace("\u2009", " ").replace("\xa0", " "))
+    text = clean_ws(TAG_RE.sub(" ", _CODES.sub("", title or "")).replace("\u2009", " ").replace("\xa0", " "))
     named = [m.lower() for m in _OWN_DOI.findall(text)]
     if "[" in text and not named:
         for name, volume, page in _REF.findall(text[text.rfind("["):]):

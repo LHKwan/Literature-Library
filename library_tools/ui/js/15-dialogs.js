@@ -10,9 +10,9 @@ function closeModal() { $('modal').hidden = true; put($('mbox')); }
 $('modal').addEventListener('mousedown', e => { if (e.target === $('modal')) closeModal(); });
 // Papers that should not be cited unawares, for the moment their BibTeX is copied.
 function retractedWarning(papers) {
-  const bad = papers.filter(p => (p.notices || []).some(n => GRAVE[n.type]));
+  const grave = p => (p.notices || []).some(n => GRAVE[n.type]), bad = papers.filter(p => grave(p) || (p.doubts || []).length).sort((a, b) => grave(b) - grave(a));
   if (!bad.length) return '';
-  const words = p => NOTICE[Object.keys(NOTICE).find(t => p.notices.some(n => n.type === t))][0];
+  const words = p => grave(p) ? NOTICE[Object.keys(NOTICE).find(t => p.notices.some(n => n.type === t))][0] : 'sources disagree: ' + p.doubts.join('; ');
   return 'Before you cite: ' + bad.slice(0, 5).map(p => p.key + ' (' + words(p) + ')').join(', ') + (bad.length > 5 ? ' and ' + (bad.length - 5) + ' more' : '') + '.';
 }
 async function showBib(text, label, papers = []) {

@@ -76,9 +76,7 @@ class AddMixin:
                 say(f"  added {first_family(rec)} {rec['year']}: {rec['title'][:70]}")
             else:
                 say(f"  already in the library as {rec.get('key')}")
-                if meta.get("published") and not (rec.get("published") or rec.get("locked") or meta.get("partial")):
-                    apply_meta(rec, meta)
-                    notice(f"{rec.get('key')} was in the library as a preprint: it now has the details of its published version.")
+                self._wanted(rec, meta)
                 if pdf and any(self.pdf_path(f).is_file() for f in own_files(rec)):
                     say("  it already has its PDF: nothing downloaded")
                     pdf = False
@@ -94,9 +92,7 @@ class AddMixin:
             self._finalise()
             self.save()
             if new:
-                self._check_notices([rec])
-                self._say_faults()
-                self._say_waiting()
+                self._check_new([rec])
                 self.save()
         about = self._erratum_of(rec) if new else ""
         if about:   # its record in Crossref does not say so
@@ -276,9 +272,7 @@ class AddMixin:
             self._caches()
             self._order_copies()
             self.save()
-            self._check_notices([rec])
-            self._say_faults()
-            self._say_waiting()
+            self._check_new([rec])
             self.save()
             key = rec.get("key", "")
             say(f"  {key}: {rec['title'][:70]}")
@@ -497,15 +491,14 @@ class AddMixin:
                     added += 1
                 else:
                     updated += 1
+                    self._wanted(rec, meta)
                 rec["tags"] = clean_tags(rec["tags"] + list(item.get("tags", [])))
                 rec["projects"] = clean_projects(rec["projects"] + list(item.get("projects", [])))
                 if item.get("status") in STATUSES:
                     rec["reading_status"] = item["status"]
             self._finalise()
             self.save()
-            self._check_notices(new)
-            self._say_faults()
-            self._say_waiting()
+            self._check_new(new)
             self.save()
         say(f"Imported: {added} new, {updated} already in the library.")
         return {"added": added, "updated": updated}

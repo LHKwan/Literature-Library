@@ -51,15 +51,32 @@ class SearchMixin:
             text = ""
         return tidy_pdf_text(text) + "\n" + self.comments(rec)
 
-    def _load_fulltext(self):
-        """Read the search text of every PDF into memory (folded for searching)."""
+    def _load_fulltext(self, known=None):
+        """Read the search text of the PDFs into memory (folded for searching).
+
+        Parameters
+        ----------
+        known : dict, optional
+            What was read before: only papers whose files changed since are read again.
+
+        Returns
+        -------
+        dict
+            Record id -> ``(files, [(text, file), ...])``, where ``files`` says which ones they are.
+        """
         texts = {}
         for rec in list(self.records):
-            own = None
-            for f in order_files(rec["files"]):  # one PDF of the paper itself, then its supplements
+            files = order_files(rec["files"])
+            which = [(f["sha1"], is_attachment(f)) for f in files]
+            if known and known.get(rec["id"], ((),))[0] == which:
+                texts[rec["id"]] = known[rec["id"]]
+                continue
+            own, parts = None, []
+            for f in files:  # one PDF of the paper itself, then its supplements
                 if (own is None or is_attachment(f)) and (self.text_dir / f"{f['sha1']}.txt").exists():
                     own = own or f
-                    texts.setdefault(rec["id"], []).append((fast_fold(self._search_text(rec, f["sha1"])), f))
+                    parts.append((fast_fold(self._search_text(rec, f["sha1"])), f))
+            texts[rec["id"]] = (which, parts)
         return texts
 
     def warm_up(self):
@@ -92,14 +109,15 @@ class SearchMixin:
         if not terms:
             return {}
         with self.lock:
-            texts = self._fulltext
-        if texts is None:
-            texts = self._load_fulltext()
-            with self.lock:
+            known = self._fulltext
+        texts = self._load_fulltext(known)
+        with self.lock:
+            if self._fulltext is known:   # else a change meanwhile asks for a new reading
                 self._fulltext = texts
         records = {r["id"]: r for r in list(self.records)}
         hits = {}
-        for rid, parts in texts.items():
+        for rid, (_, parts) in texts.items():
+            at = [-1]
             for folded, f in parts:
                 at = [_find(term, folded) for term in terms]
                 if min(at) >= 0:

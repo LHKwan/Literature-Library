@@ -2,7 +2,8 @@
 const CFG = JSON.parse(document.getElementById('cfg').textContent);
 let DATA = JSON.parse(document.getElementById('data').textContent);
 // search and sort keys (see 25-search.js), built here rather than sent with the data
-const plain = s => String(s || '').replace(/<[^>]+>/g, ' ').replace(/\\[A-Za-z]+\*?\s*/g, '').replace(/[{}$_^\\]/g, '');
+const TAG = /<\/?[A-Za-z][\w:.-]*(?:\s+[\w:.-]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))*\s*\/?>/g;   // not "U<0 and U>0"
+const plain = s => String(s || '').replace(TAG, ' ').replace(/\\[A-Za-z]+\*?\s*/g, '').replace(/[{}$_^\\]/g, '');
 function prepare(data) {
   for (const p of data.papers) prepareOne(p);
   return data;

@@ -203,6 +203,38 @@ def inspire_authors(paper):
     return []
 
 
+def inspire_records(papers, patient=True):
+    """What INSPIRE says about the papers themselves, to compare with their entries.
+
+    Parameters
+    ----------
+    papers : list of dict
+        At most :data:`BATCH`, each with ``doi`` or ``arxiv``.
+    patient : bool
+        See :func:`~litlib.metadata.http_get`.
+
+    Returns
+    -------
+    list of dict
+        Per paper ``prints`` (``journal``, ``volume``, ``page``, ``number``, ``year`` of each printing; errata and
+        translations left out, the original before reprints), ``dois`` (in the same order) and ``authors``; empty if
+        INSPIRE does not have it.
+    """
+    def original_first(items):
+        kept = [i for i in items or [] if i.get("material") in (None, "publication", "reprint", "version")]
+        return sorted(kept, key=lambda i: i.get("material") == "reprint")
+
+    found = {}
+    for meta in _inspire(papers, "publication_info,authors.full_name,dois,arxiv_eprints.value", patient):
+        names = [str(a.get("full_name") or "").partition(",") for a in meta.get("authors") or []]
+        record = {"prints": [{"journal": p.get("journal_title") or "", "volume": str(p.get("journal_volume") or ""), "page": str(p.get("page_start") or ""),
+                              "number": str(p.get("artid") or ""), "year": p.get("year") or 0} for p in original_first(meta.get("publication_info"))],
+                  "dois": list(dict.fromkeys(str(d.get("value") or "") for d in original_first(meta.get("dois")))),
+                  "authors": [{"given": given.strip(), "family": family.strip()} for family, _, given in names]}
+        found.update(dict.fromkeys(_numbers(meta), record))
+    return [_by_number(found, p) or {} for p in papers]
+
+
 def _described(title, author, year, abstract):
     """Fields of a paper to suggest; the abstract without tags and without the word "Abstract"."""
     about = _reference(title=title, author=author, year=year)

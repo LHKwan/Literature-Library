@@ -9,14 +9,25 @@ const NOTICE = {  // from the gravest: words in the list, and the sentence in De
   addendum: ['addendum', 'This paper has an addendum'],
 };
 const GRAVE = {retraction: 'bad', partial: 'bad', concern: 'warn'};
-function noticeWords(p) { return (p.notices || []).map(n => (NOTICE[n.type] || ['corrected'])[0]).join(' '); }  // to search for
-const doiHref = doi => 'https://doi.org/' + encodeURI(doi).replace(/#/g, '%23').replace(/\?/g, '%3F');
+function noticeWords(p) { return (p.notices || []).map(n => (NOTICE[n.type] || ['corrected'])[0]).concat((p.doubts || []).length ? 'check details' : []).join(' '); }  // to search for
 // The one word for the list: the gravest. An erratum whose PDF is attached shows as "+ correction".
 function noticeBadge(p) {
   const types = (p.notices || []).map(n => n.type);
   const worst = Object.keys(NOTICE).find(t => types.includes(t));
   if (!worst || (!GRAVE[worst] && mainCount(p) && p.files.some(f => f.role === 'correction'))) return null;
   return el('span', {class: 'badge ' + (GRAVE[worst] || ''), title: NOTICE[worst][1] + '. Details has the link.'}, NOTICE[worst][0]);
+}
+// Crossref, INSPIRE, arXiv, the PDF or an imported file say different things (see litlib/crosscheck.py).
+function doubtBadge(p) {
+  return (p.doubts || []).length ? el('span', {class: 'badge warn', title: 'The sources of these details disagree: ' + p.doubts.join('; ') + '. Compare with the paper; Details has more.'}, 'check details') : null;
+}
+function doubtLine(p) {
+  if (!(p.doubts || []).length) return null;
+  return el('div', {class: 'vnote small doubts'}, 'The sources of these details disagree: ' + p.doubts.join('; ') + '. Compare with the paper. ',
+    APP ? el('button', {class: 'link small', onclick: () => editMetaDialog(p)}, 'Correct details…') : null,
+    APP ? el('button', {class: 'link small', title: 'The entry is right as it is: do not say this again', onclick: async () => {
+      if (await act('/api/accept_details', {id: p.id})) { await reload(); toast('Taken as right'); }
+    }}, 'It is right') : null);
 }
 function noticeLines(p) {
   const later = APP && p.unchecked ? [el('div', {class: 'small muted'}, 'Not checked for errata and retractions yet: Rescan folder does it when Crossref answers.')] : [];

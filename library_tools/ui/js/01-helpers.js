@@ -21,13 +21,14 @@ function fold(s) { return (s || '').normalize('NFD').replace(/[ϕϵϑϱϖϰς]/g
   .replace(/[\u2100-\u214f\u{1d400}-\u{1d7ff}]/gu, c => c.normalize('NFKC'))   // ℤ is found as Z
   .replace(/[\u2018\u2019\u02bc\u2032\u00b4`]/g, "'").replace(/[\u201c\u201d\u201e\u00ab\u00bb]/g, '"').replace(/[\u2010-\u2014\u2212]/g, '-').toLowerCase()
   .replace(/[\u2070\u00b9\u00b2\u00b3\u2074-\u2079\u2080-\u2089]/g, c => c.normalize('NFKC'))   // CuO₂ is found as CuO2
-  .replace(/[øłđıßæœ]/g, c => ({ø: 'o', ł: 'l', đ: 'd', ı: 'i', ß: 'ss', æ: 'ae', œ: 'oe'}[c])); }
+  .replace(/[øłđıßæœðþħŋŧəƒ]/g, c => ({ø: 'o', ł: 'l', đ: 'd', ı: 'i', ß: 'ss', æ: 'ae', œ: 'oe', ð: 'd', þ: 'th', ħ: 'h', ŋ: 'n', ŧ: 't', ə: 'e', ƒ: 'f'}[c])); }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const enc = path => path.split('/').filter(Boolean).map(encodeURIComponent).join('/');
 const inPapers = f => (f.folder ? f.folder + '/' : '') + f.name;   // a PDF's place in the papers folder
 const pdfHref = f => enc(CFG.papersDir + '/' + inPapers(f));
 const thumbHref = sha1 => enc(CFG.thumbDir) + '/' + sha1 + '.png';
-const onlineHref = p => p.doi ? 'https://doi.org/' + p.doi : p.arxiv ? 'https://arxiv.org/abs/' + p.arxiv : (p.url || '');
+const doiHref = doi => 'https://doi.org/' + encodeURI(doi).replace(/#/g, '%23').replace(/\?/g, '%3F');
+const onlineHref = p => p.doi ? doiHref(p.doi) : p.arxiv ? 'https://arxiv.org/abs/' + p.arxiv : (p.url || '');
 const paperHref = p => p.files.length ? pdfHref(p.files[0]) : onlineHref(p);
 const projectsOf = p => [...new Set([...p.folder_projects, ...p.projects])];
 const byId = id => DATA.papers.find(p => p.id === id);

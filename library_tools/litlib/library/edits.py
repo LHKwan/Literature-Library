@@ -10,8 +10,9 @@ from pathlib import Path
 
 from ..files import free_path, put_in_place, same_file
 from ..metadata import check_pdf
-from ..pdfs import file_sha1, read_pdf
-from ..settings import ARXIV_ID_RE, ARXIV_URL_RE, LIBRARY_TITLE, STATUSES, ConflictError, say, today
+from ..pdfs import file_sha1, ids_from_text, read_pdf
+from ..records import apply_meta
+from ..settings import ARXIV_ID_RE, ARXIV_URL_RE, LIBRARY_TITLE, STATUSES, ConflictError, notice, say, today
 from ..text import bare_doi, clean_projects, clean_tags, clean_ws
 from .attachments import note_condition
 
@@ -94,7 +95,7 @@ class EditMixin:
         """A typed DOI or arXiv number without its web address or "doi:"."""
         value = clean_ws(str(value or ""))
         if field == "doi":
-            return bare_doi(value)
+            return (value.lower().startswith("http") and ids_from_text(value)["doi"]) or bare_doi(value)
         m = ARXIV_URL_RE.search(value) or ARXIV_ID_RE.match(value)
         return m.group(1) if m else value
 
@@ -377,6 +378,24 @@ class EditMixin:
         rec["link_only"] = True
         rec["state"] = "ok" if rec.get("key") else "unidentified"
         rec.pop("removed_on", None)
+
+    def _wanted(self, rec, meta=None):
+        """An entry that was here already is added again: it leaves *Removed*, and a preprint
+        gets the details of its published version (not saved yet).
+
+        Parameters
+        ----------
+        rec : dict
+            The entry.
+        meta : dict, optional
+            The paper's metadata as just looked up.
+        """
+        if rec.get("state") == "missing":
+            self._keep_entry(rec)
+            notice(f"{rec.get('key') or 'This paper'} was in Removed: it is back in the library, with its notes and topics.")
+        if meta and meta.get("published") and not (rec.get("published") or rec.get("locked") or meta.get("partial")):
+            apply_meta(rec, meta)
+            notice(f"{rec.get('key')} was in the library as a preprint: it now has the details of its published version.")
 
     def keep_both(self, rid):
         """Accept a record's current PDFs as intended duplicates.

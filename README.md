@@ -136,6 +136,10 @@ leave it as you typed it. The app already repairs the usual Crossref mistakes by
 (conference editors listed as authors, "A J Daley" for A. J. Daley, missing accents,
 "Commun.Math. Phys."). *Settings → Journal names* switches between abbreviated and full names.
 
+**What does "check details" on a paper mean?**
+Its sources (Crossref, INSPIRE, arXiv, the PDF or your `.bib` file) disagree, for example about the year. *Details* says
+who says what: compare with the paper, then press *It is right* or *Correct details…*.
+
 **One of my PDFs is my own notes, not a paper.**
 Open its Details and choose *Describe it by hand* (it then gets a key and a BibTeX entry) or
 *mark it as not a paper* (it stays in the library, no longer labelled unidentified).
@@ -240,7 +244,8 @@ numbers it is sure of. In a long PDF they appear after a few seconds. *Settings 
 
 - **A journal's own misspelling of an author's name can stay in the citation.** The app takes the names from
   Crossref, where the publishers register them. It corrects a misspelled surname only if the paper is also on arXiv
-  with another spelling, and the first page of your PDF has arXiv's spelling. It does not look at the journal's
+  with another spelling, and the first page of your PDF has arXiv's spelling. If INSPIRE has another spelling, the paper
+  is marked *check details* when you add it. The app does not look at the journal's
   website: many journals refuse programs, and Crossref's record comes from the publisher anyway. If a name looks
   wrong, compare it with your PDF or the journal's page, and correct it with *Details → Correct details…*.
 

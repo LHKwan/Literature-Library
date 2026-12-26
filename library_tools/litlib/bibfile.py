@@ -352,7 +352,7 @@ def _with_group(authors, value):
 
 def _numbers(get):
     """DOI and arXiv number of an entry ("" if it has none)."""
-    doi, arxiv = bare_doi(plain(get("doi"))), ""
+    doi, arxiv = bare_doi(re.sub(r"\$([<>_#&%])\$", r"\1", plain(get("doi")))), ""   # "$<$3::AID" in an old DOI
     eprint = clean_ws(get("arxivid") or get("eprint"))
     where = (get("archiveprefix") or get("eprinttype")).lower()
     if where in ("", "arxiv") or get("arxivid"):

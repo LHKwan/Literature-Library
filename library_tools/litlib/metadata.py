@@ -398,10 +398,11 @@ def _pages(msg):
 
 
 def _year(msg):
-    """The year on a paper's issue: that of the print date. Where only the day it went online is known, a
-    paper of November or December in the first two issues of a volume is one of the next year."""
-    for field in ("published-print", "published-online", "issued", "published"):
-        parts = ((msg.get(field) or {}).get("date-parts") or [[None]])[0]
+    """The year on a paper's issue: that of the print date, or of the day the issue went online. Where only
+    the day of the paper is known, one of November or December in the first two issues of a volume is of the next year."""
+    issue = (msg.get("journal-issue") or {}).get("published-online")
+    for field in ("published-print", "journal-issue", "published-online", "issued", "published"):
+        parts = (((issue if field == "journal-issue" else msg.get(field)) or {}).get("date-parts") or [[None]])[0]
         if parts and parts[0]:
             early = field == "published-online" and len(parts) > 1 and int(parts[1]) >= 11 and str(msg.get("issue") or "") in ("1", "2")
             return int(parts[0]) + early
@@ -771,14 +772,16 @@ def _find_published(ids, info, ax):
             if not ok:
                 continue
         cr = work
-        if ax and doi != ids.get("doi") and not _in_reference(work, ax["journal_ref"]):
-            first = crossref_search(ax, ax["year"] - 1, reference=ax["journal_ref"])
+        notice = _NOTICE_RE.match(work["title"]) and not (ax and _NOTICE_RE.match(ax["title"]))
+        if ax and doi != ids.get("doi") and (notice or not _in_reference(work, ax["journal_ref"])):
+            first = _by_inspire(ax, ax["journal_ref"], doi) or crossref_search(ax, ax["year"] - 1, reference=ax["journal_ref"])
             if first:
-                say(f"    arXiv names the DOI of another printing; cited as in its journal reference: {ax['journal_ref']}")
+                say(f"    arXiv names the DOI of {'an erratum' if notice else 'another printing'}; cited as {first['journal']} "
+                    f"{first['volume']}, {first['pages']} ({first['year']})")
                 cr = first
         break
     if ax and not cr:
-        cr = crossref_search(ax, ax["year"] - 1)
+        cr = crossref_search(ax, ax["year"] - 1) or _by_inspire(ax)
         if cr and cr["year"] - max(ax["year"], ax.get("revised") or 0) > REPRINT_YEARS:
             say(f"    printed again in {cr['journal']} ({cr['year']}), long after it was written: cited as the preprint of {ax['year']}")
             cr = None
@@ -793,6 +796,40 @@ def _find_published(ids, info, ax):
                 if cr:
                     break
     return cr
+
+
+_NOTICE_RE = re.compile(r"(erratum|errata|corrigendum|publisher.s note|author correction|addendum)\b", re.I)   # about another paper
+
+
+def _by_inspire(ax, reference="", but=""):
+    """Crossref's record of the journal's version of an arXiv paper, by the DOI that INSPIRE has for its number.
+
+    Parameters
+    ----------
+    ax : dict
+        arXiv's record.
+    reference : str
+        A journal reference that volume and page must be in, if it has some.
+    but : str
+        A DOI that is not meant.
+
+    Returns
+    -------
+    dict or None
+        The record; None if INSPIRE has none or does not answer.
+    """
+    from .citations import inspire_records   # it needs this module
+    try:
+        dois = inspire_records([{"arxiv": ax["arxiv"]}], patient=False)[0].get("dois", [])
+    except NetworkError as err:
+        say(f"    {plain_reason(err)}: not asked for the journal's version")
+        return None
+    for doi in dois:
+        work = crossref_work(doi) if doi.lower() != but.lower() else None
+        if work and work["type"] in ARTICLE_TYPES and not _NOTICE_RE.match(work["title"]) and _in_reference(work, reference) and (
+                is_match(work, ax) or same_authors(work, ax) or fold_for_search(first_family(work)) == fold_for_search(first_family(ax))):
+            return work
+    return None
 
 
 def _in_reference(work, reference):

@@ -151,7 +151,7 @@ function detailsGrid(p, withNotes) {
   }
   const vnote = versionNote(p);
   if (vnote) files.append(vnote);
-  files.append(...noticeLines(p));
+  files.append(...[doubtLine(p)].filter(Boolean), ...noticeLines(p));
   if (APP && !p.files.length) files.append(el('div', {class: 'row', style: 'margin-top:6px'}, downloadPdf(p)));
   if (APP && (p.files.length || p.state === 'ok')) {
     files.append(el('div', {class: 'row', style: 'margin-top:6px'},
@@ -217,7 +217,7 @@ function versionNote(p) {
   }
   if (v.arxiv_only) {
     return el('div', {class: 'vnote small'}, 'Published' + (p.venue ? ' in ' + p.venue : '') + '; your PDF is the arXiv version. ',
-      p.doi ? el('a', {href: 'https://doi.org/' + p.doi, target: '_blank', rel: 'noopener'}, 'Open the published version') : null);
+      p.doi ? el('a', {href: doiHref(p.doi), target: '_blank', rel: 'noopener'}, 'Open the published version') : null);
   }
   return null;
 }
