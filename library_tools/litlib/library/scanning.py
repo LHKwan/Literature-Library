@@ -39,7 +39,7 @@ from ..settings import (
     say,
     today,
 )
-from ..text import auto_summary, first_family, name_token, squash
+from ..text import auto_summary, clean_projects, first_family, name_token, squash
 from ..updates import days_since
 from .attachments import KINDS, file_kind, is_attachment, note_condition, order_files
 from .copies import copy_suffix
@@ -51,11 +51,15 @@ def _work(rec):
     return "|".join((squash(rec.get("title", "")), str(rec.get("year") or ""), squash(first_family(rec))))
 
 
-def _own_name(f):
+def _own_name(f, given=()):
     """Note whether a PDF has a name you gave it yourself: the app had named it
-    (``app_name``) and the file now has another name."""
+    (``app_name``) and the file now has another name, which is not one that the app gave
+    to another PDF (``given``: two files were swapped, or one saved over the other)."""
     if f.get("app_name") and f["name"] != f["app_name"]:
-        f["own_name"] = True
+        if f["name"].lower() in given:
+            f.pop("own_name", None)
+        else:
+            f["own_name"] = True
     elif f.get("app_name"):
         f.pop("own_name", None)
     return f
@@ -185,6 +189,8 @@ class ScanMixin:
         by_sha = {}
         for loc in found:
             by_sha.setdefault(loc["sha1"], []).append(loc)
+        given = {f["app_name"].lower() for r in self.records for f in r["files"] + r.get("removed_files", []) if f.get("app_name")}
+        places = [(f["sha1"], f["folder"].split("/")[0]) for r in self.records for f in r["files"]]
         taken, finished = self._replaced_by_known(by_sha)
         shares = self._shares(by_sha)
         pending = []
@@ -202,7 +208,7 @@ class ScanMixin:
                     asked = {(f["folder"], f["name"]): f.get("doubt") for f in rec["files"] if f["sha1"] == sha1}
                     for loc in locs:   # a question is about one file, not about its identical copies
                         doubt = e.get("doubt") if len(asked) == len(locs) == 1 else asked.get((loc["folder"], loc["name"]))
-                        f = _own_name({**base, **loc, "doubt": doubt})
+                        f = _own_name({**base, **loc, "doubt": doubt}, given)
                         if not doubt:
                             del f["doubt"]
                         files.append(f)
@@ -226,7 +232,7 @@ class ScanMixin:
                         by_sha[loc["sha1"]].remove(loc)
                         if not by_sha[loc["sha1"]]:
                             del by_sha[loc["sha1"]]
-                    changed = _own_name({**{k: v for k, v in e.items() if k != "removed_on"}, **loc})
+                    changed = _own_name({**{k: v for k, v in e.items() if k != "removed_on"}, **loc}, given)
                     self._remember_version(changed, e["sha1"])
                     self._reread(rec, changed)
                     self._question_pdf(rec, changed, e, like=taken.get((loc["folder"], loc["name"].lower()), (None, None))[1])
@@ -259,7 +265,38 @@ class ScanMixin:
                 rec["removed_on"] = today()
         for rec in [r for r in self.records if r["id"] in finished and r.get("state") == "missing"]:
             self.records.remove(rec)   # nothing but a PDF that was still being copied
+        self._follow_folders(places, found)
         return list(by_sha.values())
+
+    def _follow_folders(self, places, found):
+        """Give a project whose folder was renamed outside the app its new name in the entries that have it as a
+        tag, and in its colour.
+
+        Parameters
+        ----------
+        places : list of tuple
+            ``(sha1, project folder)`` of every PDF at the last scan.
+        found : list of dict
+            Output of :meth:`_walk`.
+        """
+        now, held = {}, {}
+        for loc in found:
+            now.setdefault(loc["sha1"], set()).add(loc["folder"].split("/")[0])
+        for sha1, folder in places:
+            held.setdefault(folder, []).append(sha1)
+        for old, contents in held.items():
+            if not old or (self.papers / old).is_dir():
+                continue
+            new = set.intersection(*(now.get(s, set()) for s in contents)) - set(held)
+            if len(new) != 1 or not (new := new.pop()):
+                continue   # its PDFs were taken apart, or put with others
+            for rec in self.records:
+                if old in rec.get("projects", []):
+                    rec["projects"] = clean_projects(new if p == old else p for p in rec["projects"])
+            colors = self.db.get("colors") or {}
+            if f"project:{old}" in colors:
+                colors[f"project:{new}"] = colors.pop(f"project:{old}")
+            say(f"  project {old} is now called {new}")
 
     def _replaced_by_known(self, by_sha):
         """Files that now hold a copy of another paper's PDF, saved over their own. They stay with
@@ -787,13 +824,15 @@ class ScanMixin:
             # best copy first (see litlib/library/copies.py); attachments keep their numbers
             copies = {}
             for f in rec["files"]:
-                if not is_attachment(f) and not kept(f):
+                if not is_attachment(f):
                     copies.setdefault(f["folder"], []).append(f)
             count = {}
             for f in order_files(rec["files"]):
-                if kept(f):
-                    continue
                 kind = file_kind(f)
+                if kept(f):   # the others are named as its copies
+                    if kind == "main" and not f.get("doubt"):
+                        count[f["folder"]] = count.get(f["folder"], 0) + 1
+                    continue
                 if kind != "main":  # Key_Short_Title_SI.pdf, then _SI2; _Correction, _Notes, ...
                     i = count.get((f["folder"], kind), 0)
                     count[(f["folder"], kind)] = i + 1

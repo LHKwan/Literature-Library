@@ -217,9 +217,11 @@ def inspire_records(papers, patient=True):
     -------
     list of dict
         Per paper ``prints`` (``journal``, ``volume``, ``page``, ``number``, ``year`` of each printing; errata and
-        translations left out, the original before reprints), ``dois`` (in the same order) and ``authors``; empty if
-        INSPIRE does not have it.
+        translations left out, the original before reprints), ``dois`` (in the same order), ``about`` (DOIs of notices about
+        the paper) and ``authors``; empty if INSPIRE does not have it.
     """
+    notice = ("erratum", "addendum", "corrigendum", "editorial note", "publisher note")
+
     def original_first(items):
         kept = [i for i in items or [] if i.get("material") in (None, "publication", "reprint", "version")]
         return sorted(kept, key=lambda i: i.get("material") == "reprint")
@@ -230,6 +232,7 @@ def inspire_records(papers, patient=True):
         record = {"prints": [{"journal": p.get("journal_title") or "", "volume": str(p.get("journal_volume") or ""), "page": str(p.get("page_start") or ""),
                               "number": str(p.get("artid") or ""), "year": p.get("year") or 0} for p in original_first(meta.get("publication_info"))],
                   "dois": list(dict.fromkeys(str(d.get("value") or "") for d in original_first(meta.get("dois")))),
+                  "about": [str(d.get("value") or "").lower() for d in meta.get("dois") or [] if d.get("material") in notice],
                   "authors": [{"given": given.strip(), "family": family.strip()} for family, _, given in names]}
         found.update(dict.fromkeys(_numbers(meta), record))
     return [_by_number(found, p) or {} for p in papers]

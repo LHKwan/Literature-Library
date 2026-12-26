@@ -67,7 +67,7 @@ def _printed_name(person):
     # a whole word in capitals in both parts: "J. D." or "LIGO" alone say nothing
     if (given + family).isupper() and re.search(r"[^\W\d_]{3}", given) and re.search(r"[^\W\d_]{3}", family):
         given, family = (re.sub(r"[^\W\d_]{2,}", lambda m: m[0].capitalize(), s) for s in (given, family))
-    return {"given": given, "family": family}
+    return {"given": given, "family": re.sub(r"(?<=\w)[\u2010-\u2014](?=\w)", "-", family)}   # "Arkani\u2013Hamed"
 
 
 def _not_in_capitals(authors):

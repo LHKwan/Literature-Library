@@ -30,17 +30,17 @@ function openWatch() {
   words.focus();
 }
 const isoToday = () => new Date().toLocaleDateString('sv');   // 2026-12-24, as the app writes it
-const lookAtArxiv = () => startJob({type: 'arxiv_watch'}, 'Looking for new papers on arXiv', async (job, card) => {
+const lookAtArxiv = quiet => startJob({type: 'arxiv_watch'}, 'Looking for new papers on arXiv', async (job, card) => {
   await reload();
   if (job.state === 'done') card.querySelector('.jhead span').textContent = '✓ ' + (job.result ? plural(job.result, 'new paper') + ' on arXiv' : 'Nothing new on arXiv');
-});
+}, quiet === true);
 // Once a day: when the page opens, and in a page left open within an hour after midnight.
 function watchDaily() {
   let tried = '';
   const look = () => {
     const w = DATA.watch;
     if (!w.on || w.offline || tried === isoToday() || !(w.due || w.asked !== isoToday())) return;
-    tried = isoToday(); lookAtArxiv();
+    tried = isoToday(); lookAtArxiv(true);
   };
   look(); setInterval(look, 3600e3);
 }
