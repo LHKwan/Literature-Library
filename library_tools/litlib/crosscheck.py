@@ -16,6 +16,8 @@ from .text import ascii_fold, first_family, fix_accents, fold_for_search, is_gro
 
 _NEAR = 60        # letters between volume and page on a page that cites itself
 _LIKE = 0.8       # two spellings of one surname
+# A journal reference with volume, page and year: "Phys. Rev. Lett. 109, 067201 (2012)", "Nucl.Phys.B 500 (1997) 3-42"
+_PRINTED_RE = re.compile(r"^(?=.*\b(?:19|20)\d\d\b)[^\d]*[A-Za-z][^\d]*\d+\D+\d+\D+\d+")
 
 
 def _number(value):
@@ -70,7 +72,10 @@ def _about_numbers(rec, inspire, text):
     """Volume, page and year (see :func:`disagreements`)."""
     if not rec.get("published"):
         there = [p for p in inspire.get("prints", []) if p["volume"] and (p["page"] or p["number"])]
-        return [f"cited as a preprint (INSPIRE: {_place(there[0])})"] if there and rec.get("arxiv") else []
+        reference = rec.get("journal_ref") or ""
+        if not rec.get("arxiv") or not there and not _PRINTED_RE.search(reference):
+            return []
+        return [f"cited as a preprint ({f'INSPIRE: {_place(there[0])}' if there else f'arXiv: {reference}'})"]
     if rec.get("type") not in ("journal-article", "proceedings-article") or volume_pending(rec) or not rec.get("volume") or not rec.get("pages"):
         return []
     reference, page = rec.get("journal_ref") or "", _printed(rec, text)
@@ -140,4 +145,6 @@ def disagreements(rec, inspire, text=""):
         E.g. ``["year 2015 (INSPIRE: 2014)"]``: what the entry has, and who says something else. Empty
         if nothing speaks against the entry, or if a second source confirms it.
     """
+    if (rec.get("doi") or "-").lower() in inspire.get("about", []):
+        inspire = {}   # its record is that of the paper which this erratum corrects
     return _about_numbers(rec, inspire, text) + _about_authors(rec, inspire, text) + _about_pdf(rec, text)

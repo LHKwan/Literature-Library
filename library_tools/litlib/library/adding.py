@@ -7,7 +7,7 @@ from ..files import free_path, shown_path
 from ..metadata import download_arxiv_pdf, fetch_metadata
 from ..openaccess import free_pdf
 from ..pdfs import file_sha1, find_ids, ids_from_text, read_pdf, title_hints
-from ..reading_lists import parse_reading_list
+from ..reading_lists import NO_NUMBER, parse_reading_list
 from ..records import (META_FIELDS, apply_meta, authors_text, file_stem, has_pdf, new_record, same_paper,
                        venue_text)
 from ..messages import plain_error
@@ -410,6 +410,9 @@ class AddMixin:
                     say(f"    ! {failed}")
                     if not isinstance(err, ServiceBusyError):
                         State.offline = True  # no waiting for every other paper of the list
+            if not meta and not failed and not item["text"] and not (ids.get("arxiv") or ids.get("doi")):
+                unused.append({"text": item["url"], "reason": NO_NUMBER})
+                continue
             if not meta and not failed:
                 say("    not identified (it will be added from its title and link)")
             items.append({**item, "meta": meta, "failed": failed,

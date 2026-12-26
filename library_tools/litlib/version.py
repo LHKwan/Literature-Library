@@ -5,7 +5,7 @@ import re
 
 from .settings import PROGRAM_DIR
 
-VERSION = "2026.12.26"  # the day of the last change; set it anew in every pull request
+VERSION = "2026.12.27"  # the day of the last change; set it anew in every pull request
 
 
 def commit():

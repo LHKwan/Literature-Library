@@ -323,8 +323,9 @@ A preview shows the papers, whether their PDFs were found and which papers you h
 The papers appear at once with what the file says. Then arXiv and Crossref are asked about those with a DOI or an arXiv number, a few
 seconds each; you can go on working. The others stay as in the file, like entries typed by hand. Papers you have already keep
 their data and only get the topics, projects, notes and PDF that they lack, so importing the same file again does no harm.
-If the record of the DOI has another first author, title, year, volume or page than the file, the record is taken and the paper is marked
-*check details*, with what the file says. The same goes for papers you have already. If the number leads to another printing, or to the book instead of your chapter, the file's data stay.
+If the record of the DOI has another first author, another word in the title, another year, volume or page than the file, the record is taken and the paper is marked
+*check details*, with what the file says. The same goes for papers you have already. An entry that is another printing of a paper
+you have stays beside it, so that its key works in your LaTeX documents. If the number leads to another printing, or to the book instead of your chapter, the file's data stay.
 An author list that ends with "and others" stays that short, with the collaboration that the file names; a full list would be up to
 a thousand names for a paper of LIGO or CERN.
 Your files in Zotero or Mendeley are only read. The `note` field and links to web pages saved by Zotero are not taken over.
@@ -520,7 +521,8 @@ yellow line above the list says so, and **Look…** shows the questions.
 | Put a PDF into `papers/` or a sub-folder | Adds and identifies it, and renames it `Author2024_Short_Title.pdf`. |
 | Put a PDF beside `papers/` | A loose PDF is moved into `papers/`; for a folder of PDFs a line above the list says that it is not in the library. |
 | Rename or move a PDF, also both at once or while you read it; swap two names | Follows. Notes, topics and highlights stay with the paper, and your name for the file is kept. |
-| Rename, move or make a folder in `papers/` | The project gets the new name. |
+| Rename, move or make a folder in `papers/` | The project gets the new name, also in papers that have it as a tag only. |
+| Swap the names of two PDFs, or save one over another | Each paper keeps its PDF, and names that the app had given follow at the next rescan. |
 | Highlight, comment, or flatten a PDF in another program | Shows the new version. If the reader had highlights not saved yet, both versions are kept. |
 | Move or rename a PDF **and** highlight it before the next rescan | Follows it, and keeps the name you gave it. |
 | Replace a PDF with another version of the same paper | Shows the new version. |
@@ -769,6 +771,9 @@ details**, and *Details* names both: "year 2015 (INSPIRE: 2014)". The app does n
 wrong about as often. Compare with the paper, then press *It is right*, or *Correct details…* to change it. To see all
 such papers, search for `check details`. Papers that INSPIRE does not have, mostly outside high-energy physics,
 astronomy and their neighbours, are compared with arXiv and the PDF only.
+
+An entry marked **not complete** was added while Crossref or arXiv did not answer, so it may still lack its journal. *Rescan
+folder* asks again; the mark goes when both have answered.
 
 ### When the details are wrong
 

@@ -10,7 +10,7 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 
-from .cleanup import better_title, clean_meta, merge_authors, same_letters
+from .cleanup import better_title, clean_meta, merge_authors, same_letters, surname_key
 from .formulas import mathml_to_tex, single_formulas
 from .itemtypes import EXTRA_FIELDS, item_kind
 from .names import is_doubtful, whole_surnames
@@ -283,15 +283,14 @@ def same_authors(a, b):
     bool
         True if the sets of folded family names agree and have at least two members.
     """
-    names = lambda r: {fold_for_search(without_suffix(x.get("family", ""))).split(" ")[-1]  # noqa: E731
-                       for x in r.get("authors", [])}
+    names = lambda r: {surname_key(_surname(x.get("family", ""))) for x in r.get("authors", [])}  # noqa: E731
     na, nb = names(a), names(b)
     return len(na) >= 2 and na == nb
 
 
 def _same_people(hit, target):
     """Whether two author lists name the same people, in any order (by the last word of each surname)."""
-    mine, theirs = (sorted(_surname(a.get("family", "")).lower() for a in r.get("authors", [])) for r in (hit, target))
+    mine, theirs = (sorted(surname_key(_surname(a.get("family", ""))) for a in r.get("authors", [])) for r in (hit, target))
     return bool(mine) and mine == theirs
 
 
@@ -651,6 +650,9 @@ def crossref_search(target, min_year=0, types=ARTICLE_TYPES, reference=""):
                 _same_people(hit, target) and similarity(hit["title"], title) >= 0.97):   # PoS: the speaker first
             continue
         score = is_match(hit, target)
+        printed = target.get("journal_ref") and hit["volume"] and hit["pages"] and _in_reference(hit, target["journal_ref"])
+        if printed and _same_people(hit, target):   # the title was changed for the journal
+            score = max(score, MATCH_THRESHOLD)
         if score > best_score:
             best, best_score = hit, score
     if best is None and types & BOOK_TYPES:

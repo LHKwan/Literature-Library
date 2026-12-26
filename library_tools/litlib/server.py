@@ -573,7 +573,7 @@ class AppHandler(BaseHTTPRequestHandler):
         """Start a long task, or put it after the one that is running; the answer has its id."""
         kind = data.get("type")
         if kind == "rescan":
-            jid = jobs.start("rescan", lib.scan, refresh=bool(data.get("refresh")), rename=not data.get("keep_names"))
+            jid = jobs.enqueue("rescan", lib.scan, refresh=bool(data.get("refresh")), rename=not data.get("keep_names"))
         elif kind == "add":
             jid = jobs.enqueue("add", lib.add, data["text"], folder=data.get("folder", ""), ask=True,
                                pdf=bool(data.get("pdf")), tags=data.get("tags", []),

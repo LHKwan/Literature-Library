@@ -8,14 +8,14 @@ import re
 from pathlib import Path
 
 from ..bibfile import describe, inherit, read_bib
-from ..cleanup import CLEANUP_VERSION, better_title
+from ..cleanup import CLEANUP_VERSION, better_title, surname_key
 from ..itemtypes import EXTRA_FIELDS, STORED, item_kind
 from ..messages import plain_error
 from ..metadata import fetch_metadata
 from ..records import apply_meta, authors_text, file_stem, has_pdf, make_key, new_record, venue_text
 from ..settings import NetworkError, ServiceBusyError, State, notice, progress, say, today
 from ..supplements import looks_like_supplement, supplement_name
-from ..text import clean_projects, clean_tags, first_family, fold_for_search, norm_title, similarity, title_in_text, without_suffix
+from ..text import clean_projects, clean_tags, first_family, fold_for_search, is_group, norm_title, similarity, strip_tags, title_in_text, without_suffix
 from .attachments import own_files
 from .notes import join_notes
 from .projects import check_folder_name
@@ -73,12 +73,24 @@ def _changed(rec, meta):
         old, new = (re.split(r"[-\u2010-\u2014]", str(r.get(what) or ""))[0].strip().lstrip("0").lower() for r in (rec, meta))
         if old and new and old != new:
             out.append(f"{what} {meta[what]} (your .bib file: {rec[what]})")
-    if rec.get("title") not in (None, "", rec.get("doi"), rec.get("arxiv")) and similarity(rec["title"], meta["title"]) < 0.7:
+    if rec.get("title") not in (None, "", rec.get("doi"), rec.get("arxiv")) and _other_words(rec["title"], meta["title"]):
         out.insert(0, f"title (your .bib file: “{rec['title'][:80]}”)")
-    one, two = (fold_for_search(first_family(r)).split(" ")[-1] for r in (rec, meta))
-    if one and two and one != two and similarity(one, two) < 0.7:
+    one, two = (surname_key(first_family(r)) for r in (rec, meta))
+    if one and two and not any(is_group(first_family(r)) for r in (rec, meta)) and not (one.endswith(two) or two.endswith(one)):   # "van der Waals" and "Waals" are one
         out.insert(0, f"first author {first_family(meta)} (your .bib file: {first_family(rec)})")
     return out
+
+
+def _other_words(old, new):
+    """Whether two titles differ in a word. Capitals, accents, hyphens, formulas, a missing
+    subtitle, and British or American spelling do not count."""
+    formula = re.compile(r"\$[^$]*\$|\\[A-Za-z]+|\S*[\d=^_{}\u0370-\u03ff\u2200-\u22ff]\S*")
+    british = lambda t: re.sub(r"(?<=\w)z(?=[aei])", "s", t.replace("our", "or").replace("ogue", "og"))  # noqa: E731
+    one, two = (re.findall(r"[a-z]+", british(fold_for_search(formula.sub(" ", strip_tags(t))))) for t in (old, new))
+    if "".join(one).startswith("".join(two)) or "".join(two).startswith("".join(one)):
+        return False
+    mine, theirs = [w for w in one if w not in two], [w for w in two if w not in one]
+    return "".join(mine) != "".join(theirs) and all(any(len(w) > 3 for w in words) for words in (mine, theirs))
 
 
 def _agree(a, b):
@@ -437,6 +449,11 @@ class BibImportMixin:
                 notice(f"{rec.get('key')} stays as in the file: its number there ({asked['doi'] or asked['arxiv']}) belongs to "
                        f"“{meta['title'][:80]}”.")
                 rec["locked"] = True
+            elif twin is not None and rec.get("own_key") and _another_work(twin, meta):
+                # another printing of a paper that is here: both can be cited, so the file's key stays
+                apply_meta(rec, {**meta, "arxiv": "", "arxiv_category": "", "arxiv_latest": 0})
+                rec["locked"] = True
+                notice(f"{rec.get('key')} is another printing of {twin.get('key')}, which you have already. Both stay, so that the key of your file works.")
             elif twin is not None:
                 old = rec.get("key") if rec.get("own_key") else ""
                 self._absorb(twin, rec)

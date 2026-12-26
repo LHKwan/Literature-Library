@@ -18,6 +18,7 @@ _ARXIV_TYPED_RE = re.compile(
 _CHECKBOX_RE = re.compile(r"^\[[ xX\-]\]\s+")
 _PROSE_CHARS = 80   # a longer plain line is a remark, not a heading
 
+NO_NUMBER = "a link without a title, and no arXiv number or DOI in it"
 NO_PAPER = "no link, DOI or arXiv ID found in it"
 
 

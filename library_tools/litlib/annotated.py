@@ -57,8 +57,14 @@ def _markdown_note(text, paper):
         page = re.fullmatch(r"#page=(\d+)", m[3] or "")
         return m[0] if not known else m[4] or known[0] + (f", p. {page[1]}" if page else "")
     text = _outside_code(_standard(text, paper), LINK.pattern, link)
+    text = _outside_code(text, r"^\s*\|.*\|\s*$", lambda m: _bars_in_formulas(m[0]))
     text = _outside_code(text, PAGE_LINK.pattern, lambda m: re.match(PAGE_LINK, m[0])[1])
     return _outside_code(text, r"^#{1,4}(?=\s)", lambda m: m[0] + "##").strip()
+
+
+def _bars_in_formulas(row):
+    """A row of a table whose formulas have no "|", which other programs take for the end of the cell."""
+    return re.sub(r"(?<!\\)\$[^$]+\$", lambda m: re.sub(r"(\\?)\|", lambda b: r"\Vert " if b[1] else r"\vert ", m[0]), row)
 
 
 def _plain_markdown(text):

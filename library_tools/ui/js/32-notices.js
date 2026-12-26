@@ -9,7 +9,7 @@ const NOTICE = {  // from the gravest: words in the list, and the sentence in De
   addendum: ['addendum', 'This paper has an addendum'],
 };
 const GRAVE = {retraction: 'bad', partial: 'bad', concern: 'warn'};
-function noticeWords(p) { return (p.notices || []).map(n => (NOTICE[n.type] || ['corrected'])[0]).concat((p.doubts || []).length ? 'check details' : []).join(' '); }  // to search for
+function noticeWords(p) { return (p.notices || []).map(n => (NOTICE[n.type] || ['corrected'])[0]).concat((p.doubts || []).length ? 'check details' : [], p.incomplete ? 'not complete' : []).join(' '); }  // to search for
 // The one word for the list: the gravest. An erratum whose PDF is attached shows as "+ correction".
 function noticeBadge(p) {
   const types = (p.notices || []).map(n => n.type);

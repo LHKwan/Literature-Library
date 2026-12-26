@@ -1,7 +1,8 @@
 // ---------- background tasks ----------
-async function startJob(body, label, onDone) {
-  const j = await act('/api/job', body);
-  if (j && j.job) watchJob(j.job, label, onDone);
+// ``quiet``: started by the page itself, so nothing is said if the app is busy.
+async function startJob(body, label, onDone, quiet) {
+  const j = quiet ? await api('/api/job', body).catch(() => null) : await act('/api/job', body);
+  if (j && j.job) watchJob(j.job, label, onDone, () => startJob(body, label, onDone));
   return j;
 }
 // The cards stay below the page's header, so that its buttons can always be reached: more of them
@@ -18,7 +19,7 @@ function fitCards() {
 }
 window.addEventListener('resize', () => { if ($('job').children.length) fitCards(); });
 // One card per task, the newest at the bottom; a task that waits for the one before it says so.
-function watchJob(id, label, onDone) {
+function watchJob(id, label, onDone, again) {
   const box = el('div', {class: 'jobcard'}); $('job').append(box); fitCards();
   const close = () => { box.remove(); fitCards(); };
   const what = el('span', {text: label + '…'});
@@ -39,6 +40,7 @@ function watchJob(id, label, onDone) {
     if (job.state === 'running' || job.state === 'waiting') { setTimeout(tick, 700); return; }
     const ok = job.state === 'done';
     put(head, el('span', {text: ok ? '✓ ' + label + ': done' : '✗ ' + label + ' did not work: ' + job.error}),
+      !ok && again ? el('button', {class: 'link small', onclick: () => { close(); again(); }}, 'Try again') : null,
       el('button', {class: 'close', title: 'Close', onclick: close}, '×'));
     box.classList.add('done');
     if (job.notice) {   // said already by a task before it: once is enough
