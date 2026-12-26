@@ -90,9 +90,9 @@ def test_pdf_changed_while_it_is_read(ui):
     add_comments(path, {1: "from the laptop"})
     whole = path.read_bytes()
     page.locator("#toast", has_text="the new version is shown").wait_for(timeout=15000)
+    page.wait_for_function("() => document.querySelector('#reader iframe').contentWindow.readerFile?.()")   # the page of the new version, which loads
     frame = page.frame_locator("#reader iframe")
     frame.locator(".page[data-page-number='1'] .textLayer span").first.wait_for(timeout=30000)
-    page.wait_for_function("() => document.querySelector('#reader iframe').contentWindow.readerFile()")
     frame.locator("#editorHighlightButton").click()
     page.wait_for_timeout(500)
     highlight(page, frame, LINE)
