@@ -81,7 +81,11 @@ async function chatSummary(p, all) {
         put(preview, ta.value.trim() ? found.length + ' of ' + j.papers.length + ' summaries found' +
           (missing.length ? '; missing: ' + missing.slice(0, 8).join(', ') + (missing.length > 8 ? ', …' : '') + ' (ask Claude for these, then save again)' : '.') +
           ((found.unknown || []).length ? ' Left out, as no paper here has this key: ' + found.unknown.slice(0, 8).join(', ') + '.' : '') : '');
-      } else { preview.innerHTML = renderNotes(own()); typeset(preview); }
+      } else {
+        preview.innerHTML = renderNotes(own()); typeset(preview);
+        const other = [...ta.value.matchAll(/^[\s#*_]*={3,}\s*([^\s=*]+)/gm)].map(m => m[1].replace(/:$/, '')).find(k => k.toLowerCase() !== String(j.papers[0].key).toLowerCase());
+        if (other) preview.prepend(el('p', {class: 'small', style: 'color:var(--danger)'}, 'This reply has a line for another paper (' + other + '). Check that it is about ' + j.papers[0].key + '.'));
+      }
     }, 200);
   });
   save.addEventListener('click', async () => {

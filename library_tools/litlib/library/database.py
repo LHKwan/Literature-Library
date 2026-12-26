@@ -7,7 +7,7 @@ import time
 
 from ..files import free_path, save_text
 from ..records import normalise_record, ordered
-from ..settings import BACKUP_EVERY, BIB_NAME, DB_NAME, HTML_NAME, KEEP_BACKUPS, say
+from ..settings import BACKUP_EVERY, BIB_NAME, DB_NAME, HTML_NAME, KEEP_BACKUPS, notice, say
 
 
 class DatabaseMixin:
@@ -17,6 +17,7 @@ class DatabaseMixin:
     def _load(self):
         """Read library.json (an empty library if it does not exist)."""
         text = self.db_path.read_text(encoding="utf-8-sig") if self.db_path.exists() else "{}"
+        self._saved_text = text
         try:
             db = self._read_db(text)
         except ValueError as err:
@@ -98,8 +99,10 @@ class DatabaseMixin:
             old = self.db_path.read_text(encoding="utf-8") if self.db_path.exists() else None
             if text != old:
                 if old:
+                    self._keep_other(old)
                     self._backup(old)
                 save_text(self.db_path, text)
+            self._saved_text = text
             while self._old_notes:
                 self._old_notes.pop().unlink(missing_ok=True)
             if outputs:
@@ -107,6 +110,17 @@ class DatabaseMixin:
                            if r.get("state") == "ok" and r.get("key")]
                 self._write_copy(BIB_NAME, "\n\n".join(entries) + "\n")
                 self._write_copy(HTML_NAME, self.page("static"))
+
+    def _keep_other(self, text):
+        """Keep a library.json that another computer or program saved while the app was open: beside the
+        app's own, where the page asks about it (see :meth:`questions`)."""
+        known = getattr(self, "_saved_text", None)
+        if known is None or text.lstrip("\ufeff") == known.lstrip("\ufeff"):
+            return
+        path = free_path(self.tools, f"library-from-elsewhere-{_dt.datetime.now():%Y%m%d-%H%M%S}.json", ".json")
+        save_text(path, text)
+        notice(f"{DB_NAME} was changed outside the app while it was open (on another computer?). That version is kept as "
+               f"{self.tools.name}/{path.name}; the app goes on with its own.")
 
     def _write_copy(self, name, text):
         """Write library.bib or library.html; one that cannot be written is noted in ``unwritten``."""

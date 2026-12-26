@@ -323,6 +323,8 @@ A preview shows the papers, whether their PDFs were found and which papers you h
 The papers appear at once with what the file says. Then arXiv and Crossref are asked about those with a DOI or an arXiv number, a few
 seconds each; you can go on working. The others stay as in the file, like entries typed by hand. Papers you have already keep
 their data and only get the topics, projects, notes and PDF that they lack, so importing the same file again does no harm.
+If the record of the DOI has another year, volume, page or title than the file, the record is taken and a notice names the
+difference. If the number leads to another printing, or to the book instead of your chapter, the file's data stay.
 An author list that ends with "and others" stays that short, with the collaboration that the file names; a full list would be up to
 a thousand names for a paper of LIGO or CERN.
 Your files in Zotero or Mendeley are only read. The `note` field and links to web pages saved by Zotero are not taken over.
@@ -671,10 +673,11 @@ summary that you did not write is marked *from the abstract*, whose first senten
 preview shows the text, then *Copy* or *Download* it:
 
 - **Markdown** for Obsidian, VS Code or GitHub. Headings of your notes go below the paper's title,
-  and links that work only in the app (`[[Key]]`, `[p. 5](#page=5)`) become plain words.
+  and links that work only in the app (`[[Key]]`, `[p. 5](#page=5)`) become plain words. Your macros from *Settings*
+  that the notes use stand in a formula at the top, so that other programs know them too.
 - **LaTeX**, a document that compiles by itself, also on Overleaf. It has your macros from
   *Settings* and loads the packages that your formulas need. A formula that is not complete (say, a
-  missing brace) is printed as you typed it. GIF and WebP images are only named, since LaTeX cannot show them.
+  missing brace or an `&` outside a matrix) is printed as you typed it. GIF and WebP images are only named, since LaTeX cannot show them.
 
 If the notes have images, *Download* gives a ZIP file with the text and the images, which Overleaf
 takes as it is (*New project → Upload project*). Nothing in the library changes.
@@ -686,7 +689,7 @@ takes as it is (*New project → Upload project*). Nothing in the library change
   that paper again gives it back; one typed by hand is known by its title, first author and year). The one exception: if you correct a wrong match
   (*Wrong paper?*), the paper gets a key for its real first author and year, and the app
   tells you. A key you chose yourself stays.
-- Of more than 50 authors, the entry names the first (and the collaboration, if it comes first) `and others`,
+- Of more than 50 authors, the entry names the collaboration and the first author, then `and others`,
   which prints as *et al.*; Details has them all. An issue number is given only where there is no volume.
 - Published papers give `@article` (author, title, journal, volume, pages, year, DOI),
   books `@book`, preprints arXiv's `@misc` with `eprint`. Theses, chapters, talks and data
@@ -695,7 +698,7 @@ takes as it is (*New project → Upload project*). Nothing in the library change
   `archivePrefix`, `primaryClass`). Styles such as REVTeX's and biblatex print it, others
   leave it out. *Settings → BibTeX: add the arXiv number…* switches it off.
 - Accents are written as they are (`Schollwöck`), which biblatex/biber and current LaTeX
-  read. For an older BibTeX setup, *Settings → BibTeX: write accents as LaTeX commands*
+  read. For an older BibTeX setup, or a style that shortens names itself (`alpha`), *Settings → BibTeX: write accents as LaTeX commands*
   gives `Schollw{\"o}ck`, and `--` for a dash. A few letters (ą, đ, þ) then need
   `\usepackage[T1]{fontenc}` in your document.
 - *Check before you cite* names papers whose record at the journal has a visible fault, such as a lost letter
@@ -816,6 +819,8 @@ the library folder; delete it, so that you do not start it by mistake.
 - Do not run the app on two computers at the same time. If the service finds conflicting
   versions it keeps both (e.g. `library-LAPTOP.json`); the app then warns you at start-up.
   Keep the right one, renamed to `library.json`, and delete the other.
+- If the service brings another `library.json` while the app is open, the app keeps its own and puts the other
+  beside it as `library-from-elsewhere-….json`, with a notice. What you did on the other computer is in that file.
 
 ## Safety of downloads
 

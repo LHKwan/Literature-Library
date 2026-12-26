@@ -507,6 +507,9 @@ def split_name(full):
         return {"given": "", "family": clean_ws(re.sub(r"^\{(.+)\}$", r"\1", full))}
     if "," in full:
         family, given = [clean_ws(p) for p in full.split(",", 1)]
+        suffix, _, rest = given.partition(",")
+        if SUFFIX_RE.fullmatch(suffix):   # "Mach, Jr., Ernst" and "Ernst Mach, Jr."
+            return {"given": clean_ws(rest), "family": f"{family} {suffix}"} if rest else split_name(f"{family} {suffix}")
         return {"given": given, "family": family}
     parts = full.split(" ")
     suffix = ""

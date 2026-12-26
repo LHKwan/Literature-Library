@@ -5,7 +5,7 @@ import re
 import urllib.parse
 
 from .records import journal_name, names_text, venue_text
-from .tex import IMAGE, LINK, PAGE_LINK, NoteTex, document, standard_links, tex_link, text_to_tex
+from .tex import IMAGE, LINK, PAGE_LINK, NoteTex, document, macro_list, standard_links, tex_link, text_to_tex
 from .text import clean_ws, outside_math, strip_tags
 
 MANY_AUTHORS = 10   # a longer list is cut after the first ones
@@ -134,7 +134,12 @@ def annotated(form, title, date, papers, paper, image, macros="", full_journal=F
     entries = [{**p, "venue": _venue(p["record"], full_journal)} for p in papers]
     if form == "latex":
         return latex(title, date, entries, paper, image, macros)
-    return markdown(title, date, entries, paper)
+    text, own = markdown(title, date, entries, paper), [m for m in macro_list(macros) if re.match(r"\\[A-Za-z]+\*?\s*\{?\s*\\[A-Za-z]+", m)]
+    if any(re.search(re.escape(re.match(r"\\[A-Za-z]+\*?\s*\{?\s*(\\[A-Za-z]+)", m)[1]) + r"(?![A-Za-z])", text) for m in own):
+        text = text.rstrip("\n") + "\n\n"   # Obsidian and VS Code know a macro once a formula defines it
+        head, _, rest = text.partition("\n\n")
+        text = head + "\n\n$$\n" + "\n".join(own) + "\n$$\n\n" + rest.rstrip("\n") + "\n"
+    return text
 
 
 def images_of(note):

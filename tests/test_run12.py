@@ -4,12 +4,13 @@ import pytest
 from helpers import text_pdf
 from litlib import metadata
 from litlib.annotated import images_of
-from litlib.bibtex import MANY_AUTHORS, bibtex
+from litlib.bibtex import bibtex
 from litlib.journals import abbreviate_words
 from litlib.library.bibimport import _fuller
 from litlib.library.repairs import faults
 from litlib.metadata import from_crossref
 from litlib.records import new_record
+from litlib.settings import MANY_AUTHORS
 from litlib.tex import NoteTex, standard_links
 from litlib.text import slug
 

@@ -96,6 +96,7 @@ class AddMixin:
             if new:
                 self._check_notices([rec])
                 self._say_faults()
+                self._say_waiting()
                 self.save()
         about = self._erratum_of(rec) if new else ""
         if about:   # its record in Crossref does not say so
@@ -277,6 +278,7 @@ class AddMixin:
             self.save()
             self._check_notices([rec])
             self._say_faults()
+            self._say_waiting()
             self.save()
             key = rec.get("key", "")
             say(f"  {key}: {rec['title'][:70]}")
@@ -503,6 +505,7 @@ class AddMixin:
             self.save()
             self._check_notices(new)
             self._say_faults()
+            self._say_waiting()
             self.save()
         say(f"Imported: {added} new, {updated} already in the library.")
         return {"added": added, "updated": updated}

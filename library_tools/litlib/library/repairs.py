@@ -106,6 +106,14 @@ class RepairMixin:
             notice("Check before you cite: " + ", ".join(found[:8]) + (f" and {len(found) - 8} more" if len(found) > 8 else "")
                    + ". Crossref and arXiv do not have it: add it under Details → Correct details…")
 
+    def _say_waiting(self):
+        """Name the entries that a service did not answer for: they may still be cited as a preprint."""
+        waiting = [r.get("key") or r["title"][:40] for r in self.records if r.get("state") == "ok" and not r.get("locked")
+                   and (r.get("partial") or r.get("imported"))]
+        if waiting:
+            notice(f"Not complete yet, since Crossref or arXiv did not answer: {', '.join(waiting[:8])}"
+                   + (f" and {len(waiting) - 8} more" if len(waiting) > 8 else "") + ". Press Rescan folder in a few minutes.")
+
     def _repair_details(self):
         """Repair names, journal abbreviations and DOIs once per entry, unless it is locked.
 

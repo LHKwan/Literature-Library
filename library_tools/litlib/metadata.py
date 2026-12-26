@@ -17,6 +17,7 @@ from .names import is_doubtful, whole_surnames
 from .pdfs import can_open, pretty_doi
 from .records import authors_text
 from .settings import (
+    MANY_AUTHORS,
     APS_RE,
     ARTICLE_TYPES,
     ARXIV_API,
@@ -607,7 +608,7 @@ def datacite_work(doi):
             "degree": "" if not thesis else "master" if "master" in own else "bachelor" if "bachelor" in own else "phd"}
 
 
-def crossref_search(target, min_year=0, types=ARTICLE_TYPES):
+def crossref_search(target, min_year=0, types=ARTICLE_TYPES, reference=""):
     """Find the published version of a paper (or a book) by title and authors.
 
     Parameters
@@ -618,6 +619,8 @@ def crossref_search(target, min_year=0, types=ARTICLE_TYPES):
         Ignore hits published before this year.
     types : set of str
         Crossref record types to accept.
+    reference : str
+        A journal reference whose volume and page the hit must have.
 
     Returns
     -------
@@ -638,6 +641,8 @@ def crossref_search(target, min_year=0, types=ARTICLE_TYPES):
     for item in items:
         hit = from_crossref(item)
         if hit["type"] not in types or (min_year and hit["year"] < min_year):
+            continue
+        if reference and not (hit["volume"] and hit["pages"] and _in_reference(hit, reference)):
             continue
         if re.match(r"(erratum|publisher|reply|comment on|corrigendum|cheminform abstract)", hit["title"], re.I):
             continue
@@ -751,8 +756,8 @@ def _find_published(ids, info, ax):
     candidates = []
     if ax and ax["doi"]:
         candidates.append((ax["doi"], True))
-    if ids.get("doi"):
-        candidates.append((ids["doi"], ids.get("doi_trusted", True)))
+    if ids.get("doi"):   # yours first: arXiv may name a reprint
+        candidates.insert(0 if ids.get("doi_trusted", True) else 1, (ids["doi"], ids.get("doi_trusted", True)))
     for doi, trusted in candidates:
         work = crossref_work(doi)
         if not work and trusted and not ax:
@@ -766,6 +771,11 @@ def _find_published(ids, info, ax):
             if not ok:
                 continue
         cr = work
+        if ax and doi != ids.get("doi") and not _in_reference(work, ax["journal_ref"]):
+            first = crossref_search(ax, ax["year"] - 1, reference=ax["journal_ref"])
+            if first:
+                say(f"    arXiv names the DOI of another printing; cited as in its journal reference: {ax['journal_ref']}")
+                cr = first
         break
     if ax and not cr:
         cr = crossref_search(ax, ax["year"] - 1)
@@ -783,6 +793,13 @@ def _find_published(ids, info, ax):
                 if cr:
                     break
     return cr
+
+
+def _in_reference(work, reference):
+    """Whether volume and first page of a record are in arXiv's journal reference ("Adv.Theor.Math.Phys.2:231-252,1998")."""
+    numbers = {n.lstrip("0") for n in re.findall(r"\d+", reference)}
+    named = [re.sub(r"\D", "", str(part).partition("-")[0]).lstrip("0") for part in (work["volume"], work["pages"])]
+    return not reference or not all(named) or named[1] in numbers and (named[0] in numbers or str(work["year"]) in numbers)
 
 
 def _known_doi(ids, ax):
@@ -813,9 +830,13 @@ def _merged(ids, info, ax, cr, partial):
         "partial": partial,
         **{k: cr[k] for k in EXTRA_FIELDS if cr and cr.get(k)},
     }
-    return clean_meta(meta, cr["authors"] if cr else None, ax["authors"] if ax else None,
+    meta = clean_meta(meta, cr["authors"] if cr else None, ax["authors"] if ax else None,
                       text=info.get("text", ""), url=cr.get("url", "") if cr else "",
                       known_dois=(ids.get("doi", ""), ax["doi"] if ax else "", info.get("doi", "")))
+    if ax and len(meta["authors"]) > MANY_AUTHORS and not any(is_group(a["family"]) for a in meta["authors"]):
+        # the journal lists the members of a collaboration, arXiv has its name
+        meta["authors"] += [{"given": "", "family": re.sub(r"^the ", "", a["family"], flags=re.I)} for a in ax["authors"] if is_group(a["family"])]
+    return meta
 
 
 class UnsafePDF(ValueError):
