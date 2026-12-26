@@ -104,6 +104,8 @@ you use as your library does not commit your papers.
   without parting the word, and `metadata.scripts_to_tex` makes formulas of raised and lowered signs. A title whose
   formula is gone gets it from arXiv (`cleanup.title_with_lost_formulas`). A fault that nothing could mend is named
   in a notice after the scan (`faults` in `library/repairs.py`).
+- The DOI that you gave comes before arXiv's. If the DOI that arXiv names is not that of its journal reference (volume and
+  first page, `_in_reference`), the printing of the reference is searched for and cited.
 - A paper found by its title only, printed more than `REPRINT_YEARS` after its last version on arXiv, is a reprint: the
   arXiv entry is cited (`_find_published`). An imported `.bib` entry keeps a longer title or the last page where the
   journal's record has only their beginning (`_fuller` in `library/bibimport.py`).
@@ -330,7 +332,7 @@ two tables in `server.py`, `ACTIONS` (answered with *ok*) and
 - **Annotated bibliography** (`litlib/annotated.py`, `litlib/tex.py`, `litlib/library/annotating.py`, `ui/js/35-annotated.js`).
   `tex.py` reads notes by the same rules as `renderNotes` of the page (`ui/js/02-mathjax.js`): change both together. Finished
   LaTeX is put aside behind a mark, so that the rules for text never touch it. Maths with an open brace, `\left` or
-  environment would break everything after it, so it is printed as typed. Packages are loaded only for commands that occur
+  environment, or an `&` outside one, would break everything after it, so it is printed as typed (`_sound`, `_nested`). Packages are loaded only for commands that occur
   (`_PACKAGES`); your macros replace commands of the same name, as MathJax does. Letters unknown to pdfLaTeX print their number.
 - **Import of a `.bib` file** (`litlib/bibfile.py`, `litlib/library/bibimport.py`, `ui/js/36-bibimport.js`). `read_bib` finds the
   entries (after a broken one it goes on with the next line that starts an entry), `describe` turns one into fields of a record. The
@@ -338,7 +340,8 @@ two tables in `server.py`, `ACTIONS` (answered with *ok*) and
   (`/api/attach_imported`); those with a full path are read by the app itself, and only if they are PDFs. Papers are recognised by DOI, arXiv
   number, or the same title and first author with years at most two apart and no other DOI. A new paper is marked `imported` until
   `_look_up_imported` has asked about it, right after the import or in the next rescan. If the paper found has quite another title, or
-  the service does not know the number, the file's data stay. `own_key` is `"imported"` for a key of the file: it is kept like one typed by hand, but PDFs
+  the service does not know the number, the file's data stay; so they do for another DOI and for a book in place of a chapter
+  (`_another_work`). Other differences are named in a notice (`_changed`). `own_key` is `"imported"` for a key of the file: it is kept like one typed by hand, but PDFs
   are still named after author and year. `bib_notes` remembers which notes were taken over, so that they never come twice.
 - **Free PDFs** (`litlib/openaccess.py`, `get_free_pdf` in `litlib/library/adding.py`). A journal is
   visited only if Crossref has a Creative Commons licence for the paper that already holds. Its PDF is
@@ -503,6 +506,7 @@ Built in December 2026, one pull request per feature:
 | [#69](https://github.com/LHKwan/Literature-Library/pull/69) | After the second round of test users: INSPIRE is asked for authors in doubt (`_with_whole_names`), proceedings with their editors as authors, a preprint added again by the DOI of its publication, "Family, Given M." typed by hand, every title of 625 real papers compiles in plain LaTeX, keys of ADS and DBLP, notes files with names that Windows allows, search for a single Greek letter, the two copies of a database told apart |
 | [#70](https://github.com/LHKwan/Literature-Library/pull/70) | After the third round and a review of all code for citations and files: tags and formulas in registered titles, names cut by a comma or with Jr. and III, a name in doubt decided by the first page of the PDF, more kinds and fields of a `.bib` file (software, reports, notes), names of publishers and journals escaped for LaTeX, a notice for records with a visible fault, header lines and unreadable notes files kept, a known PDF that is locked is not taken for gone |
 | [#71](https://github.com/LHKwan/Literature-Library/pull/71) | After the fourth round: second halves of titles, long author lists end with "others", reprints, issue numbers where there is no volume, signs that only MathJax or only Unicode knows, French journals, imported data that says more than the journal's; read-only and Windows notes, Obsidian's images and links, formulas with a missing brace, topics with accents |
+| [#72](https://github.com/LHKwan/Literature-Library/pull/72) | After the fifth round: your DOI before arXiv's, the original printing where arXiv names a reprint, collaborations in long author lists, editors, kinds and order of names of a `.bib` file kept, a notice for what the look-up changed and for entries that wait for a service; a `library.json` changed from outside is kept, notes whose file is renamed while you type; formulas with `&` outside a matrix, macros in the Markdown bibliography |
 
 ## Known issues
 
@@ -537,7 +541,7 @@ program, which is not done without the owner's decision.
 
 - Not protected from other users logged in to the same computer (see *Data, network access and
   privacy*).
-- One user at a time: do not run the app on two computers on the same synced folder at once.
+- One user at a time: do not run the app on two computers on the same synced folder at once. The app keeps both databases, but does not merge them.
 - Identification needs an arXiv ID or DOI somewhere in the PDF; scanned papers without one
   must be identified by hand.
 - Only PDFs on arXiv and open-access ones can be downloaded, and some journals (those of the American

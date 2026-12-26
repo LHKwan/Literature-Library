@@ -88,5 +88,6 @@ def abbreviate_words(journal):
     kept = [w for i, w in enumerate(words) if w.lower() not in _SMALL or (len(w) == 1 and w.isupper() and i)]   # "Physical Review A"
     if len(kept) < 2 or journal.isupper():
         return ""
+    kept = [w if not i else w[0].upper() + w[1:] for i, w in enumerate(kept)]   # "Communications on pure and applied mathematics"
     short = re.sub(r"\.\.+", ".", " ".join(re.sub(r"[^\W\d_]+", lambda m: _word(m[0]), w) for w in kept))
     return short if short != name else ""

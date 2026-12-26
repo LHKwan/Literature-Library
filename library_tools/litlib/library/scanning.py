@@ -825,7 +825,7 @@ class ScanMixin:
         # byte-identical copies, and nothing is ever renamed onto an existing file.
         staged = []
         for i, (f, name) in enumerate(plan):
-            say(f"    {shown_path(f['folder'], f['name'])}  ->  {name}")
+            say(f"    {shown_path(f['folder'], f['name'])}  ->  {shown_path(f['folder'], name)}")
             if dry_run:
                 continue
             folder = self.papers / f["folder"]
@@ -906,6 +906,7 @@ class ScanMixin:
                 self._check_versions()
                 self._check_notices()
                 self._say_faults()
+                self._say_waiting()
                 self.save()
             self._fulltext = None
             if self.serving:

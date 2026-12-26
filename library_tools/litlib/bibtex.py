@@ -7,6 +7,7 @@ from functools import lru_cache
 
 from .records import journal_name
 from .itemtypes import NOT_ARTICLES, bib_kind, item_kind
+from .settings import MANY_AUTHORS
 from .text import OTHERS, SUFFIX_RE, is_group, is_others, norm_title, outside_math
 
 _ACCENTS = {"\u0300": "`", "\u0301": "'", "\u0302": "^", "\u0303": "~", "\u0304": "=", "\u0306": "u",
@@ -236,9 +237,6 @@ def _bib_name(person):
     return f"{family}, {given}" if given else "{" + family + "}"
 
 
-MANY_AUTHORS = 50   # longer lists are cut in the entry (not in the library)
-
-
 def bibtex(record, full_journal=False, eprint=True, latex=False):
     """BibTeX entry with the essential fields only.
 
@@ -264,9 +262,9 @@ def bibtex(record, full_journal=False, eprint=True, latex=False):
     """
     def people_of(field):
         people = record.get(field) or []
-        if len(people) > MANY_AUTHORS:   # a reference list prints "et al.": the group and the first person will do
-            first = next((i for i, a in enumerate(people) if a.get("given")), 0)
-            people = [*people[:first + 1], OTHERS]
+        if len(people) > MANY_AUTHORS:   # a reference list prints "et al.": the groups and the first person will do
+            groups = [a for a in people if not a.get("given") and is_group(a.get("family", ""))]
+            people = [*groups, *[a for a in people if a not in groups][:1], OTHERS]
         return " and ".join(map(_bib_name, people))
 
     people = "editor" if record.get("editors_only") else "author"

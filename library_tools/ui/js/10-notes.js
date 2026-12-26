@@ -59,8 +59,13 @@ function notesBox(p, compact) {
       }
       if (e.data && e.data.conflict) {
         // the "other program" may be this page: a save under way while the page was drawn again
-        const there = before === null ? null : await api('/api/note?id=' + encodeURIComponent(p.id)).catch(() => null);
-        if (there && ta && there.version !== version && noteText(there.body) === noteText(before)) { version = there.version; return saveNow(true); }
+        const there = await api('/api/note?id=' + encodeURIComponent(p.id)).catch(() => null);
+        if (there && ta && before !== null && there.version !== version && noteText(there.body) === noteText(before)) { version = there.version; return saveNow(true); }
+        if (there && ta && !there.version) {   // its file was renamed or deleted: what is typed goes into a new one
+          version = ''; const ok = await saveNow(true);
+          if (ok) toast('The file of these notes was renamed or deleted in another program: your text is saved in a new one.');
+          return ok;
+        }
         sent = before; status.textContent = '';
         // changes in different places: both are kept, without a question
         const both = there && ta ? mergeNotes(body, ta.value, there.body) : null;

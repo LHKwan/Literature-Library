@@ -70,12 +70,20 @@ def text_to_tex(text, code=False):
     return "".join(out)
 
 
+def _nested(maths):
+    """Whether every environment ends with its own name, and "&" stands only inside one (or in ``\\cases{...}``)."""
+    inner = re.compile(r"\\begin\{([^{}]*)\}(?:(?!\\begin\{|\\end\{)[\s\S])*\\end\{\1\}")
+    while inner.search(maths):
+        maths = inner.sub("", maths)
+    return not re.search(r"\\(?:begin|end)\{", maths) and ("&" not in maths or bool(re.search(r"\\(?:cases|p?matrix|eqalign|bordermatrix)\s*\{", maths)))
+
+
 def _sound(maths):
     """Whether maths can go into a document: a brace left open would break all that follows."""
     bare = re.sub(r"\\[\\{}%#&$]", "", maths)
     count = lambda what: len(re.findall(what, maths))  # noqa: E731
     return (braces_match(bare) and not re.search(r"[_^]\s*(?:$|[_^}&])", bare) and not re.search(r"\\[\[\]()]", re.sub(r"\\\\", "", maths)) and "#" not in bare and "%" not in bare and "$" not in re.sub(r"\\text\w*\{[^{}]*\}", "", bare)
-            and count(r"\\begin\{") == count(r"\\end\{") and count(r"\\left(?![A-Za-z])") == count(r"\\right(?![A-Za-z])"))
+            and _nested(bare) and count(r"\\left(?![A-Za-z])") == count(r"\\right(?![A-Za-z])"))
 
 
 def _maths(found, prefix):
@@ -370,13 +378,18 @@ class NoteTex:
                 + "\n".join(tex[1:]) + "\n\\hline\n\\end{tabular}\n\\end{center}")
 
 
-def _macros(text):
-    """Your own macros for a preamble. As on the page, they replace a command that exists."""
+def macro_list(text):
+    """The definitions in your macros (Settings), one by one, without comments and packages."""
     text = re.sub(r"(^|[^\\])%.*$", r"\1", text, flags=re.M)
     text = re.sub(r"\\(usepackage|documentclass|RequirePackage)\s*(\[[^\]]*\])?\s*\{[^}]*\}", "", text)
     parts = re.split(r"(?=\\(?:newcommand|providecommand|renewcommand|def|let|DeclareMathOperator|DeclarePairedDelimiter)(?![a-zA-Z]))", text)
+    return [part.strip() for part in parts if part.strip()]
+
+
+def _macros(text):
+    """Your own macros for a preamble. As on the page, they replace a command that exists."""
     out = []
-    for part in filter(None, map(str.strip, parts)):
+    for part in macro_list(text):
         m = re.match(r"\\(newcommand|providecommand|renewcommand|DeclareMathOperator|DeclarePairedDelimiter)(\*?)\s*\{?\s*(\\(?:[A-Za-z]+|.))\s*\}?", part)
         if not braces_match(re.sub(r"\\[{}]", "", part)) or not (m or re.match(r"\\(def|let)", part)):
             continue

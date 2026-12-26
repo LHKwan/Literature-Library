@@ -39,6 +39,7 @@ TRASH_DIR = "trash"               # PDFs removed from the app, until you confirm
 PLACES_NAME = "places.json"       # last page and zoom of each PDF
 BACKUP_DIR = "backups"            # earlier copies of library.json
 KEEP_BACKUPS = 30                 # number of backups kept
+MANY_AUTHORS = 50   # a longer list is cut in its BibTeX entry (not in the library)
 BACKUP_EVERY = 3600               # seconds between backups
 LIBRARY_TITLE = None              # page heading; None -> from the folder name
 TITLE_CHARS = 45                  # longest title part of a file name

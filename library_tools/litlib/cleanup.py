@@ -18,7 +18,7 @@ from .text import ascii_fold, clean_ws, fix_accents, other_script, outside_math,
 
 # Raised when the repairs below change: entries made before are repaired once more
 # (library/repairs.py). Those older than REFETCH_VERSION are looked up again instead.
-CLEANUP_VERSION = 12
+CLEANUP_VERSION = 13
 REFETCH_VERSION = 2
 
 # Journals that publish the arXiv preprint itself (arXiv "overlay" journals): a PDF of the
@@ -245,6 +245,7 @@ def tidy_title(title):
     title = re.sub(r"^\s*(?:RETRACTED(?: ARTICLE)?|WITHDRAWN)\s*:\s*(?=\S)", "", title or "", flags=re.I)
     title = clean_ws(outside_math(title, lambda s: re.sub(r"\s+([:;,.?!])", r"\1", s)))
     title = re.sub(r"(?<!\S)([^\W\d_]) (?=[-\u2010\u2011][a-z]{2})", r"\1", title)   # "P -adic L -functions"
+    title = re.sub(r"(?<=[A-Za-z]{2}-) (?=\$)", "", title)   # "Lyman- $\\alpha$"
     title = re.sub(r"(?<=[a-z]{5})\.$", "", title)
     title = re.sub(r"(?:(?<=[a-z]{2}|[A-Z]{2})|\s)[*\u2217\u2020\u2021]+$", "", title)   # the mark of a footnote ("EMISSION LINES*")
     return re.sub(r"(\w\() ([^\s()]+) \)", r"\1\2)", title)   # "SU( N )"
@@ -417,6 +418,7 @@ def tidy_journal(name):
         E.g. ``Commun. Math. Phys.``.
     """
     name = re.sub(r"(?<=[A-Za-z]{2})\.(?=[A-Z])", ". ", name or "")
+    name = re.sub(r"\b([A-Z])\.(?=[A-Z][a-z])|(?<=\. )J\.(?=[A-Z]$)", lambda m: m[0] + " ", name)   # "J.Geom. Phys.", "Eur. Phys. J.C"
     return clean_ws(re.sub(r"(?<= )[a-z](?=[a-z]+\.(?: |$))", lambda m: m[0].upper(), name))
 
 

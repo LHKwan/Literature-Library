@@ -9,13 +9,13 @@ from pathlib import Path
 
 from ..bibfile import describe, inherit, read_bib
 from ..cleanup import CLEANUP_VERSION, better_title
-from ..itemtypes import STORED
+from ..itemtypes import EXTRA_FIELDS, STORED, item_kind
 from ..messages import plain_error
 from ..metadata import fetch_metadata
 from ..records import apply_meta, authors_text, file_stem, has_pdf, make_key, new_record, venue_text
 from ..settings import NetworkError, ServiceBusyError, State, notice, progress, say, today
 from ..supplements import looks_like_supplement, supplement_name
-from ..text import clean_projects, clean_tags, first_family, norm_title, similarity, title_in_text
+from ..text import clean_projects, clean_tags, first_family, fold_for_search, norm_title, similarity, title_in_text, without_suffix
 from .attachments import own_files
 from .notes import join_notes
 from .projects import check_folder_name
@@ -47,6 +47,31 @@ def _fuller(new, old):
     if re.fullmatch(r"\w+", first) and re.match(rf"{re.escape(first)}\s*[-\u2010-\u2014]", pages):
         out["pages"] = pages
     return out
+
+
+def _in_file_order(new, old):
+    """The registered names in the order of the file, if both name the same people."""
+    names = [[fold_for_search(without_suffix(a.get("family", ""))).split(" ")[-1] for a in people] for people in (new, old)]
+    if names[0] == names[1] or sorted(names[0]) != sorted(names[1]) or len(set(names[0])) < len(names[0]):
+        return new
+    return [new[names[0].index(name)] for name in names[1]]
+
+
+def _another_work(rec, meta):
+    """Whether a DOI's record is not of what the file describes, but of another printing or of the whole book."""
+    dois = [str(r.get("doi") or "").lower() for r in (rec, meta)]
+    kinds = {item_kind(r) for r in (rec, meta)}
+    return bool(rec.get("published") and meta.get("published") and (all(dois) and dois[0] != dois[1] or kinds == {"book", "chapter"}))
+
+
+def _changed(rec, meta):
+    """What the look-up changes in an entry that a reader would notice: ``["year 1998 → 1999"]``."""
+    out = []
+    for what in ("year", "volume", "pages"):
+        old, new = (re.split(r"[-\u2010-\u2014]", str(r.get(what) or ""))[0].strip().lstrip("0").lower() for r in (rec, meta))
+        if old and new and old != new:
+            out.append(f"{what} {rec[what]} → {meta[what]}")
+    return (["title"] if rec.get("title") not in (rec.get("doi"), rec.get("arxiv")) and similarity(rec["title"], meta["title"]) < 0.7 else []) + out
 
 
 def _agree(a, b):
@@ -353,6 +378,7 @@ class BibImportMixin:
             self._caches()
             self._order_copies()
             self._say_faults()
+            self._say_waiting()
             self.save()
 
     @staticmethod
@@ -365,7 +391,7 @@ class BibImportMixin:
     def _look_up_imported(self):
         """Ask arXiv and Crossref about the papers that only a ``.bib`` file has described so far
         (with the lock held). Those that no service answers for wait for the next rescan."""
-        todo, done, joined = [r for r in self.records if r.get("imported")], [], []
+        todo, done, joined, changed = [r for r in self.records if r.get("imported")], [], [], []
         for n, rec in enumerate(todo, 1):
             if State.offline:
                 break
@@ -407,20 +433,30 @@ class BibImportMixin:
                     joined.append(f"{old} is now {twin.get('key')}")
                 continue
             else:
-                if rec.get("published") and not meta.get("published"):   # its DOI is unknown there
+                if rec.get("published") and not meta.get("published") or _another_work(rec, meta):   # its own DOI is unknown there
                     meta = {**{k: rec.get(k) for k in meta}, **{k: meta[k] for k in ("arxiv", "arxiv_category", "arxiv_latest", "abstract")}}
+                    meta["arxiv"] = meta["arxiv"] or rec.get("arxiv", "")
                 meta["abstract"] = meta.get("abstract") or rec.get("abstract", "")
                 for k in ("year", "journal", "journal_abbr", "volume", "issue", "pages", "publisher"):   # what only the file has
                     if meta.get("published") == rec.get("published"):
                         meta[k] = meta.get(k) or rec.get(k)
+                for k in EXTRA_FIELDS:
+                    if rec.get(k):
+                        meta[k] = meta.get(k) or rec[k]
+                meta["authors"] = _in_file_order(meta["authors"], rec["authors"])
                 meta.update(_fuller(meta, rec))
                 if "\ufffd" not in meta["title"]:
                     meta["title"] = better_title(meta["title"], rec["title"])
+                if _changed(rec, meta):
+                    changed.append(f"{rec.get('key')} ({', '.join(_changed(rec, meta))})")
                 apply_meta(rec, meta)
                 say(f"  {rec.get('key')}: {rec['title'][:70]}")
             done.append(rec)
             if len(done) % SAVE_EVERY == 0:
                 self.save()
+        if changed:
+            notice("The record of the DOI or arXiv number says something else than your file: " + ", ".join(changed[:8])
+                   + (f" and {len(changed) - 8} more" if len(changed) > 8 else "") + ". If your file is right, put it back with Correct details…")
         if joined:
             notice("The file had these papers twice, or the library had them already, under another key: " + ", ".join(joined) + ".")
         if done:
