@@ -119,6 +119,7 @@ you use as your library does not commit your papers.
 - **A title changed for the journal** is no obstacle: a hit of the search that has the volume (or year), the page and all authors of
   arXiv's journal reference is the paper (`crossref_search`). If nothing is found although arXiv names volume and page, the
   entry is marked *check details*.
+- **One author registered** although arXiv, INSPIRE or the imported file name more, and that one among them: their list is used.
 - **The year** is that of the journal's issue. If the registry has no printed date, the issue's online date comes before the paper's.
 - **DOIs** are read in all their forms by `text.bare_doi` and `pdfs.find_ids`: in a publisher's address (without its ending, such
   as `/full` or `.pdf`), with percent codes, arXiv's own DOIs, and those of 1995 to 2005 with `<...>` in them (SICI).
@@ -522,6 +523,7 @@ Built in December 2026, one pull request per feature:
 | [#72](https://github.com/LHKwan/Literature-Library/pull/72) | After the fifth round: your DOI before arXiv's, the original printing where arXiv names a reprint, collaborations in long author lists, editors, kinds and order of names of a `.bib` file kept, a notice for what the look-up changed and for entries that wait for a service; a `library.json` changed from outside is kept, notes whose file is renamed while you type; formulas with `&` outside a matrix, macros in the Markdown bibliography |
 | [#73](https://github.com/LHKwan/Literature-Library/pull/73) | The sources of a paper are compared when it is added or imported, and an entry on which they disagree is marked *check details*, with what each says (`litlib/crosscheck.py`, `library/checking.py`). A review of all code: DOIs in publishers' addresses, arXiv's own DOIs and old DOIs with `<...>`, titles with a real "<" kept, letters such as ð and ħ in keys and search, a removed paper that is added again comes back, a reading list brings a preprint up to its published version, PDFs in their folder already are not moved, search after files changed hands, images with two names in the bibliography's ZIP |
 | [#74](https://github.com/LHKwan/Literature-Library/pull/74) | After the sixth round: a paper whose title was changed for the journal is found by arXiv's journal reference and its authors, swapped PDFs get the names of their papers, a project follows a folder renamed outside also in its tags, every differing word of a title and first author in a `.bib` file is named, the key of another printing stays, the mark *not complete*, *Try again*, a rescan waits its turn, formulas with bars in Markdown tables |
+| [#75](https://github.com/LHKwan/Literature-Library/pull/75) | After the seventh round: spaces that a publisher left out at a tag of style (`4<i>D</i>CFT`), all authors where the journal registered the first one only, and everything a `.bib` file says otherwise is named: journal, other authors and their number, a printing of what is here as a preprint, also for entries without a DOI |
 
 ## Known issues
 

@@ -29,7 +29,7 @@ def _first(pages):
     return re.split(r"[-\u2010-\u2014]", str(pages or ""))[0].strip()
 
 
-def _same_volume(rec, volume):
+def same_volume(rec, volume):
     """Whether another source means the volume of the entry; some give the issue, or a volume that is a
     year with its month ("1706" for June 2017)."""
     volume, own = _number(volume), _number(rec.get("volume"))
@@ -80,7 +80,7 @@ def _about_numbers(rec, inspire, text):
         return []
     reference, page = rec.get("journal_ref") or "", _printed(rec, text)
     prints = [p for p in inspire.get("prints", []) if p["volume"] and (p["page"] or p["number"])]
-    ours = [p for p in prints if _same_volume(rec, p["volume"]) and any(_same_page(rec, p[k]) for k in ("page", "number") if p[k])]
+    ours = [p for p in prints if same_volume(rec, p["volume"]) and any(_same_page(rec, p[k]) for k in ("page", "number") if p[k])]
     says = _reference_says(rec, reference)
     out = []
     if not (page or ours or says) and (prints or says is False):

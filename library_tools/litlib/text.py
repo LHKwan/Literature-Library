@@ -71,8 +71,12 @@ def _beside(tag):
     if "sc" in re.findall(r"[a-z]+", tag[0].lower())[-1:] or "scp" in tag[0].lower():
         return ""
     if tag[1]:
+        if re.search(r"\d(?:<[^<>]*>)?[dD]$", before) and re.match(r"[A-Za-z]{2}", after):   # "4<i>D</i>CFT"
+            return " "
         words = r"(?!(?:th|st|nd|rd|s)\b)[a-z]{2}" + (r"|[A-Z][a-z]" if re.search(r"[a-z]{2}$", before) else "")
         return " " if re.search(r"\w$", before) and re.match(words, after) else ""
+    if before == "A" and re.match(r"[a-z]</[^<>]*>[\s-]", after):   # "A<i>c</i>-theorem"
+        return " "
     return " " if re.search(r"(?:[a-z]{2}|\ba)$", before) and re.match(r"\w", after) else ""
 
 

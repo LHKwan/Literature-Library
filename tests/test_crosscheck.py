@@ -122,7 +122,7 @@ def test_a_december_paper_in_issue_one(issue_online, year):
 def lib(library, fake_meta, scan, monkeypatch):
     fake_meta.papers["10.1000/a"] = ("Kitaev", 2003, "Fault-tolerant quantum computation by anyons")
     lib = scan()
-    lib.said, lib.theirs = [], {"prints": [], "dois": [], "authors": [{"given": "A.", "family": "Kitaev"}, {"given": "J.", "family": "Else"}]}
+    lib.said, lib.theirs = [], {"prints": [], "dois": [], "authors": [{"given": "A.", "family": "Someone"}, {"given": "J.", "family": "Else"}]}
     monkeypatch.setattr(checking, "notice", lib.said.append)
     monkeypatch.setattr(checking, "inspire_records", lambda papers, patient=True: [lib.theirs for _ in papers])
     return lib
@@ -171,7 +171,7 @@ def test_a_wrong_pdf_is_flagged_by_a_rescan(lib, scan, fake_meta):
 
 def test_a_file_imported_again_that_says_otherwise(lib, monkeypatch):
     lib.theirs = {}
-    text = "@article{Mine, author={Kitaev, A.}, title={Fault-tolerant quantum computation by anyons}, journal={Ann. Phys.}, volume=303, year=%d, doi={10.1000/a}}"
+    text = "@article{Mine, author={Kitaev, A.}, title={Fault-tolerant quantum computation by anyons}, journal={Phys. Rev. Test}, volume=303, year=%d, doi={10.1000/a}}"
     monkeypatch.setattr(bibimport, "notice", lib.said.append)
     lib.add("10.1000/a")
     lib.records[0].update(published=True, volume="303")

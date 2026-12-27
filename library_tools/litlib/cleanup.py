@@ -18,7 +18,7 @@ from .text import ascii_fold, clean_ws, fix_accents, other_script, outside_math,
 
 # Raised when the repairs below change: entries made before are repaired once more
 # (library/repairs.py). Those older than REFETCH_VERSION are looked up again instead.
-CLEANUP_VERSION = 14
+CLEANUP_VERSION = 15
 REFETCH_VERSION = 2
 
 # Journals that publish the arXiv preprint itself (arXiv "overlay" journals): a PDF of the
@@ -247,6 +247,7 @@ def tidy_title(title):
     title = re.sub(r"(?<!\S)([^\W\d_]) (?=[-\u2010\u2011][a-z]{2})", r"\1", title)   # "P -adic L -functions"
     title = re.sub(r"(?<=[A-Za-z]{2}-) (?=\$)", "", title)   # "Lyman- $\\alpha$"
     title = re.sub(r"(?<=[a-z]{5})\.$", "", title)
+    title = re.sub(r"\u2018\u2018([^\u2018\u2019]+)\u2019\u2019", "\u201c\\1\u201d", title)   # a double quote made of two single ones
     title = re.sub(r"(?:(?<=[a-z]{2}|[A-Z]{2})|\s)[*\u2217\u2020\u2021]+$", "", title)   # the mark of a footnote ("EMISSION LINES*")
     return re.sub(r"(\w\() ([^\s()]+) \)", r"\1\2)", title)   # "SU( N )"
 
@@ -302,6 +303,30 @@ def title_with_spaces(title, *others):
         if joined(title) and not joined(other):
             return other
         title = _spaces_at_formulas(title, other)
+    return title
+
+
+def words_apart(title, *others):
+    """The title with a space in words that another source writes as two, where a formula or a tag of style stood
+    between them: ``4DCFT``, ``Ac-theorem``. The rest of the titles may differ.
+
+    Parameters
+    ----------
+    title : str
+        Title in use.
+    *others : str
+        The same paper's title elsewhere.
+
+    Returns
+    -------
+    str
+        The title. Words of small letters only (``blackhole``) and names with a number (``AdS3``) stay.
+    """
+    for other in filter(None, others):
+        theirs = other.split()
+        pairs = {a + b: f"{a} {b}" for a, b in zip(theirs, theirs[1:])
+                 if (a in ("A", "a") or re.search(r"[A-Z\d]", a[1:] + b[:1])) and not b[0].isdigit() and len(b) > 1 and "$" not in a + b}
+        title = " ".join(w if w in theirs else pairs.get(w, w) for w in title.split(" "))
     return title
 
 
@@ -383,7 +408,7 @@ def better_title(title, *others):
     (:func:`title_with_capitals`) that it lost in one source and has in another, and the spaces
     (:func:`title_with_spaces`)."""
     title = title_with_lost_formulas(title, *others)
-    return title_with_capitals(title_with_maths(title_with_spaces(title, *others), *others), *others)
+    return title_with_capitals(title_with_maths(title_with_spaces(words_apart(title, *others), *others), *others), *others)
 
 
 def monthly_numbers(doi):

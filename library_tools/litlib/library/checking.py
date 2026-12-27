@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 from ..citations import BATCH, inspire_records
+from ..cleanup import merge_authors
 from ..crosscheck import disagreements
 from ..settings import NetworkError, State, notice, progress, say
+from ..text import first_family, is_group
 
 
 def _about(rec):
@@ -55,6 +57,9 @@ class CheckMixin:
             for (rec, about), theirs in zip(chunk, found):
                 if _about(rec) != about or rec.get("locked"):
                     continue   # changed meanwhile
+                if len(rec["authors"]) == 1 and theirs.get("authors") and not is_group(first_family(rec)):
+                    rec["authors"] = merge_authors(rec["authors"], theirs["authors"], proceedings=False)   # only the first was registered
+                    about = _about(rec)
                 rec["sources_for"] = about
                 rec["doubts"] = disagreements(rec, theirs, self._own_text(rec))
                 if not rec["doubts"]:
@@ -82,10 +87,10 @@ class CheckMixin:
         list of str
             See :func:`litlib.crosscheck.disagreements`.
         """
-        if rec.get("locked") or rec.get("state") != "ok":
+        if rec.get("state") != "ok":
             return []
-        agreed = rec.get("agreed") or []
-        return [d for d in [*(rec.get("file_says") or []), *(rec.get("doubts") or [])] if d not in agreed]
+        agreed = rec.get("agreed") or []   # what a file imported later says counts for an entry of your own too
+        return [d for d in [*(rec.get("file_says") or []), *(rec.get("doubts") or [] if not rec.get("locked") else [])] if d not in agreed]
 
     def accept_details(self, rid):
         """Take an entry as right although its sources disagree.

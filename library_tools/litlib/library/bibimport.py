@@ -8,14 +8,15 @@ import re
 from pathlib import Path
 
 from ..bibfile import describe, inherit, read_bib
-from ..cleanup import CLEANUP_VERSION, better_title, surname_key
+from ..cleanup import CLEANUP_VERSION, better_title, merge_authors, surname_key
+from ..crosscheck import same_volume
 from ..itemtypes import EXTRA_FIELDS, STORED, item_kind
 from ..messages import plain_error
-from ..metadata import fetch_metadata
+from ..metadata import NOTICE_RE, fetch_metadata
 from ..records import apply_meta, authors_text, file_stem, has_pdf, make_key, new_record, venue_text
-from ..settings import NetworkError, ServiceBusyError, State, notice, progress, say, today
+from ..settings import MANY_AUTHORS, NetworkError, ServiceBusyError, State, notice, progress, say, today
 from ..supplements import looks_like_supplement, supplement_name
-from ..text import clean_projects, clean_tags, first_family, fold_for_search, is_group, norm_title, similarity, strip_tags, title_in_text, without_suffix
+from ..text import clean_projects, clean_tags, first_family, fold_for_search, is_group, is_others, norm_title, similarity, strip_tags, title_in_text, without_suffix
 from .attachments import own_files
 from .notes import join_notes
 from .projects import check_folder_name
@@ -71,14 +72,56 @@ def _changed(rec, meta):
     printed = rec.get("published") and meta.get("published") or (rec.get("doi") or "").lower() == (meta.get("doi") or "-").lower()
     for what in ("year", "volume", "pages") if printed else ():   # the year of a preprint is another one
         old, new = (re.split(r"[-\u2010-\u2014]", str(r.get(what) or ""))[0].strip().lstrip("0").lower() for r in (rec, meta))
-        if old and new and old != new:
+        if old and new and old != new and not (what == "volume" and same_volume(meta, old)):
             out.append(f"{what} {meta[what]} (your .bib file: {rec[what]})")
+    if printed and not _same_journal(rec, meta):
+        out.append(f"journal {meta.get('journal_abbr') or meta['journal']} (your .bib file: {rec.get('journal_abbr') or rec['journal']})")
+    if rec.get("published") and not meta.get("published") and rec.get("journal"):
+        out.append(f"cited as a preprint (your .bib file: {rec.get('journal_abbr') or rec['journal']}, {rec.get('year') or 'no year'})")
+    out = _other_authors(rec, meta) + out
     if rec.get("title") not in (None, "", rec.get("doi"), rec.get("arxiv")) and _other_words(rec["title"], meta["title"]):
         out.insert(0, f"title (your .bib file: “{rec['title'][:80]}”)")
     one, two = (surname_key(first_family(r)) for r in (rec, meta))
     if one and two and not any(is_group(first_family(r)) for r in (rec, meta)) and not (one.endswith(two) or two.endswith(one)):   # "van der Waals" and "Waals" are one
         out.insert(0, f"first author {first_family(meta)} (your .bib file: {first_family(rec)})")
     return out
+
+
+def _same_journal(rec, meta):
+    """Whether two entries name one journal, in full, abbreviated word by word or by its initials (true if one names none)."""
+    names = [[r[k] for k in ("journal", "journal_abbr") if r.get(k)] for r in (rec, meta)]
+    small = {"of", "the", "and", "for", "in", "on", "und", "der", "de", "la", "et", "ser", "series", "lond", "london"}
+
+    def words(name):
+        name = re.sub(r"\(.*?\)", " ", fold_for_search(name).replace("'", ""))
+        return [w for w in re.findall(r"[a-z]+", name) if w not in small]
+
+    def like(a, b):
+        one, two = words(a), words(b)
+        if len(one) != len(two) and one and two and 1 in (len(one), len(two)):   # "PRL", "JHEP"
+            short, long = sorted((one, two), key=len)
+            return short[0] == "".join(w[0] for w in long) or short[0] == "".join(long)[:len(short[0])]
+        series = [{w for w in ws[1:] if len(w) == 1 and w != "j"} for ws in (one, two)]
+        if all(series) and series[0] != series[1]:
+            return False
+        one, two = ([w for i, w in enumerate(ws) if i == 0 or len(w) > 1] for ws in (one, two))   # the series "B" may be in the volume
+        # what follows after the same series is its longer name: "J. Phys. B: At. Mol. Opt. Phys."
+        return (len(one) == len(two) or all(series)) and all(x.startswith(y[:3]) or y.startswith(x[:3]) or x[0] == y[0] and min(len(x), len(y)) < 3 for x, y in zip(one, two))
+
+    return not all(names) or any(like(a, b) for a in names[0] for b in names[1])
+
+
+def _other_authors(rec, meta):
+    """How many authors two entries have, and names after the first one that only the file (``rec``) has."""
+    ours, theirs = meta.get("authors") or [], rec.get("authors") or []
+    if not ours or not theirs or len(ours) > MANY_AUTHORS or any(is_others(a) or is_group(a.get("family", "")) for a in [*ours, *theirs]):
+        return []
+    if len(ours) != len(theirs):
+        return [f"{len(ours)} author{'s' * (len(ours) != 1)} (your .bib file: {len(theirs)})"]
+    keys = [[surname_key(a.get("family", "")) for a in people] for people in (theirs, ours)]
+    known = lambda k, among: any(k.endswith(o) or o.endswith(k) for o in among if o)  # noqa: E731
+    mine, new = ([a for a, k in zip(people, own) if k and not known(k, other)] for people, own, other in ((theirs, *keys), (ours, *keys[::-1])))
+    return [f"author {b['family']} (your .bib file: {a['family']})" for a, b in zip(mine, new) if a is not theirs[0]]
 
 
 def _other_words(old, new):
@@ -265,7 +308,7 @@ class BibImportMixin:
                     self._wanted(rec)
                     said = _changed({**p["meta"], "type": STORED[p["kind"]]}, rec)
                     rec["file_says"] = [s for s in said if s not in rec.get("agreed", [])]
-                    if self.doubts(rec) and rec["file_says"]:
+                    if rec["file_says"]:
                         differ.append((rec, rec["file_says"]))
                 if choices.get("own_keys") and p["key"] and (rec in new or choices.get("known_keys")):
                     self._keep_key(rec, p["key"])
@@ -453,7 +496,8 @@ class BibImportMixin:
                 # another printing of a paper that is here: both can be cited, so the file's key stays
                 apply_meta(rec, {**meta, "arxiv": "", "arxiv_category": "", "arxiv_latest": 0})
                 rec["locked"] = True
-                notice(f"{rec.get('key')} is another printing of {twin.get('key')}, which you have already. Both stay, so that the key of your file works.")
+                what = "a correction" if NOTICE_RE.search(meta["title"]) else "another printing"
+                notice(f"{rec.get('key')} is {what} of {twin.get('key')}, which you have already. Both stay, so that the key of your file works.")
             elif twin is not None:
                 old = rec.get("key") if rec.get("own_key") else ""
                 self._absorb(twin, rec)
@@ -471,6 +515,8 @@ class BibImportMixin:
                 for k in EXTRA_FIELDS:
                     if rec.get(k):
                         meta[k] = meta.get(k) or rec[k]
+                if len(meta["authors"]) == 1:   # some publishers register the first author only
+                    meta["authors"] = merge_authors(meta["authors"], rec["authors"], proceedings=False)
                 meta["authors"] = _in_file_order(meta["authors"], rec["authors"])
                 meta.update(_fuller(meta, rec))
                 if "\ufffd" not in meta["title"]:
