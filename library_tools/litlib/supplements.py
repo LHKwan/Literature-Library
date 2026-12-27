@@ -176,6 +176,11 @@ def looks_like_supplement(text, name="", title=""):
     return supplement_name(name)
 
 
+def supplement_title(title):
+    """Whether a title is that of a paper's supplement ("Supplementary information for ...")."""
+    return bool(re.match(rf"\W*(?:online\s+)?{_PHRASE.pattern}(?:(?<=\bto)|\s*(?:for|to|of)\b|\s*[:.\u2013\u2014-]|\W*$)", title or "", re.I))
+
+
 _NAMING = re.compile(_PHRASE.pattern + r"(?:\s*(?:for|to)\b)?", re.I)
 
 

@@ -10,7 +10,7 @@ from ..finding import find_papers, mistyped_isbn
 from ..names import tidy_name
 from ..records import authors_text, new_record, same_paper, venue_text
 from ..settings import DOI_RE, STATUSES, State, say
-from ..text import SUFFIX_RE, bare_doi, clean_projects, clean_tags, clean_ws, is_group, similarity, split_name
+from ..text import SUFFIX_RE, bare_doi, clean_projects, clean_tags, clean_ws, is_group, outside_math, similarity, split_name
 from .notes import note_name
 
 KEY_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_:.+\-/&']*")   # also "2009CQGra..26p3001B", "DBLP:conf/x/Y20"
@@ -304,6 +304,8 @@ class HandEditMixin:
         if new.get("isbn") and new["isbn"] != rec.get("isbn") and mistyped_isbn(new["isbn"]):
             raise ValueError(f"{new['isbn']} is not a valid ISBN: its last digit does not fit the others. "
                              "Compare it with the book, or leave it out.")
+        if "title" in new:   # typed as in a .bib file: the braces only protect capitals, which library.bib does anyway
+            new["title"] = outside_math(new["title"], lambda s: s if "\\" in s else re.sub(r"(?<=\w)--(?=\w)", "\u2013", re.sub(r"[{}]", "", s)))
         if "title" in new and not new["title"]:
             raise ValueError("The title cannot be empty.")
         if "kind" in fields:

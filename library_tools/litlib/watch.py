@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 
 from .metadata import arxiv_entries
-from .text import ascii_fold, clean_ws, fold_for_search, split_name
+from .text import ascii_fold, clean_ws, fold_for_search, other_script, split_name
 
 PAGE = 100         # papers per request
 AT_MOST = 300      # papers per question; more means that it is too wide
@@ -74,6 +74,11 @@ def categories(text):
     return list(dict.fromkeys(out))
 
 
+def _askable(words):
+    """Whether arXiv's search can find words: without Latin letters nothing would be left to ask, which fits every paper."""
+    return bool(re.search(r"[A-Za-z]", ascii_fold(words))) and not other_script(words)
+
+
 def lines(text, what):
     """Keywords or authors, one per line (or separated by semicolons), without quotation marks.
 
@@ -99,6 +104,8 @@ def lines(text, what):
     for part in out:
         if len(part) > 100 or not re.search(r"[^\W\d_]", part):
             raise ValueError(f"“{part[:60]}” cannot be searched for: write one of the {what} per line.")
+        if not _askable(part):
+            raise ValueError(f"“{part[:60]}” cannot be searched for: arXiv has titles, abstracts and names in Latin letters only.")
     if len(out) > LINES:
         raise ValueError(f"at most {LINES} {what}, please")
     return out
@@ -170,8 +177,8 @@ def new_papers(wish, since, until):
     place = " OR ".join(f"cat:{part}" for c in wish["categories"] for part in ([f"{c}.{p}" for p in ARCHIVES.get(c, [])] or [c]))
     days = f"submittedDate:[{since:%Y%m%d}0000 TO {until:%Y%m%d}2359]"
     found, more = {}, False
-    for kind, terms in (("words", [f"ti:{_phrase(w)} OR abs:{_phrase(w)}" for w in wish["words"]]),
-                        ("authors", [_author(a) for a in wish["authors"]])):
+    for kind, terms in (("words", [f"ti:{_phrase(w)} OR abs:{_phrase(w)}" for w in wish["words"] if _askable(w)]),
+                        ("authors", [_author(a) for a in wish["authors"] if _askable(a)])):
         for first in range(0, len(terms), TERMS):
             query = " AND ".join([f"({x})" for x in (place, " OR ".join(terms[first:first + TERMS])) if x] + [days])
             for start in range(0, AT_MOST, PAGE):

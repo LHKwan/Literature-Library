@@ -5,6 +5,7 @@ import hashlib
 import ntpath
 import posixpath
 import re
+from collections import Counter
 from pathlib import Path
 
 from ..bibfile import describe, inherit, read_bib
@@ -12,9 +13,9 @@ from ..cleanup import CLEANUP_VERSION, better_title, merge_authors, surname_key
 from ..crosscheck import same_volume
 from ..itemtypes import EXTRA_FIELDS, STORED, item_kind
 from ..messages import plain_error
-from ..metadata import NOTICE_RE, fetch_metadata
+from ..metadata import NOTICE_RE, doi_exists, fetch_metadata
 from ..records import apply_meta, authors_text, file_stem, has_pdf, make_key, new_record, venue_text
-from ..settings import MANY_AUTHORS, NetworkError, ServiceBusyError, State, notice, progress, say, today
+from ..settings import MANY_AUTHORS, NetworkError, RefusedError, ServiceBusyError, State, notice, progress, say, today
 from ..supplements import looks_like_supplement, supplement_name
 from ..text import clean_projects, clean_tags, first_family, fold_for_search, is_group, is_others, norm_title, similarity, strip_tags, title_in_text, without_suffix
 from .attachments import own_files
@@ -58,6 +59,13 @@ def _in_file_order(new, old):
     return [new[names[0].index(name)] for name in names[1]]
 
 
+def _unfound(asked):
+    """What to tell about a DOI or arXiv number that led nowhere."""
+    if asked["doi"]:
+        return f"DOI {asked['doi']} ({'no service describes it' if doi_exists(asked['doi']) else 'no such DOI exists'})"
+    return f"arXiv number {asked['arxiv']} (arXiv has no such paper)"
+
+
 def _another_work(rec, meta):
     """Whether a DOI's record is not of what the file describes, but of another printing or of the whole book."""
     dois = [str(r.get("doi") or "").lower() for r in (rec, meta)]
@@ -98,6 +106,9 @@ def _same_journal(rec, meta):
 
     def like(a, b):
         one, two = words(a), words(b)
+        if one[:1] == two[:1] == ["proceedings"]:   # each source leaves out or adds something: the city, the days, "STOC '97"
+            short, long = sorted((set(one), set(two)), key=len)
+            return len(short & long) >= 0.8 * len(short)
         if len(one) != len(two) and one and two and 1 in (len(one), len(two)):   # "PRL", "JHEP"
             short, long = sorted((one, two), key=len)
             return short[0] == "".join(w[0] for w in long) or short[0] == "".join(long)[:len(short[0])]
@@ -315,7 +326,8 @@ class BibImportMixin:
                 rec["tags"] = clean_tags(rec["tags"] + [t for t in p["topics"].values() if t in topics])
                 rec["projects"] = clean_projects(rec["projects"] + everywhere + (p["projects"] if choices.get("groups") else []))
             self._finalise()   # keys, which name the notes
-            rekeyed = [[key, p["rec"].get("key", "")] for n, p in enumerate(papers) if n not in skip and choices.get("own_keys")
+            twice = {key for key, times in Counter(p["key"].lower() for p in papers).items() if times > 1}
+            rekeyed = [[key, p["rec"].get("key", "") + (" (the file has this key twice)" if key.lower() in twice else "")] for n, p in enumerate(papers) if n not in skip and choices.get("own_keys")
                        for key in (p["key"], *p["other_keys"]) if key and key != p["rec"].get("key")]
             unsaved = []
             for n, p in enumerate(papers):
@@ -457,7 +469,7 @@ class BibImportMixin:
     def _look_up_imported(self):
         """Ask arXiv and Crossref about the papers that only a ``.bib`` file has described so far
         (with the lock held), and return those done. Those that no service answers for wait for the next rescan."""
-        todo, done, joined = [r for r in self.records if r.get("imported")], [], []
+        todo, done, joined, nowhere = [r for r in self.records if r.get("imported")], [], [], []
         for n, rec in enumerate(todo, 1):
             if State.offline:
                 break
@@ -471,7 +483,7 @@ class BibImportMixin:
             try:
                 with self.unlocked():
                     meta = fetch_metadata(asked, {})
-            except ServiceBusyError as err:
+            except (ServiceBusyError, RefusedError) as err:
                 say(f"    ! {plain_error(err)} {rec.get('key')} is looked up at the next Rescan folder.")
                 continue
             except NetworkError as err:
@@ -487,7 +499,10 @@ class BibImportMixin:
             rec.pop("imported", None)
             twin = self._known(meta, but=rec) if meta else None
             if not meta:
-                say(f"  {rec.get('key')}: no paper has its DOI or arXiv number, so it stays as in the file")
+                with self.unlocked():
+                    why = _unfound(asked)
+                rec["file_says"] = [why]
+                nowhere.append(f"{rec.get('key')} ({why})")
             elif not self._is_it(rec, meta):
                 notice(f"{rec.get('key')} stays as in the file: its number there ({asked['doi'] or asked['arxiv']}) belongs to "
                        f"“{meta['title'][:80]}”.")
@@ -527,6 +542,8 @@ class BibImportMixin:
             done.append(rec)
             if len(done) % SAVE_EVERY == 0:
                 self.save()
+        if nowhere:   # a typing mistake in the file, mostly
+            notice("These papers stay as in the file, marked “check details”, because their numbers lead nowhere: " + "; ".join(nowhere) + ".")
         if joined:
             notice("The file had these papers twice, or the library had them already, under another key: " + ", ".join(joined) + ".")
         return [r for r in done if r in self.records]

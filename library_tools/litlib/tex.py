@@ -6,6 +6,7 @@ import unicodedata
 import urllib.parse
 
 from .bibtex import SCRIPTS, SIGNS, _latex_char, braces_match, latex_only, script_tex
+from .text import join_ligatures
 
 _ESCAPES = {"\\": r"\textbackslash{}", "{": r"\{", "}": r"\}", "$": r"\$", "&": r"\&", "#": r"\#", "%": r"\%",
             "_": r"\_", "^": r"\textasciicircum{}", "~": r"\textasciitilde{}"}
@@ -173,7 +174,7 @@ class NoteTex:
 
     def __call__(self, text):
         self.kept, self.blocks = [], set()
-        text = str(text or "").replace("\r\n", "\n").replace("\0", "")
+        text = join_ligatures(str(text or "").replace("\r\n", "\n").replace("\0", ""))
         self.lines, self.at = _MATHS.sub(self._keep_maths, text).split("\n"), 0
         out = []
         while self.at < len(self.lines):

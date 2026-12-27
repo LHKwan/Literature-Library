@@ -39,11 +39,11 @@ def copy_rank(f, published=True):
     -------
     tuple
         Whole before damaged, annotated before clean, journal before arXiv, newer arXiv
-        version before older; then by name, so that the order stays the same.
+        version before older; then the one that has the plain name already; then by name, so that the order stays the same.
     """
     return (bool(f.get("damaged")), not has_annotations(f),
             VERSION_RANK.get(f.get("version"), 1) if published else 0,
-            -(f.get("arxiv_v") or 0), f["name"].lower(), f["folder"].lower())
+            -(f.get("arxiv_v") or 0), f.get("app_name") != f["name"], f["name"].lower(), f["folder"].lower())
 
 
 def copy_suffix(f, best, copies, number):

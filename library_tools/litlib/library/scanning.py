@@ -31,6 +31,7 @@ from ..settings import (
     PENDING_RECHECK_DAYS,
     RECHECK_DAYS,
     NetworkError,
+    RefusedError,
     ServiceBusyError,
     State,
     pdfium,
@@ -56,7 +57,7 @@ def _own_name(f, given=()):
     (``app_name``) and the file now has another name, which is not one that the app gave
     to another PDF (``given``: two files were swapped, or one saved over the other)."""
     if f.get("app_name") and f["name"] != f["app_name"]:
-        if f["name"].lower() in given:
+        if f["name"].lower() in given and f["name"].lower() != f["app_name"].lower():   # capitals can be yours too
             f.pop("own_name", None)
         else:
             f["own_name"] = True
@@ -543,7 +544,7 @@ class ScanMixin:
                         if ids.get(kind) and not ids.get(kind + "_trusted", True):
                             ids[kind] = ""
                 return meta
-        except ServiceBusyError as err:
+        except (ServiceBusyError, RefusedError) as err:
             # the network works: only this paper waits, the scan goes on
             say(f"    ! {err}. {label} stays unidentified for now; press Rescan folder "
                 "later to try again.")

@@ -206,6 +206,28 @@ def join_accents(text):
     return "".join(out) + text[done:] if out else text
 
 
+# The joined letters of TeX's fonts, where a PDF does not say what they mean: their places in the font (OT1 and T1)
+_FONT_LIGATURES = {chr(start + i): letters for start in (0x0b, 0x1b) for i, letters in enumerate(("ff", "fi", "fl", "ffi", "ffl"))}
+_FONT_LIGATURE_RE = re.compile("(?<=[^\\W\\d_])[\x0b-\x0f\x1b-\x1f]|[\x0b-\x0f\x1b-\x1f](?=[^\\W\\d_])")
+_CONTROL_RE = re.compile("[\x01-\x08\x0b-\x1f\x7f-\x9f]")
+
+
+def join_ligatures(text):
+    """Write out joined letters that a PDF gives as control characters (``identi\\x1ccation`` -> ``identification``)
+    and leave out the other control characters, which no program shows and LaTeX stops at.
+
+    Parameters
+    ----------
+    text : str
+        Text with ``\\n`` as its only line break.
+
+    Returns
+    -------
+    str
+    """
+    return _CONTROL_RE.sub("", _FONT_LIGATURE_RE.sub(lambda m: _FONT_LIGATURES[m[0]], text)) if _CONTROL_RE.search(text) else text
+
+
 def tidy_pdf_text(text):
     """Text of a PDF as a reader sees it: hyphenated words and accented letters whole.
 
@@ -217,9 +239,9 @@ def tidy_pdf_text(text):
     Returns
     -------
     str
-        See :func:`join_hyphens` and :func:`join_accents`.
+        See :func:`join_hyphens`, :func:`join_ligatures` and :func:`join_accents`.
     """
-    return join_accents(join_hyphens(text))
+    return join_accents(join_ligatures(join_hyphens(text).replace("\r\n", "\n").replace("\r", "\n")))
 
 
 # Every apostrophe, double quotation mark and dash as the one on the keyboard

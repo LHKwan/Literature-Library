@@ -26,12 +26,14 @@ from .settings import (
     CONTACT_EMAIL,
     CROSSREF_API,
     DATACITE_API,
+    DOI_API,
     LARGE_PDF_MB,
     MATCH_THRESHOLD,
     STOPWORDS,
     SUMMARY_CHARS,
     USER_AGENT,
     NetworkError,
+    RefusedError,
     ServiceBusyError,
     State,
     progress,
@@ -39,6 +41,7 @@ from .settings import (
     say,
     service_name,
 )
+from .supplements import supplement_title
 from .text import (
     SUFFIX_RE,
     ascii_fold,
@@ -111,6 +114,10 @@ def _read_body(response, max_bytes=None):
     return b"".join(parts)
 
 
+REFUSALS = 3        # questions in a row that a service may refuse before it counts as out of reach
+_refusals = {}      # host -> how many it refused in a row
+
+
 def http_get(url, host_gap=0.0, retries=3, binary=False, max_bytes=None, hosts=None, patient=True, data=None, opener=None):
     """GET a URL politely, with retries.
 
@@ -178,12 +185,14 @@ def http_get(url, host_gap=0.0, retries=3, binary=False, max_bytes=None, hosts=N
                 if max_bytes and len(body) > max_bytes:
                     raise NetworkError(f"{url} is larger than {max_bytes // 1_000_000} MB")
             _last_call[host] = time.time()
+            _refusals.pop(host, None)
             if body.strip():
                 return body if binary else body.decode("utf-8", errors="replace")
             last_error = "empty response"
         except urllib.error.HTTPError as err:
             _last_call[host] = time.time()
             if err.code == 404:
+                _refusals.pop(host, None)
                 return None
             last_error = f"HTTP {err.code}"
             if err.code in (429, 503):
@@ -194,6 +203,10 @@ def http_get(url, host_gap=0.0, retries=3, binary=False, max_bytes=None, hosts=N
                 time.sleep(_retry_after(err) or BUSY_WAITS[busy - 1])
                 continue
             if err.code not in (408, 500, 502, 504):
+                _refusals[host] = _refusals.get(host, 0) + 1
+                if _refusals[host] <= REFUSALS:   # after that, it is not the question
+                    raise RefusedError(f"{host}: {last_error}") from None
+                _refusals.pop(host)
                 break
         except (urllib.error.URLError, OSError) as err:
             _last_call[host] = time.time()
@@ -363,7 +376,7 @@ def arxiv_search(target):
     for query in queries:
         best, best_score = None, 0.0
         for entry in arxiv_entries({"search_query": query, "max_results": 25}):
-            if target.get("year") and entry["year"] > target["year"] + 1:
+            if target.get("year") and entry["year"] > target["year"] + 1 or supplement_title(entry["title"]):
                 continue
             score = is_match(entry, target)
             if query == by_title and score < 2 and not _same_by_title(entry, target):
@@ -550,6 +563,25 @@ def crossref_work(doi):
         return None
 
 
+def doi_exists(doi):
+    """Whether a DOI is registered anywhere (asks doi.org).
+
+    Parameters
+    ----------
+    doi : str
+        The DOI.
+
+    Returns
+    -------
+    bool
+        True also if doi.org does not answer: nothing is known then.
+    """
+    try:
+        return http_get(f"{DOI_API}/{urllib.parse.quote(doi, safe='/:;()')}", host_gap=0.3, patient=False) is not None
+    except NetworkError:
+        return True
+
+
 def datacite_work(doi):
     """Fetch a DOI that is not Crossref's: a data set, software or thesis (Zenodo, universities).
 
@@ -700,6 +732,9 @@ def fetch_metadata(ids, info):
             if not ids.get("doi") or State.offline:
                 raise
             missed = err
+        if ax and supplement_title(ax["title"]):   # its DOI and journal are those of the paper it belongs to
+            ax = None if ids.get("doi") else {**ax, "doi": "", "journal_ref": ""}
+            ids = {**ids, "arxiv": ax["arxiv"] if ax else ""}
         if ax and not ids.get("arxiv_trusted", True) and not (
                 title_in_text(ax["title"], info.get("text", "")) or similarity(ax["title"], info.get("title") or "") >= 0.8):
             ax, ids = None, {**ids, "arxiv": ""}   # the number of a paper it cites
@@ -782,7 +817,7 @@ def _find_published(ids, info, ax):
                     f"{first['volume']}, {first['pages']} ({first['year']})")
                 cr = first
         break
-    if ax and not cr:
+    if ax and not cr and not supplement_title(ax["title"]):
         cr = crossref_search(ax, ax["year"] - 1) or _by_inspire(ax)
         if cr and cr["year"] - max(ax["year"], ax.get("revised") or 0) > REPRINT_YEARS:
             say(f"    printed again in {cr['journal']} ({cr['year']}), long after it was written: cited as the preprint of {ax['year']}")

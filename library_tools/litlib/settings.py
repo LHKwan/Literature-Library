@@ -72,6 +72,7 @@ PENDING_RECHECK_DAYS = 7          # published papers still without volume/pages,
 ARXIV_API = "https://export.arxiv.org/api/query"
 CROSSREF_API = "https://api.crossref.org/works"
 DATACITE_API = "https://api.datacite.org/dois"   # data sets, software and theses
+DOI_API = "https://doi.org/api/handles"   # whether a DOI exists at all
 INSPIRE_API = "https://inspirehep.net/api/literature"
 SEMANTIC_API = "https://api.semanticscholar.org/graph/v1/paper/batch"   # reference lists, no key needed
 ATOM_NS = {"a": "http://www.w3.org/2005/Atom", "x": "http://arxiv.org/schemas/atom"}
@@ -154,6 +155,10 @@ class ServiceBusyError(NetworkError):
         super().__init__(message or f"{service_name(host)} is busy just now (too many requests); "
                                     "try again in a minute")
         self.host = host
+
+
+class RefusedError(NetworkError):
+    """Raised when a service refuses one question (HTTP 403, say): the network works, so other papers can be asked about."""
 
 
 class BusyError(RuntimeError):
