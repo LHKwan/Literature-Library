@@ -27,9 +27,10 @@ def file(ui):
 
 
 def saved(ui, text, limit=6000):
-    """Wait until the notes file ends with ``text``."""
+    """Wait until the notes file ends with ``text`` and the page has the app's answer, which comes after the file."""
     for _ in range(limit // 100):
         if file(ui).exists() and read_saved(file(ui)).rstrip().endswith(text):
+            ui.settle()
             return
         ui.page.wait_for_timeout(100)
     raise AssertionError(read_saved(file(ui)) if file(ui).exists() else "no notes file")
