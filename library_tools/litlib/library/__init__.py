@@ -32,6 +32,7 @@ from .repairs import RepairMixin
 from .scanning import ScanMixin
 from .search import SearchMixin
 from .summaries import SummaryMixin
+from .telling import TellingMixin
 from .versions import VersionMixin
 from .watching import WatchMixin
 
@@ -40,7 +41,7 @@ class Library(DatabaseMixin, NotesMixin, NoteImagesMixin, ScanMixin, SummaryMixi
               HandEditMixin, SearchMixin, AttachmentMixin, AttachingMixin, VersionMixin,
               CopiesMixin, PlacesMixin, CommentsMixin, ProjectsMixin, RepairMixin,
               BackupMixin, FilingMixin, OutsideMixin, MarksMixin, LinksMixin, NoticesMixin,
-              CitingMixin, WatchMixin, AnnotatingMixin, BibImportMixin, CheckMixin):
+              CitingMixin, WatchMixin, AnnotatingMixin, BibImportMixin, CheckMixin, TellingMixin):
     """One library folder: its PDFs, database, caches and outputs.
 
     Parameters
@@ -76,6 +77,8 @@ class Library(DatabaseMixin, NotesMixin, NoteImagesMixin, ScanMixin, SummaryMixi
         self._network = (None, None)   # what citations() was made from, and its answer
         self.watch_path = self.tools / CACHE_DIR / "arxiv-watch.json"  # new papers on arXiv
         self._watch = None   # that file, once read
+        self.messages_path = self.tools / "messages.json"   # what was told (see telling.py)
+        self._messages, self._telling, self._misprints = None, threading.RLock(), {}
         self.db = self._load()
         self._migrate_notes()
 

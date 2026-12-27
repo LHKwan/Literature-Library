@@ -12,12 +12,17 @@ import re
 from .cleanup import surname_key
 from .records import volume_pending
 from .settings import MANY_AUTHORS
-from .text import ascii_fold, first_family, fix_accents, fold_for_search, is_group, is_others
+from .supplements import looks_like_supplement
+from .text import ascii_fold, first_family, fix_accents, fold_for_search, is_group, is_others, tidy_pdf_text
 
 _NEAR = 60        # letters between volume and page on a page that cites itself
+_MANY = 12        # authors: more do not fit on the pages looked at
 _LIKE = 0.8       # two spellings of one surname
 # A journal reference with volume, page and year: "Phys. Rev. Lett. 109, 067201 (2012)", "Nucl.Phys.B 500 (1997) 3-42"
 _PRINTED_RE = re.compile(r"^(?=.*\b(?:19|20)\d\d\b)[^\d]*[A-Za-z][^\d]*\d+\D+\d+\D+\d+")
+
+_MONTH = r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?"
+_DAY_RE = re.compile(rf"\b(?:\d{{1,2}}\s+{_MONTH}|{_MONTH}\s+\d{{1,2}}),?(?=\s+(?:19|20)\d\d\b)", re.I)
 
 
 def _number(value):
@@ -55,6 +60,7 @@ def _printed(rec, text):
 
 def _reference_says(rec, reference):
     """What arXiv's journal reference says about volume and page: True, False, or None if it has no numbers for them."""
+    reference = _DAY_RE.sub(" ", reference)   # "Sciencexpress 20 September 2007": online on that day, not volume 20
     words = [_number(w) for w in re.findall(r"\w+", reference) + re.findall(r"(?<=[a-z])[A-Z]?\d+\b", reference)]   # also "Phys.Rev.B65", "Lattice2010"
     numbers = [w for w in words if re.search(r"\d", w) and w != str(rec.get("year") or "")]
     page, volume, issue = (_number(v) for v in (_first(rec.get("pages")), rec.get("volume"), rec.get("issue")))
@@ -119,7 +125,9 @@ def _about_authors(rec, inspire, text):
 
 
 def _about_pdf(rec, text):
-    """A PDF whose first pages name neither the first author nor most words of the title."""
+    """A PDF whose first pages name neither the first author nor most words of the title, or that is only the supplement."""
+    if looks_like_supplement(text) and not looks_like_supplement("", title=rec.get("title") or ""):
+        return ["the PDF, which looks like the supplement of this paper"]
     author, start = fold_for_search(first_family(rec)), fold_for_search(fix_accents(text[:6000]))
     words = re.findall(r"[a-z]{4,}", fold_for_search(re.sub(r"\$[^$]*\$", " ", rec.get("title") or "")))
     if len(re.findall(r"[a-z]{3,}", start)) < 100 or len(words) < 3 or not author or is_group(first_family(rec)):
@@ -128,7 +136,28 @@ def _about_pdf(rec, text):
     return [] if named else ["the PDF, which names neither its first author nor its title"]
 
 
-def disagreements(rec, inspire, text=""):
+def _spellings(rec, text):
+    """Names and words of the title that the PDF's first pages spell a little differently."""
+    flat = lambda s: re.sub(r"([aou])e", r"\1", re.sub(r"[^a-z]", "", ascii_fold(s).lower()))  # noqa: E731
+    text = fix_accents(tidy_pdf_text(text))
+    page, words = flat(text), sorted({flat(w) for w in re.findall(r"[^\W\d_]{4,}", text)})
+
+    def near(word):
+        found = [w for w in difflib.get_close_matches(word, words, 3, 0.85) if w[0] == word[0] and w.rstrip("s") != word.rstrip("s")]
+        return found[0] if found else ""
+
+    out, people = [], [a for a in rec.get("authors") or [] if not (is_others(a) or is_group(a.get("family", "")))]
+    gone = [a["family"] for a in people if len(flat(a["family"])) > 3 and flat(a["family"]) not in page]
+    if len(people) <= _MANY and (2 * len(gone) <= len(people) or len(people) == 1):
+        out += [f"author {name} (the PDF: {other})" for name, other in ((name, near(flat(name))) for name in gone) if other]
+    title = {w: flat(w) for w in re.findall(r"[^\W\d_]{5,}", re.sub(r"\$[^$]*\$", " ", rec.get("title") or ""))}
+    lost = [(w, near(k)) for w, k in title.items() if k not in page]
+    if 2 * len(lost) < len(title):
+        out += [f"“{w}” in the title (the PDF: {other})" for w, other in lost if other]
+    return out
+
+
+def disagreements(rec, inspire, text="", readable=True):
     """What the sources of an entry disagree about.
 
     Parameters
@@ -139,6 +168,8 @@ def disagreements(rec, inspire, text=""):
         INSPIRE's record of the paper (see :func:`~litlib.citations.inspire_records`), empty if it has none.
     text : str
         Text of the first pages of its PDF, if there is one.
+    readable : bool
+        Whether that text has letters that mean something.
 
     Returns
     -------
@@ -148,4 +179,4 @@ def disagreements(rec, inspire, text=""):
     """
     if (rec.get("doi") or "-").lower() in inspire.get("about", []):
         inspire = {}   # its record is that of the paper which this erratum corrects
-    return _about_numbers(rec, inspire, text) + _about_authors(rec, inspire, text) + _about_pdf(rec, text)
+    return _about_numbers(rec, inspire, text) + _about_authors(rec, inspire, text) + ((_about_pdf(rec, text) or _spellings(rec, text)) if readable else [])

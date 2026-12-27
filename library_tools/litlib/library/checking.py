@@ -6,11 +6,14 @@ from ..cleanup import merge_authors
 from ..crosscheck import disagreements
 from ..settings import NetworkError, State, notice, progress, say
 from ..text import first_family, is_group
+from .attachments import own_files
+
+CHECKS = "2|"   # another one when more is compared: every entry is then checked again
 
 
 def _about(rec):
     """What a check was made for: another one is due when this changes."""
-    return "|".join(str(v or "") for v in (*(rec.get(k) for k in ("doi", "arxiv", "volume", "pages", "year")), len(rec.get("authors") or []),
+    return CHECKS + "|".join(str(v or "") for v in (*(rec.get(k) for k in ("doi", "arxiv", "volume", "pages", "year")), len(rec.get("authors") or []),
                                            next((f["sha1"][:8] for f in rec.get("files") or []), "")))
 
 
@@ -39,7 +42,7 @@ class CheckMixin:
         """Compare each entry whose details are new with its other sources."""
         todo = [r for r in (self.records if only is None else only) if r.get("state") == "ok" and (r.get("doi") or r.get("arxiv"))
                 and not (r.get("locked") or r.get("imported") or r.get("partial")) and r.get("sources_for") != _about(r)]
-        before = {r["id"]: self.doubts(r) for r in self.records if r.get("sources_for")}
+        before = {r["id"]: self._disputed(r) for r in self.records if r.get("sources_for")}
         if State.offline:
             return
         if len(todo) > BATCH:
@@ -61,21 +64,20 @@ class CheckMixin:
                     rec["authors"] = merge_authors(rec["authors"], theirs["authors"], proceedings=False)   # only the first was registered
                     about = _about(rec)
                 rec["sources_for"] = about
-                rec["doubts"] = disagreements(rec, theirs, self._own_text(rec))
+                rec["doubts"] = disagreements(rec, theirs, self._own_text(rec), readable=not any(f.get("text_trouble") for f in own_files(rec)[:1]))
                 if not rec["doubts"]:
                     del rec["doubts"]
-        new = [r for r in self.records if self.doubts(r) and self.doubts(r) != before.get(r["id"]) and (only is None or r in only)
-               and not r.get("doubts_told") == self.doubts(r)]
+        new = [r for r in self.records if self._disputed(r) and self._disputed(r) != before.get(r["id"]) and (only is None or r in only)
+               and not r.get("doubts_told") == self._disputed(r)]
         for rec in new:
-            rec["doubts_told"] = self.doubts(rec)
+            rec["doubts_told"] = self._disputed(rec)
         if new:
             notice("The sources disagree, so compare with the paper before you cite: "
-                   + "; ".join(f"{r.get('key')} ({', '.join(self.doubts(r))})" for r in new[:5])
+                   + "; ".join(f"{r.get('key')} ({', '.join(self._disputed(r))})" for r in new[:5])
                    + (f"; and {len(new) - 5} more, marked “check details”" if len(new) > 5 else "") + ". Details → Correct details… changes the entry.")
 
-    @staticmethod
-    def doubts(rec):
-        """What the sources of an entry disagree about, unless you corrected or accepted it.
+    def doubts(self, rec):
+        """What the sources of an entry disagree about, and what looks wrong by itself, unless you corrected or accepted it.
 
         Parameters
         ----------
@@ -85,8 +87,13 @@ class CheckMixin:
         Returns
         -------
         list of str
-            See :func:`litlib.crosscheck.disagreements`.
+            See :func:`litlib.crosscheck.disagreements` and :meth:`~litlib.library.telling.TellingMixin.looks_wrong`.
         """
+        return self._disputed(rec) + [w for w in self.looks_wrong(rec) if w not in (rec.get("agreed") or [])]
+
+    @staticmethod
+    def _disputed(rec):
+        """The first part of :meth:`doubts`: what the sources disagree about."""
         if rec.get("state") != "ok":
             return []
         agreed = rec.get("agreed") or []   # what a file imported later says counts for an entry of your own too

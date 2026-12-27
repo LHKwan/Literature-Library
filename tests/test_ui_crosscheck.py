@@ -20,7 +20,7 @@ def test_a_flagged_paper(demo_library, start_app, open_page):
     row = page.locator("tr.paper")
     assert row.count() == 1 and SAID in row.locator(".badge", has_text="check details").get_attribute("title")
     row.locator("button", has_text="BibTeX").click()
-    page.get_by_text("sources disagree: " + SAID).first.wait_for()
+    page.get_by_text("May be wrong: " + SAID).first.wait_for()
     page.keyboard.press("Escape")
     row.click()
     line = page.locator("tr.details .doubts")

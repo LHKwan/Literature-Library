@@ -53,6 +53,7 @@ Literature/                     (any name)
     ├── library.json            the database: entries, tags, summaries, dates, the
     │                           library's name (title) and label colours (colors)
     ├── places.json             last page and zoom of each PDF, and when it was open
+    ├── messages.json           what the app warned about or changed by itself (the last 300 of each)
     ├── cache/                  previews, search text and the comments in PDFs
     │                           (rebuilt if deleted)
     ├── backups/                copies of library.json, hourly and before an import from .bib (up to 30)
@@ -116,6 +117,19 @@ you use as your library does not commit your papers.
   with INSPIRE, unless the PDF has the entry's spelling. Nothing is changed by itself: on 625 papers INSPIRE differed in about 2 %, and each side
   was wrong about as often. `sources_for` keeps what was compared, so only new or changed details are compared again, and `agreed` what you
   took as right. An imported `.bib` file is one more source (`file_says`). Locked and hand-made entries are left alone.
+- **What looks wrong by itself** is named in the same place (`Library.doubts`), since the app must not pass over it in silence:
+  `suspicions.py` looks at the title, names and year alone; `selfcheck.altered` compares what is saved with the raw records of
+  Crossref and arXiv, and `selfcheck.misprinted` reads the BibTeX entry back as BibTeX prints it. These two find mistakes of this
+  program, not of the sources. Measured for false warnings: 0 of 625 papers for `altered`, 1 of 1084 entries for `misprinted` (a real
+  leftover), 3 of 461 for `suspicions`; the spelling on the first pages of 204 PDFs gave none, and it finds about 9 of 10
+  one-letter mistakes that were put in on purpose.
+- **A preprint that may be printed under another title** is named, not replaced: if Crossref has a paper by the same three or more
+  authors, with all the words of one title in the other, the preprint is marked *check details* with that paper's DOI.
+- **Messages** (`library/telling.py`): every line said with "!" or "Note:" is a warning, with "~" or "-" something done by itself.
+  `settings.say` passes them on, so a new failure needs only such a line to reach the page. An answer that cannot be read counts as
+  a busy service, not as "no such paper". Mistakes of the page's own code are reported there too (`38-messages.js`).
+- **library.bib** is written by the app. If another program changed it (`cache/library.bib.sha1` has what was written last), its
+  version is kept as `library-changed-<date>.bib` and a message says so.
 - **A title changed for the journal** is no obstacle: a hit of the search that has the volume (or year), the page and all authors of
   arXiv's journal reference is the paper (`crossref_search`). If nothing is found although arXiv names volume and page, the
   entry is marked *check details*.
@@ -526,6 +540,7 @@ Built in December 2026, one pull request per feature:
 | [#74](https://github.com/LHKwan/Literature-Library/pull/74) | After the sixth round: a paper whose title was changed for the journal is found by arXiv's journal reference and its authors, swapped PDFs get the names of their papers, a project follows a folder renamed outside also in its tags, every differing word of a title and first author in a `.bib` file is named, the key of another printing stays, the mark *not complete*, *Try again*, a rescan waits its turn, formulas with bars in Markdown tables |
 | [#75](https://github.com/LHKwan/Literature-Library/pull/75) | After the seventh round: spaces that a publisher left out at a tag of style (`4<i>D</i>CFT`), all authors where the journal registered the first one only, and everything a `.bib` file says otherwise is named: journal, other authors and their number, a printing of what is here as a preprint, also for entries without a DOI |
 | [#76](https://github.com/LHKwan/Literature-Library/pull/76) | After the eighth round: a supplement on arXiv is not taken for the paper's own version, a number that leads nowhere is marked *check details* (doi.org says whether a DOI exists), one refused question does not stop the others, `al-Rashid` keeps its hyphen in BibTeX, joined letters of old TeX fonts are whole in quotes and handouts, web links in a PDF open in a new tab |
+| [#77](https://github.com/LHKwan/Literature-Library/pull/77) | Nothing in silence: warnings stay on a task's card and in a list of *Messages* with what the app changed by itself (`library/telling.py`); an entry that looks wrong by itself, was saved otherwise than registered, is printed otherwise by BibTeX or is spelled otherwise on the PDF's first page is marked *check details* (`suspicions.py`, `selfcheck.py`, `crosscheck.py`); PDFs without readable text are marked; an outside change of `library.bib` is kept as a copy; an answer that cannot be read is no longer taken for "no such paper"; mistakes of the page are said |
 
 ## Known issues
 
@@ -557,7 +572,7 @@ program, which is not done without the owner's decision.
 - **Titles that lost their second half** before #71 ("Planck 2018 results", without "VI. Cosmological parameters") get it
   back when the entry is fetched again (`--refresh`); the program cannot see that something is missing.
 - **PDFs whose letters have no meaning** ("critical" without its "c", or signs instead of words) are searched, quoted and
-  summarised as they are: joined letters (ff, fi) are put right, since their places in TeX's fonts are known, other letters are not.
+  summarised as they are, and marked *no readable text* or *text has gaps* if it is bad enough to be seen by counting letters: joined letters (ff, fi) are put right, since their places in TeX's fonts are known, other letters are not.
 - **A thesis that is only on arXiv** is cited as a preprint, since arXiv does not say what it is: choose *Thesis* in *Correct details…*.
 
 ## Limitations

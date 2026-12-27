@@ -49,8 +49,10 @@ function watchJob(id, label, onDone, again) {
     fitCards();
     // a note to read (e.g. "Added, but no arXiv PDF exists") stays until closed, like an error
     if (job.notice) box.insertBefore(el('div', {class: 'jnotice'}, job.notice), log);
+    const told = jobWarnings(job);
+    if (told) box.insertBefore(told, log);
     if (box === $('job').lastElementChild) $('job').scrollTop = $('job').scrollHeight;
-    if (ok && !job.notice) setTimeout(close, 4000);
+    if (ok && !job.notice && !told) setTimeout(close, 4000);
     if (onDone) onDone(job, box); else await reload();
   };
   setTimeout(tick, 400);

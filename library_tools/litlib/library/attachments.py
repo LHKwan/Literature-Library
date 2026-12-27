@@ -135,7 +135,7 @@ class AttachmentMixin:
             merge_into(paper, rec)
             paper["files"] = order_files(paper["files"])
             self.records.remove(rec)
-            say(f"  {rec['files'][0]['name']} is supplementary material of "
+            say(f"  ~ {rec['files'][0]['name']} is supplementary material of "
                 f"{paper.get('key') or paper.get('title', '')[:60]}")
         for rec in self.records:
             main = own_files(rec)
@@ -150,7 +150,7 @@ class AttachmentMixin:
             if found and len(found) < len(main):
                 for f in found:
                     f["role"] = "si"
-                    say(f"  {f['name']} is supplementary material of "
+                    say(f"  ~ {f['name']} is supplementary material of "
                         f"{rec.get('key') or rec.get('title', '')[:60]}")
                 rec["files"] = order_files(rec["files"])
 

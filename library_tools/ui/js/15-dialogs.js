@@ -12,7 +12,7 @@ $('modal').addEventListener('mousedown', e => { if (e.target === $('modal')) clo
 function retractedWarning(papers) {
   const grave = p => (p.notices || []).some(n => GRAVE[n.type]), bad = papers.filter(p => grave(p) || (p.doubts || []).length).sort((a, b) => grave(b) - grave(a));
   if (!bad.length) return '';
-  const words = p => grave(p) ? NOTICE[Object.keys(NOTICE).find(t => p.notices.some(n => n.type === t))][0] : 'sources disagree: ' + p.doubts.join('; ');
+  const words = p => grave(p) ? NOTICE[Object.keys(NOTICE).find(t => p.notices.some(n => n.type === t))][0] : 'may be wrong: ' + p.doubts.join('; ');
   return 'Before you cite: ' + bad.slice(0, 5).map(p => p.key + ' (' + words(p) + ')').join(', ') + (bad.length > 5 ? ' and ' + (bad.length - 5) + ' more' : '') + '.';
 }
 async function showBib(text, label, papers = []) {

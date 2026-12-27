@@ -179,6 +179,9 @@ class State:
 _job_local = threading.local()
 
 
+listeners = []   # called with every message: the library that is served keeps those that matter (see telling.py)
+
+
 def say(message=""):
     """Print a progress message, and add it to the log of the running app task.
 
@@ -191,6 +194,8 @@ def say(message=""):
         print(message, flush=True)
     except UnicodeEncodeError:
         print(message.encode("ascii", "replace").decode("ascii"), flush=True)
+    for listener in listeners:
+        listener(message)
     log = getattr(_job_local, "log", None)
     if log is not None:
         log.append(message)

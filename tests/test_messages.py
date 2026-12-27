@@ -82,7 +82,7 @@ def test_damaged_pdf_is_marked_after_a_scan(library, fake_meta, scan, capsys):
     lib = scan()
     f = lib.records[0]["files"][0]
     assert "incomplete" in f["damaged"]
-    assert "this PDF is damaged" in capsys.readouterr().out
+    assert "cut.pdf is damaged" in capsys.readouterr().out
 
 
 # --- + Add paper tells what happened to the PDF --------------------------------------------
