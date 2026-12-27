@@ -244,6 +244,8 @@ class AddMixin:
                 rec["doi"], rec["arxiv"] = doi, arxiv
                 self.save()
             raise ValueError(f"{plain_error(err)} The number is kept: the next Rescan folder looks it up.")
+        if meta and meta.get("partial") and rec.get("state") != "unidentified":   # half an answer is no better than what is here
+            raise ValueError("Crossref or arXiv did not answer in full (busy?), so nothing was changed. Try again in a few minutes.")
         if not meta:
             raise ValueError(f"No paper was found with {what}, so nothing was changed. Check the number and try again.")
         with self.lock:

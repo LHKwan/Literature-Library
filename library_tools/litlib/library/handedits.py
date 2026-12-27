@@ -83,7 +83,7 @@ def form_fields(rec):
         return [{"given": a.get("given", ""), "family": a.get("family", "")} for a in rec.get(field) or []]
     return {"kind": item_kind(rec), "authors": people("authors"), "editors": people("editors"),
             "editors_only": bool(rec.get("editors_only")), "year": rec.get("year") or "",
-            "doi": rec.get("doi", ""), "url": rec.get("url", ""), "degree": rec.get("degree", ""),
+            "doi": rec.get("doi", ""), "url": rec.get("url", ""), "degree": rec.get("degree", ""), "unsure": list(rec.get("altered") or []),
             **{f: rec.get(f) or "" for f in TEXT_FIELDS}}
 
 
@@ -339,7 +339,8 @@ class HandEditMixin:
         Parameters
         ----------
         fields : dict
-            See :meth:`edit_meta`; ``title`` is needed.
+            See :meth:`edit_meta`; ``title`` is needed. ``unsure``: what is still to be compared with the
+            book, if its form was filled in from a catalogue and left as it was.
         tags, projects : sequence of str
             Topics and projects.
         status : str
@@ -373,6 +374,8 @@ class HandEditMixin:
             except Exception:
                 self.records.remove(rec)
                 raise
+            if fields.get("unsure"):
+                rec["file_says"] = [clean_ws(str(s)) for s in fields["unsure"]]
             self._check_notices([rec])
             self.save()
             say(f"  added {key}: {rec['title'][:70]}")

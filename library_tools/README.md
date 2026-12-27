@@ -785,6 +785,8 @@ where a preprint appeared and marks it, for example "cited as a preprint (Semant
 Learning)". To cite the conference, choose *Correct details…*, then *Conference paper*, and type the proceedings, year and pages. Books found
 by ISBN in Open Library are marked as well, since anyone can edit that catalogue: compare them with the title page.
 
+With a natbib style, load the package `url` or `hyperref`: without it, LaTeX stops at a DOI that has an underscore.
+
 An entry marked **not complete** was added while Crossref or arXiv did not answer, so it may still lack its journal. *Rescan
 folder* asks again; the mark goes when both have answered.
 
@@ -880,7 +882,11 @@ can hold the database and the notes (not the PDFs, which can be downloaded again
 
 To go back, open *Settings → Backups of the library* and choose a date. Topics, summaries,
 corrections and identifications made since then are undone, and so are this library's settings (name, colours, LaTeX
-macros, citations). *Remove my annotations* still works afterwards. PDFs, their names and the text of your notes are not touched. Papers added since then stay as they are, with key and notes, if they have a PDF; those without a PDF leave the list. A paper that has your highlights or a new file name since then keeps its PDF and notes. The present state is kept as a backup, so you can return to it.
+macros, citations). *Remove my annotations* still works afterwards. PDFs, their names and the text of your notes are not touched. Papers added since then stay as they are, with key and notes, if they have a PDF; those without a PDF leave the list, and the app names them. A paper that has your highlights or a new file name since then keeps its PDF and notes. The present state is kept as a backup, so you can return to it.
+The list says how each backup differs from now.
+
+If `library.json` is missing at the start, the app goes on from the newest backup and tells you. (To begin anew, remove
+`library_tools/backups/` as well.) If it is damaged, see [Troubleshooting](#troubleshooting).
 
 A PDF marked read-only in its file properties is never changed: the reader opens it, and says so
 when you try to save highlights in it.
@@ -950,8 +956,9 @@ Anyone else who types the address sees *This library is open only to the person 
   you typed.
 - **A wrong match**: correct its DOI in *Details* (*Look it up* re-identifies it). To stop
   `--refresh` from changing an entry, set `"locked": true` for it in `library.json`.
-- **"library.json is damaged"**: usually a hand edit gone wrong. The app refuses to start
-  rather than overwrite it; fix the file or copy the newest file from `backups/` over it.
+- **"library.json is damaged"**: usually a hand edit gone wrong. The app does not
+  overwrite it: in its window it offers to go on from the newest good backup and keeps the damaged file as
+  `damaged-library.json`. You can also answer no and correct the file.
 - **"The library app has stopped"** at the top of the page: the page was left open after
   the app stopped (e.g. the tab had been closed and restored). Start the app again.
 - **The black window stays open after closing the tab**: harmless; close it yourself (the

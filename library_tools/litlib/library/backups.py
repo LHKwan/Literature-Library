@@ -3,11 +3,13 @@ from __future__ import annotations
 
 import datetime as _dt
 import json
-import re
 
-from ..settings import say
+from ..settings import NOTES_DIR, notice, say
+from .database import BACKUP_FILE
+from .notes import join_notes
 
-_NAME = re.compile(r"library_(\d{8}-\d{6})(?:_\d+)?\.json")
+_YOURS = ("key", "title", "authors", "year", "journal", "volume", "pages", "doi", "arxiv", "tags", "projects", "reading_status",
+          "starred", "summary")   # what is compared, of a backup and the present state
 
 
 class BackupMixin:
@@ -19,21 +21,24 @@ class BackupMixin:
         Returns
         -------
         list of dict
-            ``name``, ``date`` (ISO, local time) and ``papers`` (how many it holds; None if
-            the file cannot be read).
+            ``name``, ``date`` (ISO, local time), ``papers`` (how many it holds; None if
+            the file cannot be read) and, compared with now, ``gone`` (papers it has that are not in the
+            library now), ``newer`` (the other way round) and ``changed`` (those with other details or topics).
         """
+        here = {r["id"]: r for r in self.shown()}
         out = []
         for path in sorted(self.backup_dir.glob("library_*.json"), reverse=True):
-            m = _NAME.fullmatch(path.name)
+            m = BACKUP_FILE.fullmatch(path.name)
             if not m:
                 continue
             try:
-                papers = len([r for r in json.loads(path.read_text(encoding="utf-8"))["papers"]
-                              if r.get("state") != "missing"])
+                then = {r["id"]: r for r in json.loads(path.read_text(encoding="utf-8"))["papers"] if r.get("state") != "missing"}
+                papers = {"papers": len(then), "gone": len(then.keys() - here.keys()), "newer": len(here.keys() - then.keys()),
+                          "changed": sum(any((then[i].get(k) or "") != (here[i].get(k) or "") for k in _YOURS) for i in then.keys() & here.keys())}
             except (OSError, ValueError, KeyError, TypeError, AttributeError):
-                papers = None
+                papers = {"papers": None}
             date = _dt.datetime.strptime(m.group(1), "%Y%m%d-%H%M%S")
-            out.append({"name": path.name, "date": date.isoformat(), "papers": papers})
+            out.append({"name": path.name, "date": date.isoformat(), **papers})
         return out
 
     def restore_backup(self, name):
@@ -56,7 +61,7 @@ class BackupMixin:
             If there is no such backup or it is damaged (nothing is changed then).
         """
         path = self.backup_dir / str(name)
-        if not _NAME.fullmatch(str(name)) or not path.is_file():
+        if not BACKUP_FILE.fullmatch(str(name)) or not path.is_file():
             raise ValueError("That backup is no longer there.")
         with self.lock:
             try:
@@ -83,7 +88,11 @@ class BackupMixin:
                     rec["state"] = self.find(rec["id"])["state"]
                 rec["files"] = files.get(rec["id"]) or [
                     f for f in rec["files"] if (f["sha1"], f["folder"], f["name"]) not in taken]
-            db["papers"] += self._added_since(db)
+            own = {f["sha1"] for r in self.records if r["id"] not in {p["id"] for p in db["papers"]} for f in r["files"]}
+            for rec in db["papers"]:   # you have said since then that the PDF in question is of another paper
+                rec["files"] = [f for f in rec["files"] if not (f.get("doubt") and f["sha1"] in own)]
+            added, joined, left = self._added_since(db)
+            db["papers"] += added
             self.db = db
             listed = {t["file"] for t in db["trash"]}   # what is in the trash now can still be restored
             db["trash"] += [t for t in trash if t["file"] not in listed and (self.trash_dir / t["file"]).exists()]
@@ -93,28 +102,57 @@ class BackupMixin:
                 if rec["id"] in noted:   # the notes stay as they are, so what was copied into them too
                     rec["noted"] = self._join_noted(rec.get("noted") or [], noted[rec["id"]])
             self._notes_follow(notes)
+            for rid, rec in joined.items():   # their files stay too, for going forward again
+                body, mine = notes.get(rid, ("", ""))[1], self.read_note(rec)[0]
+                if body and body not in mine:
+                    self.write_note(rec, join_notes(mine, body))
+            if left:
+                notice(f"Not in the library of then, and without a PDF, so no longer in the list: {', '.join(left[:8])}"
+                       f"{f' and {len(left) - 8} more' if len(left) > 8 else ''}. The newest backup has them, and their notes stay in {NOTES_DIR}/.")
             self._fulltext = None
             say(f"  ~ went back to the backup {name}")
             self.quick_sync()
-            for f in (f for r in self.records for f in r["files"]):
+            for rec, f in ((r, f) for r in self.records for f in r["files"]):
+                f["named_for"] = rec.get("key", "")   # no PDF is renamed because the key of then was another one
                 now = names.get((f["sha1"], f["folder"], f["name"]))
                 for field in ("app_name", "own_name", "original") if now else ():
                     f.pop(field, None)
                     if field in now:
                         f[field] = now[field]
+            binned = {t.get("record") for t in self.db["trash"]}
+            waiting = [r.get("key") or r["title"][:60] for r in self.records if r.get("state") == "missing" and r["id"] in binned]
+            if waiting:
+                notice(f"The PDFs of {', '.join(waiting[:5])}{f' and {len(waiting) - 5} more' if len(waiting) > 5 else ''} are in the trash: "
+                       "the Removed tab puts them back.")
             self.save()
 
     def _added_since(self, db):
-        """The papers of now whose PDF is here and that a backup does not have, under this or another entry."""
+        """The papers of now that a backup does not have.
+
+        Returns
+        -------
+        added : list of dict
+            Those that stay: their PDF is here, and the backup has it under no other entry.
+        joined : dict
+            ``{id: entry of then}`` for those that the backup has under another entry.
+        left : list of str
+            The keys of the others, which have no PDF.
+        """
         there = {r["id"] for r in db["papers"]}
-        numbers = {(k, r[k].lower()) for r in db["papers"] for k in ("doi", "arxiv") if r.get(k)}
-        keys = {r["key"].lower() for r in db["papers"] if r.get("key")}
-        here = {f["sha1"] for r in db["papers"] for f in r["files"]}
-        out = []
+        then = {}   # by content of a PDF, number and key
+        for r in db["papers"]:
+            for mark in [*(f["sha1"] for f in r["files"]), *((k, r[k].lower()) for k in ("doi", "arxiv", "key") if r.get(k))]:
+                then.setdefault(mark, r)
+        added, joined, left = [], {}, []
         for rec in self.records:
-            if rec["id"] in there or rec.get("state") == "missing" or not rec["files"] or (rec.get("key") or "").lower() in keys:
+            if rec["id"] in there or rec.get("state") == "missing":
                 continue
-            if any((k, (rec.get(k) or "").lower()) in numbers for k in ("doi", "arxiv")) or any(f["sha1"] in here for f in rec["files"]):
-                continue   # its PDF goes back to the entry of then
-            out.append(rec)
-        return out
+            twin = next((then[m] for m in [*(f["sha1"] for f in rec["files"]), *((k, (rec.get(k) or "").lower()) for k in ("doi", "arxiv", "key"))]
+                         if m in then), None)
+            if twin is not None:   # its PDF goes back to the entry of then
+                joined[rec["id"]] = twin
+            elif rec["files"]:
+                added.append(rec)
+            else:
+                left.append(rec.get("key") or rec["title"][:60])
+        return added, joined, left

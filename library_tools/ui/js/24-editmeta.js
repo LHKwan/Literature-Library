@@ -84,6 +84,7 @@ function editMetaDialog(p, start, more) {
     }
     if (kind.value) Object.assign(fields, {doi: doi.value, url: url.value});
     if (named) fields.key = key.value;
+    if (!p && was.unsure && typed() === before) fields.unsure = was.unsure;   // taken over without a change
     if (kind.value === 'preprint' && named && was.kind === 'preprint') delete fields.kind;   // unchanged
     save.disabled = true;
     const j = p ? await act('/api/edit_meta', {id: p.id, fields}, 'Saved') : await act('/api/new_entry', {fields, ...more.body}, 'Added');
@@ -92,7 +93,8 @@ function editMetaDialog(p, start, more) {
     closeModal(); await reload();
     if (!p) { showNotice(j); if (listTab() && !showRow(j.id)) toast('Added ' + j.key + '. The filters hide it.'); }
   });
-  openModal(named ? 'Correct the details of ' + (p.key || p.title) : p ? 'Describe this PDF' : 'Enter it by hand', el('div', {}, own,
+  const unsure = !p && (was.unsure || []).length ? el('p', {class: 'small warn'}, 'Compare with the title page of the book: ' + was.unsure.join('; ') + '.') : null;
+  openModal(named ? 'Correct the details of ' + (p.key || p.title) : p ? 'Describe this PDF' : was.unsure && was.unsure.length ? 'Compare, then add' : 'Enter it by hand', el('div', {}, unsure, own,
     el('p', {class: 'hint'}, named
       ? 'Rescans keep what you type here (the entry is locked). A new DOI is only stored: to look the paper up by another DOI, use Wrong paper? in Details. A new key renames its notes file, and its PDF unless you named that yourself; the old key stays reserved for this paper, so it never names another one.'
       : p ? 'It then gets a BibTeX key and an entry of its own. A paper with a DOI or arXiv ID is better identified with Look it up.'

@@ -14,11 +14,16 @@ function backupSettings() {
     put(list, found.map(b => {
       const when = new Date(b.date).toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'});
       return el('div', {class: 'backup'}, el('span', {}, when),
-        el('span', {class: 'small muted'}, b.papers === null ? 'cannot be read' : plural(b.papers, 'paper')),
+        el('span', {class: 'small muted'}, b.papers === null ? 'cannot be read' : plural(b.papers, 'paper') + backupDiffers(b)),
         b.papers === null ? null : el('button', {class: 'link small', onclick: () => restoreBackup(b, when)}, 'Go back to this'));
     }));
   });
   return box;
+}
+// Tells backups of the same hour apart.
+function backupDiffers(b) {
+  const out = dots(b.gone ? b.gone + ' not here now' : '', b.newer ? 'without ' + b.newer + ' of now' : '', b.changed ? b.changed + ' with other details or topics' : '');
+  return ' · ' + (out || 'as now');
 }
 async function restoreBackup(b, when) {
   if (!confirm('Go back to the library as it was on ' + when + ' (' + b.papers + ' papers)?\n\n' +

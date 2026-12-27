@@ -6,7 +6,7 @@ import re
 
 from .nametable import is_given, starts_surname
 from .settings import NAME_PARTICLES
-from .text import ascii_fold, clean_ws, fix_accents, is_group, without_marks
+from .text import ascii_fold, clean_ws, fix_accents, fold_for_search, is_group, without_marks
 
 # Initials written with two letters in names transliterated from Russian ("A. Yu. Kitaev")
 _PAIRS = {"Yu", "Ya", "Ye", "Zh", "Kh", "Ts", "Ch", "Sh"}
@@ -174,6 +174,31 @@ def settled(authors, others, text):
         if set(_words(others[n]["family"])) <= printed and not set(_words(authors[n]["family"])) <= printed:
             out[n] = {**authors[n], "family": others[n]["family"]}
     return out
+
+
+def better_spelled(authors, others):
+    """Surnames with the capitals and accents that only another source has: "LeCun" for "Lecun", "García" for "Garcia".
+
+    Registers lose them, and nobody adds them by mistake.
+
+    Parameters
+    ----------
+    authors, others : list of dict
+        The same people in the same order.
+
+    Returns
+    -------
+    list of dict
+        ``authors`` (unchanged if the lists differ in length).
+    """
+    def marks(name):
+        return len(re.findall(r"(?<=[a-z\u00df-\u024f])[A-Z]", name)) + sum(ord(c) > 0xbf for c in name)
+
+    if len(authors) != len(others):
+        return authors
+    return [{**a, "family": b["family"]} if a.get("family") != b.get("family") and not b.get("family", "").isupper()
+            and fold_for_search(a.get("family", "")) == fold_for_search(b.get("family", "")) and marks(b["family"]) > marks(a["family"])
+            else a for a, b in zip(authors, others)]
 
 
 def fuller_given(given, other):

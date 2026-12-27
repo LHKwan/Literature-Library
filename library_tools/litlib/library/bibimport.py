@@ -13,6 +13,7 @@ from ..cleanup import CLEANUP_VERSION, better_title, merge_authors, surname_key
 from ..crosscheck import same_volume
 from ..itemtypes import EXTRA_FIELDS, STORED, item_kind
 from ..messages import plain_error
+from ..names import better_spelled
 from ..metadata import NOTICE_RE, doi_exists, fetch_metadata
 from ..records import apply_meta, authors_text, file_stem, has_pdf, make_key, new_record, venue_text
 from ..settings import MANY_AUTHORS, NetworkError, RefusedError, ServiceBusyError, State, notice, progress, say, today
@@ -127,8 +128,9 @@ def _same_journal(rec, meta):
 
     def like(a, b):
         one, two = words(a), words(b)
-        if one[:1] == two[:1] == ["proceedings"]:   # each source leaves out or adds something: the city, the days, "STOC '97"
-            short, long = sorted((set(one), set(two)), key=len)
+        meeting = {"proceedings", "conference", "symposium", "workshop"}
+        if one[:1] == two[:1] == ["proceedings"] or meeting & set(one) and meeting & set(two):   # each source leaves out or adds something: the city, the days, "STOC '97"
+            short, long = sorted((set(one) - {"proceedings"}, set(two) - {"proceedings"}), key=len)
             return len(short & long) >= 0.8 * len(short)
         if len(one) != len(two) and one and two and 1 in (len(one), len(two)):   # "PRL", "JHEP"
             short, long = sorted((one, two), key=len)
@@ -342,7 +344,8 @@ class BibImportMixin:
                     known += 1
                     self._wanted(rec)
                     said = _changed({**p["meta"], "type": STORED[p["kind"]]}, rec)
-                    rec["file_says"] = [s for s in said if s not in rec.get("agreed", [])]
+                    was = [s for s in rec.get("file_says") or [] if " (your .bib file: " not in s]   # e.g. a number of another paper
+                    rec["file_says"] = [s for s in dict.fromkeys([*was, *said]) if s not in rec.get("agreed", [])]
                     if rec["file_says"]:
                         differ.append((rec, rec["file_says"]))
                 if choices.get("own_keys") and p["key"] and (rec in new or choices.get("known_keys")):
@@ -557,7 +560,7 @@ class BibImportMixin:
                         meta[k] = meta.get(k) or rec[k]
                 if len(meta["authors"]) == 1:   # some publishers register the first author only
                     meta["authors"] = merge_authors(meta["authors"], rec["authors"], proceedings=False)
-                meta["authors"] = _in_file_order(meta["authors"], rec["authors"])
+                meta["authors"] = better_spelled(_in_file_order(meta["authors"], rec["authors"]), rec["authors"])
                 meta.update(_fuller(meta, rec))
                 if "\ufffd" not in meta["title"]:
                     meta["title"] = better_title(meta["title"], rec["title"])

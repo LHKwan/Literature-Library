@@ -82,7 +82,7 @@ def test_a_busy_service_is_asked_again(library, scan, monkeypatch, capsys):
         raise NetworkError("Semantic Scholar is busy")
     monkeypatch.setattr(checking, "semantic_fields", busy)
     lib._check_venues()
-    assert "1 preprints were not looked for" in capsys.readouterr().out and "venue_on" not in lib.records[0]
+    assert "Not looked for in conferences yet: Byron2014" in capsys.readouterr().out and "venue_on" not in lib.records[0]
 
 
 # --- entries ----------------------------------------------------------------------------------------------

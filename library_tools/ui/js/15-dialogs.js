@@ -144,5 +144,6 @@ function openAdd(before) {
       el('label', {}, 'Reading status'), status),
     note), [el('button', {class: 'link', title: 'A thesis, talk, lecture notes, data set… that no service knows', style: 'margin-right:auto',
       onclick: () => newEntryDialog({title: text.value.trim()}, {text: text.value, pdf: pdf.checked, folderChoice: folder.value, tags: topics.value, status: status.value})}, 'Enter it by hand…'), go]);
+  unsaved = () => !!text.value.trim();
   text.focus();
 }
