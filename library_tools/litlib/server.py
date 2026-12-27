@@ -316,6 +316,8 @@ class AppHandler(BaseHTTPRequestHandler):
             try:
                 with lib.lock:
                     page = lib.page("app", srv.token)
+            except ConnectionError:   # the browser did not wait for the answer
+                raise
             except Exception as err:   # say so, rather than drop the connection
                 traceback.print_exc()
                 return self._send(500, ("The library page could not be made: " + plain_error(err) + " Reload this "
@@ -327,6 +329,8 @@ class AppHandler(BaseHTTPRequestHandler):
                 return self._send(403, b"Forbidden", "text/plain")
             try:
                 return self._api_get(path, url)
+            except ConnectionError:
+                raise
             except Exception as err:
                 traceback.print_exc()
                 return self._json({"error": plain_error(err)}, 500)

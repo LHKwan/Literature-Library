@@ -98,6 +98,9 @@ function editMetaDialog(p, start, more) {
       : p ? 'It then gets a BibTeX key and an entry of its own. A paper with a DOI or arXiv ID is better identified with Look it up.'
         : 'The entry gets a BibTeX key. To add its PDF, use Attach a PDF… in its Details and choose “Paper”.')),
     [status, more && more.back ? el('button', {onclick: more.back}, 'Back') : null, save], true);
+  const typed = () => JSON.stringify([kind, title, year, authors, doi, url, key, ...Object.values(F).map(f => f[2])].map(i => i.type === 'checkbox' ? i.checked : i.value)), before = typed();
+  unsaved = () => typed() !== before;
+  own.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); save.click(); } });
   (kind.value ? title : kind).focus();
 }
 // was: the Add dialog as it stood (folder, topics, status), to go back to and to give to the entry.

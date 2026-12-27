@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 
 from ..files import free_path, shown_path
-from ..metadata import download_arxiv_pdf, fetch_metadata
+from ..metadata import download_arxiv_pdf, fetch_metadata, same_people
 from ..openaccess import free_pdf
 from ..pdfs import file_sha1, find_ids, ids_from_text, read_pdf, title_hints
 from ..reading_lists import NO_NUMBER, parse_reading_list
@@ -262,7 +262,7 @@ class AddMixin:
                 rec = twin
                 notice(f"This paper was in the library already: its PDFs, notes and topics are now with {twin.get('key')}.")
             else:
-                if old_key:
+                if old_key and not same_people(rec, meta):   # the journal's version of a preprint keeps the key you cite
                     rec["rekey"] = {"doi": rec.get("doi", ""), "arxiv": rec.get("arxiv", "")}
                 rec["doi"] = rec["arxiv"] = ""
                 self._keep_arxiv(rec, meta)
@@ -277,6 +277,8 @@ class AddMixin:
             self.save()
             key = rec.get("key", "")
             say(f"  {key}: {rec['title'][:70]}")
+            if old_key and twin is None and key == old_key and str(rec.get("year")) not in key:
+                say(f"  its citation key stays {key}")
             if old_key and twin is None and key != old_key:
                 notice(f"Its citation key was {old_key} and is now {key}, for its real first author and year.")
             return {"key": key}

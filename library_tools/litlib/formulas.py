@@ -152,6 +152,18 @@ def _repeated(text, printed):
     return len(text) if n == len(printed) else 0
 
 
+_WORDS_ONLY = re.compile(r"(?:[\d.,\s~-]|\\[ ,;:]|\\(?:mathrm|text|textrm)\s*\{[^{}\\$]*\})+")
+
+
+def _words_as_text(title):
+    """A formula that has only upright words and numbers as text: "$4.2\\ \\mathrm{Tonne}\\mathrm{-}\\mathrm{Years}$"."""
+    def text(m):
+        if not _WORDS_ONLY.fullmatch(m[1]) or not re.search(r"\{[A-Za-z]{4,}", m[1]):   # "$10\,\mathrm{TeV}$" is a quantity
+            return m[0]
+        return clean_ws(re.sub(r"\\(?:mathrm|text|textrm)\s*\{([^{}]*)\}", r"\1", re.sub(r"\\[ ,;:]|~", " ", m[1])))
+    return re.sub(r"(?<![\\$])\$([^$]+)\$(?!\$)", text, title)
+
+
 def single_formulas(title):
     """Springer's ``$$...$$`` as inline formulas, without the same formula in plain characters beside it.
 
@@ -167,7 +179,7 @@ def single_formulas(title):
     """
     parts = re.split(r"\$\$(.+?)\$\$", title or "", flags=re.S)
     if len(parts) < 3:
-        return title
+        return _words_as_text(title or "")
     for i in range(1, len(parts), 2):
         printed = [c.replace("−", "-") for c in _printed(parts[i])]
         if printed:
@@ -179,4 +191,4 @@ def single_formulas(title):
                 if before:
                     parts[i - 1] = parts[i - 1][:-before].rstrip() + " "
         parts[i] = f"${clean_ws(_plain_commands(parts[i]))}$"
-    return clean_ws("".join(parts))
+    return _words_as_text(clean_ws("".join(parts)))

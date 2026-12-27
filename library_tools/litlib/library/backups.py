@@ -39,8 +39,8 @@ class BackupMixin:
     def restore_backup(self, name):
         """Go back to a backup of library.json; the present one is backed up first.
 
-        PDFs and notes are files of their own and are not touched. PDFs added since the
-        backup are found again by the next scan. What the app knows about the PDFs' names
+        PDFs and notes are files of their own and are not touched. Papers added since the backup
+        whose PDF is here stay as they are, with key, details and topics. What the app knows about the PDFs' names
         (which ones you chose yourself) is kept from the present state, so no later scan
         takes them for names to replace; so is where your annotations start in a PDF, so
         that they can still be removed.
@@ -83,6 +83,7 @@ class BackupMixin:
                     rec["state"] = self.find(rec["id"])["state"]
                 rec["files"] = files.get(rec["id"]) or [
                     f for f in rec["files"] if (f["sha1"], f["folder"], f["name"]) not in taken]
+            db["papers"] += self._added_since(db)
             self.db = db
             listed = {t["file"] for t in db["trash"]}   # what is in the trash now can still be restored
             db["trash"] += [t for t in trash if t["file"] not in listed and (self.trash_dir / t["file"]).exists()]
@@ -93,7 +94,7 @@ class BackupMixin:
                     rec["noted"] = self._join_noted(rec.get("noted") or [], noted[rec["id"]])
             self._notes_follow(notes)
             self._fulltext = None
-            say(f"  went back to {name}")
+            say(f"  ~ went back to the backup {name}")
             self.quick_sync()
             for f in (f for r in self.records for f in r["files"]):
                 now = names.get((f["sha1"], f["folder"], f["name"]))
@@ -102,3 +103,18 @@ class BackupMixin:
                     if field in now:
                         f[field] = now[field]
             self.save()
+
+    def _added_since(self, db):
+        """The papers of now whose PDF is here and that a backup does not have, under this or another entry."""
+        there = {r["id"] for r in db["papers"]}
+        numbers = {(k, r[k].lower()) for r in db["papers"] for k in ("doi", "arxiv") if r.get(k)}
+        keys = {r["key"].lower() for r in db["papers"] if r.get("key")}
+        here = {f["sha1"] for r in db["papers"] for f in r["files"]}
+        out = []
+        for rec in self.records:
+            if rec["id"] in there or rec.get("state") == "missing" or not rec["files"] or (rec.get("key") or "").lower() in keys:
+                continue
+            if any((k, (rec.get(k) or "").lower()) in numbers for k in ("doi", "arxiv")) or any(f["sha1"] in here for f in rec["files"]):
+                continue   # its PDF goes back to the entry of then
+            out.append(rec)
+        return out

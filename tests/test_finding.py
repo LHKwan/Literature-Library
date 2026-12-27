@@ -95,7 +95,7 @@ def test_a_book_by_isbn(web):
                                                   "publishers": [{"name": "Cambridge University Press"}], "publish_date": "December 2000"}}
     book = finding.find_papers("0-521-63503-9")[0]
     assert (book["authors"][0]["family"], book["year"], book["publisher"], book["doi"]) == ("Nielsen", 2000, "Cambridge University Press", "")
-    assert "filter=isbn:9780521635035" in web.asked[-2]
+    assert "filter=isbn:9780521635035" in web.asked[-3]
     assert finding.find_papers("978-3-642-32858-9") == []
 
 

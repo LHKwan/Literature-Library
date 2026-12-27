@@ -201,6 +201,11 @@ def _bib_text(text):
     return _balanced(re.sub(r"(?<!\\)([&%#])", r"\\\1", text))
 
 
+def _quoted(text):
+    """Words in straight quotation marks as LaTeX quotes them; TeX would print two closing marks."""
+    return re.sub(r'(?<![\w"])"([^"]+)"(?!\w)', r"``\1''", text)
+
+
 def braces_match(text):
     """Whether every ``{`` of a text has its ``}`` after it."""
     depth = 0
@@ -271,7 +276,7 @@ def bibtex(record, full_journal=False, eprint=True, latex=False):
 
     people = "editor" if record.get("editors_only") else "author"
     fields = [(people, people_of("authors")),
-              ("title", "{" + _bib_text(record.get("title", "")) + "}")]
+              ("title", "{" + _bib_text(outside_math(record.get("title") or "", _quoted)) + "}")]
     year, doi = ("year", str(record.get("year") or "")), ("doi", record.get("doi", ""))
     arxiv = [("eprint", record["arxiv"]), ("archivePrefix", "arXiv"),
              ("primaryClass", record.get("arxiv_category", ""))] if record.get("arxiv") else []
@@ -289,7 +294,7 @@ def bibtex(record, full_journal=False, eprint=True, latex=False):
         fields += arxiv if eprint else []
     elif record.get("published") and (record.get("doi") or record.get("journal")):
         kind = {"conference": "inproceedings", "chapter": "incollection"}.get(item_kind(record), "article")
-        venue = journal_name(record, full_journal)
+        venue = journal_name(record, full_journal or kind == "incollection" or kind == "inproceedings" and not record.get("volume"))   # one book, not a series: never abbreviated
         fields.append(("journal" if kind == "article" else "booktitle", _bib_text(venue)))
         pages = re.sub(r"\s*[\u2010-\u2014]\s*", "-", record.get("pages", ""))
         if re.fullmatch(r"(\w+)-\1", pages):   # "P08024-P08024" is one article number

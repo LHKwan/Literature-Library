@@ -36,6 +36,16 @@
     }
     return out;
   }
+  // pdf.js also gives the words of a line that a tall mark only touches: keep the lines whose letters it covers.
+  function touched(words, a, items) {
+    if (!words.includes('\n')) return words;
+    const squash = s => written(s).replace(/\s+/g, ''), lines = [];
+    let line = [];
+    for (const t of items) { line.push(t); if (t.hasEOL) { lines.push(line); line = []; } }
+    const on = [...lines, line].filter(l => under(a, l)).map(l => squash(l.map(t => t.str || '').join('')));
+    const kept = words.split('\n').filter(w => on.some(l => l.includes(squash(w)) || (l && squash(w).includes(l))));
+    return kept.length ? kept.join('\n') : words;
+  }
   async function read(doc) {
     const all = (await doc.getAnnotationsByType(TYPES)).filter(a => a.rect), marks = [], byId = new Map();
     const text = a => String((a.contentsObj && a.contentsObj.str) || (a.textContent || []).join('\n')).replace(/\r\n?/g, '\n').trim();
@@ -47,9 +57,10 @@
       }
       const bare = here.filter(a => ON_TEXT.has(a.annotationType) && !words.has(a.id));
       let whole = '';
-      if (bare.length || [...words.values()].some(w => /[-\u2010\u00ad]\n/.test(w))) {
+      if (bare.length || [...words.values()].some(w => w.includes('\n'))) {
         const {items} = await page.getTextContent();
         for (const a of bare) words.set(a.id, under(a, items));
+        for (const a of here) if (words.has(a.id) && !bare.includes(a)) words.set(a.id, touched(words.get(a.id), a, items));
         whole = items.map(t => (t.str || '') + (t.hasEOL ? '\n' : '')).join('');
       }
       const found = [];
