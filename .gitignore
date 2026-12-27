@@ -6,6 +6,8 @@
 /library.bib
 /library_tools/library.json
 /library_tools/places.json
+/library_tools/messages.json
+/library-changed-*.bib
 /library_tools/cache/
 /library_tools/backups/
 /library_tools/trash/
@@ -19,6 +21,7 @@
 /examples/demo/library.bib
 /examples/demo/library_tools/cache/
 /examples/demo/library_tools/places.json
+/examples/demo/library_tools/messages.json
 /examples/demo/library_tools/backups/
 /examples/demo/library_tools/trash/
 

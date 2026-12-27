@@ -68,6 +68,7 @@ function openSettings() {
     el('option', {value: 'all'}, 'Author2024_Title.pdf for every PDF'), el('option', {value: 'off'}, 'Keep all file names as they are'));
   naming2.value = CFG.renaming || 'keep_mine';
   naming2.addEventListener('change', async () => {
+    if (naming2.value === 'all' && !confirm('The next rescan then renames every PDF of an identified paper, also those that you named yourself. Your names are not kept. Go on?')) { naming2.value = CFG.renaming || 'keep_mine'; return; }
     const j = await act('/api/set_renaming', {policy: naming2.value}, 'Saved');
     if (j) CFG.renaming = j.renaming;
   });
@@ -82,5 +83,6 @@ function openSettings() {
   // which AI answers questions and writes summaries: kept by the app, not in this browser
   openModal('Settings', [naming, journalRow, bibRows, renameRow, macroRow, APP ? watchSettings() : null, rows, APP ? colourSettings() : null, APP ? backupSettings() : null, APP ? aiSettings() : null,
     el('div', {class: 'setting small muted', style: 'flex-direction:row'}, el('button', {class: 'link', onclick: openShortcuts}, 'Keyboard shortcuts (?)'),
+      APP ? el('button', {class: 'link', style: 'margin-left:14px', title: 'What the app warned about or changed by itself', onclick: openMessages}, 'Messages') : null,
       el('span', {class: 'spacer'}), 'Version ' + CFG.version)]);
 }

@@ -137,8 +137,12 @@ leave it as you typed it. The app already repairs the usual Crossref mistakes by
 "Commun.Math. Phys."). *Settings → Journal names* switches between abbreviated and full names.
 
 **What does "check details" on a paper mean?**
-Its sources (Crossref, INSPIRE, arXiv, the PDF or your `.bib` file) disagree, for example about the year. *Details* says
-who says what: compare with the paper, then press *It is right* or *Correct details…*.
+Its sources (Crossref, INSPIRE, arXiv, the PDF or your `.bib` file) disagree, for example about the year, or something in the
+entry looks wrong, such as a lost letter. *Details* says what: compare with the paper, then press *It is right* or *Correct details…*.
+
+**Does the app tell me when something goes wrong?**
+Yes, also if it cannot put it right. Warnings stay on the card of the task and under *Messages*, a button that appears at the top of
+the page while there are new ones. The list also shows what the app changed by itself, such as file names.
 
 **One of my PDFs is my own notes, not a paper.**
 Open its Details and choose *Describe it by hand* (it then gets a key and a BibTeX entry) or

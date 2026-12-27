@@ -92,10 +92,10 @@ class RepairMixin:
     """Part of :class:`Library`: newer repairs of :mod:`litlib.cleanup` for older entries."""
 
     def _say_faults(self):
-        """Name, once, the entries that need a correction by hand before they are cited (see :func:`faults`)."""
+        """Name, once, the entries that need a correction by hand before they are cited (see :meth:`~.telling.TellingMixin.looks_wrong`)."""
         found = []
         for rec in self.records:
-            now = faults(rec) if rec.get("state") == "ok" and not (rec.get("locked") or rec.get("imported") or rec.get("not_paper")) else []
+            now = [w for w in self.looks_wrong(rec) if w not in (rec.get("agreed") or [])]
             if now and now != rec.get("faults_told"):
                 found.append(f"{rec.get('key')} ({', '.join(now)})")
             if now:
@@ -104,7 +104,7 @@ class RepairMixin:
                 rec.pop("faults_told", None)
         if found:
             notice("Check before you cite: " + ", ".join(found[:8]) + (f" and {len(found) - 8} more" if len(found) > 8 else "")
-                   + ". Crossref and arXiv do not have it: add it under Details → Correct details…")
+                   + ". The app cannot tell what is right: Details → Correct details… changes the entry, “It is right” keeps it.")
 
     def _say_waiting(self):
         """Name the entries that a service did not answer for: they may still be cited as a preprint."""

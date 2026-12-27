@@ -1,6 +1,7 @@
 // ---------- notes (stored as notes/<key>.md) ----------
 const NOTES_HINT = 'Markdown with LaTeX: $E = mc^2$ inline, $$\\int f\\,dx$$ displayed, # heading, - list, **bold**, | table |, \\$ for a dollar sign, [[ to link another paper. Saved automatically.';
 function notesBox(p, compact) {
+  const locked = p.notes_unread ? el('div', {class: 'vnote small unreadnote'}, 'The notes file of this paper cannot be read at the moment (open in another program, or not text). What it says is not shown here.') : null;
   let body = p.notes || '', version = p.notes_version || '', dirty = false, timer = null, ta = null, saving = 0;
   let offline = false;
   let sent = null;   // the text last sent to the app
@@ -154,7 +155,7 @@ function notesBox(p, compact) {
     } catch (e) { alert(e.message); }
   });
   box.append(el('div', {class: 'row', style: 'justify-content:space-between'}, el('span', {class: 'lbl'}, 'Notes'),
-    el('span', {class: 'row'}, status, APP ? imageBtn : null, APP ? editBtn : null, codeBtn)), conflict, view);
+    el('span', {class: 'row'}, status, APP ? imageBtn : null, APP ? editBtn : null, codeBtn)), ...(locked ? [locked] : []), conflict, view);
   label(); show(body);
   const draft = noteDrafts.get(p.id);
   if (APP && draft !== undefined) {  // the editor was open before the page was redrawn, or its text is not saved yet

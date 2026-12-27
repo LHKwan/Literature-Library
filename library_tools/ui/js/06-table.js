@@ -75,6 +75,10 @@ function renderLibrary() {
     }, {rootMargin: '800px'});
     obs.observe(more);
   }
+  // papers that a search inside PDFs cannot find, because their PDF has no readable text
+  const deaf = S.ft ? livePapers().filter(p => p.files.length && !p.files.some(f => !isAttachment(f) && !f.damaged && !f.password && !['none', 'signs'].includes(f.text))) : [];
+  const unsearched = deaf.length ? el('div', {class: 'small muted', id: 'unsearched'}, (deaf.length === 1 ? 'One PDF' : deaf.length + ' PDFs') + ' could not be searched, for lack of readable text: ',
+    deaf.slice(0, 5).map((p, i) => [i ? ', ' : '', el('button', {class: 'link small', title: p.title, onclick: () => openPaper(p)}, p.key || p.title || p.files[0].name)]), deaf.length > 5 ? ' and ' + (deaf.length - 5) + ' more.' : '.') : null;
   const table = el('table', {class: 'lib'},
     el('thead', {}, el('tr', {}, el('th', {class: 'c-sel'}, el('input', {type: 'checkbox', id: 'selall', onclick: e => {
         e.stopPropagation(); setSel(shownIds, !shownIds.every(id => S.sel.has(id)));
@@ -82,7 +86,7 @@ function renderLibrary() {
       th('title', 'Title'), th('journal', 'Journal', 'c-jour'), th('added', 'Added', 'c-added'), th(null, '', 'c-cite'))),
     tbody);
   const pool = S.tab === 'new' ? DATA.papers.filter(p => p.new).length : live;
-  put(main, list.length ? table : !pool ? el('div', {class: 'empty'},
+  put(main, unsearched, list.length ? table : !pool ? el('div', {class: 'empty'},
     'No new papers. Papers that Rescan folder or + Add paper finds wait here until you give them a topic or press Done.')
     : el('div', {class: 'empty'}, 'No papers match these filters. ',
     el('button', {class: 'link', onclick: () => $('clear').click()}, 'Clear filters')));

@@ -771,11 +771,27 @@ compared at once with INSPIRE, with the journal reference on arXiv and with the 
 confirms a volume, page, year or list of authors, and one says something else, the entry gets the badge **check
 details**, and *Details* names both: "year 2015 (INSPIRE: 2014)". The app does not choose for you, since the others are
 wrong about as often. Compare with the paper, then press *It is right*, or *Correct details…* to change it. To see all
-such papers, search for `check details`. Papers that INSPIRE does not have, mostly outside high-energy physics,
+such papers, search for `check details`. The first pages of the PDF are also compared with the spelling of
+the names and of the title, and they show when the PDF is only the paper's supplement. Papers that INSPIRE does not have, mostly outside high-energy physics,
 astronomy and their neighbours, are compared with arXiv and the PDF only.
+
+The same badge names what looks wrong by itself, even if the app has nothing to correct it with: a letter lost by the
+publisher ("Schr?dinger"), a formula without its end, a title in capitals, an author listed twice, and a name, title or number
+that the app saved or wrote into `library.bib` otherwise than it was registered. A preprint is marked too if the same
+authors have a journal paper with nearly the same title: press *Wrong paper?* and give its DOI if it is the one.
 
 An entry marked **not complete** was added while Crossref or arXiv did not answer, so it may still lack its journal. *Rescan
 folder* asks again; the mark goes when both have answered.
+
+### Messages: what the app could not do, or did by itself
+
+If something goes wrong, or the app is not sure, it says so. The card of a finished task then stays open with its warnings, and
+the button **Messages** appears beside *Settings* until you have looked at them. *Settings → Messages* opens the list at any
+time. Tick *Also what it changed by itself* to see renamed files, joined entries and other changes too. The last 300 of each
+are kept, in `library_tools/messages.json`.
+
+A PDF whose text cannot be relied on is marked at the file in *Details*: **no readable text** (a scan, or signs instead of
+letters) or **text has gaps** (a letter is missing throughout). A search *Inside the PDFs* names the papers that it could not search.
 
 ### When the details are wrong
 

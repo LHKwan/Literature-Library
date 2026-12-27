@@ -41,6 +41,7 @@ from .settings import (
     say,
     service_name,
 )
+from .selfcheck import altered, raw_crossref
 from .supplements import supplement_title
 from .text import (
     SUFFIX_RE,
@@ -241,7 +242,7 @@ def arxiv_entries(params, patient=True):
     try:
         root = ET.fromstring(body)
     except ET.ParseError:
-        return []
+        raise NetworkError("export.arxiv.org: its answer could not be read") from None
     out = []
     for entry in root.findall("a:entry", ATOM_NS):
         get = lambda tag: clean_ws(entry.findtext(tag, default="", namespaces=ATOM_NS))  # noqa: E731
@@ -305,6 +306,12 @@ def _same_people(hit, target):
     """Whether two author lists name the same people, in any order (by the last word of each surname)."""
     mine, theirs = (sorted(surname_key(_surname(a.get("family", ""))) for a in r.get("authors", [])) for r in (hit, target))
     return bool(mine) and mine == theirs
+
+
+def _one_title_in_the_other(a, b):
+    """Whether all words of one title (at least two long ones) are in the other: "Soft matter", "The flow of soft matter"."""
+    one, two = ({w for w in fold_for_search(latex_to_plain(t)).split() if len(w) > 3} for t in (a, b))
+    return min(len(one), len(two)) > 1 and (one <= two or two <= one)
 
 
 def is_match(hit, target):
@@ -472,6 +479,7 @@ def from_crossref(msg):
     abstract = re.sub(r"^\s*Abstract\s*", "", strip_tags(msg.get("abstract", "")))
     return {
         "doi": pretty_doi(msg.get("DOI", "")),
+        "raw": raw_crossref(msg),   # to compare with what is saved
         "title": single_formulas(strip_tags(scripts_to_tex(mathml_to_tex(raw_title)))),
         "title_has_math": "<mml:" in raw_title or "<math" in raw_title,
         "authors": [_person(a) for a in people],
@@ -559,8 +567,8 @@ def crossref_work(doi):
     body = http_get(f"{CROSSREF_API}/{urllib.parse.quote(doi, safe='/:;()')}", host_gap=0.3)
     try:
         return from_crossref(json.loads(body)["message"]) if body else None
-    except (ValueError, KeyError):
-        return None
+    except (ValueError, KeyError):   # not "it has no such paper"
+        raise NetworkError("api.crossref.org: its answer could not be read") from None
 
 
 def doi_exists(doi):
@@ -640,7 +648,7 @@ def datacite_work(doi):
             "degree": "" if not thesis else "master" if "master" in own else "bachelor" if "bachelor" in own else "phd"}
 
 
-def crossref_search(target, min_year=0, types=ARTICLE_TYPES, reference=""):
+def crossref_search(target, min_year=0, types=ARTICLE_TYPES, reference="", near=None):
     """Find the published version of a paper (or a book) by title and authors.
 
     Parameters
@@ -653,6 +661,8 @@ def crossref_search(target, min_year=0, types=ARTICLE_TYPES, reference=""):
         Crossref record types to accept.
     reference : str
         A journal reference whose volume and page the hit must have.
+    near : list, optional
+        Hits that may be the paper under another title are added here, if there is no best one.
 
     Returns
     -------
@@ -668,7 +678,7 @@ def crossref_search(target, min_year=0, types=ARTICLE_TYPES, reference=""):
     try:
         items = json.loads(body)["message"]["items"] if body else []
     except (ValueError, KeyError):
-        return None
+        raise NetworkError("api.crossref.org: its answer could not be read") from None
     best, best_score = None, 0.0
     for item in items:
         hit = from_crossref(item)
@@ -687,6 +697,8 @@ def crossref_search(target, min_year=0, types=ARTICLE_TYPES, reference=""):
             score = max(score, MATCH_THRESHOLD)
         if score > best_score:
             best, best_score = hit, score
+        elif near is not None and hit["volume"] and same_authors(hit, target) and len(hit["authors"]) > 2 and _one_title_in_the_other(hit["title"], title):
+            near.append(hit)
     if best is None and types & BOOK_TYPES:
         # Some books are indexed only through their chapters, whose DOIs extend the book's.
         for item in items:
@@ -743,19 +755,28 @@ def fetch_metadata(ids, info):
     except NetworkError as err:
         if ax is None:
             raise
-        say(f"    {plain_reason(err)}: using what arXiv knows for now")
+        say(f"    ! {ax['title'][:70]}: {plain_reason(err)}, so only what arXiv knows is used for now")
         missed = err
     if cr and not ax and not missed and cr["type"] in ARTICLE_TYPES:
         try:
             ax = arxiv_search(cr)
         except NetworkError as err:
-            say(f"    {plain_reason(err)}: its arXiv version is looked for at the next scan")
+            say(f"    ! {cr['title'][:70]}: {plain_reason(err)}, so its arXiv version is looked for at the next scan")
             missed = err
     if not ax and not cr:
         if missed:
             raise missed
         return None
-    return _with_whole_names(_merged(ids, info, ax, cr, bool(missed)), ax)
+    meta = _merged(ids, info, ax, cr, bool(missed))
+    sent = [s for s in (cr and cr.get("raw"), ax and {"titles": [ax["title"]], "names": [f"{a['given']} {a['family']}" for a in ax["authors"]]}) if s]
+    if cr and not cr.get("raw"):   # not from Crossref: nothing to compare its names with
+        sent = []
+    meta["altered"] = altered(meta, sent)
+    maybe = ax and ax.get("maybe")
+    if maybe and not cr:
+        meta["altered"].append(f"cited as a preprint, but the same authors have “{maybe['title']}” in {maybe['journal']} {maybe['volume']} "
+                               f"({maybe['year']}), doi:{maybe['doi']}")
+    return _with_whole_names(meta, ax)
 
 
 def _with_whole_names(meta, ax):
@@ -770,7 +791,7 @@ def _with_whole_names(meta, ax):
     try:
         others = inspire_authors(meta)
     except NetworkError as err:
-        say(f"    {plain_reason(err)}: names of several words are as registered")
+        say(f"    ! {(meta.get('title') or '')[:70]}: {plain_reason(err)}, so its authors' names are as registered")
         return meta
     if others and editors:
         meta["authors"] = merge_authors(meta["authors"], others)
@@ -813,14 +834,17 @@ def _find_published(ids, info, ax):
         if ax and doi != ids.get("doi") and (notice or not _in_reference(work, ax["journal_ref"])):
             first = _by_inspire(ax, ax["journal_ref"], doi) or crossref_search(ax, ax["year"] - 1, reference=ax["journal_ref"])
             if first:
-                say(f"    arXiv names the DOI of {'an erratum' if notice else 'another printing'}; cited as {first['journal']} "
+                say(f"    ~ {ax['title'][:70]}: arXiv names the DOI of {'an erratum' if notice else 'another printing'}; cited as {first['journal']} "
                     f"{first['volume']}, {first['pages']} ({first['year']})")
                 cr = first
         break
     if ax and not cr and not supplement_title(ax["title"]):
-        cr = crossref_search(ax, ax["year"] - 1) or _by_inspire(ax)
+        near = []
+        cr = crossref_search(ax, ax["year"] - 1, near=near) or _by_inspire(ax)
+        if near and not cr:   # not taken by itself: the same people may also have written two papers
+            ax["maybe"] = near[0]
         if cr and cr["year"] - max(ax["year"], ax.get("revised") or 0) > REPRINT_YEARS:
-            say(f"    printed again in {cr['journal']} ({cr['year']}), long after it was written: cited as the preprint of {ax['year']}")
+            say(f"    ~ {ax['title'][:70]}: printed again in {cr['journal']} ({cr['year']}), long after it was written: cited as the preprint of {ax['year']}")
             cr = None
     if not ax and not cr:
         guesses = list(ids.get("titles") or [])
@@ -859,7 +883,7 @@ def _by_inspire(ax, reference="", but=""):
     try:
         dois = inspire_records([{"arxiv": ax["arxiv"]}], patient=False)[0].get("dois", [])
     except NetworkError as err:
-        say(f"    {plain_reason(err)}: not asked for the journal's version")
+        say(f"    ! {ax['title'][:70]}: {plain_reason(err)}, so it was not asked for the journal's version")
         return None
     for doi in dois:
         work = crossref_work(doi) if doi.lower() != but.lower() else None

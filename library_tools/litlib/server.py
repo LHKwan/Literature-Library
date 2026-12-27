@@ -37,6 +37,7 @@ from .settings import (
     NetworkError,
     START_HINT,
     _job_local,
+    listeners,
     say,
 )
 
@@ -366,6 +367,8 @@ class AppHandler(BaseHTTPRequestHandler):
         if path == "/api/map":  # how the papers cite each other
             with lib.lock:
                 return self._json(lib.map())
+        if path == "/api/messages":
+            return self._json(lib.messages(seen=True))
         if path == "/api/backups":
             return self._json({"backups": lib.backups()})
         if path == "/api/job/current":  # for a page opened while a task runs
@@ -632,6 +635,7 @@ ACTIONS = {   # answered with "ok" alone
     "/api/purge": lambda lib, d: lib.purge_trash(
         *map(str, d["files"] if isinstance(d.get("files"), list) else [d["file"]])),
     "/api/answer_note": lambda lib, d: lib.answer_note(d["id"], str(d.get("name") or ""), d.get("answer")),
+    "/api/page_error": lambda lib, d: say(f"  ! The page made a mistake: {str(d.get('text') or '')[:300]}"),
     "/api/seen_changes": lambda lib, d: lib.seen_changes(),
 }
 ANSWERS = {   # answered with "ok" and these fields
@@ -826,6 +830,7 @@ def serve(lib, port=PORT, open_browser=True, first=None):
         say(f"No free port between {port} and {port + 19}.")
         return
     lib.serving = True
+    listeners[:] = [lib.heard]
     if first:
         _first_task(server, first)
     lib.warm_up()

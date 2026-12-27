@@ -39,7 +39,7 @@ async function act(path, body, okMsg) {
 }
 async function reload() {
   try { DATA = prepare(await api('/api/library')); } catch (e) { alert(e.message); return; }
-  if (APP) showOutside();
+  if (APP) { showOutside(); showUntold(); }
   rowCache.clear(); S.ft = null; renderAll();
   if (reader) {  // keep the reader's Details tab up to date (e.g. a new summary)
     const q = byId(reader.p.id);

@@ -1,4 +1,7 @@
 // ---------- details panel ----------
+const NO_TEXT = {none: 'This PDF has no text (a scan?)', signs: 'The text of this PDF is signs instead of letters', letters: 'A letter is missing all through the text of this PDF'};
+const textBadge = f => f.text ? el('span', {class: 'badge warn', title: NO_TEXT[f.text] + (f.text === 'letters' ? ', so a search or a quote can go wrong.' : ', so it cannot be searched, quoted, summarised or compared with its entry.')},
+  f.text === 'letters' ? 'text has gaps' : 'no readable text') : null;
 const passwordBadge = () => el('span', {class: 'badge', title: 'The reader asks for its password. A search inside PDFs, the preview and the AI cannot read this file.'}, 'password');
 function editableChips(p, field, kind, inList) {
   const fixed = field === 'projects' ? p.folder_projects : [];
@@ -142,7 +145,7 @@ function detailsGrid(p, withNotes) {
       f.same_as ? el('span', {class: 'badge warn', title: 'This paper already has ' + f.same_as + ', which looks the same. Move one to the trash if you do not need both.'}, 'same as ' + f.same_as.split('/').pop()) : null,
       annotated(f) ? el('span', {class: 'badge', title: 'Highlights, notes or drawings in this PDF'}, 'annotated') : null,
       f.damaged ? el('span', {class: 'badge warn', title: 'Download it again and put it in place of this one'}, 'damaged: ' + f.damaged) : null,
-      f.password ? passwordBadge() : null,
+      f.password ? passwordBadge() : null, textBadge(f),
       APP && f.edited ? el('button', {class: 'link small', title: 'Restore the PDF exactly as it was before you annotated it',
         onclick: () => undoEdits(p, f)}, 'Remove my annotations') : null,
       fileActions(p, f),

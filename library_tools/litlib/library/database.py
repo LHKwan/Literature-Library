@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 import datetime as _dt
+import hashlib
 import json
 import time
 
 from ..files import free_path, save_text
 from ..records import normalise_record, ordered
-from ..settings import BACKUP_EVERY, BIB_NAME, DB_NAME, HTML_NAME, KEEP_BACKUPS, notice, say
+from ..settings import BACKUP_EVERY, BIB_NAME, CACHE_DIR, DB_NAME, HTML_NAME, KEEP_BACKUPS, notice, say
 
 
 class DatabaseMixin:
@@ -122,10 +123,25 @@ class DatabaseMixin:
         notice(f"{DB_NAME} was changed outside the app while it was open (on another computer?). That version is kept as "
                f"{self.tools.name}/{path.name}; the app goes on with its own.")
 
+    def _keep_foreign_bib(self, text):
+        """Keep a library.bib that another program changed, before the app writes its own again."""
+        path, mark = self.root / BIB_NAME, self.tools / CACHE_DIR / "library.bib.sha1"
+        mine = lambda t: hashlib.sha1(t.replace("\r\n", "\n").strip().encode("utf-8")).hexdigest()  # noqa: E731
+        there = path.read_text(encoding="utf-8", errors="replace") if path.exists() else ""
+        if there.strip() and mark.exists() and mine(there) not in (mark.read_text().strip(), mine(text)):
+            kept = free_path(self.root, f"library-changed-{_dt.date.today():%Y%m%d}.bib", ".bib")
+            save_text(kept, there)
+            notice(f"{BIB_NAME} was changed outside the app, which writes it anew at every change. The changed file is kept as {kept.name}; "
+                   "make the changes in the app, under Details → Correct details….")
+        mark.parent.mkdir(parents=True, exist_ok=True)
+        save_text(mark, mine(text))
+
     def _write_copy(self, name, text):
         """Write library.bib or library.html; one that cannot be written is noted in ``unwritten``."""
         waiting = name in self.unwritten
         try:
+            if name == BIB_NAME:
+                self._keep_foreign_bib(text)
             save_text(self.root / name, text, tries=1 if waiting else 6)   # not again a wait at every change
         except OSError as err:
             if not waiting:

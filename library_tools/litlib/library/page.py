@@ -69,7 +69,7 @@ class PageMixin:
                       "version": f.get("version", ""), "arxiv_v": f.get("arxiv_v") or 0,
                       "edited": bool(f.get("original")), "marks": annotation_count(f),
                       "size": f.get("size") or 0, "mtime": f.get("mtime") or 0, "damaged": f.get("damaged", ""),
-                      "password": bool(f.get("password")),
+                      "password": bool(f.get("password")), "text": f.get("text_trouble", ""),
                       "role": file_kind(f), "same_as": self._same_as(rec, f)}
                      for f in sorted(rec["files"], key=is_attachment)]
             folder_projects = sorted({f["folder"].split("/")[0] for f in files if f["folder"]},
@@ -95,7 +95,7 @@ class PageMixin:
                 "summary_by": {"claude": "Claude", "claude-api": "Claude", "gemini": "Gemini"}.get(
                     rec.get("summary_source", ""), ""),
                 "abstract": rec.get("abstract", ""), "notes": notes, "comments": self.comments(rec),
-                "notes_version": notes_version, "noted": rec.get("noted", []),
+                "notes_version": notes_version, "notes_unread": bool(notes_version) and self.note_path(rec) not in self._note_cache, "noted": rec.get("noted", []),
                 "tags": rec.get("tags", []), "projects": rec.get("projects", []),
                 "folder_projects": folder_projects,
                 "reading_status": rec.get("reading_status", ""),
@@ -126,7 +126,7 @@ class PageMixin:
         return {"papers": rows, "trash": trash, "folders": self.folders(), "outside": self.outside(),
                 "questions": self.questions(), "changes": self.changes or {},
                 "colors": dict(self.db.get("colors") or {}), "old_keys": self.old_keys(),
-                "watch": self.watch(), "unwritten": list(self.unwritten)}
+                "unseen": self.messages()["unseen"], "watch": self.watch(), "unwritten": list(self.unwritten)}
 
     def page(self, mode, token=""):
         """The library page.
@@ -161,7 +161,7 @@ class PageMixin:
         }
         rows = self.rows()
         if mode != "app":   # library.html can be shared: what you look for on arXiv, and what you read when, stays here
-            del rows["watch"], rows["unwritten"]
+            del rows["watch"], rows["unwritten"], rows["unseen"]
             for row in rows["papers"]:
                 del row["read"]
         safe = lambda obj: json.dumps(obj, ensure_ascii=False).replace("</", "<\\/")  # noqa: E731

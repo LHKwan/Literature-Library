@@ -37,9 +37,10 @@ function setupHeader() {
       ' ', el('button', {onclick: openImport, title: 'Add many papers at once: from a pasted reading list, or from Zotero, Mendeley or a .bib file'}, 'Import list'),
       ' ', el('button', {onclick: rescan,
         title: 'Look for PDFs you added, moved or deleted in the papers folder'}, 'Rescan folder'),
+      el('span', {id: 'untold'}),
       ' ', el('button', {onclick: openSettings, title: 'Settings'}, 'Settings'),
       ' ', el('button', {onclick: quit, title: 'Stop the library app'}, 'Quit'));
-    showOutside();
+    showOutside(); showUntold();
   } else {
     const b = $('banner'); b.hidden = false;
     b.textContent = 'Read-only copy (generated ' + CFG.generated + '). To star, tag, add notes or add papers, open the app: ' + CFG.startHint + '.';

@@ -13,7 +13,7 @@ from ..finding import identify_more
 from ..firststart import outside_pdfs
 from ..messages import plain_error
 from ..metadata import fetch_metadata, is_match, plain_reason, same_authors
-from ..pdfs import UNREADABLE, file_sha1, find_ids, full_text, make_thumbnail, read_pdf, usable_title
+from ..pdfs import UNREADABLE, file_sha1, find_ids, page_texts, make_thumbnail, read_pdf, usable_title
 from ..supplements import looks_like_supplement
 from ..records import (
     apply_meta,
@@ -26,7 +26,6 @@ from ..records import (
 )
 from ..settings import (
     CACHE_DIR,
-    DB_NAME,
     PAPERS_DIR,
     PENDING_RECHECK_DAYS,
     RECHECK_DAYS,
@@ -40,7 +39,8 @@ from ..settings import (
     say,
     today,
 )
-from ..text import auto_summary, clean_projects, first_family, name_token, squash
+from ..suspicions import text_trouble
+from ..text import auto_summary, clean_projects, clean_ws, first_family, name_token, squash
 from ..updates import days_since
 from .attachments import KINDS, file_kind, is_attachment, note_condition, order_files
 from .copies import copy_suffix
@@ -64,6 +64,12 @@ def _own_name(f, given=()):
     elif f.get("app_name"):
         f.pop("own_name", None)
     return f
+
+
+TROUBLE = {   # what a PDF's text lacks (see suspicions.text_trouble)
+    "none": "it has no text (a scan?), so it cannot be searched, quoted or checked against its entry",
+    "signs": "its text is signs instead of letters, so it cannot be searched, quoted or checked against its entry",
+    "letters": "a letter is missing all through its text, so a search or a quote can go wrong"}
 
 
 class ScanMixin:
@@ -478,10 +484,10 @@ class ScanMixin:
     def _file_new(self, twin, loc, info, ids, meta, entries):
         """File a new PDF's entries under ``twin``, or under a new record if it is None."""
         if info.get("damaged"):
-            say(f"    ! this PDF is damaged: {info['damaged']}. Download it again and put it in "
+            say(f"    ! {loc['name']} is damaged: {info['damaged']}. Download it again and put it in "
                 "place of this one.")
         elif info["password"]:
-            say("    ! this PDF needs a password: the reader asks for it, but nothing can be read from it here.")
+            say(f"    ! {loc['name']} needs a password: the reader asks for it, but nothing can be read from it here.")
         if twin is not None:
             kind = file_kind(entries[0])
             if kind != "main":  # the paper may have this supplement already (downloaded twice)
@@ -509,8 +515,7 @@ class ScanMixin:
             if not rec["guessed"]:
                 del rec["guessed"]
         if not meta and not info["damaged"]:
-            say("    ! not identified: add its DOI or arXiv ID in the app (or in "
-                f"{DB_NAME}) and run again")
+            say(f"    ! {loc['name']} is not identified: add its DOI or arXiv number in its Details")
         self.records.append(rec)
 
     @contextmanager
@@ -561,7 +566,7 @@ class ScanMixin:
         try:
             meta = identify_more(path, info, ids)
         except NetworkError as err:
-            say(f"    {plain_reason(err)}")
+            say(f"    ! {path.name}: {plain_reason(err)}, so it is not looked for by its title now")
             return None
         if meta and (meta.get("doi") or meta.get("arxiv")):
             return fetch_metadata({"doi": meta.get("doi", ""), "arxiv": meta.get("arxiv", ""), "doi_trusted": True}, info) or clean_meta(meta)
@@ -780,22 +785,49 @@ class ScanMixin:
                 if need_text or need_thumb or need_comments:
                     todo.setdefault(f["sha1"], (f, need_text, need_thumb, need_comments))
         if not todo:
+            self._judge_texts()
             self._file_versions()  # PDFs from before versions were read
             return
         say(f"  preparing previews and search text for {len(todo)} file(s)")
+        read = {}
         for n, (sha1, (f, need_text, need_thumb, need_comments)) in enumerate(todo.items(), 1):
             progress(n, len(todo), "preparing previews and search text")
             path = self.pdf_path(f)
             if need_text:
-                save_text(self.text_dir / f"{sha1}.txt", full_text(path))
+                pages = page_texts(path)
+                save_text(self.text_dir / f"{sha1}.txt", clean_ws(" ".join(pages)))
+                read[sha1] = pages
             if need_thumb and not make_thumbnail(path, self.thumb_dir / f"{sha1}.png"):
                 save_text(self.thumb_dir / f"{sha1}.none", "")  # do not retry every run
             if need_comments:
                 self._read_comments(f)
+        self._judge_texts(read)
         for f in (f for r in self.records for f in r["files"] if f["sha1"] in todo):   # identical copies
             f.update({k: todo[f["sha1"]][0][k] for k in ("marks", "marks_of") if k in todo[f["sha1"]][0]})
         self._fulltext = None
         self._file_versions()
+
+    def _judge_texts(self, read=None):
+        """Note which PDFs have no text that can be relied on (``text_trouble``), once per PDF.
+
+        Parameters
+        ----------
+        read : dict, optional
+            SHA-1 -> text of each page, for the PDFs read just now; of others the text kept is used.
+        """
+        for rec in self.records:
+            for f in rec["files"]:
+                if f.get("text_of") == f["sha1"]:
+                    continue
+                try:
+                    pages = (read or {}).get(f["sha1"]) or [(self.text_dir / f"{f['sha1']}.txt").read_text(encoding="utf-8")]
+                except OSError:
+                    continue
+                f["text_of"], f["text_trouble"] = f["sha1"], "" if f.get("damaged") or f.get("password") else text_trouble(pages)
+                if f["text_trouble"]:
+                    say(f"    ! {f['name']}: {TROUBLE[f['text_trouble']]}")
+                else:
+                    del f["text_trouble"]
 
     def _rename(self, dry_run):
         """Rename every PDF of an identified paper to its standard name.
@@ -867,7 +899,8 @@ class ScanMixin:
         # byte-identical copies, and nothing is ever renamed onto an existing file.
         staged = []
         for i, (f, name) in enumerate(plan):
-            say(f"    {shown_path(f['folder'], f['name'])}  ->  {shown_path(f['folder'], name)}")
+            say(f"  ~ {shown_path(f['folder'], f['name'])} was renamed to {name}" if not dry_run else
+                f"    {shown_path(f['folder'], f['name'])}  ->  {shown_path(f['folder'], name)}")
             if dry_run:
                 continue
             folder = self.papers / f["folder"]

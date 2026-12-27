@@ -252,6 +252,10 @@ def apply_meta(record, meta):
         record.pop(field, None)
         if meta.get(field):
             record[field] = meta[field]
+    if meta.get("altered"):   # see litlib/selfcheck.py
+        record["altered"] = meta["altered"]
+    else:
+        record.pop("altered", None)
     if meta.get("partial"):  # arXiv or Crossref did not answer: the next scan asks again
         record["partial"] = True
     else:

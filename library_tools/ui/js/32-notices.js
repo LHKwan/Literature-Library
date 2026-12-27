@@ -17,13 +17,14 @@ function noticeBadge(p) {
   if (!worst || (!GRAVE[worst] && mainCount(p) && p.files.some(f => f.role === 'correction'))) return null;
   return el('span', {class: 'badge ' + (GRAVE[worst] || ''), title: NOTICE[worst][1] + '. Details has the link.'}, NOTICE[worst][0]);
 }
-// Crossref, INSPIRE, arXiv, the PDF or an imported file say different things (see litlib/crosscheck.py).
+// Crossref, INSPIRE, arXiv, the PDF or an imported file say different things (see litlib/crosscheck.py), or
+// something looks wrong by itself (see litlib/suspicions.py and litlib/selfcheck.py).
 function doubtBadge(p) {
-  return (p.doubts || []).length ? el('span', {class: 'badge warn', title: 'The sources of these details disagree: ' + p.doubts.join('; ') + '. Compare with the paper; Details has more.'}, 'check details') : null;
+  return (p.doubts || []).length ? el('span', {class: 'badge warn', title: 'May be wrong: ' + p.doubts.join('; ') + '. Compare with the paper; Details has more.'}, 'check details') : null;
 }
 function doubtLine(p) {
   if (!(p.doubts || []).length) return null;
-  return el('div', {class: 'vnote small doubts'}, 'The sources of these details disagree: ' + p.doubts.join('; ') + '. Compare with the paper. ',
+  return el('div', {class: 'vnote small doubts'}, 'May be wrong: ' + p.doubts.join('; ') + '. Compare with the paper. ',
     APP ? el('button', {class: 'link small', onclick: () => editMetaDialog(p)}, 'Correct details…') : null,
     APP ? el('button', {class: 'link small', title: 'The entry is right as it is: do not say this again', onclick: async () => {
       if (await act('/api/accept_details', {id: p.id})) { await reload(); toast('Taken as right'); }
