@@ -323,7 +323,7 @@ A preview shows the papers, whether their PDFs were found and which papers you h
 The papers appear at once with what the file says. Then arXiv and Crossref are asked about those with a DOI or an arXiv number, a few
 seconds each; you can go on working. The others stay as in the file, like entries typed by hand. Papers you have already keep
 their data and only get the topics, projects, notes and PDF that they lack, so importing the same file again does no harm.
-If the record of the DOI has another first author, another word in the title, another year, volume or page than the file, the record is taken and the paper is marked
+If the record of the DOI has other authors, another word in the title, another journal, year, volume or page than the file, the record is taken and the paper is marked
 *check details*, with what the file says. The same goes for papers you have already. An entry that is another printing of a paper
 you have stays beside it, so that its key works in your LaTeX documents. If the number leads to another printing, or to the book instead of your chapter, the file's data stay.
 An author list that ends with "and others" stays that short, with the collaboration that the file names; a full list would be up to

@@ -65,7 +65,8 @@ def test_the_order_of_the_names_in_the_file():
 
 def test_the_changes_are_named():
     assert _changed(FIRST, {**FIRST, "pages": "231", "title": "The Limit"}) == []
-    assert _changed(FIRST, AGAIN) == ["year 1999 (your .bib file: 1998)", "volume 38 (your .bib file: 2)", "pages 1113-1133 (your .bib file: 231-252)"]
+    assert _changed(FIRST, AGAIN) == ["year 1999 (your .bib file: 1998)", "volume 38 (your .bib file: 2)", "pages 1113-1133 (your .bib file: 231-252)",
+                                       "journal Int. J. Phys. (your .bib file: Adv. Phys.)"]
     preprint = {**FIRST, "published": False, "doi": "", "year": 1997, "authors": [{"given": "B.", "family": "Smith"}]}
     assert _changed(preprint, FIRST) == ["first author Byron (your .bib file: Smith)"]
     assert _changed({**preprint, "doi": FIRST["doi"]}, FIRST)[1] == "year 1998 (your .bib file: 1997)"

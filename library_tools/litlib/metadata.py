@@ -774,7 +774,7 @@ def _find_published(ids, info, ax):
             if not ok:
                 continue
         cr = work
-        notice = _NOTICE_RE.match(work["title"]) and not (ax and _NOTICE_RE.match(ax["title"]))
+        notice = NOTICE_RE.match(work["title"]) and not (ax and NOTICE_RE.match(ax["title"]))
         if ax and doi != ids.get("doi") and (notice or not _in_reference(work, ax["journal_ref"])):
             first = _by_inspire(ax, ax["journal_ref"], doi) or crossref_search(ax, ax["year"] - 1, reference=ax["journal_ref"])
             if first:
@@ -800,7 +800,7 @@ def _find_published(ids, info, ax):
     return cr
 
 
-_NOTICE_RE = re.compile(r"(erratum|errata|corrigendum|publisher.s note|author correction|addendum)\b", re.I)   # about another paper
+NOTICE_RE = re.compile(r"(erratum|errata|corrigendum|publisher.s note|author correction|addendum)\b", re.I)   # about another paper
 
 
 def _by_inspire(ax, reference="", but=""):
@@ -828,7 +828,7 @@ def _by_inspire(ax, reference="", but=""):
         return None
     for doi in dois:
         work = crossref_work(doi) if doi.lower() != but.lower() else None
-        if work and work["type"] in ARTICLE_TYPES and not _NOTICE_RE.match(work["title"]) and _in_reference(work, reference) and (
+        if work and work["type"] in ARTICLE_TYPES and not NOTICE_RE.match(work["title"]) and _in_reference(work, reference) and (
                 is_match(work, ax) or same_authors(work, ax) or fold_for_search(first_family(work)) == fold_for_search(first_family(ax))):
             return work
     return None

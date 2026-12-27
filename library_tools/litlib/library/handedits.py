@@ -259,6 +259,8 @@ class HandEditMixin:
                     rec["type"] = "journal-article"
             if changed or key is not None:
                 rec["locked"] = True
+            if changed:
+                rec.pop("file_says", None)   # you have compared
             if "not_paper" in fields:
                 rec["not_paper"] = bool(fields["not_paper"])
                 if not rec["not_paper"]:
