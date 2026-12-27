@@ -875,8 +875,8 @@ reader are checked to be complete PDFs. The reader itself runs no scripts in PDF
 ## Backups
 
 `library.json` (tags, summaries, dates) and `notes/` hold everything that cannot be
-recreated. A cloud folder keeps the version history of both; the app also keeps up to 30
-copies of `library.json` in `library_tools/backups/`, at most one an hour (so the changes of the last hour
+recreated. A cloud folder keeps the version history of both; the app also keeps the newest 30
+copies of `library.json` in `library_tools/backups/`, the last one of each day for a month and of each month for a year. It makes at most one an hour (so the changes of the last hour
 may be missing in the newest) and always one just before an import from a `.bib` file; and a private Git repository
 can hold the database and the notes (not the PDFs, which can be downloaded again).
 

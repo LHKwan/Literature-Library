@@ -9,7 +9,7 @@ import time
 
 from ..files import free_path, save_text
 from ..records import normalise_record, ordered
-from ..settings import BACKUP_EVERY, BIB_NAME, CACHE_DIR, DB_NAME, HTML_NAME, KEEP_BACKUPS, notice, say
+from ..settings import BACKUP_EVERY, BIB_NAME, CACHE_DIR, DB_NAME, HTML_NAME, KEEP_BACKUPS, KEEP_DAILY, KEEP_MONTHLY, notice, say
 
 BACKUP_FILE = re.compile(r"library_(\d{8}-\d{6})(?:_\d+)?\.json")
 
@@ -23,6 +23,30 @@ def newest_backup(folder):
         except (OSError, ValueError, AttributeError, TypeError):
             continue
     return ""
+
+
+def too_old(names):
+    """The backups that need not be kept.
+
+    Parameters
+    ----------
+    names : list of str
+        File names of all backups.
+
+    Returns
+    -------
+    list of str
+        All but the newest ``KEEP_BACKUPS``, the last one of each of the newest ``KEEP_DAILY`` days that
+        have one, and the last one of each of the newest ``KEEP_MONTHLY`` months. Other files are not named.
+    """
+    names = sorted((n for n in names if BACKUP_FILE.fullmatch(n)), reverse=True)
+    keep = set(names[:KEEP_BACKUPS])
+    for digits, many in ((8, KEEP_DAILY), (6, KEEP_MONTHLY)):   # library_20261228-... and library_202612...
+        last = {}
+        for name in names:
+            last.setdefault(name[len("library_"):][:digits], name)
+        keep |= set(list(last.values())[:many])
+    return [n for n in names if n not in keep]
 
 
 def backup_date(name):
@@ -186,10 +210,9 @@ class DatabaseMixin:
         stamp = _dt.datetime.now().strftime("%Y%m%d-%H%M%S")
         # numbered after two restores in one second
         save_text(free_path(self.backup_dir, f"library_{stamp}.json", ".json"), old_text)
-        backups = sorted(self.backup_dir.glob("library_*.json"))
-        for old in backups[:-KEEP_BACKUPS]:
+        for name in too_old([p.name for p in self.backup_dir.glob("library_*.json")]):
             try:
-                old.unlink()
+                (self.backup_dir / name).unlink()
             except OSError:
                 pass
 

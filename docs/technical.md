@@ -56,7 +56,7 @@ Literature/                     (any name)
     ├── messages.json           what the app warned about or changed by itself (the last 300 of each)
     ├── cache/                  previews, search text and the comments in PDFs
     │                           (rebuilt if deleted)
-    ├── backups/                copies of library.json, hourly and before an import from .bib (up to 30)
+    ├── backups/                copies of library.json, hourly and before an import from .bib (the newest 30, and daily and monthly ones)
     └── trash/                  removed PDFs, until you delete them for good
 ```
 
@@ -211,7 +211,7 @@ python library_tools/build_library.py [FOLDER] [options]
 
 **In the program**, settings are constants in `library_tools/litlib/settings.py`, for example
 `LIBRARY_TITLE` (page heading when none is set under Settings → Library name; default: the folder name), `PORT`, `STATUSES` (reading
-statuses), `RECHECK_DAYS` (how often preprints are checked for a published version, and arXiv PDFs for a newer one), `KEEP_BACKUPS`,
+statuses), `RECHECK_DAYS` (how often preprints are checked for a published version, and arXiv PDFs for a newer one), `KEEP_BACKUPS`, `KEEP_DAILY` and `KEEP_MONTHLY` (0 and 0: only the newest 30),
 `CONTACT_EMAIL` (empty by default; an address sent with metadata requests, which
 Crossref asks for and rewards with faster service), `THUMB_WIDTH`
 (preview resolution) and `ANTHROPIC_MODEL`.
@@ -555,6 +555,7 @@ Built in December 2026, one pull request per feature:
 | [#77](https://github.com/LHKwan/Literature-Library/pull/77) | Nothing in silence: warnings stay on a task's card and in a list of *Messages* with what the app changed by itself (`library/telling.py`); an entry that looks wrong by itself, was saved otherwise than registered, is printed otherwise by BibTeX or is spelled otherwise on the PDF's first page is marked *check details* (`suspicions.py`, `selfcheck.py`, `crosscheck.py`); PDFs without readable text are marked; an outside change of `library.bib` is kept as a copy; an answer that cannot be read is no longer taken for "no such paper"; mistakes of the page are said |
 | [#78](https://github.com/LHKwan/Literature-Library/pull/78) | After the ninth round: papers added since a backup keep key, notes and topics when you go back to it; preprints that appeared at a conference are marked (`_check_venues`), and so are books from Open Library and `.bib` entries whose number belongs to another paper; proceedings and books are cited with their full title; *Wrong paper?* keeps the key if the authors are the same; `ApJL`, `A&A` and other initials are understood; straight quotation marks in titles; a tall highlight quotes only its own line; typed corrections are not dropped by Esc, and Enter saves them |
 | [#79](https://github.com/LHKwan/Literature-Library/pull/79) | After the tenth round, mostly backups: a missing `library.json` goes on from the newest backup, a damaged one after a question; the list of backups says what differs; papers that leave the list, or whose PDF is in the trash, are named; PDFs keep their names also at the next start; notes typed in a second tab for a paper that left are shown to be copied; *Wrong paper?* changes nothing on half an answer; books from Open Library are marked also when added from the form; a `.bib` imported again keeps its marks; capitals and accents that a register lost (`better_spelled`) |
+| [#80](https://github.com/LHKwan/Literature-Library/pull/80) | Backups are kept for longer (`too_old`): besides the newest 30, the last one of each day for a month and of each month for a year |
 
 ## Known issues
 
