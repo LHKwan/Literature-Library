@@ -1,5 +1,6 @@
 """What the tenth round found: a library.json that is missing or damaged, what going back to a backup tells,
 an answer of half the services, books from a catalogue, and .bib files imported again."""
+import datetime as dt
 import json
 import os
 
@@ -8,7 +9,7 @@ import pytest
 from helpers import blank_pdf
 from litlib import cli
 from litlib.firststart import offer_backup
-from litlib.library import Library
+from litlib.library import Library, database
 from litlib.library.bibimport import _same_journal
 from litlib.names import better_spelled
 
@@ -149,3 +150,21 @@ def test_one_conference_under_two_names():
     same = lambda a, b: _same_journal({"journal": a}, {"journal": b})  # noqa: E731
     assert same("2016 IEEE Conference on Computer Vision and Pattern Recognition (CVPR)", "Proceedings of the IEEE conference on computer vision and pattern recognition")
     assert not same("International Conference on Machine Learning", "Conference on Computer Vision and Pattern Recognition")
+
+
+def test_which_backups_are_kept(monkeypatch):
+    """The newest 30, one a day for a month and one a month for a year, always the last of its day or month."""
+    start = dt.datetime(2025, 1, 1)
+    names = [f"library_{start + dt.timedelta(hours=6 * n):%Y%m%d-%H%M%S}.json" for n in range(4 * 730)]   # two years, four a day
+    kept = []
+    for name in names:
+        kept.append(name)
+        for old in database.too_old(kept):
+            kept.remove(old)
+    assert set(names[-30:]) <= set(kept)
+    assert {n[8:16] for n in names[-4 * 30:]} <= {n[8:16] for n in kept} and len(kept) <= 30 + 30 + 12
+    assert len({n[8:14] for n in kept}) == 12 and all(n.endswith("-180000.json") for n in kept if n not in names[-30:])
+    assert database.too_old(["my own.json", "library_old.json"]) == []
+    monkeypatch.setattr(database, "KEEP_DAILY", 0)
+    monkeypatch.setattr(database, "KEEP_MONTHLY", 0)
+    assert sorted(set(names) - set(database.too_old(names))) == names[-30:]
