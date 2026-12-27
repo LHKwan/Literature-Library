@@ -20,7 +20,7 @@ function renderRemoved() {
         el('div', {class: 'hint'}, 'Open the app to restore, keep or delete it.')));
   }
   const loose = DATA.trash.filter(t => !gone.some(p => p.id === t.record));
-  parts.push(el('div', {class: 'section-title row'}, 'PDFs in the trash (' + loose.length + ')', el('span', {class: 'spacer'}),
+  parts.push(el('div', {class: 'section-title row'}, 'Other PDFs in the trash (' + loose.length + ')', el('span', {class: 'spacer'}),
     APP && loose.length > 1 ? el('button', {class: 'danger small', onclick: () => emptyTrash(loose),
       title: 'Delete the ' + loose.length + ' PDFs of this list for good'}, 'Empty trash') : null));
   parts.push(el('p', {class: 'muted small', style: 'margin-top:-4px'}, 'Extra copies you removed, and earlier versions of PDFs you edited in the reader.'));

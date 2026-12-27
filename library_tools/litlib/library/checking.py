@@ -103,7 +103,9 @@ class CheckMixin:
                 with self.unlocked():
                     found = semantic_fields([{"arxiv": number} for _, number in chunk], "venue,publicationVenue,journal,externalIds", patient=False)
             except NetworkError as err:
-                say(f"  ! {len(todo) - start} preprints were not looked for in conferences ({err}); the next Rescan folder does it")
+                left = [r.get("key") or r["title"][:40] for r in todo[start:]]
+                say(f"  ! Not looked for in conferences yet: {', '.join(left[:8])}{f' and {len(left) - 8} more preprints' if len(left) > 8 else ''} ({err}); "
+                    "the next Rescan folder does it")
                 break
             for (rec, number), theirs in zip(chunk, found):
                 if rec.get("arxiv") != number or rec.get("published"):

@@ -340,6 +340,50 @@ def old_backup(s, rnd, paper, file):
 
 
 @action()
+def there_and_back(s, rnd, paper, file):
+    """Back to an earlier database and forward again: PDFs keep their names, notes their text, papers added
+    since their key and topics; and the state before comes back as it was."""
+    s.rescan()
+    found = s.app.call("/api/backups")[1].get("backups")
+    if not found or s.library()["questions"]:   # what waits for an answer may change meanwhile
+        return
+    name = rnd.choice(found)["name"]
+    then = {p["id"] for p in json.loads((s.root / "library_tools" / "backups" / name).read_text(encoding="utf-8"))["papers"]}
+
+    def state():
+        return {p["id"]: {k: p.get(k) for k in ("key", "title", "tags", "projects", "notes", "status")}
+                for p in s.papers() if p.get("files")}
+
+    def names():
+        return sorted(str(p) for p in s.pdf_paths() if "trash" not in p.parts)
+    before, files = state(), names()
+    made = {b["name"] for b in found}
+    if s.call("restore_backup", {"name": name})[0] != 200:
+        return
+    s.rescan()
+    after = state()
+    if names() != files:
+        s.problem(f"going back to {name} renamed PDFs: {sorted(set(files) ^ set(names()))[:4]}")
+    texts = [p.get("notes") or "" for p in s.papers()]
+    for rid, was in before.items():
+        if (was["notes"] or "").strip() and not any(was["notes"].strip() in t for t in texts):
+            s.problem(f"going back to {name} lost the notes of {was['key']}")
+        if rid not in then and rid in after and after[rid] != was:
+            s.problem(f"going back to {name} changed {was['key']}, added since: {after[rid]}")
+    here = next((b["name"] for b in s.app.call("/api/backups")[1]["backups"] if b["name"] not in made), None)
+    if here is None:
+        s.problem("going back made no backup of the present state")
+    elif s.call("restore_backup", {"name": here})[0] == 200:
+        s.rescan()
+        now = state()
+        lost = {was["key"]: (was, now.get(rid)) for rid, was in before.items() if now.get(rid) != was}
+        if lost:
+            s.problem(f"back to {name} and forward again: {str(lost)[:300]}")
+        if names() != files:
+            s.problem(f"forward again after {name} renamed PDFs: {sorted(set(files) ^ set(names()))[:4]}")
+
+
+@action()
 def without_secret(s, rnd, paper, file):
     for path in ("/", "/api/library", "/library.bib"):
         if s.app.call(path, cookie="x=1")[0] not in (401, 403, 404):

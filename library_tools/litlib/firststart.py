@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import sys
 
+from .files import free_path
 from .settings import BIB_NAME, DB_NAME, HTML_NAME, NOTES_DIR, PAPERS_DIR, TOOLS_DIR, say
 
 SKIP_DIRS = {PAPERS_DIR, TOOLS_DIR, NOTES_DIR}
@@ -242,6 +243,35 @@ def offer_library(root, assume_yes=False, dry_run=False):
         say(f"  {len(failed)} item(s) stayed where they were; move them into {PAPERS_DIR}/ "
             "yourself when they are no longer open.")
     return True
+
+
+def offer_backup(db_path, backup_dir, assume_yes=False):
+    """Offer to go on from the newest good backup if library.json is damaged. The damaged file is kept under another name.
+
+    Parameters
+    ----------
+    db_path, backup_dir : Path
+        library.json, and the folder of its backups.
+    assume_yes : bool
+        Do it without asking.
+    """
+    from .library.database import DatabaseMixin, backup_date, newest_backup
+    if not db_path.is_file():
+        return
+    try:
+        DatabaseMixin._read_db(db_path.read_text(encoding="utf-8-sig"))
+        return
+    except (ValueError, AttributeError, TypeError) as err:
+        reason = err
+    backup = newest_backup(backup_dir)
+    if not backup:
+        return   # opening it says what can be done
+    say(f"\n{db_path} is damaged ({reason}).\nThe newest good backup is of {backup_date(backup)}. Changes made after it may be missing in it; "
+        "PDFs and notes are not affected. The damaged file is kept.")
+    if ask_yes("Go on from this backup?", assume_yes):
+        kept = free_path(db_path.parent, f"damaged-{db_path.stem}.json", ".json")
+        db_path.rename(kept)
+        say(f"  The damaged file is now {kept}")
 
 
 def ask_rename(plan_lines, assume_yes=False):

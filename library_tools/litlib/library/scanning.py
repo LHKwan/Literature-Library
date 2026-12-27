@@ -36,7 +36,7 @@ from ..settings import (
     pdfium,
     progress,
     pypdf,
-    say,
+    notice, say,
     today,
 )
 from ..suspicions import text_trouble
@@ -844,12 +844,12 @@ class ScanMixin:
         def take(folder, name):
             used.setdefault(folder, set()).add(name.lower())
 
-        def kept(f):  # a name you gave this PDF yourself, or a file the page asks about
-            return f.get("doubt") or (policy == "keep_mine" and f.get("own_name"))
+        def kept(f, rec):  # a name you gave this PDF yourself, a file the page asks about, or a name from before going back to a backup
+            return f.get("doubt") or (policy == "keep_mine" and (f.get("own_name") or f.get("named_for") and f["named_for"] == rec.get("key")))
 
         for rec in self.records:
             for f in rec["files"]:
-                if rec.get("state") != "ok" or kept(f):
+                if rec.get("state") != "ok" or kept(f, rec):
                     take(f["folder"], f["name"])
         for rec in self.records:
             if rec.get("state") != "ok" or not rec["files"]:
@@ -863,7 +863,7 @@ class ScanMixin:
             count = {}
             for f in order_files(rec["files"]):
                 kind = file_kind(f)
-                if kept(f):   # the others are named as its copies
+                if kept(f, rec):   # the others are named as its copies
                     if kind == "main" and not f.get("doubt"):
                         count[f["folder"]] = count.get(f["folder"], 0) + 1
                     continue
@@ -951,6 +951,9 @@ class ScanMixin:
             State.offline = State.offline_requested
             self._fresh = not self.records  # a new library: its first scan asks before renaming
             self.dry = dry_run
+            if self.rescued:
+                notice(self.rescued)
+                self.rescued = "" if not dry_run else self.rescued
             self._gather_strays(dry_run)
             self._outside = None
             for name, n in self.outside():

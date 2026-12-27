@@ -4,11 +4,30 @@ from __future__ import annotations
 import datetime as _dt
 import hashlib
 import json
+import re
 import time
 
 from ..files import free_path, save_text
 from ..records import normalise_record, ordered
 from ..settings import BACKUP_EVERY, BIB_NAME, CACHE_DIR, DB_NAME, HTML_NAME, KEEP_BACKUPS, notice, say
+
+BACKUP_FILE = re.compile(r"library_(\d{8}-\d{6})(?:_\d+)?\.json")
+
+
+def newest_backup(folder):
+    """The name of the newest backup in a folder that can be read; "" if there is none."""
+    for path in sorted(folder.glob("library_*.json"), reverse=True):
+        try:
+            if BACKUP_FILE.fullmatch(path.name) and DatabaseMixin._read_db(path.read_text(encoding="utf-8-sig"))["papers"]:
+                return path.name
+        except (OSError, ValueError, AttributeError, TypeError):
+            continue
+    return ""
+
+
+def backup_date(name):
+    """When a backup was made, for people ("2026-12-27 22:55")."""
+    return f"{_dt.datetime.strptime(BACKUP_FILE.fullmatch(name)[1], '%Y%m%d-%H%M%S'):%Y-%m-%d %H:%M}"
 
 
 class DatabaseMixin:
@@ -17,16 +36,23 @@ class DatabaseMixin:
     # --- database --------------------------------------------------------------------
     def _load(self):
         """Read library.json (an empty library if it does not exist)."""
-        text = self.db_path.read_text(encoding="utf-8-sig") if self.db_path.exists() else "{}"
+        there = self.db_path.exists()
+        backup = "" if there else newest_backup(self.backup_dir)
+        text = (self.db_path if there else self.backup_dir / backup).read_text(encoding="utf-8-sig") if there or backup else "{}"
         self._saved_text = text
+        if backup:   # not started anew from the PDFs: keys, corrections and topics would be lost
+            self.rescued = (f"{DB_NAME} was missing (deleted, or not synced yet?), so the app went on from its newest backup, of "
+                            f"{backup_date(backup)}. Changes made after it may be missing; PDFs and notes are not affected. "
+                            "Settings → Backups of the library has the older ones.")
         try:
             db = self._read_db(text)
         except ValueError as err:
             raise SystemExit(
                 f"\n{self.db_path} is damaged ({err}).\nNothing was changed. Fix the file "
-                f"(e.g. a missing comma after a hand edit), or replace it with the newest "
-                f"copy in {self.backup_dir}, then start again. (A copy is made at most once an "
-                f"hour, so the last changes may be missing in it; PDFs and notes are not affected.)")
+                "(e.g. a missing comma after a hand edit) and start again" + (
+                    f", or start the app in a terminal, which offers to go on from the newest good backup ({newest_backup(self.backup_dir)}). "
+                    "(A copy is made at most once an hour, so the last changes may be missing in it; PDFs and notes are not affected.)"
+                    if newest_backup(self.backup_dir) else f". There is no backup in {self.backup_dir} that can be read."))
         conflicts = [p.name for p in self.tools.glob("library*.json")
                      if p.name != DB_NAME and p.is_file()]
         if conflicts:

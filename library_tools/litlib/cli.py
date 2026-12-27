@@ -6,10 +6,11 @@ import os
 import sys
 from pathlib import Path
 
-from .firststart import ask_rename, is_library, offer_library
+from .firststart import ask_rename, is_library, offer_backup, offer_library
 from .library import Library
 from .server import serve
 from .settings import (
+    BACKUP_DIR,
     BIB_NAME,
     DB_NAME,
     HTML_NAME,
@@ -224,6 +225,8 @@ def main(argv=None):
     warning = old_program_copy(root, script_dir)
     if warning:
         say(warning)
+    if not args.dry_run:
+        offer_backup(tools / DB_NAME, tools / BACKUP_DIR, assume_yes=args.yes)
     lib = Library(root, tools)
     lib.ask_rename = lambda lines: ask_rename(lines, assume_yes=args.yes)
 

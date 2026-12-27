@@ -123,6 +123,11 @@ you use as your library does not commit your papers.
   program, not of the sources. Measured for false warnings: 0 of 625 papers for `altered`, 1 of 1084 entries for `misprinted` (a real
   leftover), 3 of 461 for `suspicions`; the spelling on the first pages of 204 PDFs gave none, and it finds about 9 of 10
   one-letter mistakes that were put in on purpose.
+- **A missing library.json** is not a new library if there are backups: `_load` goes on from the newest one that can be read (`newest_backup`)
+  and `rescued` is told at the first scan. A damaged one is only replaced after a question in the terminal (`offer_backup`).
+- **Going back to a backup**: `_added_since` sorts the papers of now into those that stay, those that the backup has under another entry
+  (their notes are copied there) and those that leave the list. A PDF whose `doubt` was answered since stays with the paper you named.
+  `named_for` keeps the PDFs' names while the key is the one of then.
 - **Conference papers** often have no DOI, so Crossref does not know them. Semantic Scholar is asked for all preprints of the
   library, up to 100 per request and again after 90 days; a venue or DOI that is not arXiv's is named in `venue_says`. It does not
   say volume, pages or the title of the proceedings, so nothing is filled in.
@@ -549,6 +554,7 @@ Built in December 2026, one pull request per feature:
 | [#76](https://github.com/LHKwan/Literature-Library/pull/76) | After the eighth round: a supplement on arXiv is not taken for the paper's own version, a number that leads nowhere is marked *check details* (doi.org says whether a DOI exists), one refused question does not stop the others, `al-Rashid` keeps its hyphen in BibTeX, joined letters of old TeX fonts are whole in quotes and handouts, web links in a PDF open in a new tab |
 | [#77](https://github.com/LHKwan/Literature-Library/pull/77) | Nothing in silence: warnings stay on a task's card and in a list of *Messages* with what the app changed by itself (`library/telling.py`); an entry that looks wrong by itself, was saved otherwise than registered, is printed otherwise by BibTeX or is spelled otherwise on the PDF's first page is marked *check details* (`suspicions.py`, `selfcheck.py`, `crosscheck.py`); PDFs without readable text are marked; an outside change of `library.bib` is kept as a copy; an answer that cannot be read is no longer taken for "no such paper"; mistakes of the page are said |
 | [#78](https://github.com/LHKwan/Literature-Library/pull/78) | After the ninth round: papers added since a backup keep key, notes and topics when you go back to it; preprints that appeared at a conference are marked (`_check_venues`), and so are books from Open Library and `.bib` entries whose number belongs to another paper; proceedings and books are cited with their full title; *Wrong paper?* keeps the key if the authors are the same; `ApJL`, `A&A` and other initials are understood; straight quotation marks in titles; a tall highlight quotes only its own line; typed corrections are not dropped by Esc, and Enter saves them |
+| [#79](https://github.com/LHKwan/Literature-Library/pull/79) | After the tenth round, mostly backups: a missing `library.json` goes on from the newest backup, a damaged one after a question; the list of backups says what differs; papers that leave the list, or whose PDF is in the trash, are named; PDFs keep their names also at the next start; notes typed in a second tab for a paper that left are shown to be copied; *Wrong paper?* changes nothing on half an answer; books from Open Library are marked also when added from the form; a `.bib` imported again keeps its marks; capitals and accents that a register lost (`better_spelled`) |
 
 ## Known issues
 

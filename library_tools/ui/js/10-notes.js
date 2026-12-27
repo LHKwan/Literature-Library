@@ -90,7 +90,7 @@ function notesBox(p, compact) {
         if (!offline) toast(e.message);
         offline = true; sent = before; status.textContent = 'Not saved: the app is not running. Your text is kept here';
         clearTimeout(timer); timer = setTimeout(() => save(true), 5000);
-      } else { status.textContent = ''; toast(e.message); }
+      } else { status.textContent = ''; if (!lostNotes(p, ta && ta.value, e.message)) toast(e.message); }
       return false;
     } finally { saving--; }
   }
@@ -231,6 +231,16 @@ function mergeNotes(base, mine, theirs) {
   if (x.b < y.a) return {merged: [...B.slice(0, x.a), ...x.text, ...B.slice(x.b, y.a), ...y.text, ...B.slice(y.b)].join('\n'), both: ''};
   const a = x.a, b = Math.max(m.b, t.b), part = c => [...B.slice(a, c.a), ...c.text, ...B.slice(c.b, b)];
   return {merged: null, both: [...B.slice(0, a), ...part(m), '', '*From the other program:*', '', ...part(t), ...B.slice(b)].join('\n')};
+}
+// The paper left the library while its notes were typed (going back to a backup in another tab): the text
+// stays on the screen until it is copied.
+function lostNotes(p, text, why) {
+  if (byId(p.id) && !/^No paper /.test(why) || !(text || '').trim()) return false;
+  const kept = el('textarea', {rows: 10, 'aria-label': 'Your notes'}); kept.value = text;
+  openModal('These notes could not be saved', el('div', {}, el('p', {class: 'intro'}, '“' + p.title + '” is no longer in the library: it was removed in another tab, or an earlier backup without it is open now. Copy your text to keep it.'), kept),
+    [el('button', {class: 'primary', onclick: async () => { if (await copyText(kept.value)) { noteDrafts.delete(p.id); closeModal(); toast('Copied ✓'); } else kept.select(); }}, 'Copy the text')], true);
+  unsaved = () => true;
+  return true;
 }
 const noteBoxes = new Set();
 const noteDrafts = new Map();  // paper id -> an open editor's text, version and box, while no box shows it (29-keeptext.js)
