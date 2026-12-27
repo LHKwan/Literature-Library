@@ -22,7 +22,8 @@ _PRINTED_RE = re.compile(r"^(?=.*\b(?:19|20)\d\d\b)[^\d]*[A-Za-z][^\d]*\d+\D+\d+
 
 def _number(value):
     """A volume or page in the form in which sources agree: "D53", "053" and "53" are one."""
-    return re.sub(r"^[a-z]?0*(?=\d)", "", re.sub(r"[\W_]", "", str(value or "")).lower())
+    plain = re.sub(r"[\W_]", "", str(value or "")).lower()
+    return re.sub(r"^(?:volume|vol|issue|number|no|pages?|pp?|[a-z])?0*(?=\d)", "", plain)
 
 
 def _first(pages):

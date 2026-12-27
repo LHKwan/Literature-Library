@@ -232,6 +232,8 @@ def _bib_name(person):
     last, _, suffix = family.rpartition(" ")
     if given and last and SUFFIX_RE.fullmatch(suffix):   # BibTeX's own form for "Jr."
         return f"{last.rstrip(',')}, {suffix}, {given}"
+    # BibTeX takes a small letter before a hyphen for a "von" of its own and drops the hyphen: "al-Rashid"
+    family = " ".join("{" + w + "}" if any(p[:1].islower() for p in w.split("-")[:-1]) else w for w in family.split(" "))
     if given:   # "and" and a comma mean something between names
         family, given = ("{" + part + "}" if re.search(r",|(?:^|\s)and(?:\s|$)", part, re.I) else part for part in (family, given))
     return f"{family}, {given}" if given else "{" + family + "}"

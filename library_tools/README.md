@@ -326,6 +326,7 @@ their data and only get the topics, projects, notes and PDF that they lack, so i
 If the record of the DOI has other authors, another word in the title, another journal, year, volume or page than the file, the record is taken and the paper is marked
 *check details*, with what the file says. The same goes for papers you have already. An entry that is another printing of a paper
 you have stays beside it, so that its key works in your LaTeX documents. If the number leads to another printing, or to the book instead of your chapter, the file's data stay.
+If it leads nowhere, mostly because of a typing mistake, the paper is marked *check details* too.
 An author list that ends with "and others" stays that short, with the collaboration that the file names; a full list would be up to
 a thousand names for a paper of LIGO or CERN.
 Your files in Zotero or Mendeley are only read. The `note` field and links to web pages saved by Zotero are not taken over.
@@ -337,6 +338,7 @@ Set up…*, where you type
 
 - **Keywords**, one per line. A paper is found if one of them is in its title or abstract. Several words on a line
   are a phrase: `spin liquid` finds "spin liquids" and "spin-liquid" too, but not "liquid with spin".
+  arXiv is searched in Latin letters only.
 - **Authors**, one per line, such as `Alexei Kitaev`. Papers signed "A. Kitaev" are found too.
 - **Only in**: arXiv categories, such as `quant-ph, cond-mat.str-el`. `cond-mat` means all its parts; empty
   means all of arXiv. The app suggests those of the papers you have.

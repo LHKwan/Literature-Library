@@ -7,12 +7,16 @@
   const LIGATURES = {'\ufb00': 'ff', '\ufb01': 'fi', '\ufb02': 'fl', '\ufb03': 'ffi', '\ufb04': 'ffl', '\ufb05': 'st', '\ufb06': 'st'};
   // old TeX files hold an accent as a letter of its own, before the letter it belongs to
   const ACCENTS = {'\u00a8': '\u0308', '\u00b4': '\u0301', '\u02c6': '\u0302', '\u02dc': '\u0303', '\u02c7': '\u030c'};
+  // and joined letters as their places in the font (OT1 and T1), where the PDF does not say what they mean
+  const IN_FONT = ['ff', 'fi', 'fl', 'ffi', 'ffl'];
+  const written = s => s.replace(/(?<=\p{L})[\x0b-\x0f\x1b-\x1f]|[\x0b-\x0f\x1b-\x1f](?=\p{L})/gu, c => IN_FONT[(c.charCodeAt(0) - 11) % 16])
+    .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/g, '');
   const plain = s => String(s || '').replace(/\s+/g, ' ').trim();
 
   // The marked words as one line. A word broken at the end of a line is joined again; the hyphen
   // stays when the page also has the word with one ("late-time").
   function oneLine(text, page) {
-    return plain(text.replace(/[\ufb00-\ufb06]/g, c => LIGATURES[c])
+    return plain(written(text).replace(/[\ufb00-\ufb06]/g, c => LIGATURES[c])
       .replace(/([\u00a8\u00b4\u02c6\u02dc\u02c7])(\p{L})/gu, (all, a, l) => { const one = (l + ACCENTS[a]).normalize('NFC'); return one.length === 1 ? one : all; })
       .replace(/([\p{L}\d]+)[-\u2010\u00ad]\n\s*(\p{Ll}+)/gu, (_, a, b) => page.toLowerCase().includes((a + '-' + b).toLowerCase()) ? a + '-' + b : a + b));
   }

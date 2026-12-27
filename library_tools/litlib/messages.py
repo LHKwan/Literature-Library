@@ -8,7 +8,7 @@ from __future__ import annotations
 import errno
 from pathlib import Path
 
-from .settings import NetworkError, ServiceBusyError, State, service_name
+from .settings import NetworkError, RefusedError, ServiceBusyError, State, service_name
 
 
 def _name(filename):
@@ -31,6 +31,9 @@ def plain_error(err):
     if isinstance(err, ServiceBusyError):
         return (f"{service_name(err.host)} is busy just now (too many requests). Nothing was lost: "
                 "try again in a minute.")
+    if isinstance(err, RefusedError):
+        host, _, detail = str(err).partition(": ")
+        return f"{service_name(host)} refused this question ({detail})."
     if isinstance(err, NetworkError):
         text = str(err)
         if text == "offline" and State.offline_requested:

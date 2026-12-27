@@ -52,8 +52,8 @@ async function emptyTrash(list) {
   if (await act('/api/purge', {files: list.map(t => t.file)}, 'Trash emptied')) reload();
 }
 async function forget(p) {
-  if (!confirm('Delete the entry "' + p.title + '" for good?\n\nIts topics and summary are deleted too' + (p.notes ? ' (the file with its notes moves to library_tools/trash)' : '') +
-    (DATA.trash.some(t => t.record === p.id) ? ', and its PDF in the trash' : '') + '. This cannot be undone.')) return;
+  if (!confirm('Delete the entry "' + p.title + '" for good?\n\n' + (DATA.trash.some(t => t.record === p.id) ? 'Its PDF in the trash is deleted too: restore it first if you want to keep it.\n\n' : '') +
+    'Its topics and summary are deleted' + (p.notes ? '; the file with its notes moves to library_tools/trash' : '') + '. This cannot be undone.')) return;
   if (reader && !(await closeReader())) return;
   if (await act('/api/forget', {id: p.id}, 'Deleted')) { S.sel.delete(p.id); reload(); }
 }

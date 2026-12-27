@@ -66,6 +66,9 @@ async function chatSummary(p, all) {
   const isPrompt = () => !!ta.value.trim() && start(ta.value) === start(j.prompt);   // pasted before Claude's reply was copied
   const own = () => bareSummary(ta.value.replace(/^\s*[#*_\s]*={3,}[^\n]*(?:\n|$)/, ''));   // without a line "=== key"
   const parse = () => isPrompt() ? [] : many ? splitReply(ta.value, j.papers) : own() ? [{id: j.papers[0].id, summary: own()}] : [];
+  // the end of a reply that was cut off: a sentence without its full stop
+  const cutOff = found => !!found.length && /[\p{L}\d,;:(-]$/u.test(found.at(-1).summary.trim());
+  const CUT = 'The last summary stops in the middle of a sentence: check that the whole reply was copied.';
   let timer = null;
   const which = many ? 'all' : p.id;
   ta.addEventListener('input', () => {
@@ -80,10 +83,11 @@ async function chatSummary(p, all) {
         save.textContent = 'Save ' + plural(found.length, 'summary', 'summaries');
         put(preview, ta.value.trim() ? found.length + ' of ' + j.papers.length + ' summaries found' +
           (missing.length ? '; missing: ' + missing.slice(0, 8).join(', ') + (missing.length > 8 ? ', …' : '') + ' (ask Claude for these, then save again)' : '.') +
-          ((found.unknown || []).length ? ' Left out, as no paper here has this key: ' + found.unknown.slice(0, 8).join(', ') + '.' : '') : '');
+          ((found.unknown || []).length ? ' Left out, as no paper here has this key: ' + found.unknown.slice(0, 8).join(', ') + '.' : '') + (cutOff(found) ? ' ' + CUT : '') : '');
       } else {
         preview.innerHTML = renderNotes(own()); typeset(preview);
         const other = [...ta.value.matchAll(/^[\s#*_]*={3,}\s*([^\s=*]+)/gm)].map(m => m[1].replace(/:$/, '')).find(k => k.toLowerCase() !== String(j.papers[0].key).toLowerCase());
+        if (cutOff(found)) preview.prepend(el('p', {class: 'small', style: 'color:var(--danger)'}, CUT));
         if (other) preview.prepend(el('p', {class: 'small', style: 'color:var(--danger)'}, 'This reply has a line for another paper (' + other + '). Check that it is about ' + j.papers[0].key + '.'));
       }
     }, 200);

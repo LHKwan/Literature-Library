@@ -12,7 +12,7 @@ from ..records import (META_FIELDS, apply_meta, authors_text, file_stem, has_pdf
                        venue_text)
 from ..messages import plain_error
 from ..settings import (ARXIV_ID_RE, ARXIV_URL_RE, NO_TAG_HEADINGS, PAPERS_DIR, STATUS_WORDS, STATUSES,
-                        NetworkError, ServiceBusyError, State, notice, progress, say, today)
+                        NetworkError, RefusedError, ServiceBusyError, State, notice, progress, say, today)
 from ..text import (ascii_fold, clean_projects, clean_tags, first_family, fold_for_search, similarity, slug,
                     title_in_text)
 from ..updates import APS_PREFIX, aps_targets
@@ -231,7 +231,8 @@ class AddMixin:
         rec = self.find(rid)
         what = " and ".join(filter(None, (doi and f"the DOI {doi}", arxiv and f"the arXiv number {arxiv}")))
         say(f"Looking up {what} ...")
-        info = {"text": self._own_text(rec)}  # names with accents
+        own = own_files(rec)
+        info = {"text": self._cached_text(own[0], 20_000) if own else ""}  # names with accents
         State.offline = State.offline_requested
         try:
             meta = fetch_metadata({"doi": doi, "arxiv": arxiv, "doi_trusted": True}, info)
@@ -408,7 +409,7 @@ class AddMixin:
                 except NetworkError as err:
                     failed = plain_error(err)
                     say(f"    ! {failed}")
-                    if not isinstance(err, ServiceBusyError):
+                    if not isinstance(err, (ServiceBusyError, RefusedError)):
                         State.offline = True  # no waiting for every other paper of the list
             if not meta and not failed and not item["text"] and not (ids.get("arxiv") or ids.get("doi")):
                 unused.append({"text": item["url"], "reason": NO_NUMBER})

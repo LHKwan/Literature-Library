@@ -105,7 +105,7 @@ function showBibPreview(text, {items, unread}, beside) {
     el('p', {class: 'intro'}, plural(items.length, 'paper') + ' found, ' + plural(got, 'PDF') + ' to copy' + (known ? '. ' + known + ' already in your library: ' + (known > 1 ? 'they' : 'it') + ' only ' + (known > 1 ? 'get' : 'gets') + ' the topics, projects, notes and PDF still missing' : '') + '.'),
     lost.length ? el('div', {class: 'jnotice'}, plural(lost.length, 'PDF') + ' cannot be found, ' + (lost.length > 1 ? 'e.g. ' : '') + lost[0].paths[0] + '. ' + (beside ? 'You can import now and attach ' + (lost.length > 1 ? 'them' : 'it') + ' later in Details.'
       : 'Go back and choose the whole folder that has the .bib file and the PDFs, or import now without.')) : null,
-    unread.length ? [el('div', {class: 'section-title'}, 'Entries that cannot be read'), el('table', {class: 'plain'}, el('tbody', {}, unread.map(u => el('tr', {}, el('td', {}, u)))))] : null,
+    unread.length ? [el('div', {class: 'section-title'}, 'Entries that cannot be read: check their braces, quotation marks and commas'), el('table', {class: 'plain'}, el('tbody', {}, unread.map(u => el('tr', {}, el('td', {}, u)))))] : null,
     el('table', {class: 'plain', id: 'bibchoices'}, el('tbody', {},
       line('PDF names', names), line('Citation keys', keys, knownKeysToo),
       line('Project', tagPicker({kind: 'project', value: [], placeholder: 'for all of them…', onChange: v => { projects = v; }}).node),

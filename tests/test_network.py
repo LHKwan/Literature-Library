@@ -39,6 +39,7 @@ def net(monkeypatch):
     monkeypatch.setattr(metadata.time, "sleep", lambda s: sleeps.append(s))
     monkeypatch.setattr(metadata, "_busy_until", {})
     monkeypatch.setattr(metadata, "_last_call", {})
+    monkeypatch.setattr(metadata, "_refusals", {})
 
     def install(fake):
         monkeypatch.setattr(metadata.urllib.request, "urlopen", fake)
