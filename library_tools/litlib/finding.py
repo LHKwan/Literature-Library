@@ -16,6 +16,7 @@ from .settings import BOOK_TYPES, CROSSREF_API, INSPIRE_API, NetworkError, say
 from .text import clean_ws, first_family, fold_for_search, latex_to_plain, similarity, split_name, squash, strip_tags, title_in_text
 
 OPEN_LIBRARY_API = "https://openlibrary.org/api/books"
+OPEN_LIBRARY_SEARCH = "https://openlibrary.org/search.json"
 _ISBN = re.compile(r"(?<![\d-])(?:97[89][- ]?)?(?:\d[- ]?){9}[\dXx](?![\d-])")
 _INSPIRE_TYPES = {"article": "journal-article", "book": "book", "proceedings": "book", "book chapter": "book-chapter",
                   "conference paper": "proceedings-article", "thesis": "dissertation"}
@@ -124,6 +125,15 @@ def _persons(names, publisher):
     return others or names
 
 
+def _first_printed(code):
+    """The year in which a book first appeared, from Open Library's search; 0 if it does not say."""
+    try:
+        found = _json(OPEN_LIBRARY_SEARCH, {"q": f"isbn:{code}", "fields": "first_publish_year"})
+        return int(found["docs"][0]["first_publish_year"])
+    except (NetworkError, LookupError, TypeError, ValueError):
+        return 0
+
+
 def book_by_isbn(code):
     """A book by its ISBN, from Crossref or else Open Library.
 
@@ -161,9 +171,11 @@ def book_by_isbn(code):
     title, edition = _without_edition(title)
     publisher = clean_ws(((book.get("publishers") or [{}])[0]).get("name", ""))
     people = [clean_ws(a["name"]) for a in book.get("authors") or [] if a.get("name")]
+    first = _first_printed(code)
+    check = f"title, authors and year, which are from Open Library: anyone can edit it{f', and it has {first} as the first year of this book' if first and year and first != int(year[0]) else ''}"
     return [{"title": title, "authors": _one_each([split_name(n) for n in _persons(people, publisher)]),
              "publisher": publisher, "type": "book", **({"edition": edition} if edition else {}),
-             "year": int(year[0]) if year else 0, "isbn": code, "doi": "", "arxiv": "", "published": True}]
+             "year": int(year[0]) if year else 0, "isbn": code, "doi": "", "arxiv": "", "published": True, "altered": [check]}]
 
 
 def from_inspire(item):

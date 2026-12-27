@@ -69,7 +69,7 @@ function setupHeader() {
   document.addEventListener('keydown', e => {
     const typing = isTyping();
     if (e.key === 'Escape') {
-      if (!$('modal').hidden) closeModal();
+      if (!$('modal').hidden) leaveModal();
       else if (reader && !typing) { if (!readerEscape()) closeReader(); }
       else if (S.sel.size && listTab() && !typing) clearSel();
       hidePop();

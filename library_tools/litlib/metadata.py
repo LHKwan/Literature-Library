@@ -302,7 +302,7 @@ def same_authors(a, b):
     return len(na) >= 2 and na == nb
 
 
-def _same_people(hit, target):
+def same_people(hit, target):
     """Whether two author lists name the same people, in any order (by the last word of each surname)."""
     mine, theirs = (sorted(surname_key(_surname(a.get("family", ""))) for a in r.get("authors", [])) for r in (hit, target))
     return bool(mine) and mine == theirs
@@ -689,11 +689,11 @@ def crossref_search(target, min_year=0, types=ARTICLE_TYPES, reference="", near=
         if re.match(r"(erratum|publisher|reply|comment on|corrigendum|cheminform abstract)", hit["title"], re.I):
             continue
         if family and fold_for_search(family) not in fold_for_search(first_family(hit)) and not (
-                _same_people(hit, target) and similarity(hit["title"], title) >= 0.97):   # PoS: the speaker first
+                same_people(hit, target) and similarity(hit["title"], title) >= 0.97):   # PoS: the speaker first
             continue
         score = is_match(hit, target)
         printed = target.get("journal_ref") and hit["volume"] and hit["pages"] and _in_reference(hit, target["journal_ref"])
-        if printed and _same_people(hit, target):   # the title was changed for the journal
+        if printed and same_people(hit, target):   # the title was changed for the journal
             score = max(score, MATCH_THRESHOLD)
         if score > best_score:
             best, best_score = hit, score
@@ -720,7 +720,7 @@ def fetch_metadata(ids, info):
     Parameters
     ----------
     ids : dict
-        ``arxiv``, ``doi``, ``doi_trusted``, ``arxiv_trusted`` (True if absent) and optionally ``titles`` (title guesses).
+        ``arxiv``, ``doi``, ``doi_trusted``, ``arxiv_trusted`` (True if absent), ``doi_unsure`` (it may only be the one arXiv names) and optionally ``titles`` (title guesses).
     info : dict
         Output of :func:`read_pdf` (used to check DOIs found in free text), or ``{}``.
 
@@ -831,7 +831,7 @@ def _find_published(ids, info, ax):
                 continue
         cr = work
         notice = NOTICE_RE.match(work["title"]) and not (ax and NOTICE_RE.match(ax["title"]))
-        if ax and doi != ids.get("doi") and (notice or not _in_reference(work, ax["journal_ref"])):
+        if ax and (doi != ids.get("doi") or ids.get("doi_unsure")) and (notice or not _in_reference(work, ax["journal_ref"])):
             first = _by_inspire(ax, ax["journal_ref"], doi) or crossref_search(ax, ax["year"] - 1, reference=ax["journal_ref"])
             if first:
                 say(f"    ~ {ax['title'][:70]}: arXiv names the DOI of {'an erratum' if notice else 'another printing'}; cited as {first['journal']} "

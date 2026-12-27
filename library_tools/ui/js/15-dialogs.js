@@ -1,13 +1,17 @@
 // ---------- dialogs ----------
+// A form that you typed in gives ``unsaved``: Esc, × and a click beside it then ask first.
+let unsaved = null;
 function openModal(title, body, foot, wide) {
+  unsaved = null;
   const box = $('mbox'); box.className = 'box' + (wide ? ' wide' : '');
-  put(box, el('div', {class: 'mhead'}, el('span', {}, title), el('button', {class: 'close', title: 'Close (Esc)', onclick: closeModal}, '×')),
+  put(box, el('div', {class: 'mhead'}, el('span', {}, title), el('button', {class: 'close', title: 'Close (Esc)', onclick: leaveModal}, '×')),
     el('div', {class: 'mbody'}, body), foot ? el('div', {class: 'mfoot'}, foot) : null);
   box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', title);
   $('modal').hidden = false;
 }
-function closeModal() { $('modal').hidden = true; put($('mbox')); }
-$('modal').addEventListener('mousedown', e => { if (e.target === $('modal')) closeModal(); });
+function closeModal() { unsaved = null; $('modal').hidden = true; put($('mbox')); }
+function leaveModal() { if (!unsaved || !unsaved() || confirm('Close without saving what you typed here?')) closeModal(); }
+$('modal').addEventListener('mousedown', e => { if (e.target === $('modal')) leaveModal(); });
 // Papers that should not be cited unawares, for the moment their BibTeX is copied.
 function retractedWarning(papers) {
   const grave = p => (p.notices || []).some(n => GRAVE[n.type]), bad = papers.filter(p => grave(p) || (p.doubts || []).length).sort((a, b) => grave(b) - grave(a));

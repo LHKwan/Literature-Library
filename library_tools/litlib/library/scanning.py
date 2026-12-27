@@ -610,7 +610,8 @@ class ScanMixin:
             stale = stale or pending
             guessed = rec.get("guessed") or []   # read in the text while offline, not typed
             ids = {"arxiv": rec.get("arxiv", ""), "doi": rec.get("doi", ""),
-                   "doi_trusted": rec.get("doi") not in guessed, "arxiv_trusted": rec.get("arxiv") not in guessed}
+                   "doi_trusted": rec.get("doi") not in guessed, "arxiv_trusted": rec.get("arxiv") not in guessed,
+                   "doi_unsure": bool(rec.get("partial"))}   # half looked up: the DOI may be arXiv's, of another printing
             asked = (ids["arxiv"], ids["doi"])
             info = {"text": self._own_text(rec)}  # names with accents
             meta = self._try_fetch(ids, info, rec.get("key") or rec.get("title", ""))

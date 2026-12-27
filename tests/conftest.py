@@ -58,6 +58,7 @@ def _isolated(monkeypatch, tmp_path):
     monkeypatch.setattr(adding, "free_pdf", nothing_free)
     for module in (checking, citations):   # INSPIRE knows none of the papers
         monkeypatch.setattr(module, "inspire_records", lambda papers, patient=True: [{} for _ in papers])
+    monkeypatch.setattr(checking, "semantic_fields", lambda papers, fields, patient=True: [None for _ in papers])
 
 
 @pytest.fixture

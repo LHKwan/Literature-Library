@@ -95,6 +95,27 @@ def _changed(rec, meta):
     return out
 
 
+def _initials(short, long):
+    """Whether letters stand for the words of a journal's name in turn: "apjl" for "astrophysical journal (letters)"."""
+    letters = "".join(short)
+
+    def fits(rest, words):
+        if not words:
+            return not rest or rest == "l" and len(letters) > 3   # some leave out that it is the Letters
+        if not rest:
+            return words == ["letters"] or words == ["lett"]
+        if rest[0] != words[0][0]:
+            return False
+        at, ends = 1, [1]   # each word gives its first letter, and maybe some that follow in it
+        for k in range(1, len(rest)):
+            at = words[0].find(rest[k], at) + 1
+            if not at:
+                break
+            ends.append(k + 1)
+        return any(fits(rest[k:], words[1:]) for k in ends)
+    return 1 < len(letters) <= 6 and fits(letters, list(long))
+
+
 def _same_journal(rec, meta):
     """Whether two entries name one journal, in full, abbreviated word by word or by its initials (true if one names none)."""
     names = [[r[k] for k in ("journal", "journal_abbr") if r.get(k)] for r in (rec, meta)]
@@ -111,7 +132,10 @@ def _same_journal(rec, meta):
             return len(short & long) >= 0.8 * len(short)
         if len(one) != len(two) and one and two and 1 in (len(one), len(two)):   # "PRL", "JHEP"
             short, long = sorted((one, two), key=len)
-            return short[0] == "".join(w[0] for w in long) or short[0] == "".join(long)[:len(short[0])]
+            if short[0] == "".join(long)[:len(short[0])] and (short[0] != long[0] or max(map(len, long[1:])) == 1):   # not "Nature" for "Nature Physics"
+                return True
+        if any(len(ws) == 1 or max(map(len, ws), default=0) == 1 for ws in (one, two)) and _initials(*sorted((one, two), key=lambda ws: len("".join(ws)))):
+            return True   # "PRL", "ApJL", "A&A"
         series = [{w for w in ws[1:] if len(w) == 1 and w != "j"} for ws in (one, two)]
         if all(series) and series[0] != series[1]:
             return False
@@ -507,6 +531,7 @@ class BibImportMixin:
                 notice(f"{rec.get('key')} stays as in the file: its number there ({asked['doi'] or asked['arxiv']}) belongs to "
                        f"“{meta['title'][:80]}”.")
                 rec["locked"] = True
+                rec["file_says"] = [f"the number {asked['doi'] or asked['arxiv']}, which belongs to “{meta['title'][:80]}”"]
             elif twin is not None and rec.get("own_key") and _another_work(twin, meta):
                 # another printing of a paper that is here: both can be cited, so the file's key stays
                 apply_meta(rec, {**meta, "arxiv": "", "arxiv_category": "", "arxiv_latest": 0})

@@ -72,7 +72,7 @@ you use as your library does not commit your papers.
 - A key never changes and is never given to a different paper: the key of a deleted entry
   stays reserved, and adding the same paper again gives it back. The one exception is a
   correction (*Wrong paper?*), after which the paper gets a key for its real author and year,
-  unless you chose its key yourself.
+  unless you chose its key yourself or the authors are the same (the journal's version of a preprint).
 - Published papers give `@article` (author, title, journal, volume, pages, year, DOI); books
   `@book`; preprints arXiv's `@misc` with `eprint`.
 - Journals often register a DOI before the paper is in an issue; such papers are labelled
@@ -123,6 +123,12 @@ you use as your library does not commit your papers.
   program, not of the sources. Measured for false warnings: 0 of 625 papers for `altered`, 1 of 1084 entries for `misprinted` (a real
   leftover), 3 of 461 for `suspicions`; the spelling on the first pages of 204 PDFs gave none, and it finds about 9 of 10
   one-letter mistakes that were put in on purpose.
+- **Conference papers** often have no DOI, so Crossref does not know them. Semantic Scholar is asked for all preprints of the
+  library, up to 100 per request and again after 90 days; a venue or DOI that is not arXiv's is named in `venue_says`. It does not
+  say volume, pages or the title of the proceedings, so nothing is filled in.
+- **Books by ISBN** that Crossref does not have come from Open Library, which mixes editions and roles (a series editor among the
+  authors); they are marked *check details* until you say that they are right.
+- **Titles of proceedings and books** are written in full: the journal style applies to series with a volume number only.
 - **A preprint that may be printed under another title** is named, not replaced: if Crossref has a paper by the same three or more
   authors, with all the words of one title in the other, the preprint is marked *check details* with that paper's DOI.
 - **Messages** (`library/telling.py`): every line said with "!" or "Note:" is a warning, with "~" or "-" something done by itself.
@@ -234,6 +240,7 @@ Crossref asks for and rewards with faster service), `THUMB_WIDTH`
   - `inspirehep.net`, `openlibrary.org` and `api.datacite.org`, when you search by title or ISBN, and for a new PDF or DOI that arXiv and Crossref do not know;
   - `doi.org`, for the DOI of an imported paper that none of them knows, to see whether it exists;
   - `inspirehep.net`, to compare the details of each new paper, and for its authors if a name can be split in two ways: only its DOI or arXiv number is sent;
+  - `api.semanticscholar.org`, to find out whether a preprint appeared at a conference, when it is added and every 90 days: only arXiv numbers are sent;
   - `api.semanticscholar.org`, `api.crossref.org` and `inspirehep.net`, for reference lists, titles and abstracts, when you open the *Map* tab: only DOIs and arXiv numbers are sent;
   - `arxiv.org`, to download a PDF you asked for;
   - `api.crossref.org`, `api.semanticscholar.org`, `doi.org` and the journal or archive that has the PDF, when you press *Find a free PDF* or add a paper with its PDF that is not on arXiv: only the DOI is sent;
@@ -541,6 +548,7 @@ Built in December 2026, one pull request per feature:
 | [#75](https://github.com/LHKwan/Literature-Library/pull/75) | After the seventh round: spaces that a publisher left out at a tag of style (`4<i>D</i>CFT`), all authors where the journal registered the first one only, and everything a `.bib` file says otherwise is named: journal, other authors and their number, a printing of what is here as a preprint, also for entries without a DOI |
 | [#76](https://github.com/LHKwan/Literature-Library/pull/76) | After the eighth round: a supplement on arXiv is not taken for the paper's own version, a number that leads nowhere is marked *check details* (doi.org says whether a DOI exists), one refused question does not stop the others, `al-Rashid` keeps its hyphen in BibTeX, joined letters of old TeX fonts are whole in quotes and handouts, web links in a PDF open in a new tab |
 | [#77](https://github.com/LHKwan/Literature-Library/pull/77) | Nothing in silence: warnings stay on a task's card and in a list of *Messages* with what the app changed by itself (`library/telling.py`); an entry that looks wrong by itself, was saved otherwise than registered, is printed otherwise by BibTeX or is spelled otherwise on the PDF's first page is marked *check details* (`suspicions.py`, `selfcheck.py`, `crosscheck.py`); PDFs without readable text are marked; an outside change of `library.bib` is kept as a copy; an answer that cannot be read is no longer taken for "no such paper"; mistakes of the page are said |
+| [#78](https://github.com/LHKwan/Literature-Library/pull/78) | After the ninth round: papers added since a backup keep key, notes and topics when you go back to it; preprints that appeared at a conference are marked (`_check_venues`), and so are books from Open Library and `.bib` entries whose number belongs to another paper; proceedings and books are cited with their full title; *Wrong paper?* keeps the key if the authors are the same; `ApJL`, `A&A` and other initials are understood; straight quotation marks in titles; a tall highlight quotes only its own line; typed corrections are not dropped by Esc, and Enter saves them |
 
 ## Known issues
 
@@ -574,6 +582,10 @@ program, which is not done without the owner's decision.
 - **PDFs whose letters have no meaning** ("critical" without its "c", or signs instead of words) are searched, quoted and
   summarised as they are, and marked *no readable text* or *text has gaps* if it is bad enough to be seen by counting letters: joined letters (ff, fi) are put right, since their places in TeX's fonts are known, other letters are not.
 - **A thesis that is only on arXiv** is cited as a preprint, since arXiv does not say what it is: choose *Thesis* in *Correct details…*.
+  It is marked *check details* if Semantic Scholar knows a DOI for it.
+- **A conference paper without a DOI** (NeurIPS, ICLR, ICML) stays a preprint, marked *check details*, until you choose *Conference paper*
+  and type the proceedings: no free source has their full titles and pages.
+- **A paper pasted in a reading list as a title only** is read as a heading, which the preview shows: such lists need a number or link per paper.
 
 ## Limitations
 

@@ -1,14 +1,26 @@
 """Whether the sources of a paper's details agree, asked when it is added or its details change."""
 from __future__ import annotations
 
-from ..citations import BATCH, inspire_records
+from ..citations import BATCH, inspire_records, semantic_fields
 from ..cleanup import merge_authors
 from ..crosscheck import disagreements
-from ..settings import NetworkError, State, notice, progress, say
-from ..text import first_family, is_group
+from ..settings import NetworkError, State, notice, progress, say, today
+from ..text import bare_doi, clean_ws, first_family, is_group
+from ..updates import days_since
 from .attachments import own_files
 
 CHECKS = "2|"   # another one when more is compared: every entry is then checked again
+
+VENUE_DAYS = 90   # a preprint is looked up again after so long
+
+
+def _appeared(found):
+    """Where Semantic Scholar has a paper: the journal or conference, or a DOI that is not arXiv's; "" if nowhere."""
+    found = found or {}
+    journal, venue = (clean_ws(str((found.get(k) or {}).get("name") or "")) for k in ("journal", "publicationVenue"))
+    place = next((p for p in (venue, clean_ws(str(found.get("venue") or "")), journal) if p and not p.lower().startswith("arxiv")), "")
+    doi = bare_doi(str((found.get("externalIds") or {}).get("DOI") or "")).rstrip(".")
+    return ", ".join(filter(None, [place, "" if doi.lower().startswith("10.48550/") or not doi else f"doi:{doi}"]))
 
 
 def _about(rec):
@@ -35,6 +47,7 @@ class CheckMixin:
         """
         self._check_notices(only)
         self._check_sources(only)
+        self._check_venues(only)
         self._say_faults()
         self._say_waiting()
 
@@ -76,6 +89,36 @@ class CheckMixin:
                    + "; ".join(f"{r.get('key')} ({', '.join(self._disputed(r))})" for r in new[:5])
                    + (f"; and {len(new) - 5} more, marked “check details”" if len(new) > 5 else "") + ". Details → Correct details… changes the entry.")
 
+    def _check_venues(self, only=None):
+        """Ask Semantic Scholar where a preprint appeared: many conferences register no DOI, so Crossref does not know their papers."""
+        todo = [r for r in (self.records if only is None else only) if r.get("state") == "ok" and r.get("arxiv") and r.get("type") == "preprint"
+                and not (r.get("published") or r.get("locked") or r.get("imported") or r.get("partial"))
+                and (not r.get("venue_on") or days_since(r["venue_on"]) >= VENUE_DAYS)]
+        if State.offline or not todo:
+            return
+        new = []
+        for start in range(0, len(todo), 100):
+            chunk = [(r, r["arxiv"]) for r in todo[start:start + 100]]
+            try:
+                with self.unlocked():
+                    found = semantic_fields([{"arxiv": number} for _, number in chunk], "venue,publicationVenue,journal,externalIds", patient=False)
+            except NetworkError as err:
+                say(f"  ! {len(todo) - start} preprints were not looked for in conferences ({err}); the next Rescan folder does it")
+                break
+            for (rec, number), theirs in zip(chunk, found):
+                if rec.get("arxiv") != number or rec.get("published"):
+                    continue   # changed meanwhile
+                rec["venue_on"], place = today(), _appeared(theirs)
+                said = f"cited as a preprint (Semantic Scholar: {place})" if place else ""
+                if said and said != rec.get("venue_says"):
+                    new.append(f"{rec.get('key')} ({place})")
+                rec["venue_says"] = said
+                if not said:
+                    del rec["venue_says"]
+        if new:
+            notice("Cited as preprints, but they may have appeared elsewhere: " + "; ".join(new[:5]) + (f"; and {len(new) - 5} more, marked “check details”" if len(new) > 5 else "")
+                   + ". Details → Correct details… changes the kind of entry.")
+
     def doubts(self, rec):
         """What the sources of an entry disagree about, and what looks wrong by itself, unless you corrected or accepted it.
 
@@ -97,7 +140,8 @@ class CheckMixin:
         if rec.get("state") != "ok":
             return []
         agreed = rec.get("agreed") or []   # what a file imported later says counts for an entry of your own too
-        return [d for d in [*(rec.get("file_says") or []), *(rec.get("doubts") or [] if not rec.get("locked") else [])] if d not in agreed]
+        return [d for d in [*(rec.get("file_says") or []), *(rec.get("doubts") or [] if not rec.get("locked") else []),
+                            *([rec["venue_says"]] if rec.get("venue_says") and not (rec.get("published") or rec.get("locked")) else [])] if d not in agreed]
 
     def accept_details(self, rid):
         """Take an entry as right although its sources disagree.

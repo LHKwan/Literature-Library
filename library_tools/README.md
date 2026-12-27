@@ -691,7 +691,7 @@ takes as it is (*New project → Upload project*). Nothing in the library change
 - A key always means the same paper, so citations in your old `.tex` files stay right:
   keys never change, and a deleted paper's key is never given to another paper (adding
   that paper again gives it back; one typed by hand is known by its title, first author and year). The one exception: if you correct a wrong match
-  (*Wrong paper?*), the paper gets a key for its real first author and year, and the app
+  (*Wrong paper?*), the paper gets a key for its real first author and year (it stays if the authors are the same), and the app
   tells you. A key you chose yourself stays.
 - Of more than 50 authors, the entry names the collaboration and the first author, then `and others`,
   which prints as *et al.*; Details has them all. An issue number is given only where there is no volume.
@@ -779,6 +779,11 @@ The same badge names what looks wrong by itself, even if the app has nothing to 
 publisher ("Schr?dinger"), a formula without its end, a title in capitals, an author listed twice, and a name, title or number
 that the app saved or wrote into `library.bib` otherwise than it was registered. A preprint is marked too if the same
 authors have a journal paper with nearly the same title: press *Wrong paper?* and give its DOI if it is the one.
+
+Many conferences (NeurIPS, ICLR, ICML…) give their papers no DOI, so the app finds only the preprint. It asks Semantic Scholar
+where a preprint appeared and marks it, for example "cited as a preprint (Semantic Scholar: International Conference on Machine
+Learning)". To cite the conference, choose *Correct details…*, then *Conference paper*, and type the proceedings, year and pages. Books found
+by ISBN in Open Library are marked as well, since anyone can edit that catalogue: compare them with the title page.
 
 An entry marked **not complete** was added while Crossref or arXiv did not answer, so it may still lack its journal. *Rescan
 folder* asks again; the mark goes when both have answered.
@@ -875,7 +880,7 @@ can hold the database and the notes (not the PDFs, which can be downloaded again
 
 To go back, open *Settings → Backups of the library* and choose a date. Topics, summaries,
 corrections and identifications made since then are undone, and so are this library's settings (name, colours, LaTeX
-macros, citations). *Remove my annotations* still works afterwards. PDFs, their names and the text of your notes are not touched. Papers added since then leave the list: those with a PDF are found again as new ones, those without a PDF are not. A paper that has your highlights or a new file name since then keeps its PDF and notes. The present state is kept as a backup, so you can return to it.
+macros, citations). *Remove my annotations* still works afterwards. PDFs, their names and the text of your notes are not touched. Papers added since then stay as they are, with key and notes, if they have a PDF; those without a PDF leave the list. A paper that has your highlights or a new file name since then keeps its PDF and notes. The present state is kept as a backup, so you can return to it.
 
 A PDF marked read-only in its file properties is never changed: the reader opens it, and says so
 when you try to save highlights in it.
