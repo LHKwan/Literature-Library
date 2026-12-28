@@ -8,7 +8,7 @@ from .cleanup import CLEANUP_VERSION, keep_better_names
 from .files import one_spelling
 from .itemtypes import EXTRA_FIELDS, NOT_ARTICLES, about, item_kind
 from .settings import today
-from .text import clean_projects, clean_tags, clean_ws, first_family, is_others, name_token, short_title
+from .text import clean_projects, clean_tags, clean_ws, first_family, is_others, name_token, short_title, similarity
 
 META_FIELDS = ("title", "authors", "editors_only", "year", "journal", "journal_abbr",
                "publisher", "volume", "issue", "pages", "doi", "type", "arxiv",
@@ -297,7 +297,8 @@ def volume_pending(rec):
 
 
 def same_paper(rec, meta):
-    """Whether a record and fetched metadata describe the same paper (DOI or arXiv ID).
+    """Whether a record and fetched metadata describe the same paper: by DOI or arXiv ID, or by title,
+    year, volume and first page if one of them has no DOI.
 
     Parameters
     ----------
@@ -309,11 +310,17 @@ def same_paper(rec, meta):
     Returns
     -------
     bool
-        True if they share a DOI or an arXiv ID.
+        True if they do.
     """
     doi, ax = (meta.get("doi") or "").lower(), meta.get("arxiv") or ""
-    return bool((doi and (rec.get("doi") or "").lower() == doi) or
-                (ax and rec.get("arxiv") == ax))
+    if (doi and (rec.get("doi") or "").lower() == doi) or (ax and rec.get("arxiv") == ax):
+        return True
+    if doi and rec.get("doi") or not (rec.get("title") and meta.get("title")):
+        return False
+
+    def place(r):   # typed by hand, without a number: where it is printed says it
+        return [str(r.get("year") or ""), str(r.get("volume") or ""), re.split(r"[-\u2013]", str(r.get("pages") or ""))[0].strip()]
+    return all(place(rec)) and place(rec) == place(meta) and similarity(rec["title"], meta["title"]) >= 0.8
 
 
 def has_pdf(rec):

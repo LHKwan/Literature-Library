@@ -372,7 +372,7 @@ def there_and_back(s, rnd, paper, file):
             was = {**was, "key": after[rid]["key"]}
         if rid not in then and rid in after and after[rid] != was:
             s.problem(f"going back to {name} changed {was['key']}, added since: {after[rid]}")
-    here = next((b["name"] for b in s.app.call("/api/backups")[1]["backups"] if b["name"] not in made), None)
+    here = next((b["name"] for b in reversed(s.app.call("/api/backups")[1]["backups"]) if b["name"] not in made), None)
     if here is None:
         s.problem("going back made no backup of the present state")
     elif s.call("restore_backup", {"name": here})[0] == 200:

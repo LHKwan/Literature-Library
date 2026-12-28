@@ -568,6 +568,7 @@ Built in December 2026, one pull request per feature:
 | [#79](https://github.com/LHKwan/Literature-Library/pull/79) | After the tenth round, mostly backups: a missing `library.json` goes on from the newest backup, a damaged one after a question; the list of backups says what differs; papers that leave the list, or whose PDF is in the trash, are named; PDFs keep their names also at the next start; notes typed in a second tab for a paper that left are shown to be copied; *Wrong paper?* changes nothing on half an answer; books from Open Library are marked also when added from the form; a `.bib` imported again keeps its marks; capitals and accents that a register lost (`better_spelled`) |
 | [#80](https://github.com/LHKwan/Literature-Library/pull/80) | Backups are kept for longer (`too_old`): besides the newest 30, the last one of each day for a month and of each month for a year |
 | [#81](https://github.com/LHKwan/Literature-Library/pull/81) | What rounds 9 and 10 of the test users left open: papers wait for a busy service and are added later (`waiting.py`); *Fill in the conference…*; books by title; titles without a number in a pasted list; *Add to library…* on a reference in the reader; ↑ ↓ through the list; search by ISBN; formulas in *Messages* and *Removed*; quotes of highlights no longer lose lines with joined letters (ﬁ, ﬂ); a progress bar, also in the terminal at the first scan (`terminal.py`); a library that changes between Windows, macOS and Linux keeps its projects, trash and backups together when accents in file names are written in another way (`usual_name`), checked by opening the libraries of each system on every other one. A rubric with a score per category for the test users |
+| [#82](https://github.com/LHKwan/Literature-Library/pull/82) | What round 11 of the test users found (the first with scores per category: 8.0 of 10): PDFs that exchange their names outside the app get them back also after going back to a backup, whose name is now remembered together with the key (`named_for`), and the newest backup is then what you went back to; a PDF without a number is identified by the title and first author at the top of its first page (`finding._by_opening`), later if no service answers; letters that Crossref has lost are taken from INSPIRE or from the line you typed (`cleanup.with_lost_letters`); a paper entered by hand is known again by title, year, volume and first page; quotes without the numbers of references; a copy of `library.json` that OneDrive or Dropbox left is told in *Messages*; cards that say when a paper only waits |
 
 ## Known issues
 
@@ -586,7 +587,10 @@ program, which is not done without the owner's decision.
   together if the first word is often the start of a surname, or if INSPIRE has the paper with the whole surname. A
   paper that INSPIRE does not have, mostly outside high-energy physics and astronomy, keeps the name as registered.
 - **Titles and names in Russian, or with a lost letter** ("Ra�ada") are replaced by arXiv's; without an arXiv entry they
-  stay, and LaTeX needs a Cyrillic font for them.
+  stay, unless INSPIRE or the line you typed has the same words with the letter (#82), and LaTeX needs a Cyrillic font for them.
+- **PDFs without a number** are identified by the first lines of page 1 only if one paper fits exactly, title and first
+  author; where a journal's name or a collaboration stands above the title in the same letters, or two printings have one
+  title, they stay *unidentified* and *Find it* offers what is found.
 - **A formula that the publisher lost** stays lost if arXiv's title differs in another word as well ("representation of
   and quantization").
 - **The year** of a paper that went online in November or December for the next year's volume is right only if it is in

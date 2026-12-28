@@ -166,10 +166,12 @@ function detailsGrid(p, withNotes) {
   if (APP) {
     const doi = el('input', {type: 'text', placeholder: 'DOI, e.g. 10.1103/PhysRevX.5.011022', value: p.doi || ''});
     const ax = el('input', {type: 'text', placeholder: 'arXiv ID, e.g. 2004.09812', value: p.arxiv || ''});
+    const lookUp = () => reidentify(p, {doi: doi.value.trim(), arxiv: ax.value.trim()});
+    for (const box of [doi, ax]) box.addEventListener('keydown', e => { if (e.key === 'Enter') lookUp(); });
     const form = el('div', {}, el('div', {class: 'form-grid', style: 'grid-template-columns:52px 1fr;margin-top:6px'},
         el('span', {class: 'small'}, 'DOI'), doi, el('span', {class: 'small'}, 'arXiv'), ax),
       el('div', {class: 'row', style: 'margin-top:6px'}, el('button', {class: 'primary',
-        onclick: () => reidentify(p, {doi: doi.value.trim(), arxiv: ax.value.trim()})}, 'Look it up')));
+        onclick: lookUp}, 'Look it up')));
     if (p.state === 'unidentified') {
       const words = el('input', {type: 'text', class: 'find', placeholder: 'or its title and author, or an ISBN', value: /\s/.test(p.title) ? p.title : ''});
       const find = () => findFor(p, words.value);

@@ -23,7 +23,7 @@ def test_going_back_to_a_backup(library, scan, fake_meta):
     lib.restore_backup(name)
     assert lib.find(rid)["tags"] == ["before"]
     assert lib.read_note(lib.find(rid))[0].strip() == "kept", "notes are files of their own"
-    assert len(lib.backups()) == n + 1, "the state before going back is a backup too"
+    assert len(lib.backups()) == n + 2, "the states before and after going back are backups too"
     saved = json.loads(lib.db_path.read_text(encoding="utf-8"))
     assert saved["papers"][0]["tags"] == ["before"]
     lib.scan()

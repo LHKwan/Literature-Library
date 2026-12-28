@@ -6,6 +6,7 @@ import html
 import re
 import unicodedata
 
+from .cleanup import tidy_title
 from .settings import MANY_AUTHORS
 
 _KEEP = re.compile(r"[^a-z0-9]+")
@@ -59,6 +60,7 @@ def altered(meta, sources):
     """
     out = []
     titles = [t for s in sources for t in s["titles"] if t]
+    titles += [tidy_title(t) for t in titles]   # without what the publisher put in front ("RETRACTED ARTICLE:")
     titles += [re.sub(r"\$\$.*?\$\$", "", t) for t in titles]   # some have each formula twice, as MathML and as TeX
     if titles and _letters(meta.get("title")) not in {_letters(t) for t in titles}:
         out.append(f"title (sent as “{re.sub(r'<[^<>]*>', '', html.unescape(titles[0]))[:120]}”)")

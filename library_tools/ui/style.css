@@ -263,6 +263,7 @@ tr.excluded td { opacity: .45; }
 .rpane { flex: 1; overflow: auto; padding: 4px 16px 16px; }
 .rpane .dgrid { grid-template-columns: 1fr; gap: 0; }
 .notes { container-type: inline-size; }
+mjx-container[display="true"] { min-width: 0 !important; max-width: 100%; overflow-x: auto; overflow-y: hidden; }   /* its number too, in a narrow window */
 /* the typing box grows with the text; it can still be pulled taller */
 .notes textarea { min-height: 220px; max-height: 70vh; field-sizing: content; }
 .rpane .notes textarea { min-height: 38vh; }

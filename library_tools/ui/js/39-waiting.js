@@ -11,6 +11,12 @@ function waitingLine() {
       if (await act('/api/stop_waiting', {text: w.text}, 'Not added')) reload(); }}, '×')]),
     '. The app tries again by itself. ', el('button', {onclick: () => { WAIT.after = 60; tryWaiting(true); }}, 'Try now'));
 }
+// Whether another waiting paper is through since the last look: the list then shows it at once.
+function oneMore(job) {
+  const p = job.progress, at = p && p.what === 'waiting papers' ? p.done : 0, more = at > 1 && at !== WAIT.at;
+  WAIT.at = at;
+  return more;
+}
 // asked: with a card to watch; else quietly, and only a result is told.
 async function tryWaiting(asked) {
   clearTimeout(WAIT.timer); WAIT.timer = null;
@@ -28,7 +34,7 @@ async function tryWaiting(asked) {
   if (!j) { WAIT.trying = false; showOutside(); return; }
   const look = async () => {
     const job = await api('/api/job/' + j.job).catch(() => null);
-    if (job && (job.state === 'running' || job.state === 'waiting')) { setTimeout(look, 1500); return; }
+    if (job && (job.state === 'running' || job.state === 'waiting')) { if (oneMore(job)) reload(); setTimeout(look, 1500); return; }
     done(job);
   };
   setTimeout(look, 1500);

@@ -80,6 +80,7 @@ class Library(DatabaseMixin, NotesMixin, NoteImagesMixin, ScanMixin, SummaryMixi
         self._watch = None   # that file, once read
         self.messages_path = self.tools / "messages.json"   # what was told (see telling.py)
         self._messages, self._telling, self._misprints = None, threading.RLock(), {}
+        self.conflicts = ""   # told at the first scan: other versions of library.json lie beside it
         self.rescued = ""   # told at the first scan: library.json was missing, and a backup took its place
         self.db = self._load()
         self._migrate_notes()

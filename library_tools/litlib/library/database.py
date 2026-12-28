@@ -80,9 +80,9 @@ class DatabaseMixin:
         conflicts = [p.name for p in self.tools.glob("library*.json")
                      if p.name != DB_NAME and p.is_file()]
         if conflicts:
-            say(f"  ! Found {', '.join(conflicts)} next to {DB_NAME}: probably a OneDrive "
-                "conflict copy (the library was used on two computers at once). Compare "
-                f"it with {DB_NAME}, keep the right one and delete the other.")
+            self.conflicts = (f"Beside {DB_NAME} there is also {', '.join(conflicts)}: probably what OneDrive or Dropbox kept when the library was "
+                              f"used on two computers at once. The app uses {DB_NAME}. If something of the other one is missing here, close the app and "
+                              f"exchange their names in {self.tools.name}/; if not, delete the other one.")
         return db
 
     @staticmethod

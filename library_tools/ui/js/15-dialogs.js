@@ -22,9 +22,10 @@ function retractedWarning(papers) {
 async function showBib(text, label, papers = []) {
   const status = el('span', {class: 'small muted'});
   const pre = el('pre', {class: 'bib'}, text);
-  const warning = retractedWarning(papers), later = !warning && papers.some(p => p.unchecked);
+  const warning = retractedWarning(papers), later = !warning && papers.some(p => p.unchecked), preprints = papers.filter(p => p.no_venue);
   openModal('BibTeX · ' + label, el('div', {}, warning ? el('p', {class: 'bibwarn', role: 'alert'}, warning) : null,
-    later ? el('p', {class: 'small muted', style: 'margin:0;padding:8px 16px'}, 'Not checked for retractions yet.') : null, pre), [status, el('button', {class: 'primary', onclick: async () => {
+    later ? el('p', {class: 'small muted', style: 'margin:0;padding:8px 16px'}, 'Not checked for retractions yet.') : null,
+    preprints.length ? el('p', {class: 'small muted', style: 'margin:0;padding:8px 16px'}, 'Cited as preprints, but not looked for in conferences yet: ' + preprints.map(p => p.key).slice(0, 8).join(', ') + (preprints.length > 8 ? ' and ' + (preprints.length - 8) + ' more' : '') + '.') : null, pre), [status, el('button', {class: 'primary', onclick: async () => {
     status.textContent = (await copyText(text)) ? 'Copied ✓' : 'Select the text and press Ctrl+C'; }}, 'Copy')]);
   $('mbox').querySelector('.mbody').style.padding = '0';
   status.textContent = (await copyText(text)) ? 'Copied to the clipboard ✓' : 'Select the text and press Ctrl+C';

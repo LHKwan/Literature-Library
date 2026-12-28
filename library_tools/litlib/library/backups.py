@@ -31,9 +31,11 @@ class BackupMixin:
         list of dict
             ``name``, ``date`` (ISO, local time), ``papers`` (how many it holds; None if
             the file cannot be read) and, compared with now, ``gone`` (papers it has that are not in the
-            library now), ``newer`` (the other way round) and ``changed`` (those with other details or topics).
+            library now), ``newer`` (the other way round) and ``changed`` (those with other details or topics);
+            ``same`` if it is library.json as it is now.
         """
         here = {r["id"]: r for r in self.shown()}
+        now = self.db_path.read_bytes() if self.db_path.exists() else b""
         out = []
         for path in sorted(self.backup_dir.glob("library_*.json"), reverse=True):
             m = BACKUP_FILE.fullmatch(path.name)
@@ -45,6 +47,7 @@ class BackupMixin:
                           "changed": sum(any((then[i].get(k) or "") != (here[i].get(k) or "") for k in _YOURS) for i in then.keys() & here.keys())}
             except (OSError, ValueError, KeyError, TypeError, AttributeError):
                 papers = {"papers": None}
+            papers["same"] = path.read_bytes() == now
             date = _dt.datetime.strptime(m.group(1), "%Y%m%d-%H%M%S")
             out.append({"name": path.name, "date": date.isoformat(), **papers})
         return out
@@ -96,6 +99,7 @@ class BackupMixin:
                 for r in self.records for f in r["files"]}
             # the PDFs were not touched: each stays with the entry that has it now (it may have been
             # annotated or renamed since), if that entry was there already
+            emptied_before = {r["id"] for r in db["papers"] if not r["files"]}
             taken = {(f["sha1"], f["folder"], f["name"]) for r in db["papers"] for f in files.get(r["id"], [])}
             for rec in db["papers"]:
                 if rec["id"] in files and rec.get("state") == "missing":
@@ -105,6 +109,10 @@ class BackupMixin:
             own = {f["sha1"] for r in self.records if r["id"] not in {p["id"] for p in db["papers"]} for f in r["files"]}
             for rec in db["papers"]:   # you have said since then that the PDF in question is of another paper
                 rec["files"] = [f for f in rec["files"] if not (f.get("doubt") and f["sha1"] in own)]
+            # attached to a paper since then: no entry of its own that has lost its PDF
+            here = {r["id"] for r in self.records}
+            db["papers"] = [r for r in db["papers"] if r["id"] in here or r["files"] or r.get("state") != "unidentified"
+                            or r["tags"] or r["projects"] or r.get("link_only") or r["id"] in emptied_before]
             added, joined, left = self._added_since(db)
             db["lent"] = {f["sha1"]: [rid, twin["id"]] for rid, twin in joined.items() for f in files.get(rid, [])}
             for rid, twin in joined.items():
@@ -144,7 +152,7 @@ class BackupMixin:
             say(f"  ~ went back to the backup {name}")
             self.quick_sync()
             for rec, f in ((r, f) for r in self.records for f in r["files"]):
-                f["named_for"] = rec.get("key", "")   # no PDF is renamed because the key of then was another one
+                f["named_for"] = [rec.get("key", ""), f["name"]]   # no PDF is renamed because the key of then was another one
                 now = names.get((f["sha1"], f["folder"], f["name"]))
                 for field in ("app_name", "own_name", "original") if now else ():
                     f.pop(field, None)
@@ -156,6 +164,8 @@ class BackupMixin:
                 notice(f"The PDFs of {', '.join(waiting[:5])}{f' and {len(waiting) - 5} more' if len(waiting) > 5 else ''} are in the trash: "
                        "the Removed tab puts them back.")
             self.save()
+            # if library.json gets lost, the newest backup is what you went back to, not what you left
+            self._backup(self.db_path.read_text(encoding="utf-8"), force=True)
 
     @staticmethod
     def _note_text(path):

@@ -9,7 +9,7 @@ async function startJob(body, label, onDone, quiet) {
 // scroll. Two or more finished ones can be closed together.
 function fitCards() {
   const all = $('job'), done = all.querySelectorAll('.jobcard.done');
-  all.style.maxHeight = Math.max(140, (innerWidth < 800 ? .4 : 1) * innerHeight - 26 - Math.max(60, document.querySelector('header').getBoundingClientRect().bottom)) + 'px';
+  all.style.maxHeight = Math.max(140, (innerWidth < 800 ? .4 : .6) * innerHeight - 26 - Math.max(60, document.querySelector('header').getBoundingClientRect().bottom)) + 'px';
   let bar = all.querySelector('.closeall');
   if (done.length < 2) { if (bar) bar.remove(); return; }
   if (!bar) {
@@ -39,12 +39,15 @@ function watchJob(id, label, onDone, again) {
     what.textContent = job.state === 'waiting' ? label + ': next, after the task before it' : label + '…' + (p && p.total > 1 ? ' ' + p.done + ' of ' + p.total + ' (' + p.what + ')' : '');
     bar.hidden = !(job.state === 'running' && p && p.total > 1);
     if (!bar.hidden) { bar.max = p.total; bar.value = p.done - 1; }
-    if (job.state === 'running' || job.state === 'waiting') { setTimeout(tick, 700); return; }
-    const ok = job.state === 'done';
-    put(head, el('span', {text: ok ? '✓ ' + label + ': done' : '✗ ' + label + ' did not work: ' + job.error}),
-      !ok && again ? el('button', {class: 'link small', onclick: () => { close(); again(); }}, 'Try again') : null,
+    if (job.state === 'running' || job.state === 'waiting') { if (oneMore(job)) reload(); setTimeout(tick, 700); return; }
+    const ok = job.state === 'done', waits = ok && job.result && job.result.waiting;
+    put(head, el('span', {text: ok ? (waits ? '… ' + label + ': not yet, it waits' : '✓ ' + label + ': done') : '✗ ' + label + ' did not work: ' + job.error}),
+      !ok && again && job.again !== false ? el('button', {class: 'link small', onclick: () => { close(); again(); }}, 'Try again') : null,
       el('button', {class: 'close', title: 'Close', onclick: close}, '×'));
     box.classList.add('done');
+    // the same task tried again: its earlier failure is old news
+    if (!ok) for (const old of $('job').querySelectorAll('.jobcard.done')) if (old !== box && old.dataset.failed === label) old.remove();
+    if (!ok) box.dataset.failed = label;
     if (job.notice) {   // said already by a task before it: once is enough
       for (const old of $('job').querySelectorAll('.jobcard.done')) if (old !== box && (old.querySelector('.jnotice') || {}).textContent === job.notice) old.remove();
     }
