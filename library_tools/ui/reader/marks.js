@@ -39,7 +39,8 @@
   // pdf.js also gives the words of a line that a tall mark only touches: keep the lines whose letters it covers.
   function touched(words, a, items) {
     if (!words.includes('\n')) return words;
-    const squash = s => written(s).replace(/\s+/g, ''), lines = [];
+    // letters and digits only: one of the two texts has "\ufb01" where the other has "fi"
+    const squash = s => written(s).normalize('NFKD').replace(/[^\p{L}\p{N}]/gu, ''), lines = [];
     let line = [];
     for (const t of items) { line.push(t); if (t.hasEOL) { lines.push(line); line = []; } }
     const on = [...lines, line].filter(l => under(a, l)).map(l => squash(l.map(t => t.str || '').join('')));

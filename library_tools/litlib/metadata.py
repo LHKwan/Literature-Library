@@ -67,6 +67,7 @@ from .text import (
 _last_call = {}
 _busy_until = {}      # host -> time before which it is not asked again (it answered 429/503)
 BUSY_PAUSE = 300      # seconds a busy host is left alone after the last retry failed
+SLOW_PAUSE = 60       # the same after no answer to a question that does not wait
 BUSY_WAITS = (5, 20, 45)  # waits before each retry of a busy host, unless it says Retry-After
 MAX_RETRY_AFTER = 120
 
@@ -217,6 +218,8 @@ def http_get(url, host_gap=0.0, retries=3, binary=False, max_bytes=None, hosts=N
     if busy:
         _busy_until[host] = time.time() + BUSY_PAUSE
         raise ServiceBusyError(host)
+    if not patient:   # not waited for again and again in a list of many
+        _busy_until[host] = time.time() + SLOW_PAUSE
     raise NetworkError(f"{host}: {last_error}")
 
 

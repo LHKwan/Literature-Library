@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import time
+import unicodedata
 from pathlib import Path
 
 from .settings import ConflictError
@@ -141,6 +142,46 @@ def free_path(folder, name, ending=".pdf"):
     while path.exists():
         path, n = folder / f"{stem}_{n}{ending}", n + 1
     return path
+
+
+def one_spelling(name):
+    """A name with each accented letter as one letter: the same however it was written."""
+    return unicodedata.normalize("NFC", str(name))
+
+
+def usual_name(folder, name, rename=False):
+    """The name of a file or folder with each accented letter written as one letter.
+
+    "é" can be written as one letter or as "e" with an accent after it. Macs write many names the
+    second way, and also find a file by the other spelling; Windows and Linux take the two for
+    different names. So one spelling is used everywhere.
+
+    Parameters
+    ----------
+    folder : Path
+        Where it is.
+    name : str
+        Its name on the disk.
+    rename : bool
+        Give it that name on the disk, where the disk tells the two apart.
+
+    Returns
+    -------
+    str
+        The usual spelling, or ``name`` if the file cannot be found by that.
+    """
+    usual = one_spelling(name)
+    if usual == name:
+        return name
+    old, new = os.path.join(folder, name), os.path.join(folder, usual)
+    try:
+        if not os.path.lexists(new):
+            if not rename:
+                return name
+            os.rename(old, new)
+        return usual if rename and not os.path.lexists(old) or os.path.samefile(old, new) else name
+    except OSError:   # open in another program, or no permission
+        return name
 
 
 def shown_path(folder, name):

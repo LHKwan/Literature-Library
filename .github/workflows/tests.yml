@@ -63,3 +63,41 @@ jobs:
       - name: All tests, one per processor at a time
         if: steps.changed.outputs.docs != 'true'
         run: python -m pytest -n auto --durations=15
+
+  # A library made on each system is opened on every other one: backups, trash, notes and projects.
+  made-on:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install pypdf pypdfium2
+      - run: python tests/two_computers.py make made/on-${{ runner.os }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: on-${{ runner.os }}
+          path: made
+          include-hidden-files: true
+          retention-days: 1
+  opened-on:
+    needs: made-on
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install pypdf pypdfium2
+      - uses: actions/download-artifact@v4
+        with:
+          path: made
+          merge-multiple: true
+      - run: python tests/two_computers.py open made

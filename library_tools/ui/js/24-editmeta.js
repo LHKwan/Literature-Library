@@ -21,27 +21,28 @@ const DEGREE_WORDS = {phd: 'PhD', master: 'Master', bachelor: 'Bachelor', habili
 // found or typed in start), or type a new entry without a PDF (no p; start and more: see newEntryDialog).
 function editMetaDialog(p, start, more) {
   const named = !!p && p.state === 'ok';
-  const was = named ? {...p.form, title: p.title} : {kind: '', ...start};
+  const was = named ? {...p.form, title: p.title} : {kind: '', ...start}, there = named && more && more.appeared;   // there: published, not only a preprint
+  const as = {...was, ...(there ? Object.fromEntries(Object.entries(there).filter(([, v]) => v)) : {})};
   const people = list => authorLines({authors_list: list || []});
   const box = (v, ph) => { const i = el('input', {type: 'text', placeholder: ph || ''}); i.value = v || ''; return i; };
   const area = (list, ph) => { const t = el('textarea', {rows: Math.min(8, Math.max(2, (list || []).length + 1)), placeholder: ph}); t.value = people(list); return t; };
   const kind = el('select', {}, named || was.kind ? null : el('option', {value: ''}, 'choose…'), Object.entries(KINDS_OF_ENTRY).map(([k, v]) => el('option', {value: k}, v)));
-  kind.value = was.kind || '';
+  kind.value = as.kind || '';
   const title = box(was.title, named ? '' : 'e.g. My notes on matrix product states');
   const authors = area(was.authors, 'One author per line: Alexei Kitaev, or Daley, A. J. A group: {LIGO Scientific Collaboration}. For “et al.”: others');
-  const year = box(was.year, 'e.g. 2009');
+  const year = box(as.year, 'e.g. 2009');
   const degree = el('select', {}, Object.entries(DEGREE_WORDS).map(([k, v]) => el('option', {value: k}, v)));
   degree.value = was.degree || 'phd';
   const editorsOnly = el('input', {type: 'checkbox', checked: !!was.editors_only});
   // label, the field it is stored in, its box; two labels can share a box (a chapter's book is its "journal")
-  const journal = box(was.journal), publisher = box(was.publisher), institution = box(was.institution);
+  const journal = box(as.journal), publisher = box(was.publisher), institution = box(was.institution);
   const hint = {journal: 'e.g. Physical Review B', book: 'e.g. Topological Insulators', proceedings: 'e.g. Proceedings of SPIE',
     publisher: 'e.g. Springer', repository: 'e.g. Zenodo', school: 'e.g. ETH Zurich', course: 'e.g. Les Houches summer school', place: 'e.g. Denver', org: 'e.g. CERN'};
   const F = {
     journal: ['Journal', 'journal', journal], book: ['Book', 'journal', journal], proceedings: ['Proceedings', 'journal', journal],
     journal_abbr: ['Abbreviation', 'journal_abbr', box(was.journal_abbr, 'e.g. Phys. Rev. B')],
-    volume: ['Volume', 'volume', box(was.volume)], issue: ['Issue', 'issue', box(was.issue)],
-    pages: ['Pages or article no.', 'pages', box(was.pages)],
+    volume: ['Volume', 'volume', box(as.volume)], issue: ['Issue', 'issue', box(was.issue)],
+    pages: ['Pages or article no.', 'pages', box(as.pages)],
     publisher: ['Publisher', 'publisher', publisher], repository: ['Kept at', 'publisher', publisher],
     edition: ['Edition', 'edition', box(was.edition, 'e.g. 2nd')], isbn: ['ISBN', 'isbn', box(was.isbn)],
     editors: ['Editors', 'editors', area(was.editors, 'One per line')],
@@ -93,7 +94,8 @@ function editMetaDialog(p, start, more) {
     closeModal(); await reload();
     if (!p) { showNotice(j); if (listTab() && !showRow(j.id)) toast('Added ' + j.key + '. The filters hide it.'); }
   });
-  const unsure = !p && (was.unsure || []).length ? el('p', {class: 'small warn'}, 'Compare with the title page of the book: ' + was.unsure.join('; ') + '.') : null;
+  const unsure = !p && (was.unsure || []).length ? el('p', {class: 'small warn'}, 'Compare with the title page of the book: ' + was.unsure.join('; ') + '.')
+    : there ? el('p', {class: 'small warn'}, 'Kind, year, ' + (there.kind === 'conference' ? 'proceedings' : 'journal') + (there.pages ? ' and pages' : '') + ' are filled in from Semantic Scholar. Compare them with the ' + (there.kind === 'conference' ? 'conference' : 'journal') + '\'s page, then save' + (there.pages ? '.' : '; the pages are missing.')) : null;
   openModal(named ? 'Correct the details of ' + (p.key || p.title) : p ? 'Describe this PDF' : was.unsure && was.unsure.length ? 'Compare, then add' : 'Enter it by hand', el('div', {}, unsure, own,
     el('p', {class: 'hint'}, named
       ? 'Rescans keep what you type here (the entry is locked). A new DOI is only stored: to look the paper up by another DOI, use Wrong paper? in Details. A new key renames its notes file, and its PDF unless you named that yourself; the old key stays reserved for this paper, so it never names another one.'
@@ -101,7 +103,7 @@ function editMetaDialog(p, start, more) {
         : 'The entry gets a BibTeX key. To add its PDF, use Attach a PDF… in its Details and choose “Paper”.')),
     [status, more && more.back ? el('button', {onclick: more.back}, 'Back') : null, save], true);
   const typed = () => JSON.stringify([kind, title, year, authors, doi, url, key, ...Object.values(F).map(f => f[2])].map(i => i.type === 'checkbox' ? i.checked : i.value)), before = typed();
-  unsaved = () => typed() !== before;
+  unsaved = () => typed() !== before || !!there;
   own.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); save.click(); } });
   (kind.value ? title : kind).focus();
 }

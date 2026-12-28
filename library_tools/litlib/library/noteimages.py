@@ -5,6 +5,7 @@ import hashlib
 import os
 import re
 
+from ..files import one_spelling
 from ..settings import NOTES_DIR
 
 IMAGES_DIR = "images"          # inside the notes folder, so links work in any Markdown editor
@@ -99,7 +100,7 @@ class NoteImagesMixin:
         try:
             target, base = (self.root / rel).resolve(), self.notes_dir.resolve()
             if target.is_relative_to(base) and not target.is_file():   # Obsidian names it without its folder
-                target = next((p.resolve() for p in sorted(base.rglob("*")) if p.name == target.name), target)
+                target = next((p.resolve() for p in sorted(base.rglob("*")) if one_spelling(p.name) == one_spelling(target.name)), target)
             inside = target.is_relative_to(base) and target.is_file()
         except (OSError, ValueError):
             return None

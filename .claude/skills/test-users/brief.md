@@ -42,7 +42,9 @@ program and not your snippet, note it and go on. If a selector fails, look() fir
 2. Wrong titles, authors or BibTeX, with the right value
 3. Features of your area: right, half or wrong, in a few words
 4. What you could not test, and why
-5. Top 3 wishes; a score out of 10 and why
+5. Top 3 wishes
+6. Points: a table with the categories of {SKILL}/rubric.md (read it before you start): category | points | the IDs that decided it |
+   trust yes or no. Follow its anchors exactly; "not used" where you tried less than a third. Do not compute a total.
 
 Keep pictures only for issues, as {REPORTS}/shots/NAME_*.jpg. Final answer, under 150 words:
-blockers and majors, the score, and yes or no: would you trust it with your papers?
+blockers and majors, the points of each category, and yes or no: would you trust it with your papers?

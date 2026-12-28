@@ -96,8 +96,9 @@ port if that one is busy), so a bookmark keeps working in the browser that the a
 |---|---|
 | Add a paper | Put the PDF in `papers/` (a sub-folder is a project) and press *Rescan folder*, or use *+ Add paper* with an arXiv link, a DOI, an ISBN, or a title and author. |
 | Add a thesis, talk, lecture notes, data set | *+ Add paper → Enter it by hand…*: choose the kind, and the form asks for what its citation needs. |
+| Add a paper that another one cites | In the reader, hold the mouse over the reference and press *Add to library…*. |
 | Get the PDF of a paper without one | Its *Details*: *Download PDF from arXiv* or, for a paper that is not there, *Find a free PDF* (open-access copies only). |
-| Add many papers at once | *Import list*: paste links, DOIs or arXiv IDs, one per line; headings become topics (format in the [user guide](library_tools/README.md#adding-papers)). |
+| Add many papers at once | *Import list*: paste links, DOIs, arXiv IDs or titles, one per line; headings become topics (format in the [user guide](library_tools/README.md#adding-papers)). |
 | Move from Zotero or Mendeley | *Import list → Choose the exported folder…*: papers, PDFs, notes and keywords ([how to export](library_tools/README.md#from-zotero-mendeley-or-a-bib-file)). |
 | Read and annotate | Click a title. Highlight, comment or draw: each is saved into the PDF automatically (or press Ctrl+S). |
 | Copy a highlight into your notes | Select it and press *To notes*; or use the list *Highlights and comments* above the notes, one at a time or all new ones. |

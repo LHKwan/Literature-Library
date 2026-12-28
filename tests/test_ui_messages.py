@@ -25,13 +25,14 @@ def test_damaged_pdf_badge(ui):
 
 
 def test_failed_add_reopens_the_dialog_with_what_was_typed(ui):
+    """A title: a number would wait for the service instead (see test_ui_run19)."""
     page = ui.page
     page.click("header button:has-text('+ Add paper')")
-    page.fill("#mbox input[placeholder^='e.g.']", "2004.09812")
+    page.fill("#mbox input[placeholder^='e.g.']", "Jumps in heat")
     page.click("#mbox button:has-text('Add')")
     page.wait_for_selector("#job:has-text('did not work')", timeout=20000)
     page.wait_for_selector("#mbox input[placeholder^='e.g.']", timeout=10000)
-    assert page.locator("#mbox input[placeholder^='e.g.']").input_value() == "2004.09812"
+    assert page.locator("#mbox input[placeholder^='e.g.']").input_value() == "Jumps in heat"
     text = page.locator("#job").inner_text()
     assert "offline" in text and "Errno" not in text
     assert not ui.errors

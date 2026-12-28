@@ -188,6 +188,19 @@ function buildRow(p) {
   tr.addEventListener('click', e => { if (!window.getSelection().toString()) toggleDetails(p); });
   return [tr, null];
 }
+// ↓ in the search box goes to the first title, ↑ and ↓ on a title to the next one; Enter opens it, as for any link.
+function stepRows(e) {
+  if (!/^Arrow(Up|Down)$/.test(e.key) || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.defaultPrevented) return;
+  const at = document.activeElement, titles = Array.from(document.querySelectorAll('#main a.title')), i = titles.indexOf(at);
+  if (i < 0 && !(at === $('q') && e.key === 'ArrowDown')) return;
+  const next = i < 0 ? titles[0] : titles[i + (e.key === 'ArrowDown' ? 1 : -1)];
+  if (!next && !(i === 0 && e.key === 'ArrowUp')) return;
+  e.preventDefault();
+  if (!next) { $('q').focus(); return; }
+  next.focus({preventScroll: true});
+  const box = next.closest('tr').getBoundingClientRect(), head = document.querySelector('header').getBoundingClientRect().bottom + 40;
+  if (box.top < head) window.scrollBy(0, box.top - head); else if (box.bottom > innerHeight - 20) window.scrollBy(0, box.bottom - innerHeight + 20);
+}
 function toggleDetails(p) {
   if (S.open.has(p.id)) S.open.delete(p.id); else S.open.add(p.id);
   rowCache.delete(p.id); renderAll();

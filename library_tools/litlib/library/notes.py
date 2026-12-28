@@ -236,13 +236,15 @@ class NotesMixin:
         if moved:
             say(f"  moved notes into {NOTES_DIR}/")
 
-    def _notes_follow(self, before):
+    def _notes_follow(self, before, keep=()):
         """Give notes the file names of the present keys, after going back to a backup.
 
         Parameters
         ----------
         before : dict
             ``{record id: (note file, notes)}`` from just before.
+        keep : set of Path
+            Files that have another paper's notes again.
         """
         more = {path: header_lines(decode_note(path.read_bytes()).replace("\r\n", "\n")) for path, _ in before.values()}
         moved = [(rec, *before[rec["id"]]) for rec in self.records
@@ -252,7 +254,10 @@ class NotesMixin:
             path = self.note_path(rec)
             mine = self.read_note(rec)[0] if path.exists() and path not in old else ""
             self.write_note(rec, join_notes(mine, "" if body in mine else body), also=more[was])
-        self._old_notes |= old - {self.note_path(rec) for rec in self.records}
+        left = old - {self.note_path(rec) for rec, _, _ in moved} - set(keep)
+        for path in left & {self.note_path(rec) for rec in self.records}:
+            path.unlink(missing_ok=True)   # its key is now that of a paper without notes: not to be read as those
+        self._old_notes |= left
 
     def _merge_notes(self, keep, other):
         """Append the notes of ``other`` to those of ``keep`` and remove its file."""

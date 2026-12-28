@@ -24,6 +24,7 @@ from .settings import (
     pypdf,
     say,
 )
+from .terminal import bar
 
 
 def remembered_library(script_dir):
@@ -241,8 +242,9 @@ def main(argv=None):
             report(lib)
         serve(lib, args.port, open_browser=not args.no_browser, first=first)
         return 0
-    lib.scan(refresh=args.refresh, rename=not args.no_rename, dry_run=args.dry_run,
-             summarize=args.summarize)
+    with bar.shown():
+        lib.scan(refresh=args.refresh, rename=not args.no_rename, dry_run=args.dry_run,
+                 summarize=args.summarize)
     if args.add:
         try:
             lib.add(args.add, folder=args.to, pdf=args.pdf)

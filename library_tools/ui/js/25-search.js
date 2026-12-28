@@ -65,6 +65,14 @@ function bareId(term) {
   return term.replace(/^(?:https?:\/\/)?(?:www\.|dx\.|export\.)?(?:doi\.org\/|arxiv\.org\/(?:abs|pdf|html)\/)(?=.)/, '').replace(/^doi:(?=.)/, '').replace(/^10\.48550\/(?=arxiv\.)/, '').replace(/^arxiv\.(?=.)/, 'arxiv:')
     .replace(/^((?:arxiv:)?(?:\d{4}\.\d{4,5}|[a-z-]+(?:\.[a-z]{2})?\/\d{7}))(?:v\d+)?(?:\.pdf)?$/, '$1');
 }
+// An ISBN without its hyphens, and one of 10 characters as one of 13; "" for anything else.
+function bareIsbn(text) {
+  const code = String(text || '').replace(/[-\s]/g, '').toUpperCase();
+  if (/^97[89]\d{10}$/.test(code)) return code;
+  if (!/^\d{9}[\dX]$/.test(code)) return '';
+  const start = '978' + code.slice(0, 9), sum = [...start].reduce((s, c, i) => s + c * (i % 2 ? 3 : 1), 0);
+  return start + (10 - sum % 10) % 10;
+}
 // The words and "quoted phrases" of a query, folded. Curly quotation marks count as straight
 // ones; a phrase whose second mark is still to be typed runs to the end.
 function searchTerms(query) {
@@ -72,6 +80,8 @@ function searchTerms(query) {
   for (const m of fold(query).matchAll(/"([^"]*)"?|([^\s"]+)/g)) {
     // outside quotes, a comma after a word is not part of it: Anderson, P
     const t = m[1] !== undefined ? m[1].replace(/\s+/g, ' ').trim() : bareId(m[2].replace(/(.)[,;]+$/, '$1'));
+    const isbn = /^(?:97[89]-?)?\d[\d-]{8,12}[\dx]$/.test(t) && bareIsbn(t);
+    if (isbn) { if (!terms.includes(isbn)) terms.push(isbn); continue; }
     if (t && !terms.includes(t)) terms.push(t);
   }
   return terms;

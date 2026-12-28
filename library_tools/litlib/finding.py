@@ -1,7 +1,7 @@
 """Finding a paper, book, thesis or data set without a number: by title and author, or by ISBN.
 
 Crossref (articles, books, chapters), arXiv, INSPIRE (high-energy physics, with theses and old
-preprints), Open Library (books by ISBN) and DataCite (data sets and theses with a DOI). None needs
+preprints), Open Library (books) and DataCite (data sets and theses with a DOI). None needs
 an account.
 """
 from __future__ import annotations
@@ -125,6 +125,33 @@ def _persons(names, publisher):
     return others or names
 
 
+def _edition_authors(code):
+    """The authors that Open Library has for this very edition; [] if it does not say. Those of the
+    book as a whole may lack one, or name the editor of the series."""
+    try:
+        found = _json(OPEN_LIBRARY_API, {"bibkeys": f"ISBN:{code}", "format": "json", "jscmd": "details"})
+        return [clean_ws(a["name"]) for a in found[f"ISBN:{code}"]["details"].get("authors") or [] if a.get("name")]
+    except (NetworkError, LookupError, TypeError, AttributeError):
+        return []
+
+
+def _books_by_title(text):
+    """Books whose title and author fit, from Open Library: many have no DOI, so Crossref does not know them."""
+    found = _json(OPEN_LIBRARY_SEARCH, {"q": re.sub(r'[^\w\s.\'-]', " ", latex_to_plain(text)), "limit": 5,
+                                        "fields": "title,subtitle,author_name,first_publish_year,edition_count,publisher"})
+    out = []
+    for book in (found.get("docs") or [] if isinstance(found, dict) else []):
+        title, edition = _without_edition(": ".join(clean_ws(book[k]) for k in ("title", "subtitle") if book.get(k)))
+        houses, year = book.get("publisher") or [], book.get("first_publish_year") or 0
+        if not title or not book.get("author_name"):
+            continue
+        out.append({"title": title, "authors": _one_each([split_name(clean_ws(n)) for n in _persons(book["author_name"], houses[0] if houses else "")]), "type": "book",
+                    "edition": edition, "publisher": clean_ws(houses[0]) if len(houses) == 1 else "", "year": year, "doi": "", "arxiv": "", "published": True,
+                    "altered": ["everything here is from Open Library, which anyone can edit; "
+                                + (f"{year} is the year of its first edition, and the publisher and edition of yours are to be added" if len(houses) != 1 else "the edition is to be added")]})
+    return out
+
+
 def _first_printed(code):
     """The year in which a book first appeared, from Open Library's search; 0 if it does not say."""
     try:
@@ -170,7 +197,7 @@ def book_by_isbn(code):
     title = ": ".join(clean_ws(book[k]) for k in ("title", "subtitle") if book.get(k))
     title, edition = _without_edition(title)
     publisher = clean_ws(((book.get("publishers") or [{}])[0]).get("name", ""))
-    people = [clean_ws(a["name"]) for a in book.get("authors") or [] if a.get("name")]
+    people = _edition_authors(code) or [clean_ws(a["name"]) for a in book.get("authors") or [] if a.get("name")]
     first = _first_printed(code)
     check = f"title, authors and year, which are from Open Library: anyone can edit it{f', and it has {first} as the first year of this book' if first and year and first != int(year[0]) else ''}"
     return [{"title": title, "authors": _one_each([split_name(n) for n in _persons(people, publisher)]),
@@ -231,6 +258,9 @@ def _arxiv(words):
     return [{**e, "published": False, "type": "preprint"} for e in arxiv_entries({"search_query": query, "max_results": 6}, patient=False)] if words else []
 
 
+APART = 3   # years between a preprint and its paper
+
+
 def _words(text):
     return re.findall(r"[a-z0-9]{2,}", fold_for_search(latex_to_plain(text)))
 
@@ -238,7 +268,7 @@ def _words(text):
 def _fit(hit, words, text):
     """How well a hit fits what was typed: the share of its words found, and the title's likeness."""
     names = " ".join(f"{a.get('given', '')} {a.get('family', '')}" for a in hit.get("authors") or [])
-    have = set(_words(f"{hit['title']} {names} {hit.get('year') or ''} {hit.get('journal', '')} {hit.get('journal_abbr', '')}"))
+    have = set(_words(f"{hit['title']} {names} {hit.get('year') or ''} {hit.get('journal', '')} {hit.get('journal_abbr', '')} {hit.get('volume', '')} {hit.get('pages', '')} {hit.get('publisher', '')}"))
     # of a book and its reviews, which often carry its title and even its authors: the book first
     likely = 0.1 * (hit.get("type") in BOOK_TYPES) - 0.1 * (not hit.get("authors"))
     return sum(w in have for w in words) / max(1, len(words)) + 0.5 * similarity(hit["title"], text) + likely
@@ -265,7 +295,7 @@ def find_papers(text, limit=8, missed=None):
     Raises
     ------
     NetworkError
-        If no service could be asked.
+        If at most one service could be asked, and it found nothing.
     """
     code = isbn_of(text)
     if code and len(_words(text)) <= 6:
@@ -275,7 +305,7 @@ def find_papers(text, limit=8, missed=None):
         return []
     hits, errors = [], []
     services = (lambda: _crossref({"query.bibliographic": latex_to_plain(text), "rows": 10}),
-                lambda: _arxiv(words), lambda: _inspire(" ".join(words)))
+                lambda: _arxiv(words), lambda: _inspire(" ".join(words)), lambda: _books_by_title(text))
     for ask in services:
         try:
             hits += ask()
@@ -284,21 +314,64 @@ def find_papers(text, limit=8, missed=None):
             say(f"  {plain_reason(err)}")
             if missed is not None:
                 missed.append(plain_reason(err))
-    if len(errors) == len(services):
+    if len(errors) >= len(services) - 1 and not hits:   # one that has nothing says little
         raise errors[0]
     wants_notice = re.search(r"\b(erratum|corrigendum|retraction)\b", text, re.I)
-    ranked, seen = [], set()
-    for hit in sorted(hits, key=lambda h: -_fit(h, words, text)):
+    ranked, seen, dated = [], set(), {}
+    for hit in sorted(hits, key=lambda h: (-round(_fit(h, words, text), 2), h.get("year") or 9999)):   # the first of two with one title
         if not wants_notice and re.match(r"(erratum|corrigendum|publisher.s note|cheminform abstract)", hit["title"], re.I):
             continue
         name = squash(latex_to_plain(hit["title"]))
-        same = {x for x in ((hit.get("doi") or "").lower(), hit.get("arxiv") or "", name + "|" + fold_for_search(first_family(hit))) if x}
+        same = {x for x in ((hit.get("doi") or "").lower(), hit.get("arxiv") or "") if x}
+        known, year = name + "|" + fold_for_search(first_family(hit)), hit.get("year") or 0
+        if any(not year or not y or abs(year - y) <= APART for y in dated.setdefault(known, [])):
+            same.add(known)   # the preprint of a paper already listed, say; many years later it is another publication
+            seen.add(known)
+        dated[known].append(year)
         if same & seen or _fit(hit, words, text) < 0.6:
             seen |= same
             continue
         seen |= same
         ranked.append(hit)
     return ranked[:limit]
+
+
+def named_in(line, limit=3):
+    """The papers that a line of a list names by title, or as a reference with author, volume and year.
+
+    Parameters
+    ----------
+    line : str
+        The line.
+    limit : int
+        Most papers to return: several can have one title.
+
+    Returns
+    -------
+    list of dict
+        Normalised records, best first; [] if nothing fits surely.
+
+    Raises
+    ------
+    NetworkError
+        If a service did not answer, so that the paper meant may be missing.
+    """
+    missed, out = [], []
+    said, numbers = fold_for_search(latex_to_plain(line)), set(re.findall(r"\d+", line))
+    sure = False
+    for hit in find_papers(line, missed=missed):
+        author = fold_for_search(first_family(hit))
+        by_author = bool(author) and re.search(rf"\b{re.escape(author)}\b", said)
+        whole = similarity(hit["title"], line) >= 0.95   # not "...: a survey"
+        within = title_in_text(hit["title"], line) and by_author
+        cited = by_author and hit.get("volume") and {str(hit["volume"]), str(hit.get("year"))} <= numbers
+        fits = whole or within or cited
+        sure = sure or bool(cited) or (fits and (hit.get("arxiv") or hit.get("type") not in ("posted-content", "preprint")))   # often a copy
+        if fits:
+            out.append(hit)
+    if not sure and any(not m.startswith("Open Library") for m in missed):   # the paper itself may be missing
+        raise NetworkError(". ".join(missed))
+    return out[:limit]
 
 
 def identify_more(path, info, ids):

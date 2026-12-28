@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from ..cleanup import CLEANUP_VERSION, REFETCH_VERSION, clean_meta
-from ..files import free_path, save_text, shown_path
+from ..files import free_path, save_text, shown_path, usual_name
 from ..finding import identify_more
 from ..firststart import outside_pdfs
 from ..messages import plain_error
@@ -99,7 +99,7 @@ class ScanMixin:
         out = []
         if self.papers.is_dir():
             for dirpath, dirnames, _ in os.walk(self.papers):
-                dirnames[:] = sorted(d for d in dirnames if not d.startswith("."))
+                dirnames[:] = sorted(usual_name(dirpath, d) for d in dirnames if not d.startswith("."))
                 rel = Path(dirpath).relative_to(self.papers).as_posix()
                 if rel != ".":
                     out.append(rel)
@@ -132,7 +132,10 @@ class ScanMixin:
         list of dict
             ``folder``, ``name``, ``sha1``, ``size``, ``mtime`` per file.
         """
-        out = []
+        out, unread = [], []
+        for folder in () if self.dry else (self.notes_dir, self.trash_dir):   # found by their names
+            for path in folder.glob("*") if folder.is_dir() else ():
+                usual_name(folder, path.name, rename=True)
         if not self.papers.is_dir():
             return out
         index = {(f["folder"], f["name"]): f for r in self.records for f in r["files"]}
@@ -147,37 +150,40 @@ class ScanMixin:
                        if isinstance(err, PermissionError) and f"{folder}/".startswith(f"{rel}/"))
 
         for dirpath, dirnames, filenames in os.walk(self.papers, onerror=closed):
-            dirnames[:] = sorted(d for d in dirnames if not d.startswith("."))
+            dirnames[:] = sorted(usual_name(dirpath, d, rename=not self.dry) for d in dirnames if not d.startswith("."))
             rel = Path(dirpath).relative_to(self.papers).as_posix()
             folder = "" if rel == "." else rel
             for name in sorted(filenames):
                 if not name.lower().endswith(".pdf") or name.startswith("._"):   # what macOS leaves on other disks
                     continue
-                path = Path(dirpath) / name
+                name = usual_name(dirpath, name, rename=not self.dry)
                 try:
-                    st = path.stat()
+                    st = (Path(dirpath) / name).stat()
                 except OSError:
                     continue
-                size, mtime = st.st_size, int(st.st_mtime)
+                loc = {"folder": folder, "name": name, "sha1": "", "size": st.st_size, "mtime": int(st.st_mtime)}
                 known = index.get((folder, name))
-                if known and known.get("size") == size and known.get("mtime") == mtime \
-                        and known.get("sha1"):
-                    sha1 = known["sha1"]
-                else:
-                    try:
-                        sha1 = file_sha1(path)
-                    except OSError as err:
-                        say(f"  ! could not read {folder}/{name}: {err}")
-                        if known and known.get("sha1") and path.exists():
-                            out.append(as_before(known))
-                        elif isinstance(err, PermissionError):   # moved or renamed as well: known by its size and time
-                            twins = [f for f in index.values() if f.get("sha1") and (f.get("size"), f.get("mtime")) == (size, mtime)
-                                     and not os.path.lexists(self.pdf_path(f))]
-                            if len({f["sha1"] for f in twins}) == 1:
-                                out.append({**as_before(twins[0]), "folder": folder, "name": name})
-                        continue
-                out.append({"folder": folder, "name": name, "sha1": sha1,
-                            "size": size, "mtime": mtime})
+                if known and known.get("size") == loc["size"] and known.get("mtime") == loc["mtime"]:
+                    loc["sha1"] = known.get("sha1", "")
+                out.append(loc)
+                if not loc["sha1"]:
+                    unread.append(loc)
+        for n, loc in enumerate(unread, 1):
+            folder, name = loc["folder"], loc["name"]
+            path, known = self.pdf_path(loc), index.get((folder, name))
+            progress(n, len(unread), "reading PDFs")
+            try:
+                loc["sha1"] = file_sha1(path)
+            except OSError as err:
+                say(f"  ! could not read {folder}/{name}: {err}")
+                if known and known.get("sha1") and path.exists():
+                    loc.update(as_before(known))
+                elif isinstance(err, PermissionError):   # moved or renamed as well: known by its size and time
+                    twins = [f for f in index.values() if f.get("sha1") and (f.get("size"), f.get("mtime")) == (loc["size"], loc["mtime"])
+                             and not os.path.lexists(self.pdf_path(f))]
+                    if len({f["sha1"] for f in twins}) == 1:
+                        loc["sha1"] = twins[0]["sha1"]
+        out = [loc for loc in out if loc["sha1"]]
         return out
 
     def _match(self, found):

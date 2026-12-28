@@ -1,7 +1,7 @@
 // ---------- import ----------
-let importText = '';   // the pasted list, kept until its papers are imported
+let importText = '', importTitles = [];   // the pasted list, kept until its papers are imported; its headings that are titles of papers
 async function lookUpList(known, then) {
-  const j = await act('/api/job', {type: 'import_preview', text: importText, ...(known ? {known} : {})});
+  const j = await act('/api/job', {type: 'import_preview', text: importText, titles: importTitles, ...(known ? {known} : {})});
   if (!j) return false;
   closeModal();
   watchJob(j.job, 'Looking up the papers', (job, card) => {
@@ -13,7 +13,7 @@ async function lookUpList(known, then) {
 function openImport() {
   const ta = el('textarea', {rows: 14, placeholder: 'Paste your reading list here, for example:\n\n# Quantum jumps\nNow\n- [Paper title](https://arxiv.org/abs/2004.09812)\n- 10.1103/PhysRevB.102.014303\nSomeday\n- arXiv:cond-mat/0403310\n\n# Another topic\n- 1405.6694'});
   ta.value = importText;
-  ta.addEventListener('input', () => { importText = ta.value; });
+  ta.addEventListener('input', () => { importText = ta.value; importTitles = []; });
   const go = el('button', {class: 'primary'}, 'Look up the papers');
   go.addEventListener('click', () => {
     if (/^\s*@\s*[a-z]+\s*[{(]/im.test(ta.value)) previewBib(ta.value);   // BibTeX entries, pasted
@@ -39,6 +39,13 @@ function showImportPreview(res, before) {
       }
     }
   }
+  // several papers have this title: the one meant
+  const whichOne = it => {
+    const sel = el('select', {'aria-label': 'Which paper'}, it.choices.map((c, i) => el('option', {value: i}, dots((c.meta.authors[0] || {}).family, c.meta.year, c.meta.journal_abbr || c.meta.journal || (c.meta.arxiv ? 'arXiv:' + c.meta.arxiv : c.meta.doi)))));
+    sel.value = Math.max(0, it.choices.findIndex(c => c.url === it.url));
+    sel.addEventListener('change', () => { Object.assign(it, it.choices[sel.value]); it.urls = [it.url]; draw(); });
+    return el('div', {class: 'small warn'}, 'Several papers have this title. Yours is ', sel);
+  };
   const derive = it => {   // what was chosen for this paper itself stays
     const t = [], pr = [];
     for (const h of it.headings) { const m = map.find(x => x.name === h); if (m && m.tag) (m.kind === 'project' ? pr : t).push(m.tag); }
@@ -46,6 +53,10 @@ function showImportPreview(res, before) {
     if (!it.edited.projects) it.projects = [...new Set(pr)];
     const s = secs.find(x => x.name === it.section); if (!it.edited.status) it.status = s ? s.status : '';
   };
+  // what was found so far, not to be looked up again
+  const knownNow = () => Object.fromEntries([...items.filter(i => i.line).map(i => ['title:' + i.line, i.choices.map(c => c.meta)]),
+    ...res.unused.filter(u => u.searched).map(u => ['title:' + u.text, null]),
+    ...items.filter(i => !i.line && (i.meta || i.unknown)).flatMap(i => i.urls.map(u => [u, i.meta || null]))]);
   const body = el('div', {});
   const commit = el('button', {class: 'primary'});
   const draw = () => {
@@ -55,10 +66,10 @@ function showImportPreview(res, before) {
     const known = items.filter(i => i.existing).length;
     const parts = [el('p', {class: 'intro'}, plural(items.length, 'paper') + ' found' + (known ? ', ' + known + ' already in your library (they only get the tags and status)' : '') + '. ' +
       (items.length ? 'Untick anything you do not want.' : ''))];
-    const failed = items.filter(i => i.failed);
+    const failed = [...items, ...res.unused].filter(i => i.failed), again = () => lookUpList(knownNow(), {map, secs, items});
     if (failed.length) parts.push(el('div', {class: 'jnotice', id: 'lookupfailed'},
-      plural(failed.length, 'paper') + ' could not be looked up. ' + failed[0].failed + ' ',
-      el('button', {onclick: () => lookUpList(Object.fromEntries(items.filter(i => i.meta || i.unknown).flatMap(i => i.urls.map(u => [u, i.meta || null]))), {map, secs, items})}, 'Try again')));
+      plural(failed.length, 'paper') + ' could not be looked up. ' + (failed[0].failed === true ? '' : failed[0].failed) + ' ',
+      el('button', {onclick: again}, 'Try again')));
     if (res.unused.length) parts.push(el('div', {class: 'section-title'}, 'Lines not used'),
       el('table', {class: 'plain', id: 'unused'}, el('tbody', {}, res.unused.map(u =>
         el('tr', {}, el('td', {style: 'width:40%'}, u.text), el('td', {class: 'muted'}, u.reason))))));
@@ -70,10 +81,11 @@ function showImportPreview(res, before) {
     if (map.length) parts.push(el('div', {class: 'section-title'}, 'Headings become tags'),
       el('table', {class: 'plain'}, el('thead', {}, el('tr', {}, el('th', {}, 'Heading in your list'), el('th', {}, 'Becomes'), el('th', {}, 'Tag name'))),
         el('tbody', {}, map.map(h => {
-          const kind = el('select', {}, el('option', {value: 'topic'}, 'Topic tag'), el('option', {value: 'project'}, 'Project tag'), el('option', {value: 'none'}, 'Nothing'));
+          const kind = el('select', {}, el('option', {value: 'topic'}, 'Topic tag'), el('option', {value: 'project'}, 'Project tag'), el('option', {value: 'none'}, 'Nothing'), el('option', {value: 'paper'}, 'It is a paper: look it up'));
           kind.value = h.tag ? h.kind : 'none';
           const name = el('input', {type: 'text', value: h.tag, disabled: kind.value === 'none'});
-          kind.addEventListener('change', () => { if (kind.value === 'none') h.tag = ''; else {
+          kind.addEventListener('change', () => { if (kind.value === 'paper') { importTitles.push(h.name); lookUpList(knownNow(), {map, secs, items}); return; }
+            if (kind.value === 'none') h.tag = ''; else {
             // a project is named like its folder ("open systems"), a topic is one word
             const before = h.tag;
             h.kind = kind.value;
@@ -99,7 +111,9 @@ function showImportPreview(res, before) {
               el('div', {class: 'small muted'}, m ? who : it.failed ? 'Not looked up yet: if you import it now, the next rescan fills in its details'
                 : it.unknown ? 'No paper has this number: check it for a typing mistake' : 'Not identified: will be added from its title and link',
                 it.existing ? el('span', {class: 'badge', style: 'margin-left:6px'}, 'in library: ' + it.existing.key) : null,
-                it.urls.length > 1 ? el('span', {class: 'badge', style: 'margin-left:6px'}, 'listed ' + it.urls.length + '×') : null)),
+                it.line ? el('span', {class: 'badge warn', style: 'margin-left:6px', title: 'Your list has no number for it: “' + it.line + '”'}, 'found by its title') : null,
+                it.urls.length > 1 ? el('span', {class: 'badge', style: 'margin-left:6px'}, 'listed ' + it.urls.length + '×') : null),
+              (it.choices || []).length > 1 ? whichOne(it) : null),
             el('td', {}, tg), el('td', {}, pj), el('td', {}, st));
         }))));
     put(body, ...parts);

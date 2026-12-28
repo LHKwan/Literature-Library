@@ -28,7 +28,7 @@ _LABEL_RE = re.compile(r"(?:to-?do|title|authors?|abstract|comments?|journal(?:-
                        r"categories|date|year|doi|url|links?|report-no|msc-class)\s*:", re.I)
 
 # "+ Add paper" looks books up, and a list of papers does not
-A_BOOK = "a book: add it with \u201c+ Add paper\u201d, which takes its ISBN"
+A_BOOK = "a book: add it with \u201c+ Add paper\u201d, which takes its ISBN or title"
 _BOOK_RE = re.compile(r"\bISBN(?:-1[03])?\s*:?\s*\d[\d -]{7,}[\dX]|^\W*97[89][ -]?\d[\d -]{8,13}\W*$", re.I)
 
 # "Wilczek, Quantum time crystals, PRL 109 (2012)", "Iemini et al. 2018": a paper without a number, not a topic
@@ -72,7 +72,22 @@ def papers_in_line(line):
     return [hit[1:] for hit in found]
 
 
-def parse_reading_list(text):
+def may_be_title(line):
+    """Whether a line without a number may be the title of a paper, or a reference to one: three words or more.
+
+    Parameters
+    ----------
+    line : str
+        One line of a reading list.
+
+    Returns
+    -------
+    bool
+    """
+    return len(re.findall(r"[^\W\d_]{2,}", line)) >= 3
+
+
+def parse_reading_list(text, titles=()):
     """Find the papers in a pasted reading list (e.g. an Obsidian note) and their headings.
 
     A paper is a link, a DOI or an arXiv ID. A line without one is a heading, and so is a
@@ -88,12 +103,15 @@ def parse_reading_list(text):
     ----------
     text : str
         Markdown or plain text.
+    titles : collection of str
+        Headings (as in ``headings``) that are the titles of papers after all.
 
     Returns
     -------
     tuple
         ``(items, unused)``: one dict per paper (``text``, ``url``, ``headings``,
-        ``section``), and one dict per line that gives nothing (``text``, ``reason``).
+        ``section``), and one dict per line that gives nothing (``text``, ``reason``, and ``headings`` and
+        ``section`` too: it may be the title of a paper).
     """
     items, lines = [], []
     plain = 7      # level of a heading without "#": below every "######"
@@ -102,7 +120,8 @@ def parse_reading_list(text):
     bullets = []   # bullet points in force: {"indent", "name", "status"}
 
     def topic(name, reason, status=False, **more):
-        entry = {"name": name, "status": status, "count": 0, "reason": reason, **more}
+        above = heads + bullets
+        entry = {"name": name, "status": status, "count": 0, "reason": reason, "above": above, **more}
         lines.append(entry)
         return entry
 
@@ -153,7 +172,12 @@ def parse_reading_list(text):
         for link_text, url in papers:
             items.append({"text": link_text, "url": url, "section": section,
                           "headings": [e["name"] for e in above if not e["status"]]})
-    return items, [{"text": e["name"], "reason": e["reason"]} for e in lines if not e["count"]]
+    used = lambda e: e["count"] and e["name"] not in titles  # noqa: E731
+    for item in items:
+        item["headings"] = [h for h in item["headings"] if h not in titles]
+    return items, [{"text": e["name"], "reason": e["reason"],
+                    "headings": [a["name"] for a in e["above"] if not a["status"]],
+                    "section": next((a["name"] for a in reversed(e["above"]) if a["status"]), "")} for e in lines if not used(e)]
 
 
 def _close(heads, level, status, marked):

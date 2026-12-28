@@ -8,6 +8,8 @@ import re
 import threading
 from pathlib import Path
 
+from .terminal import bar
+
 try:
     import pypdf
     logging.getLogger("pypdf").setLevel(logging.CRITICAL)   # its "Object 835 0 not defined." helps nobody
@@ -191,10 +193,11 @@ def say(message=""):
     message : str
         Text to show.
     """
-    try:
-        print(message, flush=True)
-    except UnicodeEncodeError:
-        print(message.encode("ascii", "replace").decode("ascii"), flush=True)
+    with bar.hidden():
+        try:
+            print(message, flush=True)
+        except UnicodeEncodeError:
+            print(message.encode("ascii", "replace").decode("ascii"), flush=True)
     for listener in listeners:
         listener(message)
     log = getattr(_job_local, "log", None)
@@ -215,6 +218,8 @@ def progress(done, total, what):
     job = getattr(_job_local, "job", None)
     if job is not None:
         job["progress"] = {"done": done, "total": total, "what": what}
+    else:
+        bar.at(done, total, what)
 
 
 def notice(message):

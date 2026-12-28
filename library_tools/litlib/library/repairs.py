@@ -112,7 +112,7 @@ class RepairMixin:
                    and (r.get("partial") or r.get("imported"))]
         if waiting:
             notice(f"Not complete yet, since Crossref or arXiv did not answer: {', '.join(waiting[:8])}"
-                   + (f" and {len(waiting) - 8} more" if len(waiting) > 8 else "") + ". Press Rescan folder in a few minutes.")
+                   + (f" and {len(waiting) - 8} more" if len(waiting) > 8 else "") + ". The app asks again by itself, or at once with Rescan folder.")
 
     def _repair_details(self):
         """Repair names, journal abbreviations and DOIs once per entry, unless it is locked.

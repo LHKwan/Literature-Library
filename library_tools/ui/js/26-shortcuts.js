@@ -7,6 +7,7 @@ function openShortcuts() {
   openModal('Keyboard shortcuts', el('div', {},
     el('div', {class: 'lbl'}, 'Library'),
     table([[['/'], 'Search'],
+      [['↑ ↓', 'Enter'], 'From the search box: go through the papers, open one'],
       [[ctrl + '+click a title'], 'Open the paper in a new tab'],
       [['Shift+click a tick box'], 'Tick all papers in between'],
       [['Esc'], 'Close the dialog, or untick all papers'],
