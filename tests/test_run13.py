@@ -133,7 +133,7 @@ def test_a_collaboration_among_very_many_authors():
     cr = {**FIRST, "authors": many, "journal_abbr": "", "publisher": "", "issue": "", "title_has_math": False}
     meta = metadata._merged({}, {}, ax, cr, False)
     assert meta["authors"][0] == many[0] and meta["authors"][-1]["family"] == "ATLAS Collaboration"
-    assert "{ATLAS Collaboration} and Name, A0. and others" in bibtex(new_record(**{**meta, "key": "k", "state": "ok"}))
+    assert "Name, A0. and {ATLAS Collaboration} and others" in bibtex(new_record(**{**meta, "key": "k", "state": "ok"}))
 
 
 # --- files ----------------------------------------------------------------------------------

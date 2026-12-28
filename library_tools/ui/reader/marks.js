@@ -59,6 +59,15 @@
     }
     return words;
   }
+  // A highlight over a page break takes the page number with it: a line of its own at the edge of the page.
+  function withoutPageNumber(words, items) {
+    const height = t => t.transform ? t.transform[5] : 0, solid = items.filter(t => (t.str || '').trim());
+    const low = Math.min(...solid.map(height)), high = Math.max(...solid.map(height)), lines = words.split('\n');
+    const edge = line => /^\s*\d{1,4}\s*$/.test(line) && solid.some(t => t.str.trim() === line.trim() && (height(t) < low + 3 || height(t) > high - 3));
+    while (lines.length > 1 && edge(lines[lines.length - 1])) lines.pop();
+    while (lines.length > 1 && edge(lines[0])) lines.shift();
+    return lines.join('\n');
+  }
   async function read(doc) {
     const all = (await doc.getAnnotationsByType(TYPES)).filter(a => a.rect), marks = [], byId = new Map();
     const text = a => String((a.contentsObj && a.contentsObj.str) || (a.textContent || []).join('\n')).replace(/\r\n?/g, '\n').trim();
@@ -74,7 +83,7 @@
         const {items} = await page.getTextContent();
         for (const a of bare) words.set(a.id, under(a, items));
         for (const a of here) if (words.has(a.id) && !bare.includes(a)) words.set(a.id, touched(words.get(a.id), a, items));
-        for (const [id, w] of words) words.set(id, withoutNotes(w, items));
+        for (const [id, w] of words) words.set(id, withoutPageNumber(withoutNotes(w, items), items));
         whole = items.map(t => (t.str || '') + (t.hasEOL ? '\n' : '')).join('');
       }
       const found = [];

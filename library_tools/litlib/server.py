@@ -537,7 +537,8 @@ class AppHandler(BaseHTTPRequestHandler):
                 fields = dict(data.get("fields") or {})
                 if "doi" in fields or "arxiv" in fields:   # looked up first, changed only if found
                     doi, arxiv = lib.typed_ids(data["id"], fields.pop("doi", ""), fields.pop("arxiv", ""))
-                    job = jobs.enqueue("identify", lib.reidentify, data["id"], doi, arxiv, merge=bool(data.get("merge")))
+                    job = jobs.enqueue("identify", lib.reidentify, data["id"], doi, arxiv, merge=bool(data.get("merge")),
+                                       corrected=data.get("corrected") if data.get("corrected") in ("keep", "replace") else "")
                 else:
                     job = None
                 out = lib.update(data["id"], fields) if fields or not job else {}

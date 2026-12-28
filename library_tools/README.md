@@ -256,7 +256,7 @@ what no service knows. Choose the kind first; the form then asks for what its ci
 | Kind | Asks for | BibTeX |
 |---|---|---|
 | Journal article | journal, volume, issue, pages | `@article` |
-| Preprint | nothing more: its arXiv number or DOI is typed below its title | `@misc` |
+| Preprint | its arXiv number | `@misc` |
 | Book | publisher, edition, ISBN; the names can be its editors | `@book` |
 | Book chapter | the book, its editors, publisher, pages, ISBN | `@incollection` |
 | Conference paper | the proceedings, volume, pages | `@inproceedings` |
@@ -481,7 +481,7 @@ attaches to the entry automatically.
 **Nothing is deleted behind your back.** If a PDF disappears from `papers/`, its entry
 (with notes, tags and summary) waits in the *Removed* tab until you choose: restore it,
 keep the entry without a PDF (it keeps its project), or delete it. PDFs you remove in the app
-go to `library_tools/trash/` first; *Empty trash* deletes all those listed for good. Papers with more than one PDF (identical copies, or arXiv
+go to `library_tools/trash/` first; *Empty trash* (with two or more) deletes all those listed for good. Papers with more than one PDF (identical copies, or arXiv
 and journal versions) are listed in the *Duplicates* tab.
 
 **Which copy is which.** For each copy, *Duplicates* shows its version (*arXiv v2*, *journal
@@ -840,7 +840,8 @@ once the paper is found: with a mistyped number everything stays as it was, and 
 belongs to another paper in your library, the app asks before it merges the two. The entry is then **locked**: rescans
 and checks for a published version leave it as you typed it. *Unlock* (in Details) lets
 them update it again. If the paper found is not named on
-the first pages of the PDF, the app shows it and asks before anything changes.
+the first pages of the PDF, the app shows it and asks before anything changes. For a locked
+entry, it shows what differs from your details and asks whether to keep them.
 
 A new key moves the paper's notes file with it, and the PDF's name then starts with the new
 key (unless you named the PDF yourself, or *Settings → File names* keeps all names). The old key stays reserved for this paper,

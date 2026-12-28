@@ -15,6 +15,26 @@ _YOURS = ("key", "title", "authors", "year", "journal", "volume", "pages", "doi"
           "starred", "summary")   # what is compared, of a backup and the present state
 
 
+def compared(then, here):
+    """How another state of the library differs from the present one.
+
+    Parameters
+    ----------
+    then, here : dict
+        Records by id.
+
+    Returns
+    -------
+    dict
+        ``gone`` (papers only in the other state), ``newer`` (only here), ``changed`` (with other details, topics or status):
+        how many; and ``names``, with a few keys of each.
+    """
+    other = {"gone": [then[i] for i in then if i not in here], "newer": [here[i] for i in here if i not in then],
+             "changed": [here[i] for i in here if i in then and any((then[i].get(k) or "") != (here[i].get(k) or "") for k in _YOURS)]}
+    return {**{k: len(v) for k, v in other.items()},
+            "names": {k: [r.get("key") or r.get("title", "")[:40] for r in v[:4]] for k, v in other.items()}}
+
+
 def text_hash(text):
     """SHA-1 of a text, without the space around it."""
     return hashlib.sha1(text.strip().encode("utf-8", "replace")).hexdigest()
@@ -31,7 +51,7 @@ class BackupMixin:
         list of dict
             ``name``, ``date`` (ISO, local time), ``papers`` (how many it holds; None if
             the file cannot be read) and, compared with now, ``gone`` (papers it has that are not in the
-            library now), ``newer`` (the other way round) and ``changed`` (those with other details or topics);
+            library now), ``newer`` (the other way round) and ``changed`` (those with other details or topics), with ``names`` of some;
             ``same`` if it is library.json as it is now.
         """
         here = {r["id"]: r for r in self.shown()}
@@ -43,8 +63,7 @@ class BackupMixin:
                 continue
             try:
                 then = {r["id"]: r for r in json.loads(path.read_text(encoding="utf-8"))["papers"] if r.get("state") != "missing"}
-                papers = {"papers": len(then), "gone": len(then.keys() - here.keys()), "newer": len(here.keys() - then.keys()),
-                          "changed": sum(any((then[i].get(k) or "") != (here[i].get(k) or "") for k in _YOURS) for i in then.keys() & here.keys())}
+                papers = {"papers": len(then), **compared(then, here)}
             except (OSError, ValueError, KeyError, TypeError, AttributeError):
                 papers = {"papers": None}
             papers["same"] = path.read_bytes() == now

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from ..supplements import looks_like_supplement, title_fit
-from ..files import save_text
+from ..files import free_path, save_text
 from ..records import merge_into, new_record
 from ..settings import say
 
@@ -207,6 +207,14 @@ class AttachmentMixin:
                                  "instead, or mark another PDF as the paper first.")
             rec["files"].remove(f)
             entry = {k: v for k, v in f.items() if k != "role"}
+            if entry.pop("app_name", None) and entry.get("original_name"):   # no longer the name of the other paper
+                path = self.pdf_path(entry)
+                target = free_path(path.parent, entry["original_name"])
+                try:
+                    path.rename(target)
+                    entry["name"] = target.name
+                except OSError:   # open in another program
+                    pass
             new = new_record(title=entry.get("original_name") or entry["name"], files=[entry])
             new["title"] = new["title"][:-4] if new["title"].lower().endswith(".pdf") else new["title"]
             if rec.get("keep_both"):

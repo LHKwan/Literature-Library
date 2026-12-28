@@ -785,8 +785,8 @@ class EditMixin:
                 f.pop("original", None)
                 self.save()
                 raise ValueError("The original can no longer be recovered from this file (another "
-                                 "program has rewritten it). OneDrive's version history may still "
-                                 "have it.")
+                                 "program has rewritten it). The version history of OneDrive, Google Drive "
+                                 "or Dropbox may still have it.")
             self._write_pdf(path, data[:original["size"]])
             f.pop("original", None)
             new_sha1 = self._file_changed(rec, f, folder, sha1)

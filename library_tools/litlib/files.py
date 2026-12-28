@@ -179,6 +179,7 @@ def usual_name(folder, name, rename=False):
             if not rename:
                 return name
             os.rename(old, new)
+            print(f"  renamed (accents written as one letter, as Windows and Linux do): {usual}")
         return usual if rename and not os.path.lexists(old) or os.path.samefile(old, new) else name
     except OSError:   # open in another program, or no permission
         return name

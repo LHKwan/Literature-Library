@@ -130,7 +130,8 @@ def _edition_authors(code):
     book as a whole may lack one, or name the editor of the series."""
     try:
         found = _json(OPEN_LIBRARY_API, {"bibkeys": f"ISBN:{code}", "format": "json", "jscmd": "details"})
-        return [clean_ws(a["name"]) for a in found[f"ISBN:{code}"]["details"].get("authors") or [] if a.get("name")]
+        names = [clean_ws(a["name"]) for a in found[f"ISBN:{code}"]["details"].get("authors") or [] if a.get("name")]
+        return names if len(set(names)) == len(names) else []   # one person twice: another one is meant
     except (NetworkError, LookupError, TypeError, AttributeError):
         return []
 
@@ -152,13 +153,14 @@ def _books_by_title(text):
     return out
 
 
-def _first_printed(code):
-    """The year in which a book first appeared, from Open Library's search; 0 if it does not say."""
+def _as_a_whole(code):
+    """The year in which a book first appeared, and the authors of all its editions, from Open Library's search;
+    0 and [] if it does not say."""
     try:
-        found = _json(OPEN_LIBRARY_SEARCH, {"q": f"isbn:{code}", "fields": "first_publish_year"})
-        return int(found["docs"][0]["first_publish_year"])
-    except (NetworkError, LookupError, TypeError, ValueError):
-        return 0
+        book = _json(OPEN_LIBRARY_SEARCH, {"q": f"isbn:{code}", "fields": "first_publish_year,author_name"})["docs"][0]
+    except (NetworkError, LookupError, TypeError):
+        return 0, []
+    return int(book.get("first_publish_year") or 0), [clean_ws(n) for n in book.get("author_name") or []]
 
 
 def book_by_isbn(code):
@@ -197,10 +199,15 @@ def book_by_isbn(code):
     title = ": ".join(clean_ws(book[k]) for k in ("title", "subtitle") if book.get(k))
     title, edition = _without_edition(title)
     publisher = clean_ws(((book.get("publishers") or [{}])[0]).get("name", ""))
-    people = _edition_authors(code) or [clean_ws(a["name"]) for a in book.get("authors") or [] if a.get("name")]
-    first = _first_printed(code)
+    first, everyone = _as_a_whole(code)
+    people = _edition_authors(code) or everyone or [clean_ws(a["name"]) for a in book.get("authors") or [] if a.get("name")]
+    authors = _one_each([split_name(n) for n in _persons(people, publisher)])
+    more = [p for p in _one_each([*authors, *(split_name(n) for n in _persons(everyone, publisher))])
+            if not any(fold_for_search(p["family"]) == fold_for_search(a["family"]) for a in authors)]
     check = f"title, authors and year, which are from Open Library: anyone can edit it{f', and it has {first} as the first year of this book' if first and year and first != int(year[0]) else ''}"
-    return [{"title": title, "authors": _one_each([split_name(n) for n in _persons(people, publisher)]),
+    if more:
+        check += f"; for other editions it also names {', '.join(clean_ws(p['given'] + ' ' + p['family']) for p in more)}"
+    return [{"title": title, "authors": authors,
              "publisher": publisher, "type": "book", **({"edition": edition} if edition else {}),
              "year": int(year[0]) if year else 0, "isbn": code, "doi": "", "arxiv": "", "published": True, "altered": [check]}]
 

@@ -14,7 +14,7 @@ const FIELDS_OF = {
   article: ['journal', 'journal_abbr', 'volume', 'issue', 'pages'], book: ['editors_only', 'publisher', 'edition', 'isbn'],
   chapter: ['book', 'editors', 'publisher', 'volume', 'pages', 'isbn'], conference: ['proceedings', 'volume', 'pages'],
   thesis: ['degree', 'school'], lecture: ['course'], talk: ['event', 'place'], dataset: ['repository', 'version'], software: ['repository', 'version'],
-  preprint: [], other: ['howpublished', 'org', 'note'],
+  preprint: ['arxiv'], other: ['howpublished', 'org', 'note'],
 };
 const DEGREE_WORDS = {phd: 'PhD', master: 'Master', bachelor: 'Bachelor', habilitation: 'Habilitation', other: 'Other'};
 // One dialog for three uses: correct an entry (p), describe an unidentified PDF (p, with what was
@@ -41,6 +41,7 @@ function editMetaDialog(p, start, more) {
   const F = {
     journal: ['Journal', 'journal', journal], book: ['Book', 'journal', journal], proceedings: ['Proceedings', 'journal', journal],
     journal_abbr: ['Abbreviation', 'journal_abbr', box(was.journal_abbr, 'e.g. Phys. Rev. B')],
+    arxiv: ['arXiv number', 'arxiv', box(was.arxiv, 'e.g. 2004.09812')],
     volume: ['Volume', 'volume', box(as.volume)], issue: ['Issue', 'issue', box(was.issue)],
     pages: ['Pages or article no.', 'pages', box(as.pages)],
     publisher: ['Publisher', 'publisher', publisher], repository: ['Kept at', 'publisher', publisher],

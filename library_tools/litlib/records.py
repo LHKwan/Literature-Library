@@ -275,6 +275,28 @@ def apply_meta(record, meta):
     record["meta_v"] = CLEANUP_VERSION
 
 
+def differences(rec, meta):
+    """What would change in an entry if the details of ``meta`` replaced its own.
+
+    Parameters
+    ----------
+    rec, meta : dict
+        The entry, and what a service has.
+
+    Returns
+    -------
+    list of dict
+        ``field`` (as the form calls it), ``mine`` and ``found``, as text; only where the two differ.
+    """
+    def text(r, field):
+        if field == "authors":
+            return "; ".join(", ".join(filter(None, (a.get("family", ""), a.get("given", "")))) for a in r.get("authors") or [])
+        return str(r.get(field) or "")
+    shown = {"title": "Title", "authors": "Authors", "year": "Year", "journal": "Journal", "volume": "Volume", "issue": "Issue",
+             "pages": "Pages", "publisher": "Publisher", **{f: f.capitalize() for f in EXTRA_FIELDS}}
+    return [{"field": label, "mine": text(rec, f), "found": text(meta, f)} for f, label in shown.items() if text(rec, f) != text(meta, f)]
+
+
 def volume_pending(rec):
     """Whether a published journal article still lacks its volume or pages.
 
@@ -293,7 +315,19 @@ def volume_pending(rec):
         True if the citation is still incomplete.
     """
     return bool(rec.get("published") and rec.get("type") == "journal-article" and rec.get("doi")
-                and not (rec.get("pages") and (rec.get("volume") or int(rec.get("year") or 0) < int(today()[:4]) - 1)))
+                and not (rec.get("pages") and (rec.get("volume") or (int(rec.get("year") or 0) < int(today()[:4]) - 1 and not _for_now(rec)))))
+
+
+def _for_now(rec):
+    """Whether the "pages" are the number under which the paper went online, before it was in a volume ("stz1960"
+    of 10.1093/mnras/stz1960): letters and digits, as at the end of its DOI."""
+    pages = str(rec.get("pages") or "").lower()
+    return bool(re.fullmatch(r"[a-z]+\d+", pages) and re.split(r"[/.]", (rec.get("doi") or "").lower())[-1] == pages)
+
+
+def same_number(rec, meta):
+    """Whether two descriptions share a DOI or an arXiv number."""
+    return any(rec.get(k) and rec[k].lower() == (meta.get(k) or "").lower() for k in ("doi", "arxiv"))
 
 
 def same_paper(rec, meta):

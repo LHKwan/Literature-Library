@@ -64,14 +64,24 @@ async function findFor(p, text) {
 }
 // Look a paper up by another DOI or arXiv number. Nothing changes unless it is found; if it is
 // another paper of the library, the person decides.
-async function reidentify(p, fields, merge) {
-  const j = await act('/api/update', {id: p.id, fields, merge});
+async function reidentify(p, fields, merge, corrected) {
+  const j = await act('/api/update', {id: p.id, fields, merge, corrected});
   if (j) watchJob(j.job, 'Looking the paper up', async (job, card) => {
     if (job.state !== 'done') return;   // the boxes keep what was typed
     const twin = job.result && job.result.twin;
     const other = job.result && job.result.other;
-    if (!twin && !other) { await reload(); return; }
+    const mine = job.result && job.result.corrected;
+    if (!twin && !other && !mine) { await reload(); return; }
     card.remove();
+    if (mine) {
+      openModal('You corrected this entry by hand', el('div', {},
+        el('p', {class: 'intro'}, 'The paper was found, but some of its details differ from yours:'),
+        el('table', {class: 'plain'}, el('thead', {}, el('tr', {}, el('th', {}, ''), el('th', {}, 'Yours'), el('th', {}, 'Found'))),
+          el('tbody', {}, mine.map(c => el('tr', {}, el('td', {class: 'muted'}, c.field), el('td', {class: 'nomath'}, c.mine || '\u2013'), el('td', {class: 'nomath'}, c.found || '\u2013')))))),
+      [el('button', {onclick: () => { closeModal(); reidentify(p, fields, merge, 'replace'); }}, 'Take those found'),
+        el('button', {class: 'primary', onclick: () => { closeModal(); reidentify(p, fields, merge, 'keep'); }}, 'Keep mine')]);
+      return;
+    }
     if (other) {
       openModal('Is this the right paper?', el('div', {},
         el('p', {class: 'intro'}, 'That number belongs to:'),
@@ -155,6 +165,6 @@ function openAdd(before) {
       el('label', {}, 'Reading status'), status),
     note), [el('button', {class: 'link', title: 'A thesis, talk, lecture notes, data set… that no service knows', style: 'margin-right:auto',
       onclick: () => newEntryDialog({title: text.value.trim()}, {text: text.value, pdf: pdf.checked, folderChoice: folder.value, tags: topics.value, status: status.value})}, 'Enter it by hand…'), go]);
-  unsaved = () => !!text.value.trim();
+  unsaved = () => !!text.value.trim() && text.value !== (was.text || '');
   text.focus();
 }

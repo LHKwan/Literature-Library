@@ -1,11 +1,17 @@
 // ---------- import ----------
 let importText = '', importTitles = [];   // the pasted list, kept until its papers are imported; its headings that are titles of papers
-async function lookUpList(known, then) {
+// title: a heading that is to be looked up as a paper
+async function lookUpList(known, then, title) {
   const j = await act('/api/job', {type: 'import_preview', text: importText, titles: importTitles, ...(known ? {known} : {})});
   if (!j) return false;
   closeModal();
   watchJob(j.job, 'Looking up the papers', (job, card) => {
-    if (job.state === 'done') { card.remove(); showImportPreview(job.result, then); }
+    if (job.state === 'done') { card.remove();
+      if (title && !job.result.items.some(it => it.line === title)) {
+        importTitles = importTitles.filter(t => t !== title);
+        toast('No paper was found with the title \u201c' + title + '\u201d', 9000);
+      }
+      showImportPreview(job.result, then); }
     else if ($('modal').hidden) openImport();
   });
   return true;
@@ -84,7 +90,7 @@ function showImportPreview(res, before) {
           const kind = el('select', {}, el('option', {value: 'topic'}, 'Topic tag'), el('option', {value: 'project'}, 'Project tag'), el('option', {value: 'none'}, 'Nothing'), el('option', {value: 'paper'}, 'It is a paper: look it up'));
           kind.value = h.tag ? h.kind : 'none';
           const name = el('input', {type: 'text', value: h.tag, disabled: kind.value === 'none'});
-          kind.addEventListener('change', () => { if (kind.value === 'paper') { importTitles.push(h.name); lookUpList(knownNow(), {map, secs, items}); return; }
+          kind.addEventListener('change', () => { if (kind.value === 'paper') { importTitles.push(h.name); lookUpList(knownNow(), {map, secs, items}, h.name); return; }
             if (kind.value === 'none') h.tag = ''; else {
             // a project is named like its folder ("open systems"), a topic is one word
             const before = h.tag;

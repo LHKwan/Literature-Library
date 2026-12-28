@@ -132,6 +132,10 @@ def parse_reading_list(text, titles=()):
             continue
         papers = papers_in_line(line)
         bullet = BULLET_RE.match(line)
+        if bullet:   # what is under another point is indented
+            indent = len(bullet.group(1).expandtabs(4))
+            while bullets and bullets[-1]["indent"] >= indent:
+                bullets.pop()
         if not papers and _LABEL_RE.match(_CHECKBOX_RE.sub("", bullet.group(2)) if bullet else line):
             topic(clean_ws(line).lstrip("-*+ "), A_REMARK)
             continue
@@ -142,9 +146,6 @@ def parse_reading_list(text, titles=()):
             topic(clean_ws(line).lstrip("-*+ "), NO_PAPER)
             continue
         if bullet:
-            indent = len(bullet.group(1).expandtabs(4))
-            while bullets and bullets[-1]["indent"] >= indent:
-                bullets.pop()
             if not papers:
                 name = clean_ws(_CHECKBOX_RE.sub("", bullet.group(2))).strip(":*_ ")
                 bullets.append(topic(name, NO_PAPER, name.lower() in STATUS_WORDS, indent=indent))
