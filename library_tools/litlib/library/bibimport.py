@@ -18,7 +18,7 @@ from ..metadata import NOTICE_RE, doi_exists, fetch_metadata
 from ..records import apply_meta, authors_text, file_stem, has_pdf, make_key, new_record, venue_text
 from ..settings import MANY_AUTHORS, NetworkError, RefusedError, ServiceBusyError, State, notice, progress, say, today
 from ..supplements import looks_like_supplement, supplement_name
-from ..text import clean_projects, clean_tags, first_family, fold_for_search, is_group, is_others, norm_title, similarity, strip_tags, title_in_text, without_suffix
+from ..text import clean_projects, clean_tags, first_family, fold_for_search, is_group, is_others, norm_title, one_english, similarity, strip_tags, title_in_text, without_suffix
 from .attachments import own_files
 from .notes import join_notes
 from .projects import check_folder_name
@@ -165,8 +165,7 @@ def _other_words(old, new):
     """Whether two titles differ in a word. Capitals, accents, hyphens, formulas, a missing
     subtitle, and British or American spelling do not count."""
     formula = re.compile(r"\$[^$]*\$|\\[A-Za-z]+|\S*[\d=^_{}\u0370-\u03ff\u2200-\u22ff]\S*")
-    british = lambda t: re.sub(r"(?<=\w)z(?=[aei])", "s", t.replace("our", "or").replace("ogue", "og"))  # noqa: E731
-    one, two = (re.findall(r"[a-z]+", british(fold_for_search(formula.sub(" ", strip_tags(t))))) for t in (old, new))
+    one, two = (re.findall(r"[a-z]+", one_english(fold_for_search(formula.sub(" ", strip_tags(t))))) for t in (old, new))
     if "".join(one).startswith("".join(two)) or "".join(two).startswith("".join(one)):
         return False
     mine, theirs = [w for w in one if w not in two], [w for w in two if w not in one]

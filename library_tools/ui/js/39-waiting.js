@@ -1,10 +1,10 @@
 // ---------- papers that wait to be added, and checks that wait, as a service did not answer (see litlib/library/waiting.py) ----------
 // Only functions run before the page is drawn: showOutside() asks for the line.
-const WAIT = {timer: null, after: 60, trying: false};   // seconds to the next try: doubled each time, at most half an hour
+const WAIT = {first: !!(DATA.waiting || []).length, timer: null, after: 60, trying: false};   // seconds to the next try: doubled each time, at most half an hour
 function waitingLine() {
   const list = DATA.waiting || [];
   if (!list.length && !DATA.unfinished) { clearTimeout(WAIT.timer); WAIT.timer = null; WAIT.after = 60; return null; }
-  if (!WAIT.timer && !WAIT.trying) WAIT.timer = setTimeout(tryWaiting, WAIT.after * 1000);
+  if (!WAIT.timer && !WAIT.trying) { WAIT.timer = setTimeout(tryWaiting, (WAIT.first ? 5 : WAIT.after) * 1000); WAIT.first = false; }
   if (!list.length) return null;   // only checks of papers that are here: said in their Details
   return el('div', {class: 'waiting'}, 'Waiting to be added: ', list.map((w, i) => [i ? ', ' : null, el('span', {class: 'nomath'}, w.text), ' ',
     el('span', {class: 'muted'}, '(' + w.why + ')'), el('button', {class: 'link', title: 'Do not add it', 'aria-label': 'Do not add ' + w.text, onclick: async () => {

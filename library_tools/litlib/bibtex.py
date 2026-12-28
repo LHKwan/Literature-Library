@@ -269,9 +269,11 @@ def bibtex(record, full_journal=False, eprint=True, latex=False):
     """
     def people_of(field):
         people = record.get(field) or []
-        if len(people) > MANY_AUTHORS:   # a reference list prints "et al.": the groups and the first person will do
+        if len(people) > MANY_AUTHORS:   # a reference list prints "et al.": the first name, the groups and the first person will do
             groups = [a for a in people if not a.get("given") and is_group(a.get("family", ""))]
-            people = [*groups, *[a for a in people if a not in groups][:1], OTHERS]
+            first = next((a for a in people if a not in groups), None)
+            people = [a for a in people if a is first or any(a is g for g in groups)]   # in the order of the paper
+            people.append(OTHERS)
         return " and ".join(map(_bib_name, people))
 
     people = "editor" if record.get("editors_only") else "author"

@@ -60,6 +60,16 @@ def suspicions(rec):
     return out
 
 
+def _no_letters(text):
+    """How many characters of a text stand for nothing."""
+    return sum(unicodedata.category(c) in ("Cc", "Co", "Cn") and c not in "\n\r\t" or c == "\ufffd" for c in text)
+
+
+def _signs(page):
+    """Whether a page has more such characters than the odd formula gives."""
+    return _no_letters(page) > 0.02 * len(page)
+
+
 def text_trouble(pages):
     """Why the text of a PDF cannot be relied on.
 
@@ -77,8 +87,8 @@ def text_trouble(pages):
     text = "".join(pages)
     if not pages or len(text.strip()) < 20 * len(pages):
         return "none"
-    bad = sum(unicodedata.category(c) in ("Cc", "Co", "Cn") and c not in "\n\r\t" or c == "\ufffd" for c in text)
-    if bad > 0.02 * len(text):
+    bad = _no_letters(text)
+    if bad > 0.02 * len(text) and 3 * sum(map(_signs, pages)) >= len(pages):   # not one page with a drawing made of signs
         return "signs"
     letters = [c for c in text.lower() if c.isalpha()]
     if len(letters) > _ENOUGH and sum(c.isascii() for c in letters) > 0.9 * len(letters):

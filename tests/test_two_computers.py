@@ -40,6 +40,15 @@ def test_two_files_that_differ_only_in_the_spelling_both_stay(tmp_path):
     assert (tmp_path / one).read_bytes() == b"1" and (tmp_path / two).read_bytes() == b"2"
 
 
+def test_a_new_spelling_is_said(tmp_path, capsys):
+    usual, two = (unicodedata.normalize(form, "é.pdf") for form in ("NFC", "NFD"))
+    (tmp_path / two).write_bytes(b"2")
+    if (tmp_path / usual).exists():
+        pytest.skip("this disk takes the two names for one")
+    assert usual_name(tmp_path, two, rename=True) == usual
+    assert usual in capsys.readouterr().out
+
+
 class Terminal(io.StringIO):
     def isatty(self):
         return True

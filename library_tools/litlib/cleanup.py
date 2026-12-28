@@ -18,7 +18,7 @@ from .text import ascii_fold, clean_ws, fix_accents, other_script, outside_math,
 
 # Raised when the repairs below change: entries made before are repaired once more
 # (library/repairs.py). Those older than REFETCH_VERSION are looked up again instead.
-CLEANUP_VERSION = 15
+CLEANUP_VERSION = 16
 REFETCH_VERSION = 2
 
 # Journals that publish the arXiv preprint itself (arXiv "overlay" journals): a PDF of the

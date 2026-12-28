@@ -23,12 +23,14 @@ function backupSettings() {
 // Tells backups of the same hour apart.
 function backupDiffers(b) {
   if (b.same) return ' \u00b7 as it is now';
-  const out = dots(b.gone ? b.gone + ' not here now' : '', b.newer ? 'without ' + b.newer + ' of now' : '', b.changed ? b.changed + ' with other details or topics' : '');
+  const which = k => { const n = (b.names || {})[k] || []; return n.length ? ' (' + n.join(', ') + (b[k] > n.length ? '\u2026' : '') + ')' : ''; };
+  const out = dots(b.gone ? b.gone + ' not here now' + which('gone') : '', b.newer ? 'without ' + b.newer + ' of now' + which('newer') : '',
+    b.changed ? b.changed + ' with other details, topics or status' + which('changed') : '');
   return ' · ' + (out || 'as now');
 }
 async function restoreBackup(b, when) {
   if (!confirm('Go back to the library as it was on ' + when + ' (' + b.papers + ' papers)?\n\n' +
-    'Topics, summaries, corrections and papers identified since then are undone, and so are changes to this library\u2019s settings (name, colours, LaTeX macros, citations). Papers added since then stay if they have a PDF; those without a PDF leave the list.\n\nPDFs, their names and the text of your notes are not touched, and the present state is kept as a backup.')) return;
+    'Topics, projects of papers without a PDF, stars, reading status, summaries, corrections and papers identified since then are undone, and so are changes to this library\u2019s settings (name, colours, LaTeX macros, citations). Papers added since then stay if they have a PDF; those without a PDF leave the list.\n\nPDFs, their names and the text of your notes are not touched, and the present state is kept as a backup.')) return;
   if (!(await saveAllText('Go back'))) return;
   closeModal(); toast('Going back to ' + when + '\u2026', 60000);
   if (!(await act('/api/restore_backup', {name: b.name}))) { toast('Nothing was changed'); return; }

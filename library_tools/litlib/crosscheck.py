@@ -13,7 +13,7 @@ from .cleanup import surname_key
 from .records import volume_pending
 from .settings import MANY_AUTHORS
 from .supplements import looks_like_supplement
-from .text import ascii_fold, first_family, fix_accents, fold_for_search, is_group, is_others, tidy_pdf_text
+from .text import ascii_fold, first_family, fix_accents, fold_for_search, is_group, is_others, one_english, tidy_pdf_text
 
 _NEAR = 60        # letters between volume and page on a page that cites itself
 _MANY = 12        # authors: more do not fit on the pages looked at
@@ -83,7 +83,11 @@ def _about_numbers(rec, inspire, text):
         if not rec.get("arxiv") or not there and not _PRINTED_RE.search(reference):
             return []
         return [f"cited as a preprint ({f'INSPIRE: {_place(there[0])}' if there else f'arXiv: {reference}'})"]
-    if rec.get("type") not in ("journal-article", "proceedings-article") or volume_pending(rec) or not rec.get("volume") or not rec.get("pages"):
+    if rec.get("type") not in ("journal-article", "proceedings-article") or not rec.get("volume") or not rec.get("pages"):
+        known = next((p for p in inspire.get("prints", []) if p["volume"] and (p["page"] or p["number"])), None)
+        lacks = " and ".join(what for what in ("volume", "pages") if not rec.get(what))
+        return [f"no {lacks} (INSPIRE: {_place(known)})"] if rec.get("type") == "journal-article" and lacks and known else []
+    if volume_pending(rec):
         return []
     reference, page = rec.get("journal_ref") or "", _printed(rec, text)
     prints = [p for p in inspire.get("prints", []) if p["volume"] and (p["page"] or p["number"])]
@@ -144,7 +148,7 @@ def _spellings(rec, text):
 
     def near(word):
         found = [w for w in difflib.get_close_matches(word, words, 3, 0.85) if w[0] == word[0] and w.rstrip("s") != word.rstrip("s")]
-        return found[0] if found else ""
+        return found[0] if found and one_english(found[0]) != one_english(word) else ""
 
     out, people = [], [a for a in rec.get("authors") or [] if not (is_others(a) or is_group(a.get("family", "")))]
     gone = [a["family"] for a in people if len(flat(a["family"])) > 3 and flat(a["family"]) not in page]

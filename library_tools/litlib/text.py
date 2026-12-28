@@ -473,7 +473,12 @@ def bare_doi(value):
     return urllib.parse.unquote(value[m.end():]) if m else re.sub(r"^doi(?::\s*|\s+(?=10\.))", "", value, flags=re.I)
 
 
-_GROUP_RE = re.compile(r"\b(?:collaborations?|consortium|group|team)$", re.I)
+_GROUP_RE = re.compile(r"\b(?:collaborations?|consortium|group|team|project|survey|network|experiment|committee|observatory)$", re.I)
+
+
+def one_english(text):
+    """Lower-case text with British and American spelling made alike ("behaviour", "ionization")."""
+    return re.sub(r"(?<=\w)z(?=[aei])", "s", text.replace("our", "or").replace("ogue", "og"))
 
 
 def is_group(name):
@@ -488,7 +493,7 @@ def is_group(name):
     -------
     bool
         True for a name in braces (``{LIGO}``, as in BibTeX) or one that ends with
-        "Collaboration", "Consortium", "Group" or "Team".
+        a word for a group: "Collaboration", "Consortium", "Team", "Project", "Survey"...
     """
     name = clean_ws(name)
     return bool(re.fullmatch(r"\{.+\}", name) or (" " in name and "," not in name and _GROUP_RE.search(name)))

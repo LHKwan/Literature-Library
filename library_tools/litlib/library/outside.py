@@ -24,6 +24,7 @@ from ..pdfs import count_annotations, find_ids, pdf_comments, read_pdf, usable_t
 from ..settings import DB_NAME, PAPERS_DIR, say, today
 from ..text import clean_ws, first_family, fold_for_search, pieces, title_in_text
 from .attaching import _squashed
+from .backups import compared
 from .notes import decode_note, header_lines, join_notes, note_body
 
 LEAST_TEXT = 200   # letters needed to compare two texts
@@ -374,8 +375,19 @@ class OutsideMixin:
             if path.name != DB_NAME and path.is_file():
                 out.append({"kind": "database", "why": "conflict", "id": "", "paper": "", "title": "",
                             "file": f"{self.tools.name}/{path.name}", "now": self._about_database(self.db_path),
-                            "other": self._about_database(path)})
+                            "other": self._about_database(path) + self._against(path)})
         return out
+
+    def _against(self, path):
+        """In a few words, what another library.json has that this one has not, and the other way round."""
+        try:
+            then = {r["id"]: r for r in json.loads(path.read_text(encoding="utf-8"))["papers"]}
+        except (OSError, ValueError, KeyError, TypeError):
+            return ""
+        d = compared(then, {r["id"]: r for r in self.records})
+        names = lambda k: ", ".join(d["names"][k]) + ("..." if d[k] > len(d["names"][k]) else "")  # noqa: E731
+        return "".join(f"; {words}: {names(k)}" for k, words in (("gone", "only there"), ("newer", "not there"),
+                                                                 ("changed", "with other details, topics or status there")) if d[k])
 
     @staticmethod
     def _about_database(path):

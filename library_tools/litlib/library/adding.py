@@ -10,7 +10,7 @@ from ..openaccess import free_pdf
 from ..pdfs import file_sha1, find_ids, ids_from_text, read_pdf, title_hints
 from ..finding import named_in
 from ..reading_lists import A_BOOK, NO_NUMBER, NO_PAPER, may_be_title, parse_reading_list
-from ..records import (META_FIELDS, apply_meta, authors_text, file_stem, has_pdf, new_record, same_paper,
+from ..records import (META_FIELDS, apply_meta, authors_text, differences, same_number, file_stem, has_pdf, new_record, same_paper,
                        venue_text)
 from ..messages import plain_error
 from ..settings import (ARXIV_ID_RE, ARXIV_URL_RE, NO_TAG_HEADINGS, PAPERS_DIR, STATUS_WORDS, STATUSES,
@@ -220,7 +220,7 @@ class AddMixin:
         found = sum(w in start for w in words)
         return fold_for_search(first_family(meta)) in start and found >= 0.6 * len(words)
 
-    def reidentify(self, rid, doi, arxiv, merge=False):
+    def reidentify(self, rid, doi, arxiv, merge=False, corrected=""):
         """Look a paper up by another DOI or arXiv number; change it only once that is found.
 
         Parameters
@@ -232,13 +232,17 @@ class AddMixin:
         merge : bool
             Confirmed: merge the two if the number belongs to another paper of the library, and
             change the entry though the PDF does not name the paper found.
+        corrected : str
+            For an entry corrected by hand: ``"replace"`` its details by those found, or ``"keep"`` them and
+            store only the numbers. "" asks, if they differ.
 
         Returns
         -------
         dict
             ``key`` of the entry; or ``twin`` (``key``, ``title``, ``authors``, ``year``,
             ``venue`` of the other paper), or ``other`` (the same of the paper found, when the PDF
-            does not seem to be it), to be confirmed: nothing has changed then.
+            does not seem to be it), or ``corrected`` (what would change in an entry corrected by hand: list of
+            ``field``, ``mine`` and ``found``), to be confirmed: nothing has changed then.
 
         Raises
         ------
@@ -274,9 +278,18 @@ class AddMixin:
             if twin is not None and known and not merge:
                 return {"twin": {"key": twin.get("key", ""), "title": twin["title"], "year": twin.get("year"),
                                  "authors": authors_text(twin)[0], "venue": venue_text(twin)}}
-            if twin is None and not merge and not self._looks_right(rec, meta, info["text"], known):
+            own_number = rec.get("locked") and same_number(rec, meta)   # then the title differs because you corrected it
+            if twin is None and not merge and not own_number and not self._looks_right(rec, meta, info["text"], known):
                 return {"other": {"title": meta["title"], "year": meta.get("year"), "authors": authors_text(meta)[0],
                                   "venue": venue_text(meta)}}
+            if twin is None and known and rec.get("locked") and corrected != "replace":
+                changes = differences(rec, meta)
+                if corrected == "keep" or not changes:
+                    rec["doi"], rec["arxiv"] = meta.get("doi") or rec.get("doi", ""), meta.get("arxiv") or rec.get("arxiv", "")
+                    self.save()
+                    say(f"  {rec.get('key')}: your corrections stay")
+                    return {"key": rec.get("key", "")}
+                return {"corrected": changes}
             old_key = rec.get("key", "")
             if twin is not None:
                 self._absorb(twin, rec)
@@ -289,6 +302,7 @@ class AddMixin:
                 self._keep_arxiv(rec, meta)
                 apply_meta(rec, meta)
                 rec["checked"] = today()
+                rec["locked"] = False   # its details are those of the services again
             self._finalise()
             self._rename(False)
             self._caches()

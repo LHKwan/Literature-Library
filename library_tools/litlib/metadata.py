@@ -283,6 +283,9 @@ def arxiv_lookup(arxiv_id):
     dict or None
         Normalised record.
     """
+    month = re.search(r"(?:^|/)\d\d(\d\d)", arxiv_id)
+    if month and not 1 <= int(month[1]) <= 12:   # arXiv refuses the question instead of saying that there is none
+        return None
     entries = arxiv_entries({"id_list": arxiv_id})
     return entries[0] if entries else None
 

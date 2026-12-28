@@ -8,6 +8,7 @@ from ..cleanup import abbreviate
 from ..itemtypes import DEGREES, EXTRA_FIELDS, STORED, item_kind
 from ..finding import find_papers, mistyped_isbn
 from ..names import tidy_name
+from ..pdfs import ids_from_text
 from ..records import authors_text, new_record, same_paper, venue_text
 from ..settings import DOI_RE, STATUSES, State, say
 from ..text import SUFFIX_RE, bare_doi, clean_projects, clean_tags, clean_ws, is_group, outside_math, similarity, split_name
@@ -83,7 +84,7 @@ def form_fields(rec):
         return [{"given": a.get("given", ""), "family": a.get("family", "")} for a in rec.get(field) or []]
     return {"kind": item_kind(rec), "authors": people("authors"), "editors": people("editors"),
             "editors_only": bool(rec.get("editors_only")), "year": rec.get("year") or "",
-            "doi": rec.get("doi", ""), "url": rec.get("url", ""), "degree": rec.get("degree", ""), "unsure": list(rec.get("altered") or []),
+            "doi": rec.get("doi", ""), "arxiv": rec.get("arxiv", ""), "url": rec.get("url", ""), "degree": rec.get("degree", ""), "unsure": list(rec.get("altered") or []),
             **{f: rec.get(f) or "" for f in TEXT_FIELDS}}
 
 
@@ -327,6 +328,15 @@ class HandEditMixin:
             new["year"] = int(year) if year else 0
         if "doi" in fields:
             new["doi"] = self._typed_doi(rec, fields["doi"])
+        if "arxiv" in fields:
+            typed = clean_ws(str(fields["arxiv"] or ""))
+            number = ids_from_text(typed).get("arxiv", "") if typed else ""
+            if typed and not number:
+                raise ValueError(f"“{typed}” is not an arXiv number: it should look like 2004.09812 or cond-mat/0401257.")
+            twin = next((r for r in self.records if number and r is not rec and r.get("arxiv") == number), None)
+            if twin:
+                raise ValueError(f"{twin.get('key') or 'Another paper'} already has this arXiv number.")
+            new["arxiv"] = number
         if "url" in fields:
             new["url"] = clean_ws(str(fields["url"] or ""))
             if new["url"] and not re.match(r"https?://[^\s{}]+$", new["url"]):
