@@ -47,6 +47,18 @@
     const kept = words.split('\n').filter(w => on.some(l => l.includes(squash(w)) || (l && squash(w).includes(l))));
     return kept.length ? kept.join('\n') : words;
   }
+  // The number of a reference or footnote stands small and high behind a word: it is not part of the
+  // sentence. After a single letter or a digit it is an exponent, and stays.
+  function withoutNotes(words, items) {
+    for (let i = 1; i < items.length; i++) {
+      const [t, before] = [items[i], items[i - 1]], size = x => Math.abs(x.transform ? x.transform[3] : 0), number = (t.str || '').trim();
+      const end = (/(?:\p{Ll}{3}|\p{Ll}{2}[.,;:)])$/u.exec(before.str || '') || [])[0];
+      if (!end || before.hasEOL || !/^\d{1,3}(?:[,\u2013-]\s?\d{1,3})*$/.test(number) || size(t) > 0.8 * size(before) || t.transform[5] < before.transform[5] + 0.2 * size(before)) continue;
+      const tail = before.str.slice(-12) + number;
+      words = words.replace(tail, () => before.str.slice(-12));
+    }
+    return words;
+  }
   async function read(doc) {
     const all = (await doc.getAnnotationsByType(TYPES)).filter(a => a.rect), marks = [], byId = new Map();
     const text = a => String((a.contentsObj && a.contentsObj.str) || (a.textContent || []).join('\n')).replace(/\r\n?/g, '\n').trim();
@@ -58,10 +70,11 @@
       }
       const bare = here.filter(a => ON_TEXT.has(a.annotationType) && !words.has(a.id));
       let whole = '';
-      if (bare.length || [...words.values()].some(w => w.includes('\n'))) {
+      if (words.size || bare.length) {
         const {items} = await page.getTextContent();
         for (const a of bare) words.set(a.id, under(a, items));
         for (const a of here) if (words.has(a.id) && !bare.includes(a)) words.set(a.id, touched(words.get(a.id), a, items));
+        for (const [id, w] of words) words.set(id, withoutNotes(w, items));
         whole = items.map(t => (t.str || '') + (t.hasEOL ? '\n' : '')).join('');
       }
       const found = [];

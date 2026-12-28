@@ -94,6 +94,7 @@ def check_open(folder):
     assert state(lib) == expected["now"]
     assert not [line for line in said if "is now called" in line or "!" in line or line.startswith("  + ")], said
     assert len(lib.folders()) == len({spelled("NFC", x) for x in lib.folders()}) == 2
+    made = {x["name"] for x in lib.backups()}
     old = next(x for x in lib.backups() if x["name"] == expected["backup"])
     assert (old["papers"], old["newer"]) == (4, 0)
     lib.restore_backup(old["name"])
@@ -109,7 +110,7 @@ def check_open(folder):
     lib.restore_trash(lib.db["trash"][0]["file"])
     lib.scan()
     assert state(lib)["papers"] == expected["before"]["papers"], "as on the first computer at the time of the backup"
-    lib.restore_backup(lib.backups()[0]["name"])   # what was there before going back
+    lib.restore_backup([x["name"] for x in lib.backups() if x["name"] not in made][-1])   # what was there before going back
     lib.scan()
     assert {t: p["tags"] for t, p in state(lib)["papers"].items()} == {t: p["tags"] for t, p in expected["now"]["papers"].items()}
     assert state(lib)["tree"] == expected["before"]["tree"]

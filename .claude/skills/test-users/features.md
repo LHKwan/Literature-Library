@@ -59,7 +59,7 @@ For a run that covers everything (a baseline): each line goes to one user, who w
 ## Finding and overview (F)
 44. Search: title, author, year range, phrase, accents, formula, DOI, ISBN, notes, comments, *Inside the PDFs*
 45. Filters together, sort, star, reading status, *Recently read*
-46. Topics: add, several papers at once, rename; colours
+46. Topics: add, several papers at once; other names in the preview of *Import list*; colours
 47. List by keyboard, `?`
 48. *Map*: cites, cited by, not in the library, *Add…*
 49. Narrow window (700 px), dark mode

@@ -256,6 +256,7 @@ what no service knows. Choose the kind first; the form then asks for what its ci
 | Kind | Asks for | BibTeX |
 |---|---|---|
 | Journal article | journal, volume, issue, pages | `@article` |
+| Preprint | nothing more: its arXiv number or DOI is typed below its title | `@misc` |
 | Book | publisher, edition, ISBN; the names can be its editors | `@book` |
 | Book chapter | the book, its editors, publisher, pages, ISBN | `@incollection` |
 | Conference paper | the proceedings, volume, pages | `@inproceedings` |
@@ -895,7 +896,8 @@ can hold the database and the notes (not the PDFs, which can be downloaded again
 To go back, open *Settings → Backups of the library* and choose a date. Topics, summaries,
 corrections and identifications made since then are undone, and so are this library's settings (name, colours, LaTeX
 macros, citations). *Remove my annotations* still works afterwards. PDFs, their names and the text of your notes are not touched. Papers added since then stay as they are, with key and notes, if they have a PDF; those without a PDF leave the list, and the app names them. A paper that has your highlights or a new file name since then keeps its PDF and notes. The present state is kept as a backup, so you can return to it.
-The list says how each backup differs from now.
+The list says how each backup differs from now. The state you left is kept as a backup too, to go forward again; the one
+marked *as it is now* is what you went back to.
 
 The library folder, with its backups, can be moved between Windows, macOS and Linux: copy the whole folder and open it there with the
 program. Avoid `: * ? " < > |` in names you give to files and folders yourself: Windows does not allow them.
@@ -944,7 +946,8 @@ Anyone else who types the address sees *This library is open only to the person 
 
 - **“library.html could not be written”** (or `library.bib`) in the yellow line: another program holds the file, or it
   is read-only. Your change is saved; the file is written again at the next change once it is free.
-- **"unidentified"**: the PDF has no arXiv ID or DOI the app can read (a scan, a thesis).
+- **"unidentified"**: the PDF has no arXiv ID or DOI the app can read, and no paper has the title and first author at the top
+  of its first page (a scan, a thesis).
   Open *Details*, enter its DOI or arXiv ID, and press *Look it up*.
 - **"could not rename ... (open elsewhere?)"**: Windows does not rename a file that is open.
   Close the PDF and press *Rescan folder*.

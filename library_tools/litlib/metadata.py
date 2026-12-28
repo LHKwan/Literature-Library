@@ -10,7 +10,7 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 
-from .cleanup import better_title, clean_meta, merge_authors, same_letters, surname_key
+from .cleanup import LOST_LETTER, better_title, clean_meta, merge_authors, same_letters, surname_key, with_lost_letters
 from .formulas import mathml_to_tex, single_formulas
 from .itemtypes import EXTRA_FIELDS, item_kind
 from .names import is_doubtful, whole_surnames
@@ -779,7 +779,23 @@ def fetch_metadata(ids, info):
     if maybe and not cr:
         meta["altered"].append(f"cited as a preprint, but the same authors have “{maybe['title']}” in {maybe['journal']} {maybe['volume']} "
                                f"({maybe['year']}), doi:{maybe['doi']}")
-    return _with_whole_names(meta, ax)
+    return _with_whole_names(_with_lost_letters(meta), ax)
+
+
+def _with_lost_letters(meta):
+    """Ask INSPIRE for the title and the names of a paper in which Crossref has lost letters."""
+    from .citations import inspire_titles   # it needs this module
+    names = [f"{a['family']}, {a['given']}" for a in meta["authors"]]
+    if State.offline or not meta["doi"] or not any(LOST_LETTER.search(t) for t in [meta["title"], *names]):
+        return meta
+    try:
+        titles, people = inspire_titles(meta)
+    except NetworkError:
+        return meta
+    meta["title"] = with_lost_letters(meta["title"], titles)
+    for a, name in zip(meta["authors"], names):
+        a["family"], _, a["given"] = (x.strip() for x in with_lost_letters(name, people).partition(","))
+    return meta
 
 
 def _with_whole_names(meta, ax):

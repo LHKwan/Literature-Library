@@ -12,7 +12,7 @@ import urllib.parse
 
 from .metadata import (arxiv_entries, crossref_work, from_crossref, http_get, plain_reason)
 from .pdfs import opening_pages
-from .settings import BOOK_TYPES, CROSSREF_API, INSPIRE_API, NetworkError, say
+from .settings import BOOK_TYPES, CROSSREF_API, INSPIRE_API, NetworkError, ServiceBusyError, say
 from .text import clean_ws, first_family, fold_for_search, latex_to_plain, similarity, split_name, squash, strip_tags, title_in_text
 
 OPEN_LIBRARY_API = "https://openlibrary.org/api/books"
@@ -409,6 +409,36 @@ def identify_more(path, info, ids):
         for hit in _inspire('t "' + re.sub(r'["\\]', " ", latex_to_plain(guess)) + '"', size=3):
             if similarity(hit["title"], guess) >= 0.9 and fold_for_search(first_family(hit)) in fold_for_search(text[:4000]):
                 return hit
-    return None
+    return _by_opening(text)
 
 
+def _by_opening(text):
+    """The paper whose title is whole lines at the top of a PDF without a number, with its first author
+    below: only if there is exactly one ("Comment on ..." and "..., part II" are other papers)."""
+    lines = [line.strip() for line in text[:1500].splitlines() if line.strip()][:16]
+    said = fold_for_search(" ".join(lines))
+
+    def opens(title):
+        want = squash(title)
+        for i in range(min(8, len(lines))):
+            for n in range(1, 6):
+                have = squash("".join(lines[i:i + n]))
+                if len(have) >= len(want):
+                    if have.startswith(want) and len(have) - len(want) <= 1:   # the mark of a footnote
+                        return True
+                    break
+        return False
+
+    found, missed = {}, []
+    for line in lines[:6]:
+        words = line.split()
+        if len(words) < 3 or sum(w[:1].isalpha() for w in words) < 0.8 * len(words):   # a page number, the head of a journal
+            continue
+        for hit in find_papers(line, missed=missed):
+            author = fold_for_search(first_family(hit))
+            if len(squash(hit["title"])) >= 20 and opens(hit["title"]) and author and re.search(rf"\b{re.escape(author)}\b", said):
+                found.setdefault((hit.get("doi") or hit.get("arxiv") or "").lower(), hit)
+        break
+    if not found and any(not m.startswith("Open Library") for m in missed):
+        raise ServiceBusyError(missed[0])
+    return next(iter(found.values())) if len(found) == 1 else None

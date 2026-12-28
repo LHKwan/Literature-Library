@@ -33,7 +33,7 @@ _SEMANTIC_FIELDS = "externalIds," + ",".join("references." + f for f in (
 
 def _reference(doi="", arxiv="", title="", author="", year="", venue="", volume="", page="", cites=0):
     """A reference without its empty fields, its numbers in one form."""
-    doi = bare_doi(doi).lower()
+    doi = bare_doi(doi).lower().rstrip(".,;")   # the end of the sentence it stood in
     own = _ARXIV_DOI.fullmatch(doi)
     if own:
         doi, arxiv = "", arxiv or own[1]
@@ -236,6 +236,24 @@ def inspire_records(papers, patient=True):
                   "authors": [{"given": given.strip(), "family": family.strip()} for family, _, given in names]}
         found.update(dict.fromkeys(_numbers(meta), record))
     return [_by_number(found, p) or {} for p in papers]
+
+
+def inspire_titles(paper):
+    """The titles and the authors' full names ("Mueller, K. A.") that INSPIRE has for a paper.
+
+    Parameters
+    ----------
+    paper : dict
+        With ``doi`` or ``arxiv``.
+
+    Returns
+    -------
+    tuple of (list of str, list of str)
+        Titles and names; empty if INSPIRE does not have it.
+    """
+    for meta in _inspire([{"doi": paper.get("doi")} if paper.get("doi") else paper], "titles.title,authors.full_name", patient=False):
+        return [t.get("title") or "" for t in meta.get("titles") or []], [a.get("full_name") or "" for a in meta.get("authors") or []]
+    return [], []
 
 
 def _described(title, author, year, abstract):

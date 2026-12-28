@@ -286,7 +286,7 @@ def test_going_back_and_forward_again_gives_each_paper_its_pdf(library, scan, fa
     lib.restore_backup(name)
     lib.scan()
     assert [r["id"] for r in lib.shown()] == [old] and lib.read_note(lib.find(old))[0].strip() == "about heat"
-    newest = next(b["name"] for b in lib.backups() if b["name"] != name)
+    newest = [b["name"] for b in lib.backups() if b["name"] > name][-1]
     lib.restore_backup(newest)
     lib.scan()
     assert [(r["id"], r["tags"], r["files"][0]["name"]) for r in lib.shown()] == [(new, ["mine"], there)]
@@ -308,7 +308,7 @@ def test_going_back_and_forward_again_copies_no_note(library, scan):
     lib.update("aaaa1111", {"notes": "about the second"})
     lib.restore_backup(name)
     assert [r["id"] for r in lib.records] == [first] and lib.read_note(lib.records[0])[0].strip() == "about the second"
-    lib.restore_backup(next(b["name"] for b in lib.backups() if b["name"] != name))
+    lib.restore_backup([b["name"] for b in lib.backups() if b["name"] > name][-1])
     assert {r["id"]: lib.read_note(r)[0].strip() for r in lib.records} == {first: "", "aaaa1111": "about the second"}
 
 
@@ -351,6 +351,6 @@ def test_keys_that_went_round_leave_no_note_behind(library, scan):
     (lib.notes_dir / "A2020.md").rename(lib.notes_dir / "C2020.md")
     lib.save()
     for back in (name, None):
-        lib.restore_backup(back or next(b["name"] for b in lib.backups() if b["name"] != name))
+        lib.restore_backup(back or [b["name"] for b in lib.backups() if b["name"] > name][-1])
         assert [lib.read_note(lib.find(rid))[0].strip() for rid in (one, two)] == ["about heat", ""]
         assert len(list(lib.notes_dir.glob("*.md"))) == 1

@@ -517,6 +517,8 @@ class ScanMixin:
             say(f"    {first_family(rec)} {rec['year']}: {rec['title'][:70]}"
                 + ("" if rec["published"] else "  [preprint]"))
         else:   # not asked yet: at the next scan they are checked against the text again
+            if ids.get("again"):
+                rec["again"] = True
             rec["guessed"] = [ids[k] for k in ("doi", "arxiv") if ids[k] and not ids.get(k + "_trusted", True)]
             if not rec["guessed"]:
                 del rec["guessed"]
@@ -543,6 +545,7 @@ class ScanMixin:
         PDF (``path``), also :func:`identify_more`. Numbers only read in the text that were
         looked up in vain are taken out of ``ids``: they are those of cited papers."""
         if State.offline:
+            ids["again"] = path is not None
             return None
         try:
             with self.unlocked():
@@ -561,6 +564,7 @@ class ScanMixin:
                 "later to try again.")
             return None
         except NetworkError as err:
+            ids["again"] = path is not None
             say(f"    ! {plain_error(err)} The scan goes on without the internet; {label} is "
                 "looked up at the next Rescan folder.")
             State.offline = True
@@ -568,11 +572,12 @@ class ScanMixin:
 
     @staticmethod
     def _try_more(path, info, ids):
-        """:func:`identify_more`, cleaned; None also while its services do not answer."""
+        """:func:`identify_more`, cleaned; None also while its services do not answer: ``again`` in ``ids`` then."""
         try:
             meta = identify_more(path, info, ids)
         except NetworkError as err:
-            say(f"    ! {path.name}: {plain_reason(err)}, so it is not looked for by its title now")
+            ids["again"] = True
+            say(f"    ! {path.name}: {plain_reason(err)}, so it is looked for by its title later")
             return None
         if meta and (meta.get("doi") or meta.get("arxiv")):
             return fetch_metadata({"doi": meta.get("doi", ""), "arxiv": meta.get("arxiv", ""), "doi_trusted": True}, info) or clean_meta(meta)
@@ -590,7 +595,7 @@ class ScanMixin:
                 continue   # asked about on the page first
             if rec.get("imported"):
                 continue   # from a .bib file: _look_up_imported does it
-            retry = rec.get("state") == "unidentified" and (rec.get("doi") or rec.get("arxiv"))
+            retry = rec.get("state") == "unidentified" and (rec.get("doi") or rec.get("arxiv") or (rec.get("again") and rec["files"]))
             again = refresh and rec.get("state") == "ok" and not rec.get("locked")
             # identified before the metadata repairs of litlib/cleanup.py: fetch once more
             tidy = (rec.get("state") == "ok" and not rec.get("locked") and (rec.get("doi") or rec.get("arxiv"))
@@ -619,8 +624,14 @@ class ScanMixin:
                    "doi_trusted": rec.get("doi") not in guessed, "arxiv_trusted": rec.get("arxiv") not in guessed,
                    "doi_unsure": bool(rec.get("partial"))}   # half looked up: the DOI may be arXiv's, of another printing
             asked = (ids["arxiv"], ids["doi"])
-            info = {"text": self._own_text(rec)}  # names with accents
-            meta = self._try_fetch(ids, info, rec.get("key") or rec.get("title", ""))
+            info, path = {"text": self._own_text(rec)}, None  # names with accents
+            if rec.pop("again", None) and not (ids["arxiv"] or ids["doi"]):   # no service could look for its title
+                path = self.pdf_path(rec["files"][0])
+                info = read_pdf(path)
+                ids = find_ids(rec["files"][0]["name"], info)
+            meta = self._try_fetch(ids, info, rec.get("key") or rec.get("title", ""), path)
+            if not meta and path and ids.get("again"):
+                rec["again"] = True
             if rec not in self.records or (rec.get("locked") and not retry) or \
                     asked != (rec.get("arxiv", ""), rec.get("doi", "")):
                 continue  # changed by hand while the services were asked
@@ -851,7 +862,7 @@ class ScanMixin:
             used.setdefault(folder, set()).add(name.lower())
 
         def kept(f, rec):  # a name you gave this PDF yourself, a file the page asks about, or a name from before going back to a backup
-            return f.get("doubt") or (policy == "keep_mine" and (f.get("own_name") or f.get("named_for") and f["named_for"] == rec.get("key")))
+            return f.get("doubt") or (policy == "keep_mine" and (f.get("own_name") or f.get("named_for") == [rec.get("key"), f["name"]]))
 
         for rec in self.records:
             for f in rec["files"]:
@@ -957,6 +968,9 @@ class ScanMixin:
             State.offline = State.offline_requested
             self._fresh = not self.records  # a new library: its first scan asks before renaming
             self.dry = dry_run
+            if self.conflicts and not dry_run:
+                notice(self.conflicts)
+                self.conflicts = ""
             if self.rescued:
                 notice(self.rescued)
                 self.rescued = "" if not dry_run else self.rescued

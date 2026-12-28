@@ -105,7 +105,7 @@ class Jobs:
                 raise BusyError(f"already doing this: {label}")
             jid = secrets.token_hex(4)
             self.jobs[jid] = {"id": jid, "label": label, "state": "waiting", "log": [],
-                              "result": None, "error": "", "progress": None, "notice": ""}
+                              "result": None, "error": "", "again": True, "progress": None, "notice": ""}
             self.calls[jid] = (fn, args, kwargs)
             self.waiting.append(jid)
             if not self.current:
@@ -127,6 +127,7 @@ class Jobs:
             job["result"] = fn(*args, **kwargs)
         except Exception as err:  # reported to the page
             job["error"] = plain_error(err)
+            job["again"] = not isinstance(err, ValueError)   # what was asked for cannot be done
             state = "error"
             say(f"  ! {job['error']}")
             if not isinstance(err, (ValueError, NetworkError)):  # those are reasons meant for the user

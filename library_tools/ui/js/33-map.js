@@ -214,7 +214,8 @@ function classicsSide(side, g) {
   const [unlisted, unasked, partial] = ['unlisted', 'unasked', 'partial'].map(k => MAP.data[k].map(byId).filter(p => p && shown.has(p.id)));
   const alone = g.alone.filter(p => shown.has(p.id) && !unlisted.includes(p) && !unasked.includes(p));
   const few = (text, papers) => papers.length ? el('details', {class: 'small muted'}, el('summary', {style: 'cursor:pointer'}, text), papers.map(p => el('div', {class: 'mention'}, paperLink(p)))) : null;
-  put(side, el('div', {class: 'section-title'}, 'Often cited, not in your library'),
+  put(side, few(plural(partial.length, 'reference list') + ' may be incomplete, so lines may be missing: a service did not answer', partial),
+    el('div', {class: 'section-title'}, 'Often cited, not in your library'),
     list.length ? null : el('p', {class: 'muted small'}, 'Papers that at least 3 of ' + (shown.size < livePapers().length ? 'the papers shown' : 'your papers') + ' cite appear here.'),
     some.map(c => {
       const number = c.doi || c.arxiv, where = [[c.venue, c.volume].filter(Boolean).join(' '), c.page].filter(Boolean).join(', '), name = c.title ? plain(c.title) : where || number;
@@ -228,6 +229,5 @@ function classicsSide(side, g) {
     el('p', {class: 'small muted', style: 'margin-top:0'}, 'A line joins two papers when one cites the other. Papers that share many references lie close together. The larger a dot, the more of your papers cite it. Click one to see its citations.'),
     few(plural(alone.length, 'paper has', 'papers have') + ' no link to the others', alone),
     few(plural(unasked.length, 'reference list') + ' not fetched yet', unasked),
-    few(plural(partial.length, 'reference list') + ' may be incomplete: a service did not answer', partial),
     few('No reference list for ' + plural(unlisted.length, 'paper'), unlisted));
 }

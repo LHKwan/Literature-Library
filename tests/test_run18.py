@@ -82,7 +82,7 @@ def test_going_back_tells_what_leaves_the_list(lib, fake_meta, capsys):
     lib.restore_backup(max(here))
     said = capsys.readouterr().out
     assert "no longer in the list: Toner1995" in said and "MyKey are in the trash" in said
-    lib.restore_backup(next(b["name"] for b in lib.backups() if b["name"] not in here))
+    lib.restore_backup([b["name"] for b in lib.backups() if b["name"] not in here][-1])
     assert lib.read_note(next(r for r in lib.records if r["key"] == "Toner1995"))[0].strip() == "birds"
 
 

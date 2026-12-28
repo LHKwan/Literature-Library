@@ -46,7 +46,7 @@ def plain_error(err):
         if "." in host and " " not in host:
             return (f"Could not reach {service_name(host)} ({detail}). Check the internet "
                     "connection and try again in a minute.")
-        return f"{text}. Check the internet connection and try again."
+        return f"{text}. " + ("Try again in a minute." if text.endswith("is busy") else "Check the internet connection and try again.")
     if isinstance(err, FileNotFoundError) or getattr(err, "errno", None) == errno.ENOENT:
         return (f"{_name(err.filename)} is no longer where the app expected it (moved, renamed "
                 f"or deleted outside the app?). Press Rescan folder, then try again.")

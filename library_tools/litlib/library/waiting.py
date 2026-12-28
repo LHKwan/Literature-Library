@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from ..messages import plain_error
 from ..metadata import plain_reason
-from ..settings import NetworkError, RefusedError, ServiceBusyError, State, notice, say, today
+from ..settings import NetworkError, RefusedError, ServiceBusyError, State, notice, progress, say, today
 
 def _why(err):
     return plain_reason(err) if getattr(err, "host", "") or ":" in str(err) else plain_error(err).rstrip(".")
@@ -67,7 +67,9 @@ class WaitingMixin:
             ``added``: keys of the papers added; ``left``: how many still wait.
         """
         added, busy = [], 0
-        for item in list(self.db.get("waiting") or []):
+        items = list(self.db.get("waiting") or [])
+        for n, item in enumerate(items, 1):
+            progress(n, len(items), "waiting papers")
             choices = {k: v for k, v in item.items() if k in ("folder", "pdf", "tags", "projects", "status", "arxiv")}
             why = ""
             try:
@@ -91,8 +93,8 @@ class WaitingMixin:
         return {"added": added, "left": len(self.db.get("waiting") or [])}
 
     def unfinished(self):
-        """How many papers a service has not answered for yet: their other record, errata, or where a preprint appeared."""
-        return 0 if State.offline_requested else sum(1 for r in self.records if r.get("state") == "ok" and (
+        """How many papers a service has not answered for yet: their title, their other record, errata, or where a preprint appeared."""
+        return 0 if State.offline_requested else sum(1 for r in self.records if (r.get("again") and r.get("state") == "unidentified") or r.get("state") == "ok" and (
             (not r.get("locked") and (r.get("partial") or r.get("imported"))) or (r.get("doi") and not r.get("notices_on")) or self._venue_unasked(r)))
 
     def catch_up(self):
@@ -107,12 +109,12 @@ class WaitingMixin:
         if self.unfinished():
             with self.lock:
                 State.offline = State.offline_requested
-                half = [r["id"] for r in self.records if r.get("partial") or r.get("imported")]
+                half = [r["id"] for r in self.records if r.get("partial") or r.get("imported") or r.get("again")]
                 if half:
                     self._retry(False)
                     self._look_up_imported()
                     self._finalise()
-                if any(not (r.get("partial") or r.get("imported")) for r in self.records if r["id"] in half):
+                if any(not (r.get("partial") or r.get("imported") or r.get("again")) for r in self.records if r["id"] in half):
                     self._rename(False)   # a year that changed, say
                     self._caches()
                     self._order_copies()

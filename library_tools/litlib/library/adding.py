@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 
+from ..cleanup import with_lost_letters
 from ..files import free_path, shown_path
 from ..metadata import download_arxiv_pdf, fetch_metadata, same_people
 from ..openaccess import free_pdf
@@ -132,10 +133,11 @@ class AddMixin:
                        f"PDF could be downloaded: save the journal's PDF into {where} and press Rescan folder.")
         elif pdf:
             m = re.search(r"(?:\d{4}\.\d{4,5}|/\d{7})v(\d+)", text)
-            if m and rec.get("arxiv_latest", 0) > int(m[1]):
-                notice(f"You gave version {m[1]} of arXiv:{rec['arxiv']}. The PDF is that of the newest one, version {rec['arxiv_latest']}.")
             try:
                 self.get_pdf(rec["id"], folder)
+                has = max((f.get("arxiv_v") or 0 for f in self.find(rec["id"])["files"]), default=0) or rec.get("arxiv_latest", 0)
+                if m and has > int(m[1]):
+                    notice(f"You gave version {m[1]} of arXiv:{rec['arxiv']}. The PDF is that of the newest one, version {has}.")
             except (NetworkError, ValueError) as err:
                 notice(f"Added {rec.get('key') or 'the paper'}, but its PDF could not be downloaded: "
                        f"{plain_error(err)} Later, Details → Download PDF from arXiv tries again.")
@@ -510,11 +512,13 @@ class AddMixin:
                 metas = [m for m in (fetch_metadata({"doi": h.get("doi") or "", "arxiv": h.get("arxiv") or ""}, {}) for h in hits if h.get("doi") or h.get("arxiv")) if m]
             except NetworkError as err:
                 line.update(reason=f"could not be looked for: {plain_error(err)}", failed=True)
-                say(f"    ! {line['reason']}")
+                say(f"    ! “{text[:60]}” {line['reason']}")
                 return
             if hits and not metas:
                 line["reason"] = A_BOOK
                 return
+        for m in metas or []:   # letters that the service has lost, as you typed them
+            m["title"] = with_lost_letters(m["title"], [text])
         line["searched"] = True
         if not metas:
             line["reason"] = "no number in it, and no paper with this title was found: “+ Add paper” finds more, with a word of the title and an author"

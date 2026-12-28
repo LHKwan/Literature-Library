@@ -150,6 +150,31 @@ def merge_authors(crossref, arxiv, proceedings=True):
     return out
 
 
+LOST_LETTER = re.compile(r"\ufffd+|(?<=\w)\?(?=\w)")   # what stands where a service has lost a letter or a sign
+
+
+def with_lost_letters(text, others):
+    """A title or name whose letters were lost ("Ba?La?Cu?O"), as another source writes it.
+
+    Parameters
+    ----------
+    text : str
+        As a service sent it.
+    others : iterable of str
+        The same in other sources.
+
+    Returns
+    -------
+    str
+        The first of ``others`` that is the same but for the lost places, spaces and capitals; else ``text``.
+    """
+    if not LOST_LETTER.search(text or ""):
+        return text
+    bare = lambda s: re.sub(r"\s+", "", s).casefold()   # noqa: E731
+    pattern = ".{0,2}".join(re.escape(bare(part)) for part in LOST_LETTER.split(text))
+    return next((clean_ws(o) for o in others if o and not LOST_LETTER.search(o) and re.fullmatch(pattern, bare(o))), text)
+
+
 def keep_better_names(authors, before):
     """The authors as looked up, with what the entry had better before: a letter that the service has
     lost, an accent, or given names written out ("Kosuke" for "K.").
