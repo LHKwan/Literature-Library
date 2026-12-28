@@ -117,7 +117,7 @@ class CitingMixin:
                 chunk = todo[start:start + BATCH]
                 progress(start + 1, len(todo), "papers")
                 with self.unlocked():
-                    lists = self._ask_references([paper for _, paper in chunk], down)
+                    lists = self._ask_references([paper for _, paper in chunk], down, lambda name, n=start + 1: progress(n, len(todo), f"papers, asking {name}"))
                 for (rid, paper), refs in zip(chunk, lists):
                     if refs is None:
                         waiting += 1
@@ -142,7 +142,7 @@ class CitingMixin:
             return found
 
     @staticmethod
-    def _ask_references(papers, down):
+    def _ask_references(papers, down, asking=lambda name: None):
         """The best reference list of each of a few papers.
 
         Parameters
@@ -151,6 +151,8 @@ class CitingMixin:
             ``doi`` and ``arxiv``, in lower case or empty.
         down : set of str
             Services that do not answer, left out; those that fail here are added.
+        asking : callable
+            Gets the name of each service before it is asked.
 
         Returns
         -------
@@ -163,6 +165,7 @@ class CitingMixin:
             asked = [i for i in range(len(papers)) if name != "INSPIRE" or not lists[i]]
             if name in down or not asked:
                 continue
+            asking(name)
             try:
                 for i, refs in zip(asked, get([papers[i] for i in asked])):
                     lists[i] = max(lists[i], [r for r in refs if r], key=_worth)

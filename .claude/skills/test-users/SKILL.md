@@ -20,6 +20,11 @@ features that fail together. They are the most expensive check there is, so they
    (`pdftotext`), never as pictures; the page is read with `look()`; areas do not overlap.
 5. The repository is public. Reports, pictures, downloaded papers and folders never go into it.
 6. Users never get round a bot check or a blocked site.
+7. **Improve first.** Before each run, work through what the last one left open, starting with what cost the most points
+   (see the rubric), so that a higher score is more likely than not. A run on an unchanged program says nothing new.
+8. **Points by category**, always with [rubric.md](rubric.md), so that runs can be compared. The report to the owner has a table
+   with the points of each category, now and in the last run.
+9. A run that sets a new baseline tries every feature in [features.md](features.md), and says which could not be tried.
 
 The question to the owner names: what is tested and why now, how many users, when, and the
 expected cost. A full run (3 users, 5 days, about 45 calls each) took about 580,000 tokens.
@@ -49,7 +54,8 @@ faults, or what you expect. Do not correct the program while they work.
 1. **Repeat every blocker and major yourself** before you believe it; also anything that sounds
    like the user's own snippet. Find the cause in the code. Drop what does not repeat, and say so.
 2. For each loss of data, add the case to `soak.py` of the `verify-change` skill.
-3. Report to the owner, short: the scores and "would you trust it with your papers"; blockers and
+3. Compute the points of each category and the total as in the rubric. If a finding was not true, correct the points of that
+   category and say so. Report to the owner, short: the scores and "would you trust it with your papers"; blockers and
    majors with their cause; what was tried and is fine in one paragraph; the corrections you
    propose, grouped into few pull requests; what you would leave as it is, and why.
 4. Wait for the owner's go before starting the corrections, unless it was given with the run.

@@ -223,6 +223,8 @@ tr.excluded td { opacity: .45; }
 .message.new { font-weight: 600; }
 #job .jnotice, #lookupfailed, #bibpreview .jnotice { margin: 8px 0 0; padding: 8px 10px; border-radius: 6px; background: var(--bg); font-size: 13.5px; line-height: 1.4; }
 .found { padding: 10px 12px; border-radius: 8px; background: var(--bg); }
+#job progress { display: block; width: 100%; height: 6px; margin-top: 8px; accent-color: var(--accent); }
+#job progress[hidden] { display: none; }
 #job pre { margin: 8px 0 0; max-height: 160px; overflow: auto; font: 12px/1.4 ui-monospace, Consolas, monospace;
            white-space: pre-wrap; color: var(--muted); }
 .spin { width: 13px; height: 13px; border: 2px solid var(--line); border-top-color: var(--accent);

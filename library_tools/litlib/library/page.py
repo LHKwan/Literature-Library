@@ -106,10 +106,10 @@ class PageMixin:
                 "files": files, "thumb": thumb,
                 "duplicate": len(own) > 1 and bool(more),
                 "volume_pending": volume_pending(rec),
-                "versions": self.version_info(rec), "notices": self.notices(rec), "doubts": self.doubts(rec),
+                "versions": self.version_info(rec), "notices": self.notices(rec), "doubts": self.doubts(rec), "appeared": self.appeared(rec),
                 "incomplete": rec.get("state") == "ok" and not rec.get("locked") and bool(rec.get("partial") or rec.get("imported")), "cites": cites.get(rec["id"], []),
                 "refs": lists.get(rec["id"], ""),
-                "unchecked": bool(rec.get("state") == "ok" and rec.get("doi") and not rec.get("notices_on")),
+                "no_venue": self._venue_unasked(rec), "unchecked": bool(rec.get("state") == "ok" and rec.get("doi") and not rec.get("notices_on")),
                 "bibtex": self.bibtex(rec) if rec.get("state") == "ok" else "",
                 "first_author": first_family(rec),
                 "journal_abbr": rec.get("journal_abbr", ""),
@@ -126,7 +126,7 @@ class PageMixin:
         return {"papers": rows, "trash": trash, "folders": self.folders(), "outside": self.outside(),
                 "questions": self.questions(), "changes": self.changes or {},
                 "colors": dict(self.db.get("colors") or {}), "old_keys": self.old_keys(),
-                "unseen": self.messages()["unseen"], "watch": self.watch(), "unwritten": list(self.unwritten)}
+                "unseen": self.messages()["unseen"], "watch": self.watch(), "waiting": self.waiting(), "unfinished": self.unfinished(), "unwritten": list(self.unwritten)}
 
     def page(self, mode, token=""):
         """The library page.

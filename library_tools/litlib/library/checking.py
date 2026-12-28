@@ -1,6 +1,8 @@
 """Whether the sources of a paper's details agree, asked when it is added or its details change."""
 from __future__ import annotations
 
+import re
+
 from ..citations import BATCH, inspire_records, semantic_fields
 from ..cleanup import merge_authors
 from ..crosscheck import disagreements
@@ -21,6 +23,21 @@ def _appeared(found):
     place = next((p for p in (venue, clean_ws(str(found.get("venue") or "")), journal) if p and not p.lower().startswith("arxiv")), "")
     doi = bare_doi(str((found.get("externalIds") or {}).get("DOI") or "")).rstrip(".")
     return ", ".join(filter(None, [place, "" if doi.lower().startswith("10.48550/") or not doi else f"doi:{doi}"]))
+
+
+def _entry_there(found):
+    """What Semantic Scholar tells of the published paper, for the form: ``kind``, ``journal`` (or the
+    conference), ``volume``, ``pages``, ``year`` and ``doi``."""
+    found = found or {}
+    journal, venue = ({k: clean_ws(str(v or "")) for k, v in (found.get(name) or {}).items() if isinstance(v, (str, int))}
+                      for name in ("journal", "publicationVenue"))
+    if journal.get("name", "").lower().startswith("arxiv"):
+        journal = {}   # its "volume" and pages are arXiv's
+    kinds = [venue.get("type", "").lower(), *(str(t).lower() for t in found.get("publicationTypes") or [])]
+    doi = bare_doi(str((found.get("externalIds") or {}).get("DOI") or "")).rstrip(".")
+    return {"kind": "conference" if "conference" in kinds else "article", "journal": _appeared({**found, "externalIds": {}}),
+            "volume": journal.get("volume", ""), "pages": re.sub(r"\s*-+\s*", "-", journal.get("pages", "")), "year": found.get("year") or "",
+            "doi": "" if doi.lower().startswith("10.48550/") else doi}
 
 
 def _about(rec):
@@ -89,11 +106,19 @@ class CheckMixin:
                    + "; ".join(f"{r.get('key')} ({', '.join(self._disputed(r))})" for r in new[:5])
                    + (f"; and {len(new) - 5} more, marked “check details”" if len(new) > 5 else "") + ". Details → Correct details… changes the entry.")
 
+    @staticmethod
+    def _may_have_appeared(rec):
+        return rec.get("state") == "ok" and rec.get("arxiv") and rec.get("type") == "preprint" and not (
+            rec.get("published") or rec.get("locked") or rec.get("imported") or rec.get("partial"))
+
+    def _venue_unasked(self, rec):
+        """Whether it is not known yet if a preprint appeared somewhere, as Semantic Scholar did not answer."""
+        return bool(self._may_have_appeared(rec) and not rec.get("venue_on"))
+
     def _check_venues(self, only=None):
         """Ask Semantic Scholar where a preprint appeared: many conferences register no DOI, so Crossref does not know their papers."""
-        todo = [r for r in (self.records if only is None else only) if r.get("state") == "ok" and r.get("arxiv") and r.get("type") == "preprint"
-                and not (r.get("published") or r.get("locked") or r.get("imported") or r.get("partial"))
-                and (not r.get("venue_on") or days_since(r["venue_on"]) >= VENUE_DAYS)]
+        todo = [r for r in (self.records if only is None else only) if self._may_have_appeared(r)
+                and (not r.get("venue_on") or days_since(r["venue_on"]) >= VENUE_DAYS or (r.get("venue_says") and not r.get("venue_entry")))]
         if State.offline or not todo:
             return
         new = []
@@ -101,11 +126,11 @@ class CheckMixin:
             chunk = [(r, r["arxiv"]) for r in todo[start:start + 100]]
             try:
                 with self.unlocked():
-                    found = semantic_fields([{"arxiv": number} for _, number in chunk], "venue,publicationVenue,journal,externalIds", patient=False)
+                    found = semantic_fields([{"arxiv": number} for _, number in chunk], "year,venue,publicationVenue,publicationTypes,journal,externalIds", patient=False)
             except NetworkError as err:
                 left = [r.get("key") or r["title"][:40] for r in todo[start:]]
                 say(f"  ! Not looked for in conferences yet: {', '.join(left[:8])}{f' and {len(left) - 8} more preprints' if len(left) > 8 else ''} ({err}); "
-                    "the next Rescan folder does it")
+                    "the app asks again by itself, or at once with Rescan folder")
                 break
             for (rec, number), theirs in zip(chunk, found):
                 if rec.get("arxiv") != number or rec.get("published"):
@@ -114,12 +139,12 @@ class CheckMixin:
                 said = f"cited as a preprint (Semantic Scholar: {place})" if place else ""
                 if said and said != rec.get("venue_says"):
                     new.append(f"{rec.get('key')} ({place})")
-                rec["venue_says"] = said
+                rec["venue_says"], rec["venue_entry"] = said, _entry_there(theirs)
                 if not said:
-                    del rec["venue_says"]
+                    del rec["venue_says"], rec["venue_entry"]
         if new:
             notice("Cited as preprints, but they may have appeared elsewhere: " + "; ".join(new[:5]) + (f"; and {len(new) - 5} more, marked “check details”" if len(new) > 5 else "")
-                   + ". Details → Correct details… changes the kind of entry.")
+                   + ". Details has a button that fills in the entry.")
 
     def doubts(self, rec):
         """What the sources of an entry disagree about, and what looks wrong by itself, unless you corrected or accepted it.
@@ -135,6 +160,21 @@ class CheckMixin:
             See :func:`litlib.crosscheck.disagreements` and :meth:`~litlib.library.telling.TellingMixin.looks_wrong`.
         """
         return self._disputed(rec) + [w for w in self.looks_wrong(rec) if w not in (rec.get("agreed") or [])]
+
+    def appeared(self, rec):
+        """Where a paper cited as a preprint was published, for the form to correct it.
+
+        Parameters
+        ----------
+        rec : dict
+            Library record.
+
+        Returns
+        -------
+        dict or None
+            See :func:`_entry_there`; None unless :meth:`doubts` says so too.
+        """
+        return rec.get("venue_entry") if rec.get("venue_says") in self._disputed(rec) else None
 
     @staticmethod
     def _disputed(rec):

@@ -125,14 +125,24 @@ you use as your library does not commit your papers.
   one-letter mistakes that were put in on purpose.
 - **A missing library.json** is not a new library if there are backups: `_load` goes on from the newest one that can be read (`newest_backup`)
   and `rescued` is told at the first scan. A damaged one is only replaced after a question in the terminal (`offer_backup`).
-- **Going back to a backup**: `_added_since` sorts the papers of now into those that stay, those that the backup has under another entry
+- **Accents in names**: "é" is one letter, or "e" and an accent; Macs write many file names the second way and find a file by both. `usual_name`
+  brings names in `papers/`, `notes/` and `trash/` to the first way as they are read, and renames them on disks that tell the two apart; `spell_names`
+  does the same for `library.json` and its backups.
+- **Going back to a backup**: a PDF that goes to another entry because of it is noted in `lent`, and notes that two
+  papers then share in `notes_joined`, so that going forward again gives each its own back. `_added_since` sorts the papers of now into those that stay, those that the backup has under another entry
   (their notes are copied there) and those that leave the list. A PDF whose `doubt` was answered since stays with the paper you named.
   `named_for` keeps the PDFs' names while the key is the one of then.
 - **Conference papers** often have no DOI, so Crossref does not know them. Semantic Scholar is asked for all preprints of the
   library, up to 100 per request and again after 90 days; a venue or DOI that is not arXiv's is named in `venue_says`. It does not
-  say volume, pages or the title of the proceedings, so nothing is filled in.
-- **Books by ISBN** that Crossref does not have come from Open Library, which mixes editions and roles (a series editor among the
-  authors); they are marked *check details* until you say that they are right.
+  say volume, the full title of the proceedings or, often, the pages, so nothing is changed by itself: `venue_entry` fills in the form for you to compare.
+- **Papers that wait** (`library/waiting.py`): if a service does not answer when you add a paper by its number, the paper and your choices
+  are kept in `library.json` (`waiting`). The open page asks again (`catch_up`) after one minute, then after twice as long each time, up to half an hour,
+  also for papers that are only half looked up, or not yet checked for errata or a conference (`unfinished`).
+- **Titles in a pasted list** (`finding.named_in`): a line counts as a paper only if a title is the same, or if the line has the first author with
+  the title, or with volume and year. If Crossref or arXiv did not answer and only a preprint fits, the line is not decided. Two records with one title and author more than
+  three years apart are shown as two: old preprints are sometimes registered again by others.
+- **Books by ISBN or title** that Crossref does not have come from Open Library, which mixes editions and roles (a series editor among the
+  authors; the authors of the edition itself are taken if it has them); they are marked *check details* until you say that they are right.
 - **Titles of proceedings and books** are written in full: the journal style applies to series with a volume number only.
 - **A preprint that may be printed under another title** is named, not replaced: if Crossref has a paper by the same three or more
   authors, with all the words of one title in the other, the preprint is marked *check details* with that paper's DOI.
@@ -242,7 +252,7 @@ Crossref asks for and rewards with faster service), `THUMB_WIDTH`
 - **Network access** happens only when the program contacts:
   - `export.arxiv.org` and `api.crossref.org`, to identify papers and check for published or newer versions, errata and retractions (with `--offline`, never);
   - `export.arxiv.org`, once a day with the keywords and authors of the arXiv watch, only if you turned it on;
-  - `inspirehep.net`, `openlibrary.org` and `api.datacite.org`, when you search by title or ISBN, and for a new PDF or DOI that arXiv and Crossref do not know;
+  - `inspirehep.net`, `openlibrary.org` and `api.datacite.org`, when you search by title or ISBN, paste a list with titles, and for a new PDF or DOI that arXiv and Crossref do not know;
   - `doi.org`, for the DOI of an imported paper that none of them knows, to see whether it exists;
   - `inspirehep.net`, to compare the details of each new paper, and for its authors if a name can be split in two ways: only its DOI or arXiv number is sent;
   - `api.semanticscholar.org`, to find out whether a preprint appeared at a conference, when it is added and every 90 days: only arXiv numbers are sent;
@@ -454,7 +464,8 @@ libraries in temporary folders and never touch a real one; network services (arX
 Crossref, Anthropic, Gemini) are replaced by local stand-ins. Browser tests drive the page
 with Playwright. GitHub Actions ([`.github/workflows/tests.yml`](../.github/workflows/tests.yml))
 runs them on Windows, macOS and Linux, with Python 3.10 and 3.12, and once more in Edge, several
-tests at a time. When a change touches only documents, the same five jobs check just their links.
+tests at a time. Two more steps make a library on each system and open it on every other one
+(`tests/two_computers.py`). When a change touches only documents, the same five jobs check just their links.
 A new push to a pull request stops the run of the push before it.
 
 Two skills for Claude Code are kept in [`.claude/skills`](../.claude/skills): saved instructions,
@@ -556,6 +567,7 @@ Built in December 2026, one pull request per feature:
 | [#78](https://github.com/LHKwan/Literature-Library/pull/78) | After the ninth round: papers added since a backup keep key, notes and topics when you go back to it; preprints that appeared at a conference are marked (`_check_venues`), and so are books from Open Library and `.bib` entries whose number belongs to another paper; proceedings and books are cited with their full title; *Wrong paper?* keeps the key if the authors are the same; `ApJL`, `A&A` and other initials are understood; straight quotation marks in titles; a tall highlight quotes only its own line; typed corrections are not dropped by Esc, and Enter saves them |
 | [#79](https://github.com/LHKwan/Literature-Library/pull/79) | After the tenth round, mostly backups: a missing `library.json` goes on from the newest backup, a damaged one after a question; the list of backups says what differs; papers that leave the list, or whose PDF is in the trash, are named; PDFs keep their names also at the next start; notes typed in a second tab for a paper that left are shown to be copied; *Wrong paper?* changes nothing on half an answer; books from Open Library are marked also when added from the form; a `.bib` imported again keeps its marks; capitals and accents that a register lost (`better_spelled`) |
 | [#80](https://github.com/LHKwan/Literature-Library/pull/80) | Backups are kept for longer (`too_old`): besides the newest 30, the last one of each day for a month and of each month for a year |
+| [#81](https://github.com/LHKwan/Literature-Library/pull/81) | What rounds 9 and 10 of the test users left open: papers wait for a busy service and are added later (`waiting.py`); *Fill in the conference…*; books by title; titles without a number in a pasted list; *Add to library…* on a reference in the reader; ↑ ↓ through the list; search by ISBN; formulas in *Messages* and *Removed*; quotes of highlights no longer lose lines with joined letters (ﬁ, ﬂ); a progress bar, also in the terminal at the first scan (`terminal.py`); a library that changes between Windows, macOS and Linux keeps its projects, trash and backups together when accents in file names are written in another way (`usual_name`), checked by opening the libraries of each system on every other one. A rubric with a score per category for the test users |
 
 ## Known issues
 
@@ -590,9 +602,9 @@ program, which is not done without the owner's decision.
   summarised as they are, and marked *no readable text* or *text has gaps* if it is bad enough to be seen by counting letters: joined letters (ff, fi) are put right, since their places in TeX's fonts are known, other letters are not.
 - **A thesis that is only on arXiv** is cited as a preprint, since arXiv does not say what it is: choose *Thesis* in *Correct details…*.
   It is marked *check details* if Semantic Scholar knows a DOI for it.
-- **A conference paper without a DOI** (NeurIPS, ICLR, ICML) stays a preprint, marked *check details*, until you choose *Conference paper*
-  and type the proceedings: no free source has their full titles and pages.
-- **A paper pasted in a reading list as a title only** is read as a heading, which the preview shows: such lists need a number or link per paper.
+- **A conference paper without a DOI** (NeurIPS, ICLR, ICML) stays a preprint, marked *check details*, until you press *Fill in the conference…*
+  and save: Semantic Scholar has the name and year, but often no pages, and no free source has the full titles of the proceedings.
+- **A title pasted in a reading list** above lines with papers is read as their heading; the preview lets you say that it is a paper.
 
 ## Limitations
 

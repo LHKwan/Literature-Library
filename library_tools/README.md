@@ -35,7 +35,7 @@ opened. If no browser window opens, copy the whole address shown in the black wi
 `Open library.bat`, or `./open-library.sh ~/Papers --remember`). If it has no `papers/`
 folder yet, the app lists what it will move (loose PDFs, and sub-folders that hold PDFs,
 which become projects) and what stays (sub-folders without PDFs), and asks before moving
-anything. Its first scan shows the new file names and asks once before renaming. PDFs in
+anything. Its first scan shows how far it is, then the new file names and asks once before renaming. PDFs in
 other folders beside `papers/` are not part of the library: the page and the terminal say
 which, so you can move them into `papers/`. While a scan runs, the page shows how far it
 is ("12 of 40").
@@ -229,6 +229,13 @@ DOIs of data sets, software and theses (Zenodo, universities) work as well. A la
 sub-folder is a project); then press *Rescan folder*. You can add the next paper while the last one is
 still being fetched; they wait in line.
 
+If arXiv or Crossref does not answer, a paper with a number is not lost: a line at the top of the page says *Waiting to be
+added*, and the app tries again by itself (also the next time you open it) until it has an answer. *Try now* asks at once, × takes
+the paper off that line.
+
+**From the references of a paper you read.** Hold the mouse over a reference number and press *Add to library…* in the small
+window: the paper is looked up by its number or, if the reference has none, by its words.
+
 **A paper without a PDF.** Its *Details* offer *Download PDF from arXiv* or, for a paper that is not
 there, *Find a free PDF*. The app then asks Crossref whether the journal published it under an open
 licence, and Semantic Scholar for copies in archives, checks that the PDF is that paper, and saves it.
@@ -239,7 +246,8 @@ a program: the app says so, and you open the paper's DOI link, save the PDF and 
 (`Kitaev anyons 2006`), or a book's ISBN. The app asks Crossref, arXiv and INSPIRE (which also
 knows theses and old preprints), and for books Open Library, and lists what fits; click the
 right one. A hit without a DOI or arXiv number opens the form below, filled in, for you to
-check. If one of them does not answer, the list says so: try again a minute later. An ISBN whose
+check. Open Library is a catalogue that anyone can edit, and the year it gives for a title is that of the first edition: compare
+such a book with its title page. If one of them does not answer, the list says so: try again a minute later. An ISBN whose
 last digit does not fit the others is refused, since it has a typing mistake.
 
 **By hand.** *Enter it by hand…* (in *+ Add paper*, or under the list of hits) opens a form for
@@ -282,6 +290,9 @@ Someday
 - **Papers.** Links (arXiv, doi.org, journal pages), DOIs with or without `doi:`, and arXiv
   IDs with or without `arXiv:`, old ones such as `cond-mat/0403310` included. A line can name
   several.
+- **Titles.** A line of three words or more without a number, and without papers under it, may be the title of a paper, or a
+  reference such as *Wilczek, Phys. Rev. Lett. 109, 160401 (2012)*. It is looked up, and shown as *found by its title* if
+  a paper fits surely; if several have that title, you choose which one. Compare these before you import.
 - **Headings** become topics of the papers under them. A heading is a line starting with `#`,
   a short line without a paper, or a bullet point with papers indented under it.
 - **Reading status.** A line *Now* (or *Next*, *Soon*) gives the status *next*; *Someday* (or
@@ -290,9 +301,9 @@ Someday
   *Now* and has its topics straight under it also works.
 
 A preview opens before anything is added. There you can untick papers, rename a topic, turn
-it into a project or drop it, and see which papers you already have (these only get the
+it into a project or drop it, say that it is the title of a paper after all, and see which papers you already have (these only get the
 topics and status). *Lines not used* lists every line that gave nothing, with the reason. No
-PDFs are downloaded. Books are not looked up from a list: add them with *+ Add paper*, by ISBN. If arXiv or Crossref does not answer, the preview says how many papers
+PDFs are downloaded. Books are not looked up from a list: add them with *+ Add paper*, by ISBN or title. If arXiv or Crossref does not answer, the preview says how many papers
 could not be looked up; *Try again* asks for those only and keeps your choices. *Back to the
 list* returns to what you pasted, which stays until its papers are imported.
 
@@ -782,13 +793,14 @@ authors have a journal paper with nearly the same title: press *Wrong paper?* an
 
 Many conferences (NeurIPS, ICLR, ICML…) give their papers no DOI, so the app finds only the preprint. It asks Semantic Scholar
 where a preprint appeared and marks it, for example "cited as a preprint (Semantic Scholar: International Conference on Machine
-Learning)". To cite the conference, choose *Correct details…*, then *Conference paper*, and type the proceedings, year and pages. Books found
-by ISBN in Open Library are marked as well, since anyone can edit that catalogue: compare them with the title page.
+Learning)". To cite the conference, press *Fill in the conference…* in *Details*: the form opens as a conference paper with the name, year
+and pages that Semantic Scholar has (often without pages). Compare it with the conference's page and save. Books found in Open Library are marked as well, since anyone can edit that catalogue: compare them with the title page.
 
 With a natbib style, load the package `url` or `hyperref`: without it, LaTeX stops at a DOI that has an underscore.
 
-An entry marked **not complete** was added while Crossref or arXiv did not answer, so it may still lack its journal. *Rescan
-folder* asks again; the mark goes when both have answered.
+An entry marked **not complete** was added while Crossref or arXiv did not answer, so it may still lack its journal. The app asks
+again by itself while it is open, and at once when you press *Rescan folder*; the mark goes when both have answered. The same goes for
+errata and for conferences that could not be looked for.
 
 ### Messages: what the app could not do, or did by itself
 
@@ -884,6 +896,9 @@ To go back, open *Settings → Backups of the library* and choose a date. Topics
 corrections and identifications made since then are undone, and so are this library's settings (name, colours, LaTeX
 macros, citations). *Remove my annotations* still works afterwards. PDFs, their names and the text of your notes are not touched. Papers added since then stay as they are, with key and notes, if they have a PDF; those without a PDF leave the list, and the app names them. A paper that has your highlights or a new file name since then keeps its PDF and notes. The present state is kept as a backup, so you can return to it.
 The list says how each backup differs from now.
+
+The library folder, with its backups, can be moved between Windows, macOS and Linux: copy the whole folder and open it there with the
+program. Avoid `: * ? " < > |` in names you give to files and folders yourself: Windows does not allow them.
 
 If `library.json` is missing at the start, the app goes on from the newest backup and tells you. (To begin anew, remove
 `library_tools/backups/` as well.) If it is damaged, see [Troubleshooting](#troubleshooting).

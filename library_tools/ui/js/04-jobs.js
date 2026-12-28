@@ -27,7 +27,7 @@ function watchJob(id, label, onDone, again) {
   const fold = el('button', {class: 'link small', onclick: () => { const on = !box.classList.contains('folded'); store.set('jobfold', on ? '1' : '0'); showFold(on); }});
   const showFold = on => { box.classList.toggle('folded', on); fold.textContent = on ? 'Show steps' : 'Hide steps'; fitCards(); };
   const head = el('div', {class: 'jhead'}, el('span', {class: 'spin'}), what, el('span', {class: 'spacer'}), fold);
-  const log = el('pre'); put(box, head, log); showFold(store.get('jobfold') === '1');
+  const bar = el('progress', {hidden: true}), log = el('pre'); put(box, head, bar, log); showFold(store.get('jobfold') === '1');
   $('job').scrollTop = $('job').scrollHeight;
   const tick = async () => {
     let job;
@@ -37,6 +37,8 @@ function watchJob(id, label, onDone, again) {
     log.textContent = job.log.slice(-60).join('\n'); log.scrollTop = log.scrollHeight;
     const p = job.progress;  // "Rescanning… 12 of 40 (identifying new PDFs)"
     what.textContent = job.state === 'waiting' ? label + ': next, after the task before it' : label + '…' + (p && p.total > 1 ? ' ' + p.done + ' of ' + p.total + ' (' + p.what + ')' : '');
+    bar.hidden = !(job.state === 'running' && p && p.total > 1);
+    if (!bar.hidden) { bar.max = p.total; bar.value = p.done - 1; }
     if (job.state === 'running' || job.state === 'waiting') { setTimeout(tick, 700); return; }
     const ok = job.state === 'done';
     put(head, el('span', {text: ok ? '✓ ' + label + ': done' : '✗ ' + label + ' did not work: ' + job.error}),

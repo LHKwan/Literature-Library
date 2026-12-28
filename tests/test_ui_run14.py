@@ -22,7 +22,7 @@ def test_try_again(demo_library, start_app, open_page):
     ui = open_page(start_app(demo_library))
     page = ui.page
     page.locator("button", has_text="Add paper").first.click()
-    page.locator("#modal input[type=text]").first.fill("10.1000/none")
+    page.locator("#modal input[type=text]").first.fill("Heat in nothing")
     page.locator("#modal button.primary").click()
     card = page.locator(".jobcard.done", has_text="did not work")
     card.wait_for()

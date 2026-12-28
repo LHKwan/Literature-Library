@@ -25,13 +25,16 @@ function doubtBadge(p) {
 function doubtLine(p) {
   if (!(p.doubts || []).length) return null;
   return el('div', {class: 'vnote small doubts'}, 'May be wrong: ' + p.doubts.join('; ') + '. Compare with the paper. ',
+    APP && p.appeared && p.appeared.doi ? el('button', {class: 'link small', title: 'Take the details that the DOI ' + p.appeared.doi + ' is registered with', onclick: () => reidentify(p, {doi: p.appeared.doi, arxiv: p.arxiv})}, 'Look it up by that DOI')
+      : APP && p.appeared ? el('button', {class: 'link small', title: 'Opens the details with what Semantic Scholar knows filled in, to compare and save', onclick: () => editMetaDialog(p, null, {appeared: p.appeared})}, 'Fill in the ' + (p.appeared.kind === 'conference' ? 'conference…' : 'journal…')) : null,
     APP ? el('button', {class: 'link small', onclick: () => editMetaDialog(p)}, 'Correct details…') : null,
     APP ? el('button', {class: 'link small', title: 'The entry is right as it is: do not say this again', onclick: async () => {
       if (await act('/api/accept_details', {id: p.id})) { await reload(); toast('Taken as right'); }
     }}, 'It is right') : null);
 }
 function noticeLines(p) {
-  const later = APP && p.unchecked ? [el('div', {class: 'small muted'}, 'Not checked for errata and retractions yet: Rescan folder does it when Crossref answers.')] : [];
+  const later = APP && p.unchecked ? [el('div', {class: 'small muted'}, 'Not checked for errata and retractions yet: Crossref did not answer. The app asks again by itself.')] : [];
+  if (APP && p.no_venue) later.push(el('div', {class: 'small muted'}, 'Not known yet whether it appeared at a conference: Semantic Scholar did not answer. The app asks again by itself.'));
   return later.concat((p.notices || []).map(n => {
     const when = n.date ? ' (' + n.date + ')' : '';
     if (n.type === 'online') return el('div', {class: 'vnote small'},

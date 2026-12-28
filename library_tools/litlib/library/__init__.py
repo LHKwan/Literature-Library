@@ -34,6 +34,7 @@ from .search import SearchMixin
 from .summaries import SummaryMixin
 from .telling import TellingMixin
 from .versions import VersionMixin
+from .waiting import WaitingMixin
 from .watching import WatchMixin
 
 
@@ -41,7 +42,7 @@ class Library(DatabaseMixin, NotesMixin, NoteImagesMixin, ScanMixin, SummaryMixi
               HandEditMixin, SearchMixin, AttachmentMixin, AttachingMixin, VersionMixin,
               CopiesMixin, PlacesMixin, CommentsMixin, ProjectsMixin, RepairMixin,
               BackupMixin, FilingMixin, OutsideMixin, MarksMixin, LinksMixin, NoticesMixin,
-              CitingMixin, WatchMixin, AnnotatingMixin, BibImportMixin, CheckMixin, TellingMixin):
+              CitingMixin, WatchMixin, AnnotatingMixin, BibImportMixin, CheckMixin, TellingMixin, WaitingMixin):
     """One library folder: its PDFs, database, caches and outputs.
 
     Parameters

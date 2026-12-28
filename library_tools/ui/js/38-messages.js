@@ -22,10 +22,12 @@ async function openMessages() {
     const shown = j.messages.filter(m => m.warn || all.checked);
     put(list, shown.length ? shown.map(m => el('div', {class: 'message' + (m.new ? ' new' : '')},
       el('span', {class: 'small muted'}, m.at), el('span', {}, m.text))) : el('div', {class: 'empty'}, 'No warnings.'));
+    typeset(list);
   };
-  all.addEventListener('change', draw); draw();
+  all.addEventListener('change', draw); 
   openModal('Messages', [el('div', {class: 'small muted'}, 'What the app warned about, the newest first.'),
     el('label', {class: 'toggle small'}, all, ' Also what it changed by itself, such as file names'), list]);
+  draw();
 }
 // A mistake of the page itself is said and noted, instead of a button that does nothing.
 let pageErrors = 0;

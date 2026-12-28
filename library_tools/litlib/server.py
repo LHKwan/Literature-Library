@@ -549,6 +549,9 @@ class AppHandler(BaseHTTPRequestHandler):
                 if not isinstance(items, list):
                     return self._json({"error": "bad request"}, 400)
                 return self._json({"ok": True, "saved": lib.set_summaries(items)})
+            if path == "/api/stop_waiting":
+                lib.stop_waiting(str(data["text"]))
+                return self._json({"ok": True})
             if path == "/api/answer_pdf":
                 return self._json({"ok": True, "job": jobs.enqueue(
                     "your answer", lib.answer_pdf, data["id"], data.get("folder", ""), data["name"], data.get("answer"))})
@@ -582,9 +585,11 @@ class AppHandler(BaseHTTPRequestHandler):
         if kind == "rescan":
             jid = jobs.enqueue("rescan", lib.scan, refresh=bool(data.get("refresh")), rename=not data.get("keep_names"))
         elif kind == "add":
-            jid = jobs.enqueue("add", lib.add, data["text"], folder=data.get("folder", ""), ask=True,
+            jid = jobs.enqueue("add", lib.add_or_wait, data["text"], folder=data.get("folder", ""), ask=True, arxiv=str(data.get("arxiv") or ""),
                                pdf=bool(data.get("pdf")), tags=data.get("tags", []),
                                projects=data.get("projects", []), status=data.get("status", ""))
+        elif kind == "add_waiting":
+            jid = jobs.enqueue("papers that wait", lib.catch_up)
         elif kind == "find":
             jid = jobs.enqueue("find", lib.find_online, str(data["text"]))
         elif kind == "get_pdf":
@@ -597,7 +602,7 @@ class AppHandler(BaseHTTPRequestHandler):
         elif kind == "references":
             jid = jobs.enqueue("reference lists", lib.fetch_references)
         elif kind == "import_preview":
-            jid = jobs.enqueue("import", lib.import_preview, data["text"], data.get("known"))
+            jid = jobs.enqueue("import", lib.import_preview, data["text"], data.get("known"), data.get("titles") or [])
         elif kind == "import_commit":
             jid = jobs.enqueue("import", lib.import_commit, data["items"])
         elif kind == "complete_import":

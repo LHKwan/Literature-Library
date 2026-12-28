@@ -57,7 +57,7 @@ class NoticesMixin:
                 new = sum(not r.get("notices_on") for r in due)
                 if new:
                     notice(f"Crossref did not answer, so {new} paper{'s are' if new > 1 else ' is'} not checked for errata "
-                           "and retractions yet. The next Rescan folder tries again.")
+                           "and retractions yet. The app asks again by itself, or at once with Rescan folder.")
                 return
             for rec, doi in chunk:
                 if rec.get("notices_for") != (rec.get("doi") or "").lower() or rec["notices_for"] != doi:

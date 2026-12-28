@@ -12,6 +12,7 @@ import sys
 
 from .files import free_path
 from .settings import BIB_NAME, DB_NAME, HTML_NAME, NOTES_DIR, PAPERS_DIR, TOOLS_DIR, say
+from .terminal import bar
 
 SKIP_DIRS = {PAPERS_DIR, TOOLS_DIR, NOTES_DIR}
 
@@ -194,7 +195,8 @@ def ask_yes(question, assume_yes=False, default=False):
         return None
     hint = "[Y/n]" if default else "[y/N]"
     try:
-        reply = input(f"{question} {hint} ").strip().lower()
+        with bar.hidden():
+            reply = input(f"{question} {hint} ").strip().lower()
     except EOFError:
         return None
     return default if not reply else reply in ("y", "yes", "j", "ja", "o", "oui", "s", "si", "sí")

@@ -150,6 +150,13 @@
     return /^(cite|bib)/i.test(name) ? 'ref' : /^(equation|eq|align|gather|ams)/i.test(name) ? 'eq' : /^(sub)?fig/i.test(name) ? 'fig' : /^tab/i.test(name) ? 'table' : null;
   }
 
+  // The words of one entry of a reference list, without its number; "" for what does not look like one.
+  function referenceText(lines, r) {
+    const own = lines.filter(l => l.y < r.top && l.y > r.bottom && l.x1 > r.left && l.x0 < r.right);
+    const text = own.reduce((s, l) => /[a-z]-$/.test(s) && /^[a-z]/.test(l.s) ? s.slice(0, -1) + l.s : s + ' ' + l.s, '').replace(/\s+/g, ' ').trim();
+    return own.length < 10 && /\b(1[89]|20)\d\d\b|\b10\.\d{4,}\/|\barxiv\b/i.test(text) ? text.replace(/^(\[[^\]]{1,12}\]|\(?\d{1,3}[.)]|\d{1,3}(?=\s[A-Z]))\s*/, '') : '';
+  }
+
   // The canvas without its white edges.
   function trimmed(work, pad) {
     const w = work.width, h = work.height, d = new Uint32Array(work.getContext('2d').getImageData(0, 0, w, h).data.buffer);
@@ -164,10 +171,13 @@
     const box = document.createElement('div'), head = document.createElement('div'), canvas = document.createElement('canvas');
     box.id = 'libraryPreview'; box.hidden = true; head.className = 'libraryPreviewHead';
     box.append(head, canvas); document.body.append(box);
-    let timer = null, turn = 0, over = null, dests = new Map(), texts = new Map();
+    const add = document.createElement('button'); add.type = 'button'; add.textContent = 'Add to library…';
+    add.title = 'Look this reference up and add the paper';
+    add.addEventListener('click', () => { const text = add.dataset.text; hide(); try { parent.libraryAddReference?.(window, text); } catch (e) {} });
+    let leaving = null, timer = null, turn = 0, over = null, dests = new Map(), texts = new Map();
     app.eventBus.on('documentloaded', () => { dests = new Map(); texts = new Map(); hide(); });
 
-    function hide() { clearTimeout(timer); turn++; over = null; box.hidden = true; }
+    function hide() { clearTimeout(timer); clearTimeout(leaving); leaving = null; turn++; over = null; box.hidden = true; }
     async function destOf(a) {
       const page = Number(a.closest('.page').dataset.pageNumber), id = a.closest('section').dataset.annotationId;
       if (!dests.has(page)) dests.set(page, app.pdfDocument.getPage(page).then(p => p.getAnnotations()));
@@ -182,7 +192,8 @@
         if (!to || mine !== turn) return;
         const page = await doc.getPage(to.page);
         if (!texts.has(to.page)) texts.set(to.page, linesOf(page).catch(() => []));
-        const lines = await texts.get(to.page), r = region(page.view, to, guess ? guess.kind : kindOf(dest), lines, guess && guess.label);
+        const kind = guess ? guess.kind : kindOf(dest);
+        const lines = await texts.get(to.page), r = region(page.view, to, kind, lines, guess && guess.label);
         const sizes = lines.filter(l => l.y < r.top && l.y > r.bottom && l.x1 > r.left && l.x0 < r.right && l.s.length > 15).map(l => l.fs);
         const wide = r.right - r.left, fs = mid(sizes, 0.5) || 10;
         const most = r.picture ? LARGEST : Math.min(LARGEST, Math.max(Math.min(LETTERS / fs, TEXT_WIDTH / wide), SMALLEST / fs));
@@ -202,6 +213,9 @@
         canvas.style.width = c.w / dpr + 'px'; canvas.style.height = c.h / dpr + 'px';
         canvas.getContext('2d').drawImage(work, -c.x, -c.y);
         head.textContent = 'Page ' + to.page + (guess ? ' · ' + guess.name + ' (link guessed from the text)' : '');
+        const words = kind === 'ref' || kind == null && !r.picture ? referenceText(lines, r) : '';
+        box.classList.toggle('canAdd', !!words);
+        if (words) { add.dataset.text = words; head.append(' ', add); }
         box.dataset.region = JSON.stringify({page: to.page, ...r});   // for tests
         box.hidden = false;
         const b = box.getBoundingClientRect();
@@ -212,14 +226,18 @@
     }
     document.addEventListener('mouseover', e => {
       const a = e.target.closest && e.target.closest('.annotationLayer .linkAnnotation a');
-      if (a === over) return;
+      if (a === over || box.contains(e.target)) { clearTimeout(leaving); leaving = null; if (a || !box.hidden) return; }
+      if (!a && !box.hidden) {   // time to get from the link to the window
+        if (!leaving) leaving = setTimeout(hide, 350);
+        return;
+      }
       hide();
       if (!a || (!guessedLink(a) && !a.closest('[data-internal-link]'))) return;
       over = a;
       a.removeAttribute('title');       // the small window replaces the browser's own label
       timer = setTimeout(() => show(a), WAIT);
     });
-    for (const type of ['pointerdown', 'wheel', 'keydown']) document.addEventListener(type, e => { if (e.key !== 'Escape') hide(); }, {capture: true, passive: true});
+    for (const type of ['pointerdown', 'wheel', 'keydown']) document.addEventListener(type, e => { if (e.key !== 'Escape' && !box.contains(e.target)) hide(); }, {capture: true, passive: true});
     window.LibraryPreview.close = () => { const shown = !box.hidden; hide(); return shown; };   // for Esc
     document.addEventListener('mouseleave', hide);
   }

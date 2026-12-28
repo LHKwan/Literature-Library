@@ -348,7 +348,7 @@ def there_and_back(s, rnd, paper, file):
     if not found or s.library()["questions"]:   # what waits for an answer may change meanwhile
         return
     name = rnd.choice(found)["name"]
-    then = {p["id"] for p in json.loads((s.root / "library_tools" / "backups" / name).read_text(encoding="utf-8"))["papers"]}
+    then = {p["id"]: (p.get("key") or "").lower() for p in json.loads((s.root / "library_tools" / "backups" / name).read_text(encoding="utf-8"))["papers"]}
 
     def state():
         return {p["id"]: {k: p.get(k) for k in ("key", "title", "tags", "projects", "notes", "status")}
@@ -368,6 +368,8 @@ def there_and_back(s, rnd, paper, file):
     for rid, was in before.items():
         if (was["notes"] or "").strip() and not any(was["notes"].strip() in t for t in texts):
             s.problem(f"going back to {name} lost the notes of {was['key']}")
+        if (was["key"] or "").lower() in then.values() and rid in after:   # it was another paper's then: this one gets a new key
+            was = {**was, "key": after[rid]["key"]}
         if rid not in then and rid in after and after[rid] != was:
             s.problem(f"going back to {name} changed {was['key']}, added since: {after[rid]}")
     here = next((b["name"] for b in s.app.call("/api/backups")[1]["backups"] if b["name"] not in made), None)
@@ -432,8 +434,8 @@ def swapped_outside(s, rnd, paper, file):
 @action()
 def replaced_outside(s, rnd, paper, file):
     """Another paper saved under the name: the app must ask, not take it for the same paper."""
-    if not file:
-        return
+    if not file or [f["sha1"] for f in paper["files"]].count(file["sha1"]) > 1:
+        return   # with an identical copy beside it, the paper keeps that one and the new PDF is a new paper
     path = s.path(paper, file)
     old = path.read_bytes()
     if sha1(old) != file["sha1"]:

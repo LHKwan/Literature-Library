@@ -5,6 +5,7 @@ import re
 import secrets
 
 from .cleanup import CLEANUP_VERSION, keep_better_names
+from .files import one_spelling
 from .itemtypes import EXTRA_FIELDS, NOT_ARTICLES, about, item_kind
 from .settings import today
 from .text import clean_projects, clean_tags, clean_ws, first_family, is_others, name_token, short_title
@@ -79,6 +80,16 @@ def normalise_record(rec):
     rec.setdefault("id", secrets.token_hex(4))
     for f in rec["files"] + rec.get("removed_files", []):
         f.setdefault("folder", "")
+        spell_names(f)
+    if rec["projects"]:
+        rec["projects"] = [one_spelling(p) for p in rec["projects"]]
+
+
+def spell_names(entry):
+    """Bring the names of files in an entry to the usual spelling (see :func:`~litlib.files.usual_name`), in place."""
+    for field in ("folder", "name", "file", "app_name"):
+        if isinstance(entry.get(field), str):
+            entry[field] = one_spelling(entry[field])
 
 
 def make_key(record, taken):

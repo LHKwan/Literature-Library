@@ -7,7 +7,8 @@ from ..files import free_path, shown_path
 from ..metadata import download_arxiv_pdf, fetch_metadata, same_people
 from ..openaccess import free_pdf
 from ..pdfs import file_sha1, find_ids, ids_from_text, read_pdf, title_hints
-from ..reading_lists import NO_NUMBER, parse_reading_list
+from ..finding import named_in
+from ..reading_lists import A_BOOK, NO_NUMBER, NO_PAPER, may_be_title, parse_reading_list
 from ..records import (META_FIELDS, apply_meta, authors_text, file_stem, has_pdf, new_record, same_paper,
                        venue_text)
 from ..messages import plain_error
@@ -32,7 +33,13 @@ class AddMixin:
             apply_meta(rec, meta)
         return rec
 
-    def add(self, text, folder="", pdf=False, tags=(), projects=(), status="", ask=False):
+    @staticmethod
+    def _has_number(text):
+        """Whether an arXiv ID, a DOI or a link was typed, not a title or an ISBN."""
+        ids = ids_from_text(text)
+        return bool(ids.get("arxiv") or ids.get("doi")) or text.startswith("http")
+
+    def add(self, text, folder="", pdf=False, tags=(), projects=(), status="", ask=False, arxiv=""):
         """Add a paper from a link, arXiv ID or DOI.
 
         Parameters
@@ -49,6 +56,8 @@ class AddMixin:
             Reading status.
         ask : bool
             With only a title or an ISBN to go by, add nothing: return what fits, to choose from.
+        arxiv : str
+            Its arXiv ID, if known besides the DOI in ``text``: enough when Crossref does not answer.
 
         Returns
         -------
@@ -62,9 +71,17 @@ class AddMixin:
         ids = ids_from_text(text)
         say(f"Looking up {text} ...")
         State.offline = State.offline_requested
-        if ask and not (ids.get("arxiv") or ids.get("doi")) and not text.startswith("http"):
+        if arxiv and not ids.get("arxiv"):
+            ids["arxiv"] = arxiv
+        if ask and not self._has_number(text):
             return {"found": self.find_online(text)}
-        meta = fetch_metadata(ids, {})
+        try:
+            meta = fetch_metadata(ids, {})
+        except NetworkError:
+            own = self._known(ids)
+            if not own:
+                raise
+            meta = {k: own.get(k) for k in META_FIELDS}   # it is here already: nothing needs to be looked up
         if not meta:
             raise ValueError("Could not identify that paper: check the link, arXiv ID or DOI.")
         with self.lock:
@@ -372,7 +389,7 @@ class AddMixin:
         return next((r for r in self.records if r is not but and r.get("state") in ("ok", "missing")
                      and same_paper(r, meta)), None)
 
-    def import_preview(self, text, known=None):
+    def import_preview(self, text, known=None, titles=()):
         """Look up every link of a pasted reading list (nothing is saved).
 
         Parameters
@@ -381,7 +398,10 @@ class AddMixin:
             The reading list.
         known : dict, optional
             Address -> metadata of papers found in an earlier preview of the list (None if no
-            paper has that number), which are not looked up again.
+            paper has that number), which are not looked up again; for a line without a number,
+            ``"title:" + line`` -> list of metadata.
+        titles : sequence of str
+            Headings that are the titles of papers after all.
 
         Returns
         -------
@@ -391,8 +411,9 @@ class AddMixin:
             ``headings``, ``sections`` and ``unused`` (the lines that give nothing, each
             with the reason).
         """
-        raw, unused = parse_reading_list(text)
-        say(f"Found {len(raw)} paper(s); looking them up (arXiv asks for a few seconds "
+        raw, unused = parse_reading_list(text, set(titles))
+        lines = [u for u in unused if u["text"] in titles or (u["reason"] == NO_PAPER and may_be_title(u["text"]))]
+        say(f"Found {len(raw)} paper(s){f' and {len(lines)} line(s) that may be titles' if lines else ''}; looking them up (arXiv asks for a few seconds "
             "between requests) ...")
         State.offline = State.offline_requested
         items = []
@@ -400,7 +421,7 @@ class AddMixin:
             ids = ids_from_text(item["url"], item["text"])
             label = item["text"] or item["url"]
             say(f"  {n}/{len(raw)}: {label[:80]}")
-            progress(n, len(raw), "papers")
+            progress(n, len(raw) + len(lines), "papers")
             here = self._known(ids)
             if here:  # nothing to look up
                 say(f"    already in the library as {here.get('key')}")
@@ -422,6 +443,15 @@ class AddMixin:
                 say("    not identified (it will be added from its title and link)")
             items.append({**item, "meta": meta, "failed": failed,
                           "unknown": bool(not meta and not failed and (ids.get("arxiv") or ids.get("doi")))})
+        for n, line in enumerate(reversed(lines), len(raw) + 1):   # from the last: what has a paper under it is a heading
+            progress(n, len(raw) + len(lines), "titles")
+            if any(line["text"] in i["headings"] for i in items) and line["text"] not in titles:
+                unused.remove(line)
+                continue
+            self._look_for_title(line, known or {}, items, unused)
+        items.sort(key=lambda i: i.get("line") is not None)
+        used = {h for i in items for h in i["headings"]}
+        unused = [u for u in unused if u["text"] not in used]
         merged, index = [], {}
         rank = {"next": 0, "reading": 1, "someday": 2, "read": 3}
         for item in items:
@@ -440,9 +470,9 @@ class AddMixin:
                 continue
             item["urls"] = [item["url"]]
             existing = self._known(meta) if meta else None
-            item["existing"] = ({"id": existing["id"], "key": existing.get("key", ""),
-                                 "tags": existing["tags"], "projects": existing["projects"]}
-                                if existing else None)
+            item["existing"] = self._in_short(existing)
+            for choice in item.get("choices") or []:
+                choice["existing"] = self._in_short(self._known(choice["meta"]))
             index[ident] = item
             merged.append(item)
         headings = list(dict.fromkeys(h for it in merged for h in it["headings"]))
@@ -453,6 +483,46 @@ class AddMixin:
                           "kind": "topic"} for h in headings],
             "sections": [{"name": s, "status": STATUS_WORDS.get(s.lower(), "")} for s in sections],
         }
+
+    @staticmethod
+    def _in_short(rec):
+        """An entry as the import preview shows it; None if there is none."""
+        return {"id": rec["id"], "key": rec.get("key", ""), "tags": rec["tags"], "projects": rec["projects"]} if rec else None
+
+    def _look_for_title(self, line, known, items, unused):
+        """Look up a line of a reading list that has no number: into ``items`` if a paper has that title.
+
+        Parameters
+        ----------
+        line : dict
+            One of ``unused`` (see :func:`~litlib.reading_lists.parse_reading_list`).
+        known : dict
+            See :meth:`import_preview`.
+        items, unused : list of dict
+            Changed in place.
+        """
+        text = line["text"]
+        say(f"  looking for “{text[:80]}”")
+        metas = known.get("title:" + text)
+        if "title:" + text not in known:
+            try:
+                hits = named_in(text)
+                metas = [m for m in (fetch_metadata({"doi": h.get("doi") or "", "arxiv": h.get("arxiv") or ""}, {}) for h in hits if h.get("doi") or h.get("arxiv")) if m]
+            except NetworkError as err:
+                line.update(reason=f"could not be looked for: {plain_error(err)}", failed=True)
+                say(f"    ! {line['reason']}")
+                return
+            if hits and not metas:
+                line["reason"] = A_BOOK
+                return
+        line["searched"] = True
+        if not metas:
+            line["reason"] = "no number in it, and no paper with this title was found: “+ Add paper” finds more, with a word of the title and an author"
+            return
+        unused.remove(line)
+        choices = [{"meta": m, "url": f"https://doi.org/{m['doi']}" if m.get("doi") else f"https://arxiv.org/abs/{m['arxiv']}"} for m in metas]
+        items.append({"text": text, "line": text, "section": line["section"], "headings": line["headings"], "failed": "", "unknown": False,
+                      **choices[0], "choices": choices})
 
     def _topic(self, name):
         """The topic that a heading or keyword stands for: one that the library has, also with other accents, or a new one."""

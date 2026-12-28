@@ -7,8 +7,8 @@ import json
 import re
 import time
 
-from ..files import free_path, save_text
-from ..records import normalise_record, ordered
+from ..files import free_path, one_spelling, save_text
+from ..records import normalise_record, ordered, spell_names
 from ..settings import BACKUP_EVERY, BIB_NAME, CACHE_DIR, DB_NAME, HTML_NAME, KEEP_BACKUPS, KEEP_DAILY, KEEP_MONTHLY, notice, say
 
 BACKUP_FILE = re.compile(r"library_(\d{8}-\d{6})(?:_\d+)?\.json")
@@ -95,6 +95,10 @@ class DatabaseMixin:
         db.setdefault("trash", [])
         for rec in db["papers"]:
             normalise_record(rec)
+        for t in db["trash"]:
+            spell_names(t)
+        if db.get("colors"):
+            db["colors"] = {one_spelling(k): v for k, v in db["colors"].items()}
         if "scanned" not in db:
             # Has a scan ever found PDFs nobody knew? Written from the first save on, so
             # a library.json without it predates the New tab: it has been scanned.

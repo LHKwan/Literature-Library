@@ -94,6 +94,15 @@ async function reidentify(p, fields, merge) {
     typeset($('mbox'));
   });
 }
+// "Add to library…" in the small window over a reference of a PDF: by its number, or else by all its words.
+window.libraryAddReference = (frame, text) => {
+  if (!fromReader(frame)) return;
+  const number = /\b(?:arxiv\s*:?\s*|arxiv\.org\/(?:abs|pdf)\/)((?:\d{4}\.\d{4,5}|[a-z-]+(?:\.[A-Z]{2})?\/\d{7}))/i.exec(text), doi = /\b10\.\d{4,9}\/[^\s,;]+/.exec(text);
+  const typed = number ? number[1] : doi ? doi[0].replace(/[.)\]]+$/, '') : text;
+  const here = DATA.papers.find(p => p.key && (number && p.arxiv === number[1] || doi && (p.doi || '').toLowerCase() === typed.toLowerCase()));
+  if (here) { toast('In your library already: ' + here.key); return; }
+  openAdd({text: typed});
+};
 function openAdd(before) {
   // before: what was typed last time, when adding did not work (the dialog comes back with it)
   const was = before || {};
@@ -121,7 +130,7 @@ function openAdd(before) {
       if (job.result && job.result.found) {
         card.remove();
         foundDialog(job.result.found, again.text, {
-          pick: hit => { closeModal(); startJob({...body, text: hit.number}, 'Adding the paper', async done => {
+          pick: hit => { closeModal(); startJob({...body, text: hit.number, arxiv: hit.arxiv}, 'Adding the paper', async done => {
             await reload();
             if (done.state !== 'done' && $('modal').hidden) openAdd(again);
           }); },
@@ -129,7 +138,8 @@ function openAdd(before) {
         return;
       }
       const p = DATA.papers.find(x => x.key && x.key === job.result);   // new, or in the library already
-      if (p && listTab() && !showRow(p.id)) toast('Added ' + p.key + '. The filters hide it.');
+      if (p && reader) toast('Added ' + p.key);
+      else if (p && listTab() && !showRow(p.id)) toast('Added ' + p.key + '. The filters hide it.');
     });
     if (!started) openAdd(again);   // refused: keep what was typed
   };

@@ -34,6 +34,7 @@ function renderRemoved() {
         el('button', {class: 'danger', onclick: () => purge(t)}, 'Delete for good')) : null));
   }
   put(main, ...parts);
+  typeset(main);
 }
 async function restore(file) {
   const t = DATA.trash.find(x => x.file === file), j = await act('/api/restore', {file});

@@ -74,6 +74,7 @@ function setupHeader() {
       else if (S.sel.size && listTab() && !typing) clearSel();
       hidePop();
     }
+    if (listTab() && !reader && $('modal').hidden) stepRows(e);
     if (e.key === '/' && !typing) { e.preventDefault(); q.focus(); }
     if (e.key === '?' && !typing && $('modal').hidden) { e.preventDefault(); openShortcuts(); }
   });

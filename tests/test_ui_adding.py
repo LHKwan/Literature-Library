@@ -36,7 +36,7 @@ def test_import_keeps_the_list_and_tries_again(ui):
 
 def test_two_papers_added_one_after_the_other(ui):
     page = ui.page
-    for text in ("2004.09812", "1405.6694"):
+    for text in ("Jumps in heat", "Heat in ice"):
         page.click("header button:has-text('+ Add paper')")
         page.fill(LINK, text)
         page.click("#mbox button:has-text('Add')")
