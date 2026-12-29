@@ -6,6 +6,7 @@ file or directory: '...'``, ``HTTP 429``).
 from __future__ import annotations
 
 import errno
+import re
 from pathlib import Path
 
 from .settings import NetworkError, RefusedError, ServiceBusyError, State, service_name
@@ -51,8 +52,8 @@ def plain_error(err):
         return (f"{_name(err.filename)} is no longer where the app expected it (moved, renamed "
                 f"or deleted outside the app?). Press Rescan folder, then try again.")
     if isinstance(err, PermissionError):
-        return (f"{_name(err.filename)} could not be changed: it is open in another program, "
-                "or read-only. Close it and try again.")
+        return (f"{re.sub(r'[.]tmp$', '', _name(err.filename))} could not be changed: it is open in another program, "
+                "or the file or its folder is read-only. Close it, or allow changes, and try again.")
     if isinstance(err, OSError):
         what = err.strerror or str(err)
         return f"Could not read or write {_name(err.filename)}: {what}. Try again; if it persists, " \

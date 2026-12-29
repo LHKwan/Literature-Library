@@ -265,12 +265,27 @@ _TYPES = {"article": "article", "book": "book", "booklet": "book", "mvbook": "bo
           "phdthesis": "thesis", "mastersthesis": "thesis", "thesis": "thesis", "dataset": "dataset", "software": "software"}
 # what kinds of entry are called that the library has no kind of its own for
 _CALLED = {"techreport": "Technical report", "report": "Report", "patent": "Patent", "standard": "Standard", "manual": "Manual"}
-# journals as commands, as the Astrophysics Data System writes them
+# journals as commands: all of aas_macros.sty, which the Astrophysics Data System uses
 _JOURNALS = {"prl": "Physical Review Letters", "rmp": "Reviews of Modern Physics", "physrep": "Physics Reports",
              "apj": "The Astrophysical Journal", "apjl": "The Astrophysical Journal Letters", "aj": "The Astronomical Journal",
              "apjs": "The Astrophysical Journal Supplement Series", "nat": "Nature", "araa": "Annual Review of Astronomy and Astrophysics",
              "mnras": "Monthly Notices of the Royal Astronomical Society", "aap": "Astronomy & Astrophysics",
              "jcap": "Journal of Cosmology and Astroparticle Physics", "nphysa": "Nuclear Physics A",
+             "apjlett": "The Astrophysical Journal Letters", "apjsupp": "The Astrophysical Journal Supplement Series", "astap": "Astronomy & Astrophysics",
+             "actaa": "Acta Astronomica", "ao": "Applied Optics", "applopt": "Applied Optics", "apss": "Astrophysics and Space Science",
+             "aapr": "The Astronomy and Astrophysics Review", "aaps": "Astronomy and Astrophysics Supplement Series", "azh": "Astronomicheskii Zhurnal",
+             "baas": "Bulletin of the American Astronomical Society", "bain": "Bulletin of the Astronomical Institutes of the Netherlands",
+             "caa": "Chinese Astronomy and Astrophysics", "cjaa": "Chinese Journal of Astronomy and Astrophysics", "icarus": "Icarus",
+             "jrasc": "Journal of the Royal Astronomical Society of Canada", "memras": "Memoirs of the Royal Astronomical Society",
+             "na": "New Astronomy", "nar": "New Astronomy Reviews", "pasa": "Publications of the Astronomical Society of Australia",
+             "pasp": "Publications of the Astronomical Society of the Pacific", "pasj": "Publications of the Astronomical Society of Japan",
+             "rmxaa": "Revista Mexicana de Astronom\u00eda y Astrof\u00edsica", "qjras": "Quarterly Journal of the Royal Astronomical Society",
+             "skytel": "Sky and Telescope", "solphys": "Solar Physics", "sovast": "Soviet Astronomy", "ssr": "Space Science Reviews",
+             "zap": "Zeitschrift f\u00fcr Astrophysik", "iaucirc": "IAU Circulars", "aplett": "Astrophysical Letters", "apspr": "Astrophysics Space Physics Research",
+             "fcp": "Fundamentals of Cosmic Physics", "gca": "Geochimica et Cosmochimica Acta", "grl": "Geophysical Research Letters",
+             "jcp": "The Journal of Chemical Physics", "jgr": "Journal of Geophysical Research",
+             "jqsrt": "Journal of Quantitative Spectroscopy and Radiative Transfer", "memsai": "Memorie della Societ\u00e0 Astronomica Italiana",
+             "physscr": "Physica Scripta", "planss": "Planetary and Space Science", "procspie": "Proceedings of SPIE", "psj": "The Planetary Science Journal",
              **{"pr" + x: f"Physical Review {x.upper()}" for x in "abcdex"}}
 
 

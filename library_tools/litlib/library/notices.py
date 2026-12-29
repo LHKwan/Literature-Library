@@ -65,8 +65,18 @@ class NoticesMixin:
                 rec["notices_on"] = today()
                 if doi in found:
                     # an erratum known from its title stays, see _aps_errata
-                    rec["notices"] = found[doi] + [n for n in rec.get("notices") or [] if n.get("by") == "title"
+                    rec["notices"] = found[doi] + [n for n in rec.get("notices") or [] if n.get("by") in ("title", "inspire")
                                                    and n["doi"] not in {m["doi"] for m in found[doi]}]
+
+    def _add_notices(self, rec, found):
+        """Add the errata that INSPIRE knows and Crossref does not."""
+        own = (rec.get("doi") or "").lower()
+        if rec.get("notices_for") != own or own in (doi for _, doi in found):   # it is an erratum itself
+            return
+        for kind, doi in found:
+            if doi and all(n["doi"] != doi for n in rec.get("notices") or []):
+                rec.setdefault("notices", []).append({"type": kind, "doi": doi, "date": "", "by": "inspire"})
+                say(f"  ! {rec.get('key')} {WORDS[kind]}: https://doi.org/{doi}")
 
     def _aps_errata(self, papers):
         """Errata of the American Physical Society, found by what their titles say."""

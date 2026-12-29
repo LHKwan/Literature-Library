@@ -97,11 +97,18 @@ class Jobs:
         """
         return self._add(True, label, fn, args, kwargs)
 
-    def _add(self, wait, label, fn, args, kwargs):
+    def enqueue_once_more(self, label, fn, *args, **kwargs):
+        """Like :meth:`enqueue`, for a task that has to run again after the same one that is running now, which
+        began before something was added. One that still waits will do."""
+        with self.lock:
+            waits = next((j for j in self.waiting if self.calls[j] == (fn, args, kwargs)), None)
+        return waits or self._add(True, label, fn, args, kwargs, again=True)
+
+    def _add(self, wait, label, fn, args, kwargs, again=False):
         with self.lock:
             if self.current and not wait:
                 raise BusyError(f"busy with: {self.jobs[self.current]['label']}")
-            if (fn, args, kwargs) in self.calls.values():
+            if not again and (fn, args, kwargs) in self.calls.values():
                 raise BusyError(f"already doing this: {label}")
             jid = secrets.token_hex(4)
             self.jobs[jid] = {"id": jid, "label": label, "state": "waiting", "log": [],
@@ -608,7 +615,7 @@ class AppHandler(BaseHTTPRequestHandler):
         elif kind == "import_commit":
             jid = jobs.enqueue("import", lib.import_commit, data["items"])
         elif kind == "complete_import":
-            jid = jobs.enqueue("import", lib.complete_import, data.get("files") or [], bool(data.get("keep_names")))
+            jid = jobs.enqueue_once_more("import", lib.complete_import, data.get("files") or [], bool(data.get("keep_names")))
         elif kind == "summarize":
             ids = data.get("ids")
             if ids != "placeholders" and not (isinstance(ids, list) and ids):

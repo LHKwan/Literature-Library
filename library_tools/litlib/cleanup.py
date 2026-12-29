@@ -18,7 +18,7 @@ from .text import ascii_fold, clean_ws, fix_accents, other_script, outside_math,
 
 # Raised when the repairs below change: entries made before are repaired once more
 # (library/repairs.py). Those older than REFETCH_VERSION are looked up again instead.
-CLEANUP_VERSION = 18
+CLEANUP_VERSION = 19
 REFETCH_VERSION = 2
 
 # Journals that publish the arXiv preprint itself (arXiv "overlay" journals): a PDF of the
@@ -274,6 +274,7 @@ def tidy_title(title):
     title = re.sub(r"(?<=[A-Za-z]{2}-) (?=\$)", "", title)   # "Lyman- $\\alpha$"
     title = re.sub(r"(?<=[a-z]{5})\.$", "", title)
     title = re.sub(r"\u2018\u2018([^\u2018\u2019]+)\u2019\u2019", "\u201c\\1\u201d", title)   # a double quote made of two single ones
+    title = re.sub(r"(?<=[a-z]{3})\s*\$\^\{?(?:[*\u2217\u2020\u2021]|\\(?:ast|star|d?dagger)\s*)+\}?\$$", "", title)   # the same, raised
     title = re.sub(r"(?:(?<=[a-z]{2}|[A-Z]{2})|\s)[*\u2217\u2020\u2021]+$", "", title)   # the mark of a footnote ("EMISSION LINES*")
     return re.sub(r"(\w\() ([^\s()]+) \)", r"\1\2)", title)   # "SU( N )"
 
@@ -281,6 +282,33 @@ def tidy_title(title):
 def _title_key(title):
     """A title's letters and digits, without its TeX."""
     return re.sub(r"[\W_]", "", re.sub(r"\\[A-Za-z]+", "", title)).lower()
+
+
+def recased(title, other):
+    """A title that a journal prints in capitals, with the small letters of another source, but its own words.
+
+    Parameters
+    ----------
+    title : str
+        ``THE EVOLUTION OF METALLICITY FROM z = 2.7 TO 0.6 WITH KMOS``.
+    other : str
+        The same paper's title elsewhere: ``The evolution of metallicity from z=2.7-0.6 with KMOS``.
+
+    Returns
+    -------
+    str
+        The title; "" if fewer than three fifths of its words are in the other one.
+    """
+    if same_letters(title, other):
+        return other
+    word = r"[^\W\d_]{2,}"
+    known = {w.lower(): w for w in reversed(re.findall(word, outside_math(other, str, lambda s: " ")))}   # the first of each
+    words = re.findall(word, outside_math(title, str, lambda s: " "))
+    if sum(w.lower() in known for w in words) < 0.6 * max(1, len(words)):
+        return ""
+    small = lambda m: known.get(m[0].lower(), m[0].lower()) if m[0].isupper() else m[0]  # noqa: E731
+    out = outside_math(title, lambda s: re.sub(word, small, s))
+    return out[:1].upper() + out[1:]
 
 
 def same_letters(title, other):
@@ -566,7 +594,7 @@ _TEX_STYLE = r"(?:it|em|bf|sl|rm|sc|tt|sf|textit|textbf|emph|textrm|texttt|texts
 
 
 def _plain(text):
-    text = tex_accents(text)
+    text = re.sub(r"(?<![\\\w^])\{([^\W\d_a-zA-Z])\}|(?<=[^\W\d_])\{([^\W\d_a-zA-Z])\}", r"\1\2", tex_accents(text))   # "Neto{\u010d}n{\u00fd}"
     for _ in range(3):  # nested styles
         text = re.sub(r"\{\\" + _TEX_STYLE + r"\s+([^{}]*)\}", r"\1", text)
         text = re.sub(r"\\" + _TEX_STYLE + r"\{([^{}]*)\}", r"\1", text)

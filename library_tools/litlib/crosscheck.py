@@ -184,6 +184,14 @@ def _about_title(rec, inspire, text):
     return out
 
 
+def _about_roles(rec, inspire):
+    """People that Crossref has as the editors of a book and INSPIRE as its authors."""
+    names = lambda people: [surname_key(a.get("family", "")) for a in people]  # noqa: E731
+    if inspire.get("editors") or not inspire.get("writers") or names(inspire["writers"]) != names(rec.get("authors") or []):
+        return []
+    return ["cited as editors (INSPIRE: they are the authors)"]
+
+
 def disagreements(rec, inspire, text="", readable=True):
     """What the sources of an entry disagree about.
 
@@ -207,5 +215,5 @@ def disagreements(rec, inspire, text="", readable=True):
     if (rec.get("doi") or "-").lower() in inspire.get("about", []):
         inspire = {}   # its record is that of the paper which this erratum corrects
     seen = (_about_pdf(rec, text) or _spellings(rec, text)) if readable else []
-    return _about_numbers(rec, inspire, text) + _about_authors(rec, inspire, text) + seen + (
+    return _about_numbers(rec, inspire, text) + _about_authors(rec, inspire, text) + _about_roles(rec, inspire) + seen + (
         [] if any(" in the title " in s for s in seen) else _about_title(rec, inspire, text))

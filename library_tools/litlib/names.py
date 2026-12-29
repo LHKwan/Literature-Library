@@ -63,7 +63,8 @@ def tidy_name(person, typed=False):
         family += " " + suffix
     whole = clean_ws(f"{given} {family}")
     if is_group(whole):  # also one that was once split into {"given": "{LIGO", "family": "Collaboration}"}
-        return {"given": "", "family": whole.strip("{}")}
+        whole = whole.strip("{}")
+        return {"given": "", "family": whole if typed else re.sub(r"^The (?=\S+ )", "", whole)}   # one form in every entry
     words = family.split(" ")
     if not given:
         n = 0

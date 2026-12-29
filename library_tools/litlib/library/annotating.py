@@ -62,7 +62,8 @@ class AnnotatingMixin:
                 if version and self.note_path(rec) not in self._note_cache:
                     unread.append(rec.get("key") or rec.get("title") or rec["id"])
                 auto = rec.get("summary_source", "auto") == "auto"   # the first sentences of the abstract, not your words
-                texts = [(name, rec[part].strip()) for part, name in (("summary", "Summary (from the abstract)" if auto else "Summary"), ("abstract", "Abstract"))
+                by = {"claude": "Claude", "claude-api": "Claude", "gemini": "Gemini"}.get(rec.get("summary_source"), "")
+                texts = [(name, rec[part].strip()) for part, name in (("summary", "Summary (from the abstract)" if auto else f"Summary (by {by})" if by else "Summary"), ("abstract", "Abstract"))
                          if part in parts and (rec.get(part) or "").strip()
                          # a summary the app took from the abstract says nothing more than that
                          and not (part == "summary" and "abstract" in parts and rec.get("abstract") and auto)]

@@ -113,9 +113,21 @@ window.libraryAddReference = (frame, text) => {
     doi = /\b10\.\d{4,9}\/[^\s,;]+/.exec(text);
   const typed = number ? number[1] : doi ? doi[0].replace(/[.)\]]+$/, '') : text;
   const here = DATA.papers.find(p => p.key && (number && p.arxiv === number[1] || doi && (p.doi || '').toLowerCase() === typed.toLowerCase()));
-  if (here) { toast('In your library already: ' + here.key); return; }
+  const own = here || (typed === text && ownReference(text));
+  if (own) { toast('In your library already: ' + own.key); return; }
   openAdd({text: typed});
 };
+// The paper of the library that a reference names: its first author, with its title or its volume and first page.
+function ownReference(text) {
+  const plain = s => fold(s).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(), said = ' ' + plain(text) + ' ';
+  const has = s => !!plain(s) && said.includes(' ' + plain(s) + ' ');
+  return DATA.papers.find(p => {
+    const first = p.key && (p.authors_list || [])[0];
+    if (!first || !has(first.family)) return false;
+    const title = plain(p.title), page = String(p.pages || '').split(/[-\u2013]/)[0];
+    return title.length > 20 && has(title) || p.volume && page.length > 1 && has(p.volume) && has(page) && has(String(p.year));
+  });
+}
 function openAdd(before) {
   // before: what was typed last time, when adding did not work (the dialog comes back with it)
   const was = before || {};

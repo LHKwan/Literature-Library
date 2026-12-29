@@ -63,7 +63,7 @@ def test_a_look_up_asks_before_it_replaces_a_correction(corrected):
 
 
 # --- groups -------------------------------------------------------------------------------------------------
-@pytest.mark.parametrize("given, family", [("The Supernova Cosmology", "Project"), ("Sloan Digital Sky", "Survey"), ("Event Horizon Telescope", "Collaboration")])
+@pytest.mark.parametrize("given, family", [("Supernova Cosmology", "Project"), ("Sloan Digital Sky", "Survey"), ("Event Horizon Telescope", "Collaboration")])
 def test_a_group_is_no_person(given, family):
     assert tidy_name({"given": given, "family": family}) == {"given": "", "family": f"{given} {family}"}
 

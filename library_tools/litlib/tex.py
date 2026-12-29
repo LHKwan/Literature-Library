@@ -15,6 +15,7 @@ _MATHS = re.compile(r"""^```[\s\S]*?^```|`[^`\n]+`|\\\$|\$\$[\s\S]+?\$\$|\\\[[\s
     |\\begin\{(?P<env>[a-z]+\*?)\}[\s\S]+?\\end\{(?P=env)\}|\\(?:eq)?ref\{[^{}\n]+\}
     |\$(?!\d[^$\n\\^_={}<>+*/]*\s[A-Za-z]{3,}\b[^$\n\\^_={}<>+*/]*\$)
      (?:\s(?:\\.|[^$\\\n`])*\s|(?:\\.|[^$\\\n`])*(?:\\.|[^$\\\n`\s]))\$(?!\d)
+    |\$(?=[-+=<>~^_\\{])(?:\\.|[^$\\\n`])*?(?:\\.|[^$\\\n`\s])\$(?=\d)
     |\$(?=[^$\n`]*[\\^_=])(?:\\.|[^$\\\n`])+\s\$(?![\w\\$])|\$""", re.M | re.X)
 _OWN_DISPLAY = re.compile(r"\\begin\{((?:align|alignat|gather|equation|multline|flalign|eqnarray)\*?)\}(?:(?!\\begin\{\1\})[\s\S])*\\end\{\1\}")
 _INSIDE = {"align": "aligned", "flalign": "aligned", "eqnarray": "aligned", "gather": "gathered", "multline": "gathered"}

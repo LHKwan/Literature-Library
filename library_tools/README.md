@@ -108,7 +108,8 @@ images. To **comment**, highlight some text (or select a drawing or text box) an
 the speech-bubble button that appears next to it; the speech-bubble button in the toolbar
 lists all comments of the paper, also those made in other PDF programs. With the highlighter
 on, drag along a line of text; you may start just beside it, and go on over a page break (each
-page then gets its own highlight, without footnotes and running heads between them). In a narrow window,
+page then gets its own highlight, without footnotes and running heads between them; a caption between two columns is
+left out too). In a narrow window,
 *Text box* and *Image* are in the » menu. (Away from text, as on a figure,
 it draws a freehand band.)
 
@@ -480,8 +481,8 @@ its title opens the online version). Drop its PDF into a `papers/` folder later 
 attaches to the entry automatically.
 
 **Nothing is deleted behind your back.** If a PDF disappears from `papers/`, its entry
-(with notes, tags and summary) waits in the *Removed* tab until you choose: restore it,
-keep the entry without a PDF (it keeps its project), or delete it. PDFs you remove in the app
+(with notes, tags and summary) waits in the *Removed* tab until you choose: put the PDF back into `papers/`
+(under any name), keep the entry without a PDF (it keeps its project), or delete it. PDFs you remove in the app
 go to `library_tools/trash/` first; *Empty trash* (with two or more) deletes all those listed for good. Papers with more than one PDF (identical copies, or arXiv
 and journal versions) are listed in the *Duplicates* tab.
 
