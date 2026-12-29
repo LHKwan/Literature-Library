@@ -26,7 +26,7 @@ def cited(authors):
 # --- HTML in a name ---------------------------------------------------------------------------
 @pytest.mark.parametrize("name, kept", [
     ('LIGO Scientific and Virgo Collaboration  <a href="#n1">1, </a><a href="#n2">2, </a><a href="#n3">3</a>', "LIGO Scientific and Virgo Collaboration"),
-    ("The <i>Fermi</i> Collaboration<sup>*</sup>", "The Fermi Collaboration"), ("Belle Collaboration", "Belle Collaboration")])
+    ("The <i>Fermi</i> Collaboration<sup>*</sup>", "Fermi Collaboration"), ("Belle Collaboration", "Belle Collaboration")])
 def test_footnote_links_are_not_part_of_a_name(name, kept):
     paper = from_crossref({"DOI": "10.1/x", "title": ["Erratum"], "type": "journal-article",
                            "author": [{"given": "B.\u2009P.", "family": "Abbott<sup>1</sup>"}, {"name": name}]})

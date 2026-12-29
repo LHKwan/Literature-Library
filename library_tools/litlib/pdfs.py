@@ -563,7 +563,7 @@ def pretty_doi(doi):
     if not fixed:
         rest = code[len("physrev"):]
         fixed = "PhysRev" + (rest.upper() if len(rest) == 1 else rest.capitalize())
-    return m.group(1) + fixed + m.group(3)
+    return m.group(1) + fixed + m.group(3).upper()   # "46.R6797"
 
 
 def find_ids(filename, info):

@@ -43,6 +43,7 @@ from .settings import (
 )
 from .selfcheck import altered, raw_crossref
 from .supplements import supplement_title
+from .suspicions import in_capitals
 from .text import (
     SUFFIX_RE,
     ascii_fold,
@@ -954,8 +955,9 @@ def _known_doi(ids, ax):
 
 def _merged(ids, info, ax, cr, partial):
     """One set of metadata from arXiv's and Crossref's (see :func:`fetch_metadata`)."""
+    capitals = lambda title: title.isupper() or in_capitals(title)  # noqa: E731
     use_cr_title = cr and cr["title"] and not re.search("<mml:|<math", cr["title"])
-    if use_cr_title and ax and (other_script(cr["title"]) or cr["title"].isupper() and not ax["title"].isupper()   # printed in capitals by the journal
+    if use_cr_title and ax and (other_script(cr["title"]) or capitals(cr["title"]) and not capitals(ax["title"])   # printed in capitals by the journal
                                 or cr["title_has_math"] and "$" in ax["title"] and same_letters(cr["title"], ax["title"])):
         use_cr_title = False
     meta = {

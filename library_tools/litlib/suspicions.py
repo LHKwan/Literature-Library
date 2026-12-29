@@ -17,6 +17,18 @@ _COMMON = "etaoinsrldcu"   # each is more than 1 letter in 60 in English, French
 _RARE = 0.002
 
 
+def in_capitals(title):
+    """Whether a title of several words is in capitals only, as some journals print it.
+
+    Parameters
+    ----------
+    title : str
+        May contain ``$...$``.
+    """
+    words = re.findall(r"[^\W\d_]{2,}", outside_math(title, str, lambda s: ""))
+    return len(words) >= 4 and sum(w.isupper() for w in words) >= 0.8 * len(words)   # "A 350 MHz SURVEY OF ..."
+
+
 def suspicions(rec):
     """What looks wrong in the title, the authors and the year of an entry.
 
@@ -41,8 +53,7 @@ def suspicions(rec):
         out.append("the title has the marks of a web page in it")
     if title.replace(r"\$", "").count("$") % 2 or not braces_match(title):
         out.append("a formula in the title does not end")
-    words = re.findall(r"[^\W\d_]{2,}", outside_math(title, str, lambda s: ""))
-    if len(words) >= 4 and all(w.isupper() for w in words):
+    if in_capitals(title):
         out.append("the title is in capitals only")
     if other_script(title):
         out.append("the title is not in Latin letters")

@@ -1,12 +1,13 @@
-"""What INSPIRE knows of the people of an entry and Crossref does not say: who are editors, "Jr.", and the collaboration.
+"""What INSPIRE knows of an entry and Crossref does not say: who are editors, "Jr.", the collaboration, and small letters in a title.
 
-INSPIRE only adds here: a name is never exchanged for another one, see :mod:`litlib.crosscheck` for what the two disagree about.
+INSPIRE only adds here: a name or a word is never exchanged for another one, see :mod:`litlib.crosscheck` for what the two disagree about.
 """
 from __future__ import annotations
 
-from .cleanup import surname_key
+from .cleanup import same_letters, surname_key, tidy_title
 from .names import tidy_name
 from .settings import BOOK_TYPES, MANY_AUTHORS
+from .suspicions import in_capitals
 from .text import is_group, is_others, without_suffix
 
 
@@ -40,7 +41,7 @@ def _with_suffix(people, theirs):
 
 
 def complete_people(rec, theirs):
-    """Add to an entry what INSPIRE knows of its people (in place).
+    """Add to an entry what INSPIRE knows of its people, and the small letters of a title printed in capitals (in place).
 
     Parameters
     ----------
@@ -66,4 +67,9 @@ def complete_people(rec, theirs):
     if len(named) > MANY_AUTHORS and groups and not any(is_group(a.get("family", "")) for a in named):
         rec["authors"] = named + [{"given": "", "family": g} for g in groups]
         said.append(" and ".join(groups))
+    if in_capitals(rec.get("title") or ""):
+        small = next((t for t in theirs.get("titles") or [] if not in_capitals(t) and same_letters(t, rec["title"])), "")
+        if small:
+            rec["title"] = tidy_title(small)
+            said.append("small letters in the title")
     return ", ".join(said)
