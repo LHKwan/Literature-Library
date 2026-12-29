@@ -345,6 +345,9 @@ class OutsideMixin:
         text = decode_note(path.read_bytes()).replace("\r\n", "\n")
         body = note_body(text)
         if body not in mine:
+            if "```" not in body:   # what both have is not written twice
+                known = {p.strip() for p in re.split(r"\n\s*\n", mine)}
+                body = "\n\n".join(p for p in re.split(r"\n\s*\n", body) if p.strip() not in known)
             self.write_note(rec, join_notes(mine, body), version, also=header_lines(text))
         self.trash_dir.mkdir(parents=True, exist_ok=True)
         shutil.move(str(path), str(free_path(self.trash_dir, f"notes_{path.name}", ".md")))

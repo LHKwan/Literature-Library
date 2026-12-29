@@ -18,12 +18,15 @@ from pathlib import Path
 from .citations import crossref_fields, semantic_fields
 from .metadata import MAX_PDF_BYTES, UnsafePDF, check_pdf, http_get
 from .pdfs import read_pdf
-from .settings import NetworkError, State, say
+from .settings import BOOK_TYPES, NetworkError, State, say
 from .text import first_family, fold_for_search, squash, title_in_text
 
 _META = re.compile(r"<meta\b[^>]*>", re.I)
 _ATTRIBUTE = re.compile(r"""\b(name|content)\s*=\s*(?:"([^"]*)"|'([^']*)')""", re.I)
 _ARXIV_PDF = re.compile(r"https://(?:www\.)?arxiv\.org/(?:pdf|abs)/(.+?)(?:v\d+)?(?:\.pdf)?$")
+
+
+DISTINCT = 6   # words from which on the title of a book is its own
 
 
 def web_address(url):
@@ -89,11 +92,13 @@ def shows(rec, text):
     and most words of the title. A scan without text cannot be checked and passes."""
     if not text.strip():
         return True
-    if squash(rec.get("doi")) in squash(text) or title_in_text(rec.get("title", ""), text):
+    if rec.get("doi") and squash(rec["doi"]) in squash(text):
         return True
+    if title_in_text(rec.get("title", ""), text) and (len(re.findall(r"\w{3,}", rec["title"])) >= DISTINCT or rec.get("type") not in BOOK_TYPES):
+        return True   # of a book, "Modern Cosmology" is the title of others too
     words = set(re.findall(r"\w{4,}", fold_for_search(rec.get("title", ""))))
     there = set(re.findall(r"\w{4,}", fold_for_search(text)))
-    return fold_for_search(first_family(rec)) in fold_for_search(text) and len(words & there) >= 0.6 * max(len(words), 1)
+    return bool(first_family(rec)) and fold_for_search(first_family(rec)) in fold_for_search(text) and len(words & there) >= 0.6 * max(len(words), 1)
 
 
 class _Search:
@@ -102,6 +107,7 @@ class _Search:
     def __init__(self, rec):
         self.rec = rec
         self.free = False     # some service calls the paper free
+        self.licensed = False   # the journal does
         self.closed = ""      # the website that did not hand over the PDF
         self.busy = ""        # why a service could not be asked
         self.tried = set()
@@ -111,7 +117,7 @@ class _Search:
         doi = self.rec["doi"]
         work = self._ask(lambda: crossref_fields([doi], "license,link").get(doi.lower()))
         if work and is_open(work):
-            self.free = True
+            self.free = self.licensed = True
             yield from pdf_links(work)
             yield self._ask(lambda: linked_pdf(_get("https://doi.org/" + urllib.parse.quote(doi, safe="/:;,.()"),
                                                     max_bytes=5_000_000)), website=True)
@@ -163,6 +169,7 @@ class _Search:
                 if shows(self.rec, read_pdf(path)["text"]):
                     return data, url
             say("    it is the PDF of another paper: not used")
+            self.free = self.licensed
         return None
 
     def reason(self):

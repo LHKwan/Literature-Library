@@ -41,13 +41,31 @@
 
   // pdf.js highlights a selection only within one page. Over a page break, each page's part
   // of the selection becomes a highlight of its own.
+  // What a page break puts between two halves of a sentence is left out: footnotes (in smaller letters) and page
+  // numbers at the foot of the first page, the running head of the next one.
+  function sentence(all, box, first, last) {
+    const size = all.map(p => p.r.height).sort((a, b) => a - b)[all.length >> 1], out = [...all];
+    while (!last && out.length > 1) {
+      const p = out.at(-1), above = out.slice(0, -1).filter(q => q.r.bottom <= p.r.top + 2 && q.r.right > p.r.left && q.r.left < p.r.right).map(q => q.r.bottom);
+      const alone = p.r.top > box.top + 0.85 * box.height && above.length && p.r.top - Math.max(...above) > 0.8 * size;
+      if (p.r.height > 0.9 * size && !alone) break;
+      out.pop();
+    }
+    while (!first && out.length > 1) {
+      const p = out[0], line = out.filter(q => Math.abs(q.r.bottom - p.r.bottom) < 0.5 * size), below = out.filter(q => q.r.top >= p.r.bottom - 2);
+      if (p.r.top > box.top + 0.15 * box.height || !below.length || Math.min(...below.map(q => q.r.top)) - p.r.bottom < 0.8 * size) break;
+      out.splice(0, out.length, ...out.filter(q => !line.includes(q)));
+    }
+    return out;
+  }
   function pageParts() {
     const sel = getSelection();
     if (!sel || sel.isCollapsed || !sel.rangeCount) return [];
     const all = sel.getRangeAt(0), out = [];
-    for (const layer of document.querySelectorAll('.textLayer')) {
-      if (!all.intersectsNode(layer)) continue;
-      const texts = pieces(layer).filter(p => all.intersectsNode(p.node)).map(p => p.node);
+    const layers = [...document.querySelectorAll('.textLayer')].filter(l => all.intersectsNode(l));
+    for (const layer of layers) {
+      const here = pieces(layer).filter(p => all.intersectsNode(p.node));
+      const texts = (here.length ? sentence(here, layer.getBoundingClientRect(), layer === layers[0], layer === layers.at(-1)) : here).map(p => p.node);
       if (!texts.length) continue;
       const first = texts[0], last = texts.at(-1), part = document.createRange();
       part.setStart(first, first === all.startContainer ? all.startOffset : 0);
@@ -81,6 +99,14 @@
 
   function attach(app) {
     app.eventBus.on('annotationeditoruimanager', e => { if (e.uiManager) overPages(e.uiManager); });
+    // a drag that ends over the colours of the highlighter ends on the text below them
+    document.addEventListener('pointerdown', e => {
+      if (!e.target.closest || !e.target.closest('.textLayer') || !app.pdfViewer || app.pdfViewer.annotationEditorMode !== HIGHLIGHT) return;
+      document.body.classList.add('libraryDragging');
+      const done = new AbortController();
+      for (const end of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(end, ev => { if (ev.type === 'blur' && ev.target !== window) return; done.abort(); setTimeout(() => document.body.classList.remove('libraryDragging')); },
+        {capture: true, signal: done.signal});
+    }, true);
     document.addEventListener('pointerdown', e => {
       if (e.button !== 0 || e.ctrlKey || !app.pdfViewer || app.pdfViewer.annotationEditorMode !== HIGHLIGHT) return;
       const t = e.target, layer = t.closest && t.closest('.textLayer');

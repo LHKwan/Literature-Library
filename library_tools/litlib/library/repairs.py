@@ -25,14 +25,14 @@ from .versions import BATCH
 def _look_again(rec):
     """Whether an entry may have one of the faults that only a new look-up can correct: the name of
     a series in the book's title, words run together where a formula was, the year of a paper in
-    a volume's first issues, spaces beside letters in italics ("SU( N )", "E. coli -based"), something
-    missing (see :func:`faults`), and names that INSPIRE may know better."""
+    a volume's first issues, spaces beside letters in italics ("SU( N )", "E. coli -based"), a chapter without
+    the editors of its book, something missing (see :func:`faults`), and names that INSPIRE may know better."""
     return bool((rec.get("doi") or rec.get("arxiv")) and rec.get("published") and (
         re.search(r"\s[\u2014\u2013-]\s*[A-Z][A-Za-z]+\s*\([^()]+\)$", rec.get("journal") or "")
         or re.search(r"\$\$|[a-z]{3}[A-Z]|\d[a-z]{4}", rec.get("title") or "")
         or str(rec.get("issue") or "") in ("1", "2")
         or re.search(r"\(\s|\s\$[_^]", rec.get("title") or "") or faults(rec)
-        or rec.get("type") == "proceedings-article" and not rec.get("arxiv")) or any(map(is_doubtful, rec.get("authors") or [])))
+        or rec.get("type") == "book-chapter" and not rec.get("editors") or rec.get("type") == "proceedings-article" and not rec.get("arxiv")) or any(map(is_doubtful, rec.get("authors") or [])))
 
 
 def repair_record(rec, ax_authors=(), ax_title=""):

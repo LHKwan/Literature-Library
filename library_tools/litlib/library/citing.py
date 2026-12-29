@@ -196,10 +196,11 @@ class CitingMixin:
             Services that do not answer, left out.
         """
         todo = self._without_title()[:NAMED_AT_ONCE]
-        about = [{} for _ in todo]
+        about, printed = [{} for _ in todo], set()   # printed: those with the year of the journal; Semantic Scholar's is often arXiv's
         for name, get in (("INSPIRE", inspire_descriptions), ("Semantic Scholar", semantic_descriptions),
                           ("Crossref", crossref_descriptions)):
-            asked = [i for i, known in enumerate(about) if not (known.get("title") and known.get("abstract"))]
+            asked = [i for i, known in enumerate(about) if not (known.get("title") and known.get("abstract"))
+                     or name == "Crossref" and todo[i].get("doi") and i not in printed]
             for start in range(0, len(asked), BATCH):
                 if name in down:
                     break
@@ -209,7 +210,9 @@ class CitingMixin:
                     with self.unlocked():
                         answers = get([todo[i] for i in chunk])
                     for i, more in zip(chunk, answers):
-                        about[i] = {**more, **about[i]}
+                        about[i] = {**more, **about[i], **({"year": more["year"]} if name == "Crossref" and more.get("year") and i not in printed else {})}
+                        if name == "INSPIRE" and more.get("year"):
+                            printed.add(i)
                 except NetworkError as err:
                     say(f"  ! {name}: {err}")
                     down.add(name)

@@ -13,9 +13,9 @@ from ..reading_lists import A_BOOK, NO_NUMBER, NO_PAPER, may_be_title, parse_rea
 from ..records import (META_FIELDS, apply_meta, authors_text, differences, same_number, file_stem, has_pdf, new_record, same_paper,
                        venue_text)
 from ..messages import plain_error
-from ..settings import (ARXIV_ID_RE, ARXIV_URL_RE, NO_TAG_HEADINGS, PAPERS_DIR, STATUS_WORDS, STATUSES,
+from ..settings import (ARXIV_ID_RE, ARXIV_URL_RE, BOOK_TYPES, DOI_RE, NO_TAG_HEADINGS, PAPERS_DIR, STATUS_WORDS, STATUSES,
                         NetworkError, RefusedError, ServiceBusyError, State, notice, progress, say, today)
-from ..text import (ascii_fold, clean_projects, clean_tags, first_family, fold_for_search, similarity, slug,
+from ..text import (ascii_fold, bare_doi, clean_projects, clean_tags, first_family, fold_for_search, similarity, slug,
                     title_in_text)
 from ..updates import APS_PREFIX, aps_targets
 from .projects import check_folder_name
@@ -130,7 +130,8 @@ class AddMixin:
                 say(f"  {plain_error(err)}")
                 version = "It has no arXiv version" if not rec.get("partial") else "Its arXiv version could not be looked for (the next Rescan folder does)"
                 notice(f"{'Added' if new else 'Already in the library:'} {rec.get('key') or 'the paper'}. {version} and no free "
-                       f"PDF could be downloaded: save the journal's PDF into {where} and press Rescan folder.")
+                       f"PDF could be downloaded{f' ({plain_error(err).rstrip(chr(46))})' if isinstance(err, NetworkError) or 'busy' in str(err) else ''}: "
+                       f"save {'a' if rec.get('type') in BOOK_TYPES else 'the journal’s'} PDF into {where} and press Rescan folder.")
         elif pdf:
             m = re.search(r"(?:\d{4}\.\d{4,5}|/\d{7})v(\d+)", text)
             try:
@@ -182,6 +183,10 @@ class AddMixin:
         doi, arxiv = self._bare_id("doi", doi), self._bare_id("arxiv", arxiv)
         if ARXIV_ID_RE.match(doi) or ARXIV_URL_RE.search(doi):   # an arXiv number in the DOI's box
             doi, arxiv = "", self._bare_id("arxiv", doi)
+        elif arxiv and not ARXIV_ID_RE.match(arxiv):
+            if not DOI_RE.fullmatch(bare_doi(arxiv)):
+                raise ValueError(f"“{arxiv}” is not an arXiv number: it should look like 2004.09812 or hep-th/9711200. Nothing was changed.")
+            doi, arxiv = bare_doi(arxiv), ""   # a DOI in arXiv's box
         if not doi and not arxiv:
             raise ValueError("Type a DOI or an arXiv ID first: with both boxes empty nothing was changed.")
         same_doi, same_arxiv = doi == (rec.get("doi") or ""), arxiv == (rec.get("arxiv") or "")

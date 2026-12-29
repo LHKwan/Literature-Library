@@ -509,7 +509,8 @@ class ScanMixin:
             return
         # The first scan that finds PDFs finds a whole library, not "new papers"
         # to look at (also when that scan failed half-way and runs again).
-        rec = new_record(title=usable_title(info["title"]) or Path(loc["name"]).stem,
+        named, called = usable_title(info["title"]), Path(loc["name"]).stem
+        rec = new_record(title=called if len(named.split()) < 2 <= len(called.split()) else named or called,   # "scan" says less than the file's name
                          arxiv=ids["arxiv"], doi=ids["doi"], files=entries,
                          inbox=bool(self.db.get("scanned")))
         if meta:
@@ -560,8 +561,8 @@ class ScanMixin:
                 return meta
         except (ServiceBusyError, RefusedError) as err:
             # the network works: only this paper waits, the scan goes on
-            say(f"    ! {err}. {label} stays unidentified for now; press Rescan folder "
-                "later to try again.")
+            say(f"    ! {err}. {label} " + ("stays unidentified for now" if path is not None else "stays as it is for now")
+                + "; press Rescan folder later to try again.")
             return None
         except NetworkError as err:
             ids["again"] = path is not None

@@ -389,6 +389,8 @@ def arxiv_search(target):
     if len(words) >= 3:  # arXiv may list a collaboration where the journal lists its members
         by_title = " AND ".join(f"ti:{w}" for w in words)
         queries.append(by_title)
+    if not surnames:   # nothing but a title, which other works have too ("Modern Cosmology")
+        by_title = queries[0] if queries else ""
     for query in queries:
         best, best_score = None, 0.0
         for entry in arxiv_entries({"search_query": query, "max_results": 25}):
@@ -425,7 +427,7 @@ def _pages(msg):
     return re.sub(rf"^{re.escape(msg.get('volume') or '-')}_(?=\d)", "", pages)   # 100_60008
 
 
-def _year(msg):
+def issue_year(msg):
     """The year on a paper's issue: that of the print date, or of the day the issue went online. Where only
     the day of the paper is known, one of November or December in the first two issues of a volume is of the next year."""
     issue = (msg.get("journal-issue") or {}).get("published-online")
@@ -499,13 +501,14 @@ def from_crossref(msg):
         "volume": series[1] if series else re.sub(r"^0+(?=\d)", "", msg.get("volume") or ""),
         "issue": msg.get("issue", ""),
         "pages": series[2] if series else _pages(msg),
-        "year": _year(msg),
+        "year": issue_year(msg),
         "type": kind,
         "abstract": abstract,
         "isbn": (msg.get("ISBN") or [""])[0].rsplit("/", 1)[-1] if kind in BOOK_TYPES else "",
-        "edition": str(msg.get("edition-number") or "") if kind in BOOK_TYPES else "",
+        "edition": re.sub(r"^1$", "", str(msg.get("edition-number") or "")) if kind in BOOK_TYPES else "",   # a first edition is not named
         "institution": clean_ws(_institution(msg)) if item_kind({"type": kind, "published": True}) in ("thesis", "other") else "",
         "editors": [_person(a) for a in msg.get("editor") or [] if a.get("family")] if kind == "book-chapter" and msg.get("author") else [],
+        "isbns": [i.rsplit("/", 1)[-1] for i in msg.get("ISBN") or []],
         "url": ((msg.get("resource") or {}).get("primary") or {}).get("URL", ""),
     }
 
@@ -785,7 +788,7 @@ def fetch_metadata(ids, info):
     if maybe and not cr:
         meta["altered"].append(f"cited as a preprint, but the same authors have “{maybe['title']}” in {maybe['journal']} {maybe['volume']} "
                                f"({maybe['year']}), doi:{maybe['doi']}")
-    return _with_whole_names(_with_lost_letters(meta), ax)
+    return _with_whole_names(_with_book_people(_with_lost_letters(meta), cr), ax)
 
 
 def _with_lost_letters(meta):
@@ -801,6 +804,25 @@ def _with_lost_letters(meta):
     meta["title"] = with_lost_letters(meta["title"], titles)
     for a, name in zip(meta["authors"], names):
         a["family"], _, a["given"] = (x.strip() for x in with_lost_letters(name, people).partition(","))
+    return meta
+
+
+def _with_book_people(meta, cr):
+    """Ask for the people of a book by its ISBN where Crossref names none: the editors of a chapter's book, or the authors."""
+    from .finding import people_of_book   # it needs this module
+    chapter = meta["type"] == "book-chapter"
+    if State.offline or not (cr and cr.get("isbns")) or not (chapter and not meta.get("editors") or meta["type"] in BOOK_TYPES and not meta["authors"]):
+        return meta
+    try:
+        people, editors = people_of_book(cr["isbns"][0])
+    except NetworkError as err:
+        say(f"    ! {(meta.get('title') or '')[:70]}: {plain_reason(err)}, so the people of the book are as registered")
+        return meta
+    own = {fold_for_search(a.get("family", "")) for a in meta["authors"]}
+    if chapter and (editors or not own & {fold_for_search(a["family"]) for a in people}):   # else a chapter of a book by the same authors
+        meta["editors"] = people
+    elif not chapter and people:
+        meta["authors"], meta["editors_only"] = people, editors
     return meta
 
 

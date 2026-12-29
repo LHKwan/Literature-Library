@@ -10,7 +10,7 @@ from ..finding import find_papers, mistyped_isbn
 from ..names import tidy_name
 from ..pdfs import ids_from_text
 from ..records import authors_text, new_record, same_paper, venue_text
-from ..settings import DOI_RE, STATUSES, State, say
+from ..settings import DOI_RE, STATUSES, State, notice, say
 from ..text import SUFFIX_RE, bare_doi, clean_projects, clean_tags, clean_ws, is_group, outside_math, similarity, split_name
 from .notes import note_name
 
@@ -279,6 +279,7 @@ class HandEditMixin:
                     del retired[k]
                 if old:
                     self._retire_key(old, rec, rec)  # a key you may have cited is never given to another paper
+                    notice(f"The citation key {old} is now {key}. Links in notes follow; in LaTeX files that cite {old}, change it to {key} too.")
                 rec["key"], rec["own_key"] = key, True
                 self._move_note(rec, old)   # also from the name it had while it had no key
             self._finalise()

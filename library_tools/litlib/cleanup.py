@@ -303,6 +303,8 @@ def _spaces_at_formulas(title, other):
         if dollar < 0 or re.search(r"\s", title[start:end]) or not re.search(r"\s", other[theirs[k - 1] + 1:theirs[k]]):
             continue
         at = dollar + title[:dollar].count("$") % 2   # before a formula, or after it
+        if title[at - 1] in "-\u2010\u2011\u2013/(":   # "High-$p_T$"
+            continue
         title = title[:at] + " " + title[at:]
     return title
 
@@ -356,6 +358,16 @@ def words_apart(title, *others):
     return title
 
 
+def scripts_joined(title, *others):
+    """The title without the space that a lost index left: ``high-p T`` where another source has ``high-pT``."""
+    for other in filter(None, others):
+        theirs = {ascii_fold(w).lower(): w for w in other.split()}
+        title = outside_math(title, lambda s: re.sub(
+            r"(\S*[^\W\d_]) ([A-Z]{1,2}|\d{1,2})(?=[\s,.:;]|$)",
+            lambda m: m[1] + m[2] if ascii_fold(m[1] + m[2]).lower() in theirs and ascii_fold(m[1]).lower() not in theirs else m[0], s))
+    return title
+
+
 def title_with_maths(title, *others):
     """The title with its formulas, if another source has them and this one lost them.
 
@@ -396,9 +408,11 @@ def title_with_capitals(title, *others):
     mixed = lambda w: not w.isupper() and not w[1:].islower() and len(w) > 1  # noqa: E731
     for other in others:
         theirs = word.findall(other or "")
+        capitals = [w for w in theirs if w.isupper() and len(w) > 1]
+        short = capitals if 3 * len(capitals) <= len(theirs) else []   # "GADGET", but not a title in capitals
         if [w.lower() for w in word.findall(title)] == [w.lower() for w in theirs]:
             spelled = iter(theirs)
-            title = word.sub(lambda m: (lambda w: w if mixed(w) and not mixed(m[0]) else m[0])(next(spelled)), title)
+            title = word.sub(lambda m: (lambda w: w if (mixed(w) or w in short and not m[0].isupper()) and not mixed(m[0]) else m[0])(next(spelled)), title)
     return title
 
 
@@ -433,7 +447,7 @@ def better_title(title, *others):
     """The title with the formulas (:func:`title_with_maths`) and the capitals
     (:func:`title_with_capitals`) that it lost in one source and has in another, and the spaces
     (:func:`title_with_spaces`)."""
-    title = title_with_lost_formulas(title, *others)
+    title = scripts_joined(title_with_lost_formulas(title, *others), *others)
     return title_with_capitals(title_with_maths(title_with_spaces(words_apart(title, *others), *others), *others), *others)
 
 
@@ -491,6 +505,7 @@ def tidy_publisher(name):
     """
     name = clean_ws(name or "")
     name = re.sub(r"(?<=\w) \([A-Z&]{2,8}\)$", "", name)
+    name = re.sub(r"(Press|House|Verlag)[A-Z][a-z]+$", r"\1", name)   # "Oxford University PressOxford": its town
     while _LEGAL_RE.search(name):
         name = _LEGAL_RE.sub("", name)
     if name.isupper() and len(name.split()) > 1:

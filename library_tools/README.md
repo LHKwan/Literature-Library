@@ -108,7 +108,8 @@ images. To **comment**, highlight some text (or select a drawing or text box) an
 the speech-bubble button that appears next to it; the speech-bubble button in the toolbar
 lists all comments of the paper, also those made in other PDF programs. With the highlighter
 on, drag along a line of text; you may start just beside it, and go on over a page break (each
-page then gets its own highlight). (Away from text, as on a figure,
+page then gets its own highlight, without footnotes and running heads between them). In a narrow window,
+*Text box* and *Image* are in the » menu. (Away from text, as on a figure,
 it draws a freehand band.)
 
 Each finished highlight, comment or drawing is written into the PDF file itself about a second
@@ -601,7 +602,8 @@ gets a link such as `[[Wurtz2020]]`.
   with the line of the link.
 - `[[Wurtz2020|their earlier work]]` shows words of your own, and `[[Wurtz2020#page=5]]` opens page 5.
 - If you change a paper's key, or two entries are merged, links with the old key still work here. Your
-  notes are not rewritten, so in other programs such a link leads nowhere until you edit it.
+  notes are not rewritten, so in other programs such a link leads nowhere until you edit it. In your `.tex` files,
+  change `\cite{old key}` yourself: `library.bib` has only the new one.
 - A link to a key that no paper has is underlined with dashes. Codes such as `[[7,1,3]]` stay plain text.
 - These are Obsidian's links too: open the `notes` folder in Obsidian and they lead from note to
   note (a paper without notes has no file there yet).

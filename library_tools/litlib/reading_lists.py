@@ -17,6 +17,7 @@ _ARXIV_TYPED_RE = re.compile(
     re.I)
 _CHECKBOX_RE = re.compile(r"^\[[ xX\-]\]\s+")
 _PROSE_CHARS = 80   # a longer plain line is a remark, not a heading
+_PROSE_WORDS = 5    # one in small letters with more of them is a remark, not a heading
 
 NO_NUMBER = "a link without a title, and no arXiv number or DOI in it"
 NO_PAPER = "no link, DOI or arXiv ID found in it"
@@ -154,7 +155,7 @@ def parse_reading_list(text, titles=()):
         elif not papers:
             mark = HEADING_RE.match(line)
             name = clean_ws(mark.group(2) if mark else line).strip(":*_ ")
-            if not mark and (len(name) > _PROSE_CHARS or name.endswith((".", "!", "?"))):
+            if not mark and (len(name) > _PROSE_CHARS or name.endswith((".", "!", "?")) or name[0].islower() and len(name.split()) > _PROSE_WORDS):
                 topic(name, NO_PAPER)  # leaves "gap" as it is
                 continue
             bullets, gap = [], False

@@ -273,6 +273,7 @@ def offer_backup(db_path, backup_dir, assume_yes=False):
     if ask_yes("Go on from this backup?", assume_yes):
         kept = free_path(db_path.parent, f"damaged-{db_path.stem}.json", ".json")
         db_path.rename(kept)
+        DatabaseMixin.damaged = kept.name
         say(f"  The damaged file is now {kept}")
 
 

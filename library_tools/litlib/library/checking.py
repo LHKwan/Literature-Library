@@ -6,12 +6,13 @@ import re
 from ..citations import BATCH, inspire_records, semantic_fields
 from ..cleanup import merge_authors
 from ..crosscheck import disagreements
+from ..people import all_editors, complete_people
 from ..settings import NetworkError, State, notice, progress, say, today
 from ..text import bare_doi, clean_ws, first_family, is_group
 from ..updates import days_since
 from .attachments import own_files
 
-CHECKS = "2|"   # another one when more is compared: every entry is then checked again
+CHECKS = "3|"   # another one when more is compared: every entry is then checked again
 
 EARLIER = 2   # years: what was printed so long before the preprint may be another paper
 VENUE_DAYS = 90   # a preprint is looked up again after so long
@@ -91,6 +92,10 @@ class CheckMixin:
             for (rec, about), theirs in zip(chunk, found):
                 if _about(rec) != about or rec.get("locked"):
                     continue   # changed meanwhile
+                added = complete_people(rec, theirs)
+                if added:
+                    about = _about(rec)
+                    say(f"  {rec.get('key')}: INSPIRE adds {added}")
                 if rec.get("editors_only") and theirs:   # INSPIRE lists the authors of the chapters too
                     theirs = {**theirs, "authors": theirs["editors"]}
                 if len(rec["authors"]) == 1 and theirs.get("authors") and not is_group(first_family(rec)):

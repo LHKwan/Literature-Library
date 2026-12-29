@@ -19,7 +19,7 @@ from .text import TAG_RE, clean_ws, latex_to_plain, squash, strip_tags
 
 APS_PREFIX = "10.1103/"
 APS_FILE = PROGRAM_DIR / "data" / "aps-errata.tsv"
-BATCH = 40          # DOIs per request to Crossref
+BATCH = 12          # DOIs per request to Crossref, which refuses longer questions (HTTP 403 from about 15)
 TYPES = {           # Crossref's names -> ours; others (a new edition or version) are no news
     "retraction": "retraction", "withdrawal": "retraction", "removal": "retraction",
     "partial_retraction": "partial", "expression_of_concern": "concern",
@@ -125,6 +125,12 @@ def _ask(params):
     return message
 
 
+def asks_too_much(err, dois):
+    """Whether half of a question about many DOIs may do what the whole did not: Crossref does not know one of them
+    (HTTP 400), or refuses the length of the question (403). One DOI alone that is refused means that all are."""
+    return "HTTP 400" in str(err) or "HTTP 403" in str(err) and len(dois) > 1
+
+
 def crossref_notices(dois):
     """Notices about papers, as Crossref has them.
 
@@ -152,7 +158,7 @@ def crossref_notices(dois):
         items = _ask({"filter": ",".join("doi:" + d for d in dois), "select": "DOI,updated-by",
                       "rows": len(dois)})["items"]
     except NetworkError as err:
-        if "HTTP 400" not in str(err):
+        if not asks_too_much(err, dois):
             raise
         if len(dois) == 1:   # Crossref does not take this one
             return {}
