@@ -49,7 +49,7 @@ class WaitingMixin:
         except RefusedError:
             raise   # asking again gives the same answer
         except NetworkError as err:
-            if not self._has_number(text):   # a title: you pick from what is found
+            if not self.has_number(text):   # a title: you pick from what is found
                 raise
             with self.lock:
                 kept = {"text": text, **{k: v for k, v in choices.items() if k != "ask"}, "why": _why(err), "since": today()}
@@ -66,7 +66,7 @@ class WaitingMixin:
         asked : list of tuple
             ``(text, choices)`` of each, as for :meth:`add_or_wait`.
         """
-        asked = [(text, choices) for text, choices in asked if self._has_number(text)]
+        asked = [(text, choices) for text, choices in asked if self.has_number(text)]
         if asked and self.lock.acquire(timeout=5):
             try:
                 texts = [text for text, _ in asked]

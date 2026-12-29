@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -65,6 +66,7 @@ from .text import (
     without_suffix,
 )
 
+_turns = threading.Lock()
 _last_call = {}
 _silent = set()       # hosts in _busy_until that gave no answer at all
 _busy_until = {}      # host -> time before which it is not asked again (it answered 429/503)
@@ -176,9 +178,13 @@ def http_get(url, host_gap=0.0, retries=3, binary=False, max_bytes=None, hosts=N
         retries = 1
     while attempt < retries + busy:  # each "busy" answer earns one more, longer-spaced try
         attempt += 1
-        wait = _last_call.get(host, 0.0) + host_gap - time.time()
-        if wait > 0:
-            time.sleep(wait)
+        with _turns:   # a search can run beside another task: each question takes its own turn
+            now = time.time()
+            turn = max(now, _last_call.get(host, 0.0) + host_gap)
+            if host_gap:
+                _last_call[host] = turn
+        if turn > now:
+            time.sleep(turn - now)
         try:
             request = urllib.request.Request(url, headers={"User-Agent": agent})
             if data is not None:
@@ -382,6 +388,9 @@ def _numbered_by_inspire(target):
     return entry if entry and (is_match(entry, target) or same_authors(entry, target)) else None
 
 
+ARXIV_FROM = 1990   # arXiv began in 1991: an earlier paper is there only if somebody put it there later
+
+
 def arxiv_search(target):
     """Find the arXiv version of a published paper.
 
@@ -396,7 +405,7 @@ def arxiv_search(target):
         Best matching arXiv record.
     """
     known = _numbered_by_inspire(target)
-    if known:
+    if known or target.get("year") and target["year"] < ARXIV_FROM:
         return known
     words = [w for w in norm_title(target["title"]).split()
              if w not in STOPWORDS and len(w) > 2][:8]

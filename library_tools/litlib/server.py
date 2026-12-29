@@ -102,6 +102,27 @@ class Jobs:
         """
         return self._add(True, label, fn, args, kwargs)
 
+    def beside(self, label, fn, *args, **kwargs):
+        """Run a short task that changes nothing (a search) at once, beside the one that is running.
+
+        Returns
+        -------
+        str
+            Job id.
+        """
+        with self.lock:
+            jid = self._entry(label, "running", fn, args, kwargs)
+        threading.Thread(target=self._run, args=(jid,), daemon=True).start()
+        return jid
+
+    def _entry(self, label, state, fn, args, kwargs):
+        """Note a new task (with the lock held)."""
+        jid = secrets.token_hex(4)
+        self.jobs[jid] = {"id": jid, "label": label, "state": state, "log": [],
+                          "result": None, "error": "", "again": True, "progress": None, "notice": ""}
+        self.calls[jid] = (fn, args, kwargs)
+        return jid
+
     def enqueue_once_more(self, label, fn, *args, **kwargs):
         """Like :meth:`enqueue`, for a task that has to run again after the same one that is running now, which
         began before something was added. One that still waits will do."""
@@ -115,10 +136,7 @@ class Jobs:
                 raise BusyError(f"busy with: {self.jobs[self.current]['label']}")
             if not again and (fn, args, kwargs) in self.calls.values():
                 raise BusyError(f"already doing this: {label}")
-            jid = secrets.token_hex(4)
-            self.jobs[jid] = {"id": jid, "label": label, "state": "waiting", "log": [],
-                              "result": None, "error": "", "again": True, "progress": None, "notice": ""}
-            self.calls[jid] = (fn, args, kwargs)
+            jid = self._entry(label, "waiting", fn, args, kwargs)
             self.waiting.append(jid)
             if not self.current:
                 self._next()
@@ -149,7 +167,8 @@ class Jobs:
             with self.lock:
                 job["state"] = state
                 del self.calls[jid]
-                self._next()
+                if jid == self.current:
+                    self._next()
 
 
 class AppServer(ThreadingHTTPServer):
@@ -601,13 +620,14 @@ class AppHandler(BaseHTTPRequestHandler):
         if kind == "rescan":
             jid = jobs.enqueue("rescan", lib.scan, refresh=bool(data.get("refresh")), rename=not data.get("keep_names"))
         elif kind == "add":
-            jid = jobs.enqueue("add", lib.add_or_wait, data["text"], folder=data.get("folder", ""), ask=True, arxiv=str(data.get("arxiv") or ""),
+            how = jobs.enqueue if lib.has_number(data["text"]) else jobs.beside   # a title or an ISBN: only looked for
+            jid = how("add", lib.add_or_wait, data["text"], folder=data.get("folder", ""), ask=True, arxiv=str(data.get("arxiv") or ""),
                                pdf=bool(data.get("pdf")), tags=data.get("tags", []),
                                projects=data.get("projects", []), status=data.get("status", ""))
         elif kind == "add_waiting":
             jid = jobs.enqueue("papers that wait", lib.catch_up)
         elif kind == "find":
-            jid = jobs.enqueue("find", lib.find_online, str(data["text"]))
+            jid = jobs.beside("find", lib.find_online, str(data["text"]))
         elif kind == "get_pdf":
             jid = jobs.enqueue("download", lib.get_pdf, data["id"], data.get("folder", ""),
                                replaces=str(data.get("replaces") or ""))
