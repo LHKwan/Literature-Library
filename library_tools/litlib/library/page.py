@@ -99,7 +99,7 @@ class PageMixin:
                 "tags": rec.get("tags", []), "projects": rec.get("projects", []),
                 "folder_projects": folder_projects,
                 "reading_status": rec.get("reading_status", ""),
-                "starred": bool(rec.get("starred")), "link_only": bool(rec.get("link_only")),
+                "starred": bool(rec.get("starred")), "link_only": bool(rec.get("link_only")), "stays": self.stays_without(rec),
                 "locked": bool(rec.get("locked")),
                 "added": rec.get("added", ""), "removed_on": rec.get("removed_on", ""),
                 "new": bool(rec.get("inbox")) and rec.get("state") != "missing",

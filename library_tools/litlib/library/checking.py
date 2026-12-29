@@ -6,14 +6,15 @@ import re
 from ..citations import BATCH, inspire_records, semantic_fields
 from ..cleanup import merge_authors
 from ..crosscheck import disagreements
+from ..finding import printed_year
 from ..messages import unreached
 from ..people import all_editors, complete_people
-from ..settings import NetworkError, State, notice, progress, say, today
+from ..settings import BOOK_TYPES, NetworkError, State, notice, progress, say, today
 from ..text import bare_doi, clean_ws, first_family, is_group
 from ..updates import days_since
 from .attachments import own_files
 
-CHECKS = "5|"   # another one when more is compared: every entry is then checked again
+CHECKS = "6|"   # another one when more is compared: every entry is then checked again
 
 EARLIER = 2   # years: what was printed so long before the preprint may be another paper
 VENUE_DAYS = 90   # a preprint is looked up again after so long
@@ -103,6 +104,15 @@ class CheckMixin:
                 if len(rec["authors"]) == 1 and theirs.get("authors") and not is_group(first_family(rec)):
                     rec["authors"] = merge_authors(rec["authors"], theirs["authors"], proceedings=False)   # only the first was registered
                     about = _about(rec)
+                if rec.get("type") in BOOK_TYPES and rec.get("isbn") and not theirs.get("imprint"):
+                    try:
+                        with self.unlocked():
+                            theirs = {**theirs, "printed": printed_year(rec["isbn"])}
+                    except NetworkError as err:
+                        say(f"  ! {unreached('Open Library', err)}; the year of {rec.get('key')} is compared next time")
+                        continue
+                    if _about(rec) != about:
+                        continue
                 rec["sources_for"] = about
                 rec["doubts"] = disagreements(rec, theirs, self._own_text(rec), readable=not any(f.get("text_trouble") for f in own_files(rec)[:1]))
                 if not rec["doubts"]:

@@ -222,6 +222,8 @@ class ScanMixin:
                     for loc in locs:   # a question is about one file, not about its identical copies
                         doubt = e.get("doubt") if not asked or len(asked) == len(locs) == 1 else asked.get((loc["folder"], loc["name"]))
                         f = _own_name({**base, **loc, "doubt": doubt}, given)
+                        if rec.get("state") == "unidentified" and not f.get("app_name") and len(locs) == 1 and loc["name"] != e["name"]:
+                            f["own_name"] = True   # you named it before the app could
                         if not doubt:
                             del f["doubt"]
                         files.append(f)
@@ -272,6 +274,8 @@ class ScanMixin:
                     rec["state"] = "ok" if rec.get("key") else "unidentified"
                     rec.pop("removed_on", None)
                     say(f"  + {files[0]['name']} is back ({rec.get('key') or rec['title'][:50]})")
+                if rec.get("link_only"):
+                    rec["was_link"] = True
                 rec["link_only"] = False
             elif not rec.get("link_only") and rec.get("state") != "missing":
                 rec["state"] = "missing"
@@ -670,7 +674,7 @@ class ScanMixin:
         self.records.remove(rec)
         if twin.get("state") == "missing" and rec.get("state") != "missing":   # it waited in Removed
             self._keep_entry(twin)
-        say(f"  ~ merged into {twin.get('key')} (same paper)")
+        say(f"  ~ merged into {twin.get('key') or twin['title'][:60]} (same paper)")
 
     @staticmethod
     def _keep_arxiv(rec, meta):

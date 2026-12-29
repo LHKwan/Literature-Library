@@ -223,7 +223,7 @@ def inspire_records(papers, patient=True):
     list of dict
         Per paper ``prints`` (``journal``, ``volume``, ``page``, ``number``, ``year`` of each printing; errata and
         translations left out, the original before reprints), ``dois`` (in the same order), ``about`` (DOIs of notices about
-        the paper), ``notices`` (kind and DOI of those that are errata or addenda), ``authors``, ``editors`` (those of them who are), ``groups`` (collaborations), ``titles`` and ``imprint`` (first year of a book); empty if INSPIRE does not have it.
+        the paper), ``notices`` (kind and DOI of those that are errata or addenda), ``authors``, ``editors`` (those of them who are), ``groups`` (collaborations), ``titles``, ``arxiv`` (its number there) and ``imprint`` (first year of a book); empty if INSPIRE does not have it.
     """
     notice = ("erratum", "addendum", "corrigendum", "editorial note", "publisher note")
     kinds = {"erratum": "erratum", "corrigendum": "erratum", "addendum": "addendum"}
@@ -240,6 +240,7 @@ def inspire_records(papers, patient=True):
         record = {"prints": [{"journal": p.get("journal_title") or "", "volume": str(p.get("journal_volume") or ""), "page": str(p.get("page_start") or ""),
                               "number": str(p.get("artid") or ""), "year": p.get("year") or 0} for p in original_first(meta.get("publication_info"))],
                   "dois": list(dict.fromkeys(str(d.get("value") or "") for d in original_first(meta.get("dois")))),
+                  "arxiv": str((meta.get("arxiv_eprints") or [{}])[0].get("value") or ""),
                   "about": [str(d.get("value") or "").lower() for d in meta.get("dois") or [] if d.get("material") in notice],
                   "notices": [(kinds[d["material"]], str(d.get("value") or "").lower()) for d in meta.get("dois") or [] if d.get("material") in kinds],
                   "authors": named(people), "editors": named(a for a in people if "editor" in (a.get("inspire_roles") or [])),

@@ -152,3 +152,14 @@ def test_download_cut_off_is_tried_again(net):
     with pytest.raises(NetworkError, match="larger than"):
         answers.append((b"x" * 3_000_000, 3_000_000))
         metadata.http_get("https://arxiv.org/pdf/2004.09812", binary=True, max_bytes=2_000_000)
+
+
+def test_a_question_that_does_not_wait_asks_a_busy_service_again_soon(net):
+    install, sleeps = net
+    fake = FakeUrlopen([429, 429])
+    install(lambda r, timeout=None: fake(r, timeout) if fake.codes else _respond(r))
+    assert metadata.http_get("https://api.crossref.org/works/x", patient=False) == "<ok/>"
+    fake = install(FakeUrlopen([429] * 20))
+    with pytest.raises(ServiceBusyError):
+        metadata.http_get("https://api.crossref.org/works/x", patient=False)
+    assert fake.calls == metadata.HASTY_WAITS + 1 and max(sleeps) < 5

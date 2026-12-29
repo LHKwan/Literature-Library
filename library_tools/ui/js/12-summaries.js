@@ -116,6 +116,8 @@ async function trashFile(p, f) {
   const n = f.marks || 0;
   const marked = !annotated(f) ? '' : 'This copy has ' + (n ? plural(n, 'annotation') : 'annotations') +
     ' (highlights, comments or drawings). They go to the trash with it.\n\n';
-  if (!confirm('Move "papers/' + inPapers(f) + '" to the trash?\n\n' + marked + 'Nothing is deleted yet: you can restore it or delete it for good in the Removed tab.')) return;
+  const only = p.files.length > 1 ? '' : p.stays ? 'The paper stays in your library, without a PDF.\n\n'
+    : 'It is the only PDF of this paper, so the paper leaves the list with it. In the Removed tab, "Keep entry without PDF" brings the paper back.\n\n';
+  if (!confirm('Move "papers/' + inPapers(f) + '" to the trash?\n\n' + marked + only + 'Nothing is deleted yet: you can restore it or delete it for good in the Removed tab.')) return;
   if (await act('/api/trash', {id: p.id, sha1: f.sha1, folder: f.folder, name: f.name}, 'Moved to the trash')) reload();
 }

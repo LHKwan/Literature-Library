@@ -14,7 +14,7 @@ from ..pdfs import file_sha1, ids_from_text, read_pdf
 from ..records import apply_meta
 from ..settings import ARXIV_ID_RE, ARXIV_URL_RE, LIBRARY_TITLE, STATUSES, ConflictError, notice, say, today
 from ..text import bare_doi, clean_projects, clean_tags, clean_ws
-from .attachments import note_condition
+from .attachments import is_attachment, note_condition
 
 
 def _starts_with(data, original):
@@ -255,13 +255,34 @@ class EditMixin:
             f = next((f for f in same if f["name"] == name), None) or next(iter(same), None)
             if f is None:
                 raise ValueError("That PDF is no longer there. Reload the page.")
+            stays = self.stays_without(rec)
             self.trash_dir.mkdir(parents=True, exist_ok=True)
             target = free_path(self.trash_dir, f"{sha1[:12]}_{f['name']}")
             shutil.move(str(self.pdf_path(f)), str(target))
             self._list_in_trash(target, rec, f)
             say(f"  moved {f['name']} to the trash")
+            if stays:
+                rec["link_only"] = True
+                say(f"  {rec.get('key') or rec['title'][:60]} stays in the library without a PDF")
             self.quick_sync()
             self.save()
+
+    @staticmethod
+    def stays_without(rec):
+        """Whether a paper stays in the list when its last PDF goes to the trash: it was there before it had one, or
+        the PDF is only an attachment.
+
+        Parameters
+        ----------
+        rec : dict
+            Library record.
+
+        Returns
+        -------
+        bool
+            False also while it has more than one PDF.
+        """
+        return len(rec.get("files") or []) == 1 and rec.get("state") == "ok" and bool(rec.get("was_link") or is_attachment(rec["files"][0]))
 
     def _list_in_trash(self, path, rec, f, **more):
         """Add a file now in the trash folder to the list of the Removed tab.

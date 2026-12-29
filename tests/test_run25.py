@@ -3,7 +3,7 @@ replaced by another paper, reference lists that lack papers, letters from librar
 import pytest
 
 from helpers import text_pdf
-from litlib import bibfile
+from litlib import bibfile, citations, metadata
 from litlib.bibtex import bibtex
 from litlib.cleanup import tidy_title
 from litlib.library import database, outside
@@ -136,3 +136,15 @@ def test_commands_for_journals():
 def test_a_service_is_named_once():
     assert unreached("INSPIRE", NetworkError("INSPIRE could not be reached just now")) == "INSPIRE could not be reached just now"
     assert unreached("INSPIRE", NetworkError("timed out")) == "INSPIRE could not be reached (timed out)"
+
+
+def test_the_arxiv_number_that_inspire_knows(monkeypatch):
+    title, someone = "Good quantum error-correcting codes exist", {"given": "A. R.", "family": "Calderbank"}
+    entry = {"title": title, "authors": [someone], "year": 1995, "doi": "", "arxiv": "quant-ph/9512032", "journal_ref": ""}
+    monkeypatch.setattr(citations, "inspire_records", lambda papers, patient=True: [{"arxiv": "quant-ph/9512032"}])
+    monkeypatch.setattr(metadata, "arxiv_lookup", lambda number: entry)
+    monkeypatch.setattr(metadata, "arxiv_entries", lambda params, **how: [])   # the search finds nothing
+    target = {"title": title, "authors": [someone], "year": 1996, "doi": "10.1103/PhysRevA.54.1098"}
+    assert metadata.arxiv_search(target) is entry
+    entry.update(title="Something else", authors=[{"given": "X.", "family": "Other"}])
+    assert metadata.arxiv_search(target) is None
