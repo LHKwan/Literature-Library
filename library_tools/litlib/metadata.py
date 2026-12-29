@@ -70,8 +70,11 @@ _silent = set()       # hosts in _busy_until that gave no answer at all
 _busy_until = {}      # host -> time before which it is not asked again (it answered 429/503)
 NUMBERED_UNTIL = 1925   # the old Transactions number their papers in the title: "XXIX. An experimental investigation"
 BUSY_PAUSE = 300      # seconds a busy host is left alone after the last retry failed
-SLOW_PAUSE = 60       # the same after no answer to a question that does not wait
-BUSY_WAITS = (5, 20, 45)  # waits before each retry of a busy host, unless it says Retry-After
+SLOW_PAUSE = 60       # the same after a question that does not wait
+# Waits before each retry of a busy host, unless it says Retry-After. A whole campus can share one address, for which
+# Crossref then refuses every second question: a short wait is mostly enough.
+BUSY_WAITS = (1.5, 4, 10, 25, 45)
+HASTY_WAITS = 2       # how many of them a question makes that does not wait
 MAX_RETRY_AFTER = 120
 
 
@@ -141,7 +144,7 @@ def http_get(url, host_gap=0.0, retries=3, binary=False, max_bytes=None, hosts=N
     hosts : tuple of str, optional
         Refuse a response that, after redirects, comes from another host (domain suffixes).
     patient : bool
-        False for what can wait for another day: one try, and at most 20 seconds.
+        False for what can wait for another day: one try (two more if the host is busy), and at most 20 seconds.
     data : object, optional
         Sent as JSON in a POST request instead (Semantic Scholar takes a list of papers so).
     opener : callable, optional
@@ -156,7 +159,7 @@ def http_get(url, host_gap=0.0, retries=3, binary=False, max_bytes=None, hosts=N
     ------
     ServiceBusyError
         If the host kept answering "too many requests" (HTTP 429 or 503); it is then left
-        alone for ``BUSY_PAUSE`` seconds.
+        alone for ``BUSY_PAUSE`` seconds (``SLOW_PAUSE`` if not ``patient``).
     NetworkError
         If the host cannot be reached after all retries.
     """
@@ -203,7 +206,7 @@ def http_get(url, host_gap=0.0, retries=3, binary=False, max_bytes=None, hosts=N
             if err.code in (429, 503):
                 # "too many requests": wait as asked (or longer each time), then try again
                 busy += 1
-                if busy > len(BUSY_WAITS) or not patient:
+                if busy > (len(BUSY_WAITS) if patient else HASTY_WAITS):
                     break
                 time.sleep(_retry_after(err) or BUSY_WAITS[busy - 1])
                 continue
@@ -219,7 +222,7 @@ def http_get(url, host_gap=0.0, retries=3, binary=False, max_bytes=None, hosts=N
         if attempt < retries:
             time.sleep(2 * attempt)
     if busy:
-        _busy_until[host] = time.time() + BUSY_PAUSE
+        _busy_until[host] = time.time() + (BUSY_PAUSE if patient else SLOW_PAUSE)
         _silent.discard(host)
         raise ServiceBusyError(host)
     if not patient:   # not waited for again and again in a list of many
@@ -365,6 +368,20 @@ def _same_by_title(entry, target):
     return (shared or group) and similarity(entry["title"], target["title"]) >= 0.97
 
 
+def _numbered_by_inspire(target):
+    """arXiv's record by the number that INSPIRE has for a DOI, which it tells at once: a search on arXiv takes ten seconds
+    and more. None if INSPIRE has none or does not answer, or if it is another paper."""
+    from .citations import inspire_records   # it needs this module
+    if State.offline or not target.get("doi"):
+        return None
+    try:
+        number = inspire_records([{"doi": target["doi"].lower()}], patient=False)[0].get("arxiv")
+    except NetworkError:
+        return None
+    entry = arxiv_lookup(number) if number else None
+    return entry if entry and (is_match(entry, target) or same_authors(entry, target)) else None
+
+
 def arxiv_search(target):
     """Find the arXiv version of a published paper.
 
@@ -378,6 +395,9 @@ def arxiv_search(target):
     dict or None
         Best matching arXiv record.
     """
+    known = _numbered_by_inspire(target)
+    if known:
+        return known
     words = [w for w in norm_title(target["title"]).split()
              if w not in STOPWORDS and len(w) > 2][:8]
     surnames = [_surname(a.get("family", "")) for a in target.get("authors", [])[:2]]
