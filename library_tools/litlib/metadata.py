@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ET
 from .cleanup import LOST_LETTER, better_title, clean_meta, merge_authors, same_letters, surname_key, with_lost_letters
 from .formulas import mathml_to_tex, single_formulas
 from .itemtypes import EXTRA_FIELDS, item_kind
-from .names import is_doubtful, whole_surnames
+from .names import is_doubtful, tidy_name, whole_surnames
 from .pdfs import can_open, pretty_doi
 from .records import authors_text
 from .settings import (
@@ -411,7 +411,8 @@ def _person(a):
     """An author or editor as Crossref has them; an organisation has only a ``name``."""
     given, family, name, suffix = (fix_accents(clean_ws(without_marks(a.get(k)))) for k in ("given", "family", "name", "suffix"))
     if not family:   # "(LIGO Scientific Collaboration"
-        return {"given": "", "family": name.strip("() ") if name.count("(") != name.count(")") or re.fullmatch(r"\([^()]*\)", name) else name}
+        name = name.strip("() ") if name.count("(") != name.count(")") or re.fullmatch(r"\([^()]*\)", name) else name
+        return tidy_name({"given": "", "family": name}) if is_group(name) else {"given": "", "family": name}
     person = split_whole({"given": given, "family": family})
     if SUFFIX_RE.fullmatch(suffix) and person["given"] and without_suffix(person["family"]) == person["family"]:
         person["family"] += " " + suffix
