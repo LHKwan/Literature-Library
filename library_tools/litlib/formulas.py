@@ -105,7 +105,11 @@ def mathml_to_tex(title):
         tex = re.sub(r"(\\[A-Za-z]+) (?![A-Za-z])", r"\1", tex)
         before = " " if re.search(r"[^\W\d_]{2}$|\ba$|[,;:]$", m[1]) or (m[1][-1:].isspace() and not m[1].rstrip().endswith("(")) else ""
         isotope = re.fullmatch(r"\^(?:\d|\{\d+\})", tex) and m[3][:1].isupper()   # "$^3$He"
-        after = "" if isotope else " " if m[3][:1].isalnum() else "" if re.match(r"\s*[-\u2010-\u2015),.;:]", m[3]) else m[3][:len(m[3]) - len(m[3].lstrip())]
+        # only a raised or lowered part: it belongs to what stands before it, and a formula goes on in capitals ("OSeO")
+        script = not isotope and re.fullmatch(r"[_^](?:\w|\{[^{}]*\})", tex) and re.search(r"[\w)\]]$", m[1].rstrip())
+        if script:
+            before = ""
+        after = "" if isotope or script and re.match(r"[A-Z(\[]", m[3]) else " " if m[3][:1].isalnum() else "" if re.match(r"\s*[-\u2010-\u2015),.;:]", m[3]) else m[3][:len(m[3]) - len(m[3].lstrip())]
         return m[1].rstrip() + before + (f"${tex}$" if tex else "") + after + m[3].lstrip()
 
     formula_re = re.compile(r"(?s)(.*?)(<(?:\w+:)?math\b.*?</(?:\w+:)?math>)(.*)")
@@ -125,6 +129,22 @@ def _plain_commands(tex):
         while tex != before:
             before, tex = tex, re.sub(r"\{\{([^{}]*)\}\}", r"{\1}", re.sub(r"(?<![A-Za-z}])\{(\w|\\[A-Za-z]+) ?\}", r"\1", tex))
     return re.sub(r"\\up(?=(?:" + "|".join(sorted(set(_GREEK.values()))) + r")(?![A-Za-z]))", r"\\", tex)
+
+
+def signs_of_commands(text):
+    """Text whose maths lost its dollars, with the commands of signs as signs.
+
+    Parameters
+    ----------
+    text : str
+        E.g. ``the OPE \u03c6\\times\u03c6 is \\leq 1``.
+
+    Returns
+    -------
+    str
+        E.g. ``the OPE \u03c6\u00d7\u03c6 is \u2264 1``. Commands that are not known stay.
+    """
+    return re.sub(r"\\([A-Za-z]+)(?![A-Za-z])", lambda m: _COMMANDS.get(m[1], m[0]), text)
 
 
 def _printed(tex):

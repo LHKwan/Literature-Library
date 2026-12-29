@@ -54,12 +54,11 @@ function foundDialog({hits, missed}, typed, then) {
 // The same for an entry the app could not identify.
 async function findFor(p, text) {
   if (!text.trim()) { toast('Type a title, an author\'s name or an ISBN first.'); return; }
-  await startJob({type: 'find', text: text.trim()}, 'Looking for ' + text.trim().slice(0, 60), (job, card) => {
+  await startJob({type: 'find', text: text.trim()}, 'Looking for ' + cut(text.trim(), 60), (job, card) => {
     if (job.state !== 'done') return;
-    card.remove();
-    foundDialog(job.result, text.trim(), {
+    askWhenFree(card, 'Show what was found…', () => foundDialog(job.result, text.trim(), {
       pick: hit => { closeModal(); reidentify(p, {doi: hit.doi, arxiv: hit.arxiv}); },
-      byHand: fields => editMetaDialog(p, fields)});
+      byHand: fields => editMetaDialog(p, fields)}));
   });
 }
 // Look a paper up by another DOI or arXiv number. Nothing changes unless it is found; if it is
@@ -72,37 +71,38 @@ async function reidentify(p, fields, merge, corrected) {
     const other = job.result && job.result.other;
     const mine = job.result && job.result.corrected;
     if (!twin && !other && !mine) { await reload(); return; }
-    card.remove();
-    if (mine) {
-      openModal('You corrected this entry by hand', el('div', {},
-        el('p', {class: 'intro'}, 'The paper was found, but some of its details differ from yours:'),
-        el('table', {class: 'plain'}, el('thead', {}, el('tr', {}, el('th', {}, ''), el('th', {}, 'Yours'), el('th', {}, 'Found'))),
-          el('tbody', {}, mine.map(c => el('tr', {}, el('td', {class: 'muted'}, c.field), el('td', {class: 'nomath'}, c.mine || '\u2013'), el('td', {class: 'nomath'}, c.found || '\u2013')))))),
-      [el('button', {onclick: () => { closeModal(); reidentify(p, fields, merge, 'replace'); }}, 'Take those found'),
-        el('button', {class: 'primary', onclick: () => { closeModal(); reidentify(p, fields, merge, 'keep'); }}, 'Keep mine')]);
-      return;
-    }
-    if (other) {
-      openModal('Is this the right paper?', el('div', {},
+    askWhenFree(card, 'Answer a question…', () => {
+      if (mine) {
+        openModal('You corrected this entry by hand', el('div', {},
+          el('p', {class: 'intro'}, 'The paper was found, but some of its details differ from yours:'),
+          el('table', {class: 'plain'}, el('thead', {}, el('tr', {}, el('th', {}, ''), el('th', {}, 'Yours'), el('th', {}, 'Found'))),
+            el('tbody', {}, mine.map(c => el('tr', {}, el('td', {class: 'muted'}, c.field), el('td', {class: 'nomath'}, c.mine || '\u2013'), el('td', {class: 'nomath'}, c.found || '\u2013')))))),
+        [el('button', {onclick: () => { closeModal(); reidentify(p, fields, merge, 'replace'); }}, 'Take those found'),
+          el('button', {class: 'primary', onclick: () => { closeModal(); reidentify(p, fields, merge, 'keep'); }}, 'Keep mine')]);
+        return;
+      }
+      if (other) {
+        openModal('Is this the right paper?', el('div', {},
+          el('p', {class: 'intro'}, 'That number belongs to:'),
+          el('div', {class: 'found'}, el('b', {}, other.title),
+            el('div', {class: 'small muted'}, dots(other.authors, other.year, other.venue))),
+          el('p', {}, p.files.length ? 'Its title is not on the first pages of the PDF here, so the number may have a typing mistake.' :
+            'The entry here is “' + p.title + '”.')),
+        [el('button', {onclick: closeModal}, 'Change nothing'),
+          el('button', {class: 'primary', onclick: () => { closeModal(); reidentify(p, fields, true); }}, 'It is this paper')]);
+        typeset($('mbox'));
+        return;
+      }
+      openModal('This paper is in the library already', el('div', {},
         el('p', {class: 'intro'}, 'That number belongs to:'),
-        el('div', {class: 'found'}, el('b', {}, other.title),
-          el('div', {class: 'small muted'}, dots(other.authors, other.year, other.venue))),
-        el('p', {}, p.files.length ? 'Its title is not on the first pages of the PDF here, so the number may have a typing mistake.' :
-          'The entry here is “' + p.title + '”.')),
-      [el('button', {onclick: closeModal}, 'Change nothing'),
-        el('button', {class: 'primary', onclick: () => { closeModal(); reidentify(p, fields, true); }}, 'It is this paper')]);
+        el('div', {class: 'found'}, el('b', {}, twin.title),
+          el('div', {class: 'small muted'}, dots(twin.key, twin.authors, twin.year, twin.venue))),
+        el('p', {}, 'Merge the two only if they are the same paper: the PDFs, notes and topics of “' + p.title + '” then move to ' + twin.key + ', and ' +
+          (p.key ? 'its own key ' + p.key + ' leaves library.bib.' : 'its own entry goes.'))),
+      [el('button', {onclick: closeModal}, 'Leave both as they are'),
+        el('button', {class: 'primary', onclick: () => { closeModal(); reidentify(p, fields, true); }}, 'Merge them')]);
       typeset($('mbox'));
-      return;
-    }
-    openModal('This paper is in the library already', el('div', {},
-      el('p', {class: 'intro'}, 'That number belongs to:'),
-      el('div', {class: 'found'}, el('b', {}, twin.title),
-        el('div', {class: 'small muted'}, dots(twin.key, twin.authors, twin.year, twin.venue))),
-      el('p', {}, 'Merge the two only if they are the same paper: the PDFs, notes and topics of “' + p.title + '” then move to ' + twin.key + ', and ' +
-        (p.key ? 'its own key ' + p.key + ' leaves library.bib.' : 'its own entry goes.'))),
-    [el('button', {onclick: closeModal}, 'Leave both as they are'),
-      el('button', {class: 'primary', onclick: () => { closeModal(); reidentify(p, fields, true); }}, 'Merge them')]);
-    typeset($('mbox'));
+    });
   });
 }
 // "Add to library…" in the small window over a reference of a PDF: by its number, or else by all its words.
@@ -149,17 +149,16 @@ function openAdd(before) {
       projects: !pdf.checked && f ? [f.split('/')[0]] : [], tags: topics.value, status: status.value};
     const again = {...body, folderChoice: folder.value};
     closeModal();
-    const started = await startJob(body, 'Adding ' + body.text.slice(0, 60), async (job, card) => {
+    const started = await startJob(body, 'Adding ' + cut(body.text, 60), async (job, card) => {
       await reload();
       if (job.state !== 'done') { if ($('modal').hidden) openAdd(again); return; }
       if (job.result && job.result.found) {
-        card.remove();
-        foundDialog(job.result.found, again.text, {
+        askWhenFree(card, 'Show what was found…', () => foundDialog(job.result.found, again.text, {
           pick: hit => { closeModal(); startJob({...body, text: hit.number, arxiv: hit.arxiv}, 'Adding the paper', async done => {
             await reload();
             if (done.state !== 'done' && $('modal').hidden) openAdd(again);
           }); },
-          byHand: fields => newEntryDialog(fields, again), back: () => openAdd(again)});
+          byHand: fields => newEntryDialog(fields, again), back: () => openAdd(again)}));
         return;
       }
       const p = DATA.papers.find(x => x.key && x.key === job.result);   // new, or in the library already

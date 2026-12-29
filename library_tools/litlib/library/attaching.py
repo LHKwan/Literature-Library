@@ -197,7 +197,11 @@ class AttachingMixin:
                 if twin["sha1"] != sha1:
                     entry["similar_to"] = twin["sha1"]
                 notice = self._notice(rec, kind, {**twin, "_identical": twin["sha1"] == sha1})
-            if kind == "correction" and not notice and not self._about_paper(rec, info):
+            about = kind != "correction" or notice or self._about_paper(rec, info)
+            if about is None:
+                notice = ("Attached, but the text of this PDF cannot be read, so the app cannot say whether it is about "
+                          f"{rec.get('key') or 'this paper'}. Look at it once.")
+            elif not about:
                 notice = (f"Attached, but look at it again: neither the title, the first author nor the DOI of {rec.get('key') or 'this paper'} is on the "
                           "first pages of this PDF. If it is the wrong file, move it to the trash under PDFs in Details.")
             rec["files"] = order_files(rec["files"] + [entry])
@@ -211,10 +215,12 @@ class AttachingMixin:
 
     @staticmethod
     def _about_paper(rec, info):
-        """Whether an erratum or a notice names the paper it is said to belong to (also if its text cannot be read)."""
+        """Whether an erratum or a notice names the paper it is said to belong to; None if its text cannot be read."""
         text = fold_for_search(info.get("text") or "")
         family = fold_for_search(first_family(rec))
-        return (len(text) < 200 or bool(family and re.search(rf"\b{re.escape(family)}\b", text)) or title_in_text(rec.get("title") or "", text)
+        if len(re.findall(r"[^\W\d_]{2,}", text)) < 3:
+            return None
+        return (bool(family and re.search(rf"\b{re.escape(family)}\b", text)) or title_in_text(rec.get("title") or "", text)
                 or bool(rec.get("doi")) and rec["doi"].lower() in text)
 
     def attach_to(self, rid, sha1, folder, target_id, kind):

@@ -87,7 +87,7 @@ def _about_numbers(rec, inspire, text):
     if rec.get("type") in BOOK_TYPES and rec.get("year") and inspire.get("imprint", "").isdigit() and inspire["imprint"] != str(rec["year"]):
         return [f"year {rec['year']} (INSPIRE: {inspire['imprint']}; one of them may be a reprint)"]
     if rec.get("type") in BOOK_TYPES and rec.get("year") and abs((inspire.get("printed") or rec["year"]) - rec["year"]) > 1:
-        return [f"year {rec['year']} (Open Library: {inspire['printed']} for the printed book with this ISBN; {rec['year']} may be the year of the e-book)"]
+        return [f"year {rec['year']} (Open Library: {inspire['printed']} for this ISBN; one of them may be a later printing or the e-book: the title page says which)"]
     if rec.get("type") not in ("journal-article", "proceedings-article") or not rec.get("volume") or not rec.get("pages"):
         known = next((p for p in inspire.get("prints", []) if p["volume"] and (p["page"] or p["number"])), None)
         lacks = " and ".join(what for what in ("volume", "pages") if not rec.get(what))

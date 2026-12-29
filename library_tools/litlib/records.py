@@ -332,7 +332,7 @@ def same_number(rec, meta):
 
 def same_paper(rec, meta):
     """Whether a record and fetched metadata describe the same paper: by DOI or arXiv ID, or by title,
-    year, volume and first page if one of them has no DOI.
+    year, volume (or else the book or proceedings) and first page if one of them has no DOI.
 
     Parameters
     ----------
@@ -353,8 +353,10 @@ def same_paper(rec, meta):
         return False
 
     def place(r):   # typed by hand, without a number: where it is printed says it
-        return [str(r.get("year") or ""), str(r.get("volume") or ""), re.split(r"[-\u2013]", str(r.get("pages") or ""))[0].strip()]
-    return all(place(rec)) and place(rec) == place(meta) and similarity(rec["title"], meta["title"]) >= 0.8
+        return [str(r.get("year") or ""), re.split(r"[-\u2013]", str(r.get("pages") or ""))[0].strip()]
+    volumes, venues = [str(r.get("volume") or "") for r in (rec, meta)], [r.get("journal") or "" for r in (rec, meta)]
+    together = volumes[0] == volumes[1] if all(volumes) else all(venues) and similarity(*venues) >= 0.8   # the chapters of a book have no volume
+    return all(place(rec)) and place(rec) == place(meta) and together and similarity(rec["title"], meta["title"]) >= 0.8
 
 
 def has_pdf(rec):

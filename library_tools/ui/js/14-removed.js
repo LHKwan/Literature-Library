@@ -21,8 +21,8 @@ function renderRemoved() {
   }
   const loose = DATA.trash.filter(t => !gone.some(p => p.id === t.record));
   parts.push(el('div', {class: 'section-title row'}, 'Other PDFs in the trash (' + loose.length + ')', el('span', {class: 'spacer'}),
-    APP && loose.length > 1 ? el('button', {class: 'danger small', onclick: () => emptyTrash(loose),
-      title: 'Delete the ' + loose.length + ' PDFs of this list for good'}, 'Empty trash') : null));
+    APP && loose.length ? el('button', {class: 'danger small', onclick: () => emptyTrash(loose),
+      title: 'Delete the ' + plural(loose.length, 'PDF') + ' of this list for good'}, 'Empty trash') : null));
   parts.push(el('p', {class: 'muted small', style: 'margin-top:-4px'}, 'Extra copies you removed, and earlier versions of PDFs you edited in the reader.'));
   if (!loose.length) parts.push(el('p', {class: 'muted small'}, 'None.'));
   for (const t of loose) {
@@ -48,7 +48,7 @@ async function purge(t) {
 }
 async function emptyTrash(list) {
   const own = list.filter(t => t.note).length;
-  if (!confirm('Delete these ' + list.length + ' PDFs for good? This cannot be undone.' +
+  if (!confirm('Delete ' + (list.length > 1 ? 'these ' + list.length + ' PDFs' : 'this PDF') + ' for good? This cannot be undone.' +
     (own ? '\n\n' + own + ' of them ' + (own === 1 ? 'is an earlier version' : 'are earlier versions') + ' of a PDF you annotated: without it, “Remove my annotations” no longer works there.' : ''))) return;
   if (await act('/api/purge', {files: list.map(t => t.file)}, 'Trash emptied')) reload();
 }

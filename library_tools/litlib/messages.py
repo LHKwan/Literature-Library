@@ -9,7 +9,7 @@ import errno
 import re
 from pathlib import Path
 
-from .settings import NetworkError, RefusedError, ServiceBusyError, State, service_name
+from .settings import DB_NAME, NetworkError, RefusedError, ServiceBusyError, State, service_name
 
 
 def unreached(service, err):
@@ -58,7 +58,8 @@ def plain_error(err):
                 f"or deleted outside the app?). Press Rescan folder, then try again.")
     if isinstance(err, PermissionError):
         return (f"{re.sub(r'[.]tmp$', '', _name(err.filename))} could not be changed: it is open in another program, "
-                "or the file or its folder is read-only. Close it, or allow changes, and try again.")
+                "or the file or its folder is read-only. Close it, or allow changes"
+                + ("; your change is kept, and the app saves it as soon as it can." if _name(err.filename).startswith(DB_NAME) else ", and try again."))
     if isinstance(err, OSError):
         what = err.strerror or str(err)
         return f"Could not read or write {_name(err.filename)}: {what}. Try again; if it persists, " \

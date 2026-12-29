@@ -68,7 +68,7 @@ def _mark(body):
 def _papers_in(path, changed, size):
     """See :meth:`OutsideMixin._about_database`; read once per change
     (the size too: Windows gives two quick changes the same time)."""
-    papers = len(json.loads(path.read_text(encoding="utf-8")).get("papers") or [])
+    papers = sum(r.get("state") != "missing" for r in json.loads(path.read_text(encoding="utf-8")).get("papers") or [])   # as the page counts them
     return f"{papers} paper{'s' * (papers != 1)}, saved {time.strftime('%d %b %Y, %H:%M', time.localtime(changed / 1e9))}"
 
 
@@ -350,7 +350,11 @@ class OutsideMixin:
         if body not in mine:
             if "```" not in body:   # what both have is not written twice
                 known = {p.strip() for p in re.split(r"\n\s*\n", mine)}
-                body = "\n\n".join(p for p in re.split(r"\n\s*\n", body) if p.strip() not in known)
+                left = [p for p in re.split(r"\n\s*\n", body) if p.strip() not in known]
+                if "$$" not in body and "\\begin" not in body:   # nor single lines of a paragraph that was changed
+                    lines = {s.strip() for s in mine.split("\n")}
+                    left = ["\n".join(s for s in p.split("\n") if s.strip() not in lines) for p in left]
+                body = "\n\n".join(p for p in left if p.strip())
             self.write_note(rec, join_notes(mine, body), version, also=header_lines(text))
         self.trash_dir.mkdir(parents=True, exist_ok=True)
         shutil.move(str(path), str(free_path(self.trash_dir, f"notes_{path.name}", ".md")))

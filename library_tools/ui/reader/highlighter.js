@@ -94,7 +94,7 @@
     const kept = new Set(here.filter(p => !small(p)));
     for (let n = -1; n < kept.size;) { n = kept.size; for (const p of here) if (!kept.has(p) && [...kept].some(q => near(p, q))) kept.add(p); }
     const lines = here.filter(p => !kept.has(p) && p.r.width > 8 * usual);   // else a lone sign, of an equation say
-    const out = here.filter(p => !kept.has(p) && lines.some(q => p.r.right > q.r.left && p.r.left < q.r.right + usual && over(p, q) > -1.5 * usual));
+    const out = here.filter(p => !kept.has(p) && lines.some(q => p.r.right > q.r.left - usual && p.r.left < q.r.right + usual && over(p, q) > -1.5 * usual));
     const all = layer.getBoundingClientRect(), at = b => [all.left + (b.x + b.width / 2) * all.width, all.top + (b.y + b.height / 2) * all.height];
     if (!out.length) return boxes;
     const inside = (r, [x, y]) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom, edge = (how, side) => Math[how](...out.map(p => p.r[side]));

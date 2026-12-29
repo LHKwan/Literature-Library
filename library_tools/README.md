@@ -46,12 +46,13 @@ is ("12 of 40").
 - **Library name**: the heading of the page and the name on the browser tab (the folder's
   name when empty). Kept in `library.json`, so every computer and browser shows it.
 - **Journal names**: abbreviated (*Phys. Rev. B*) or full, in BibTeX and the list.
-- **My LaTeX macros**: your own `\newcommand`s for maths in notes and summaries.
 - **BibTeX: add the arXiv number to published papers** (on) and **BibTeX: write accents as
   LaTeX commands** (off; see *Citations*). Both are kept in `library.json`.
 - **File names**: how rescans name the PDFs of identified papers: *Author2024_Title.pdf,
   but keep names I give a PDF myself* (the default: rename a PDF in your file manager and
   the app leaves that name alone), *for every PDF*, or *Keep all file names as they are*.
+- **My LaTeX macros**: your own `\newcommand`s for maths in notes and summaries.
+- **arXiv watch**: which subjects, words and authors to look for once a day (see *New papers on arXiv*).
 - **Save highlights, comments and drawings automatically**, **Open each PDF where I last
   left it** and **Guess links in PDFs that have none** (all on; kept in this browser; see
   *Reading a paper*).
@@ -485,7 +486,7 @@ attaches to the entry automatically.
 (with notes, tags and summary) waits in the *Removed* tab until you choose: put the PDF back into `papers/`
 (under any name), keep the entry without a PDF (it keeps its project), or delete it. A paper that was in the library before it had
 a PDF stays in the list, also when that PDF goes. PDFs you remove in the app
-go to `library_tools/trash/` first; *Empty trash* (with two or more) deletes all those listed for good. Papers with more than one PDF (identical copies, or arXiv
+go to `library_tools/trash/` first; *Empty trash* deletes all those listed for good. Papers with more than one PDF (identical copies, or arXiv
 and journal versions) are listed in the *Duplicates* tab.
 
 **Which copy is which.** For each copy, *Duplicates* shows its version (*arXiv v2*, *journal
@@ -1004,7 +1005,7 @@ Anyone else who types the address sees *This library is open only to the person 
 ## Starting another library
 
 Either run the program on another folder (`python library_tools/build_library.py
-~/Other-library --serve`: it creates `papers/`, and keeps that library's data in its own
+~/Other-library --serve`: it asks, creates the folder with `papers/`, and keeps that library's data in its own
 `library_tools/`), or copy `Open library.bat`, `open-library.sh` and, from
 `library_tools`, the files `build_library.py`, `library_reader.html`, the folders `litlib/` and `ui/`,
 `environment.yml`, this README and the folders `pdfjs/`, `mathjax/` and `data/` into a new folder with the same

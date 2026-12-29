@@ -404,6 +404,7 @@ class AddMixin:
             elif old is not None and old["sha1"] != file_sha1(dest):
                 self.trash_file(rid, old["sha1"], old["folder"])
             self._rename(False)
+            self._check_sources([rec])   # the names and numbers printed on the new PDF
             self.save()
 
     def _known(self, meta, but=None):
