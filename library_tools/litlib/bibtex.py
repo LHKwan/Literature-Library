@@ -272,6 +272,7 @@ def bibtex(record, full_journal=False, eprint=True, latex=False):
         if len(people) > MANY_AUTHORS:   # a reference list prints "et al.": the first name, the groups and the first person will do
             groups = [a for a in people if not a.get("given") and is_group(a.get("family", ""))]
             first = next((a for a in people if a not in groups), None)
+            groups = groups[:3]   # 60 telescopes that saw one event: "et al." has the others
             people = [a for a in people if a is first or any(a is g for g in groups)]   # in the order of the paper
             people.append(OTHERS)
         return " and ".join(map(_bib_name, people))

@@ -80,7 +80,7 @@ function renderNotes(text, p) {
     math.push(m === '\\$' || m === '$' ? DOLLAR : esc(m)); return '\u0000' + (math.length - 1) + '\u0000';
   };
   let src = String(text || '').replace(/\r\n/g, '\n')
-    .replace(/^```[\s\S]*?^```|`[^`\n]+`|\\\$|\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$(?!\d[^$\n\\^_={}<>+*\/]*\s[A-Za-z]{3,}\b[^$\n\\^_={}<>+*\/]*\$)(?:\s(?:\\.|[^$\\\n`])*\s|(?:\\.|[^$\\\n`])*(?:\\.|[^$\\\n`\s]))\$(?!\d)|\$(?=[^$\n`]*[\\^_=])(?:\\.|[^$\\\n`])+\s\$(?![\w\\$])|\$/gm, keep);
+    .replace(/^```[\s\S]*?^```|`[^`\n]+`|\\\$|\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$(?!\d[^$\n\\^_={}<>+*\/]*\s[A-Za-z]{3,}\b[^$\n\\^_={}<>+*\/]*\$)(?:\s(?:\\.|[^$\\\n`])*\s|(?:\\.|[^$\\\n`])*(?:\\.|[^$\\\n`\s]))\$(?!\d)|\$(?=[-+=<>~^_\\{])(?:\\.|[^$\\\n`])*?(?:\\.|[^$\\\n`\s])\$(?=\d)|\$(?=[^$\n`]*[\\^_=])(?:\\.|[^$\\\n`])+\s\$(?![\w\\$])|\$/gm, keep);
   const stash = html => { math.push(html); return '\u0000' + (math.length - 1) + '\u0000'; };   // safe from the rules below
   // an image beside the notes (![caption](images/x.png)); a click opens it in full size
   const image = (all, alt, src) => {

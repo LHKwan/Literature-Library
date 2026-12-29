@@ -554,7 +554,7 @@ def pretty_doi(doi):
     m = re.match(r"(10\.1007/)(bf)(\d+)$", doi, re.I)  # Springer's old articles
     if m:
         return m.group(1) + "BF" + m.group(3)
-    m = re.match(r"(10\.1103/)(physrev(?:lett|research|applied|materials|fluids|[a-ex])"
+    m = re.match(r"(10\.1103/)(physrev(?:lett|research|applied|materials|fluids|[a-ex])?"
                  r"|prxquantum|revmodphys)(\..*)$", doi, re.I)
     if not m:
         return doi

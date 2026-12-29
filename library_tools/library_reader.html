@@ -81,7 +81,14 @@
   const pending = () => { try { return app.pdfDocument.annotationStorage.serializable.hash || ''; } catch (e) { return ''; } };
   // A drawing, or text being typed into a box, becomes part of the document only when it is
   // finished: note such activity, and finish it (as pdf.js's own Save does) before deciding.
-  const commit = () => { try { app.pdfViewer._layerProperties.annotationEditorUIManager?.endCurrentEditing(); } catch (e) {} };
+  // pdf.js finishes only a drawing on the page that it counts as the current one: here on every page.
+  const commit = () => {
+    try {
+      const ui = app.pdfViewer._layerProperties.annotationEditorUIManager;
+      for (let i = 0; ui && i < app.pagesCount; i++) ui.getLayer(i)?.commitOrRemove();
+      ui?.endCurrentEditing();
+    } catch (e) { console.warn('Finishing an edit failed:', e); }
+  };
   // Compare what saving would write with what was saved last. pdf.js's own "modified" flag is
   // not enough: it stays off when a comment is added to, or removed from, a highlight that is
   // already saved, when such a highlight is deleted, and after a failed save.

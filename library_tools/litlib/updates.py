@@ -14,7 +14,8 @@ import re
 import urllib.parse
 
 from .metadata import http_get
-from .settings import CROSSREF_API, PROGRAM_DIR, NetworkError
+from .pdfs import pretty_doi
+from .settings import APS_JOURNALS, CROSSREF_API, PROGRAM_DIR, NetworkError
 from .text import TAG_RE, clean_ws, latex_to_plain, squash, strip_tags
 
 APS_PREFIX = "10.1103/"
@@ -46,6 +47,27 @@ def _journal(name):
         name = name.replace(long, short)
     return re.sub(r"^(physrev)(appl|mater|res)$", lambda m: m[1] + {
         "appl": "applied", "mater": "materials", "res": "research"}[m[2]], name)
+
+
+def aps_doi(text):
+    """The DOI of a paper of the American Physical Society that a reference names.
+
+    Parameters
+    ----------
+    text : str
+        E.g. ``"Wang et al., Phys. Rev. Lett. 89, 050601 (2002)"``.
+
+    Returns
+    -------
+    str
+        ``"10.1103/PhysRevLett.89.050601"``; "" for another journal, or without volume, page and year.
+    """
+    for m in _REF.finditer(text):
+        name = re.sub(r"^.*?(?=Phys|Rev|PR|RMP)", "", m[1], count=1).strip(" .")
+        code = re.search(r"(?:physrev(?:lett|[a-ex]|research|applied|materials|fluids)?|revmodphys)$", _journal(APS_JOURNALS.get(name, name)))
+        if code:
+            return pretty_doi(f"{APS_PREFIX}{code[0]}.{m[2]}.{m[3]}")
+    return ""
 
 
 def _squeezed(title):

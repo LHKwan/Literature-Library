@@ -55,6 +55,8 @@ def suspicions(rec):
         out.append("a formula in the title does not end")
     if in_capitals(title):
         out.append("the title is in capitals only")
+    if re.fullmatch(r"[a-z]+", rec.get("journal") or ""):   # a command of the .bib file that is not known here: "\\jcp"
+        out.append(f"the journal is only \u201c{rec['journal']}\u201d")
     if other_script(title):
         out.append("the title is not in Latin letters")
     few = len(names) <= MANY_AUTHORS   # the lists of large collaborations have namesakes and groups

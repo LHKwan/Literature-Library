@@ -551,6 +551,8 @@ class BibImportMixin:
                 if rec.get("published") and not meta.get("published") or _another_work(rec, meta):   # its own DOI is unknown there
                     meta = {**{k: rec.get(k) for k in meta}, **{k: meta[k] for k in ("arxiv", "arxiv_category", "arxiv_latest", "abstract")}}
                     meta["arxiv"] = meta["arxiv"] or rec.get("arxiv", "")
+                if item_kind(meta) == "other" and item_kind(rec) != "other" and meta.get("published"):   # registered without its kind
+                    meta["type"] = rec["type"]
                 meta["abstract"] = meta.get("abstract") or rec.get("abstract", "")
                 for k in ("year", "journal", "journal_abbr", "volume", "issue", "pages", "publisher"):   # what only the file has
                     if meta.get("published") == rec.get("published"):

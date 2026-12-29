@@ -4,7 +4,7 @@ INSPIRE only adds here: a name or a word is never exchanged for another one, see
 """
 from __future__ import annotations
 
-from .cleanup import same_letters, surname_key, tidy_title
+from .cleanup import recased, surname_key, tidy_title
 from .names import tidy_name
 from .settings import BOOK_TYPES, MANY_AUTHORS
 from .suspicions import in_capitals
@@ -68,8 +68,8 @@ def complete_people(rec, theirs):
         rec["authors"] = named + [{"given": "", "family": g} for g in groups]
         said.append(" and ".join(groups))
     if in_capitals(rec.get("title") or ""):
-        small = next((t for t in theirs.get("titles") or [] if not in_capitals(t) and same_letters(t, rec["title"])), "")
+        small = next((t for t in theirs.get("titles") or [] if not in_capitals(t) and recased(rec["title"], t)), "")
         if small:
-            rec["title"] = tidy_title(small)
+            rec["title"] = tidy_title(recased(rec["title"], small))
             said.append("small letters in the title")
     return ", ".join(said)

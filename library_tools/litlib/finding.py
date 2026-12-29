@@ -14,6 +14,7 @@ from .metadata import (arxiv_entries, crossref_work, from_crossref, http_get, pl
 from .names import tidy_name
 from .pdfs import opening_pages
 from .settings import BOOK_TYPES, CROSSREF_API, INSPIRE_API, NetworkError, ServiceBusyError, say
+from .updates import aps_doi
 from .text import clean_ws, first_family, fold_for_search, latex_to_plain, similarity, split_name, squash, strip_tags, title_in_text
 
 OPEN_LIBRARY_API = "https://openlibrary.org/api/books"
@@ -113,7 +114,8 @@ def _one_each(people):
 
 
 def _without_edition(title):
-    """A book's title and its edition, which library catalogues may keep in it ("... - 10. ed.")."""
+    """A book's title and its edition, which library catalogues may keep in it ("... - 10. ed."), without the name of its series in brackets."""
+    title = re.sub(r"\s*[(\[][^()\[\]]*\b(?:Series|Library|Monographs?|Texts|Textbooks?|Classics|Lecture Notes|Studies)\b[^()\[\]]*[)\]]$", "", title) or title
     m = re.search(r"\s*(?:[-\u2013,;:/]\s*|\s[(\[]\s*)(\d+(?:st|nd|rd|th|\.)?|first|second|third|(?:four|fif|six|seven|eigh|nin|ten|eleven|twelf)th)\s*(?:(?:rev(?:ised|\.)?|expanded|enlarged)\s*)?"
                   r"(?:ed\.?|edn\.?|edition|aufl(?:age|\.)?)\s*[)\]]?$", title, re.I)
     return (title[:m.start()], m[1].rstrip(".")) if m and m.start() else (title, "")
@@ -303,6 +305,11 @@ def _inspire(query, size=6):
     return [h for h in (from_inspire(i.get("metadata") or {}) for i in hits) if h["title"]]
 
 
+def _by_doi(doi):
+    hit = crossref_work(doi) if doi else None
+    return [{**hit, "published": True}] if hit else []
+
+
 def _arxiv(words):
     query = " AND ".join("all:" + w for w in words[:8])
     return [{**e, "published": False, "type": "preprint"} for e in arxiv_entries({"search_query": query, "max_results": 6}, patient=False)] if words else []
@@ -350,13 +357,13 @@ def find_papers(text, limit=8, missed=None):
     code = isbn_of(text)
     if code and len(_words(text)) <= 6:
         return book_by_isbn(code)
-    words = list(dict.fromkeys(w for w in _words(text) if w not in ("the", "of", "and", "in", "on", "for", "by", "an", "to", "with")))
+    words = list(dict.fromkeys(w for w in _words(text) if w not in ("the", "of", "and", "in", "on", "for", "by", "an", "to", "with", "et", "al")))
     if not words:
         return []
-    hits, errors = [], []
-    services = (lambda: _crossref({"query.bibliographic": latex_to_plain(text), "rows": 10}),
+    hits, errors, aps = [], [], aps_doi(text)
+    services = (lambda: _crossref({"query.bibliographic": re.sub(r"\bet al\b\.?", "", latex_to_plain(text)), "rows": 10}),
                 lambda: _arxiv(words), lambda: _inspire(" ".join(words)), lambda: _books_by_title(text))
-    for ask in services:
+    for ask in (*((lambda: _by_doi(aps),) if aps else ()), *services):
         try:
             hits += ask()
         except NetworkError as err:
@@ -414,7 +421,8 @@ def named_in(line, limit=3):
         by_author = bool(author) and re.search(rf"\b{re.escape(author)}\b", said)
         whole = similarity(hit["title"], line) >= 0.95   # not "...: a survey"
         within = title_in_text(hit["title"], line) and by_author
-        cited = by_author and hit.get("volume") and {str(hit["volume"]), str(hit.get("year"))} <= numbers
+        page = re.search(r"\d+", str(hit.get("pages") or ""))
+        cited = by_author and hit.get("volume") and {str(hit["volume"]), str(hit.get("year")), *([page[0]] if page else [])} <= numbers
         fits = whole or within or cited
         sure = sure or bool(cited) or (fits and (hit.get("arxiv") or hit.get("type") not in ("posted-content", "preprint")))   # often a copy
         if fits:

@@ -12,7 +12,7 @@ from ..text import bare_doi, clean_ws, first_family, is_group
 from ..updates import days_since
 from .attachments import own_files
 
-CHECKS = "4|"   # another one when more is compared: every entry is then checked again
+CHECKS = "5|"   # another one when more is compared: every entry is then checked again
 
 EARLIER = 2   # years: what was printed so long before the preprint may be another paper
 VENUE_DAYS = 90   # a preprint is looked up again after so long
@@ -92,6 +92,7 @@ class CheckMixin:
             for (rec, about), theirs in zip(chunk, found):
                 if _about(rec) != about or rec.get("locked"):
                     continue   # changed meanwhile
+                self._add_notices(rec, theirs.get("notices") or [])
                 added = complete_people(rec, theirs)
                 if added:
                     about = _about(rec)

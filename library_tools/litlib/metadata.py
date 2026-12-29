@@ -10,7 +10,7 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 
-from .cleanup import LOST_LETTER, better_title, clean_meta, merge_authors, same_letters, surname_key, with_lost_letters
+from .cleanup import LOST_LETTER, better_title, clean_meta, merge_authors, recased, same_letters, surname_key, with_lost_letters
 from .formulas import mathml_to_tex, single_formulas
 from .itemtypes import EXTRA_FIELDS, item_kind
 from .names import is_doubtful, tidy_name, whole_surnames
@@ -479,13 +479,17 @@ def from_crossref(msg):
     raw_title = (msg.get("title") or [""])[0]
     subtitle = (msg.get("subtitle") or [""])[0]
     kind = msg.get("type", "")
+    if kind == "other" and msg.get("container-title") and msg.get("page"):   # Wiley's old volumes of reviews
+        kind = "journal-article" if msg.get("ISSN") and not msg.get("ISBN") else "book-chapter"
     if subtitle and kind in BOOK_TYPES:
         raw_title = f"{raw_title}: {subtitle}"
     elif subtitle and subtitle[0] != "(" and norm_title(strip_tags(subtitle)) not in norm_title(strip_tags(raw_title)):
         # "Planck 2018 results" + "VI. Cosmological parameters"
         raw_title = raw_title.rstrip(" .:") + (". " if re.match(r"[IVXLC]+\.", subtitle) else ": ") + subtitle
     venues, short = msg.get("container-title") or [""], msg.get("short-container-title") or [""]
-    if kind in ("book-chapter", "proceedings-article") and len(venues) > 1:   # the series, then the book
+    if kind == "proceedings-article" and len(venues) > 1 and msg.get("volume"):   # "AIP Conf. Proc. 2127": the volume is one of the series
+        venues, short = venues[:1], short[:1]
+    elif kind in ("book-chapter", "proceedings-article") and len(venues) > 1:   # the series, then the book
         venues, short = venues[-1:], short[-1:] if len(short) == len(venues) else [""]
     series = _series(strip_tags(venues[0]), msg)
     people = msg.get("author") or msg.get("editor") or []
@@ -958,8 +962,9 @@ def _merged(ids, info, ax, cr, partial):
     """One set of metadata from arXiv's and Crossref's (see :func:`fetch_metadata`)."""
     capitals = lambda title: title.isupper() or in_capitals(title)  # noqa: E731
     use_cr_title = cr and cr["title"] and not re.search("<mml:|<math", cr["title"])
-    if use_cr_title and ax and (other_script(cr["title"]) or capitals(cr["title"]) and not capitals(ax["title"])   # printed in capitals by the journal
-                                or cr["title_has_math"] and "$" in ax["title"] and same_letters(cr["title"], ax["title"])):
+    if use_cr_title and ax and capitals(cr["title"]) and not capitals(ax["title"]):   # printed in capitals by the journal
+        cr = {**cr, "title": recased(cr["title"], ax["title"]) or cr["title"]}
+    if use_cr_title and ax and (other_script(cr["title"]) or cr["title_has_math"] and "$" in ax["title"] and same_letters(cr["title"], ax["title"])):
         use_cr_title = False
     meta = {
         "title": better_title(cr["title"], ax["title"] if ax else "") if use_cr_title else (ax or cr)["title"],

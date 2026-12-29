@@ -88,11 +88,13 @@ function editMetaDialog(p, start, more) {
     if (named) fields.key = key.value;
     if (!p && was.unsure && typed() === before) fields.unsure = was.unsure;   // taken over without a change
     if (kind.value === 'preprint' && named && was.kind === 'preprint') delete fields.kind;   // unchanged
-    save.disabled = true;
+    const guard = unsaved;
+    save.disabled = true; unsaved = null; status.textContent = p ? 'Saving…' : 'Adding…';
     const j = p ? await act('/api/edit_meta', {id: p.id, fields}, 'Saved') : await act('/api/new_entry', {fields, ...more.body}, 'Added');
-    save.disabled = false;
-    if (!j) return;
-    closeModal(); await reload();
+    save.disabled = false; status.textContent = '';
+    if (!j) { if (status.isConnected) unsaved = guard; return; }
+    if (status.isConnected) closeModal();
+    await reload();
     if (!p) { showNotice(j); if (listTab() && !showRow(j.id)) toast('Added ' + j.key + '. The filters hide it.'); }
   });
   const unsure = !p && (was.unsure || []).length ? el('p', {class: 'small warn'}, 'Compare with the title page of the book: ' + was.unsure.join('; ') + '.')

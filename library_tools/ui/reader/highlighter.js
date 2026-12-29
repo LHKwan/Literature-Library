@@ -43,8 +43,11 @@
   // of the selection becomes a highlight of its own.
   // What a page break puts between two halves of a sentence is left out: footnotes (in smaller letters) and page
   // numbers at the foot of the first page, the running head of the next one.
-  function sentence(all, box, first, last) {
-    const size = all.map(p => p.r.height).sort((a, b) => a - b)[all.length >> 1], out = [...all];
+  // "Smaller" is measured by the letters of the whole page (the selected part can be mostly footnote), or by
+  // where the selection begins, if that is small print itself.
+  function sentence(all, page, box, first, last) {
+    const out = [...all], usual = usualSize(page);
+    const start = all[first ? 0 : all.length - 1].r.height, size = start < 0.9 * usual ? start : usual;
     while (!last && out.length > 1) {
       const p = out.at(-1), above = out.slice(0, -1).filter(q => q.r.bottom <= p.r.top + 2 && q.r.right > p.r.left && q.r.left < p.r.right).map(q => q.r.bottom);
       const alone = p.r.top > box.top + 0.85 * box.height && above.length && p.r.top - Math.max(...above) > 0.8 * size;
@@ -64,8 +67,8 @@
     const all = sel.getRangeAt(0), out = [];
     const layers = [...document.querySelectorAll('.textLayer')].filter(l => all.intersectsNode(l));
     for (const layer of layers) {
-      const here = pieces(layer).filter(p => all.intersectsNode(p.node));
-      const texts = (here.length ? sentence(here, layer.getBoundingClientRect(), layer === layers[0], layer === layers.at(-1)) : here).map(p => p.node);
+      const page = pieces(layer), here = page.filter(p => all.intersectsNode(p.node));
+      const texts = (here.length ? sentence(here, page, layer.getBoundingClientRect(), layer === layers[0], layer === layers.at(-1)) : here).map(p => p.node);
       if (!texts.length) continue;
       const first = texts[0], last = texts.at(-1), part = document.createRange();
       part.setStart(first, first === all.startContainer ? all.startOffset : 0);
@@ -74,9 +77,33 @@
     }
     return out;
   }
+  // The usual height of the letters of a page.
+  function usualSize(page) {
+    const letters = page.map(p => [p.r.height, p.node.data.length]).sort((a, b) => a[0] - b[0]);
+    let half = letters.reduce((n, p) => n + p[1], 0) / 2;
+    return (letters.find(p => (half -= p[1]) <= 0) || letters[0] || [0])[0];
+  }
+  // A selection from the foot of one column to the next one runs over the caption of a figure at its top: lines of small
+  // print between ordinary ones are left out. Small signs beside ordinary letters (indices) stay.
+  function withoutCaptions(boxes, layer) {
+    const page = pieces(layer), sel = getSelection().getRangeAt(0), here = page.filter(p => sel.intersectsNode(p.node)), usual = usualSize(page);
+    const small = p => p.r.height < 0.93 * usual, over = (p, q) => Math.min(p.r.bottom, q.r.bottom) - Math.max(p.r.top, q.r.top);
+    if ((layer.dataset.mainRotation || '0') !== '0' || here.length < 3 || small(here[0]) || small(here.at(-1))) return boxes;
+    const near = (p, q) => over(p, q) > 0 && Math.max(p.r.left, q.r.left) - Math.min(p.r.right, q.r.right) < 1.2 * usual;
+    const kept = new Set(here.filter(p => !small(p)));
+    for (let n = -1; n < kept.size;) { n = kept.size; for (const p of here) if (!kept.has(p) && [...kept].some(q => near(p, q))) kept.add(p); }
+    const lines = here.filter(p => !kept.has(p) && p.r.width > 8 * usual);   // else a lone sign, of an equation say
+    const out = here.filter(p => !kept.has(p) && lines.some(q => p.r.right > q.r.left && p.r.left < q.r.right + usual && over(p, q) > -1.5 * usual));
+    const all = layer.getBoundingClientRect(), at = b => [all.left + (b.x + b.width / 2) * all.width, all.top + (b.y + b.height / 2) * all.height];
+    if (!out.length) return boxes;
+    const inside = (r, [x, y]) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom, edge = (how, side) => Math[how](...out.map(p => p.r[side]));
+    const whole = {left: edge('min', 'left'), right: edge('max', 'right'), top: edge('min', 'top'), bottom: edge('max', 'bottom')};   // with the spaces between
+    return boxes.filter(b => !inside(whole, at(b)) || [...kept].some(p => inside(p.r, at(b))));
+  }
   const choose = r => getSelection().setBaseAndExtent(r.startContainer, r.startOffset, r.endContainer, r.endOffset);
   function overPages(ui) {
-    const one = ui.highlightSelection.bind(ui), boxes = ui.getSelectionBoxes.bind(ui);
+    const one = ui.highlightSelection.bind(ui), plain = ui.getSelectionBoxes.bind(ui);
+    const boxes = layer => { const found = plain(layer); return found && layer ? withoutCaptions(found, layer) : found; };
     const each = (parts, how, comment) => parts.forEach(({part}, i) => { choose(part); one(how, comment && i === parts.length - 1); });
     ui.highlightSelection = (how = '', comment = false) => {
       const parts = pageParts();
