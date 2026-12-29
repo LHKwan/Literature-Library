@@ -108,7 +108,9 @@ async function reidentify(p, fields, merge, corrected) {
 // "Add to library…" in the small window over a reference of a PDF: by its number, or else by all its words.
 window.libraryAddReference = (frame, text) => {
   if (!fromReader(frame)) return;
-  const number = /\b(?:arxiv\s*:?\s*|arxiv\.org\/(?:abs|pdf)\/)((?:\d{4}\.\d{4,5}|[a-z-]+(?:\.[A-Z]{2})?\/\d{7}))/i.exec(text), doi = /\b10\.\d{4,9}\/[^\s,;]+/.exec(text);
+  const number = /\b(?:arxiv\s*:?\s*|arxiv\.org\/(?:abs|pdf)\/)((?:\d{4}\.\d{4,5}|[a-z-]+(?:\.[A-Z]{2})?\/\d{7}))/i.exec(text)
+    || /(?<![\w/.])((?:[a-z]{2,5}-[a-z]{2,4}|[a-z]{4,8})(?:\.[A-Z]{2})?\/\d{7})(?!\d)/.exec(text),   // "[hep-th/0201158]"
+    doi = /\b10\.\d{4,9}\/[^\s,;]+/.exec(text);
   const typed = number ? number[1] : doi ? doi[0].replace(/[.)\]]+$/, '') : text;
   const here = DATA.papers.find(p => p.key && (number && p.arxiv === number[1] || doi && (p.doi || '').toLowerCase() === typed.toLowerCase()));
   if (here) { toast('In your library already: ' + here.key); return; }

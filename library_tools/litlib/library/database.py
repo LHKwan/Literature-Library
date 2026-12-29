@@ -57,6 +57,8 @@ def backup_date(name):
 class DatabaseMixin:
     """Part of :class:`Library`: library.json: loading, saving and backups."""
 
+    damaged = ""   # name of a damaged library.json that the start has just put aside
+
     # --- database --------------------------------------------------------------------
     def _load(self):
         """Read library.json (an empty library if it does not exist)."""
@@ -65,7 +67,8 @@ class DatabaseMixin:
         text = (self.db_path if there else self.backup_dir / backup).read_text(encoding="utf-8-sig") if there or backup else "{}"
         self._saved_text = text
         if backup:   # not started anew from the PDFs: keys, corrections and topics would be lost
-            self.rescued = (f"{DB_NAME} was missing (deleted, or not synced yet?), so the app went on from its newest backup, of "
+            why = f"was damaged (it is kept as {self.damaged})" if self.damaged else "was missing (deleted, or not synced yet?)"
+            self.rescued = (f"{DB_NAME} {why}, so the app went on from its newest backup, of "
                             f"{backup_date(backup)}. Changes made after it may be missing; PDFs and notes are not affected. "
                             "Settings → Backups of the library has the older ones.")
         try:

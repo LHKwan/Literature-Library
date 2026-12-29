@@ -32,6 +32,11 @@
   }
   @media (max-width: 640px) { #scaleSelectContainer, #editorStamp { display: none !important; } }
   @media (max-width: 520px) { #toolbarViewerMiddle, #editorFreeText { display: none !important; } }
+  .libraryDragging .editorParamsToolbar { pointer-events: none; opacity: .35; }
+  /* the tools that a narrow window has no room for are in the » menu */
+  #libraryMoreImage, #libraryMoreText { display: none; }
+  @media (max-width: 640px) { #libraryMoreImage { display: flex; } }
+  @media (max-width: 520px) { #libraryMoreText { display: flex; } }
   /* quiet scroll bars that follow the light or dark theme */
   :root { color-scheme: light dark; }
   #viewerContainer, #sidebarContent, #outlineView, #thumbnailView {
@@ -371,6 +376,13 @@
     app._hasChanges = reallyDirty;       // its "leave the page?" warning: only for real changes
     // remember the place before every jump to a destination (links, outline)
     app.initializedPromise.then(() => {
+      const menu = document.getElementById('secondaryToolbarButtonContainer');
+      for (const [id, name, press] of [['libraryMoreText', 'Text box', ['editorFreeTextButton']], ['libraryMoreImage', 'Image…', ['editorStampButton', 'editorStampAddImage']]]) {
+        const b = document.createElement('button'), label = document.createElement('span');
+        b.id = id; b.type = 'button'; b.className = 'toolbarButton labeled'; b.title = label.textContent = name; b.append(label);
+        b.addEventListener('click', () => { app.secondaryToolbar.close(); for (const p of press) document.getElementById(p).click(); });
+        menu.prepend(b);
+      }
       const links = app.pdfLinkService, go = links.goToDestination.bind(links);
       links.goToDestination = async dest => { rememberPlace(); return go(dest); };
       app.eventBus.on('documentloaded', guessLinks);

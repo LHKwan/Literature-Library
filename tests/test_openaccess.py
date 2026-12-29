@@ -106,7 +106,7 @@ def test_from_arxiv(lib, web, pdf):
 def test_another_paper_is_not_taken(lib, web, pdf):
     web.semantic = {"openAccessPdf": {"url": "https://archive.edu/9.pdf"}}
     web.pages["https://archive.edu/9.pdf"] = pdf("Cooking with gas", "B. Jones")
-    with pytest.raises(ValueError, match="free to read, but its PDF was not found"):
+    with pytest.raises(ValueError, match="No free PDF of this paper is known"):
         lib.get_free_pdf("a")
     assert not lib.find("a")["files"] and not list(lib.papers.rglob("*.pdf"))
 

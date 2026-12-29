@@ -33,7 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import build_library as b  # noqa: E402
 from helpers import FakeMetadata, read_saved  # noqa: E402
-from litlib import citations  # noqa: E402
+from litlib import citations, finding  # noqa: E402
 from litlib.library import adding, checking, notices, scanning  # noqa: E402
 
 
@@ -59,6 +59,7 @@ def _isolated(monkeypatch, tmp_path):
     for module in (checking, citations):   # INSPIRE knows none of the papers
         monkeypatch.setattr(module, "inspire_records", lambda papers, patient=True: [{} for _ in papers])
     monkeypatch.setattr(checking, "semantic_fields", lambda papers, fields, patient=True: [None for _ in papers])
+    monkeypatch.setattr(finding, "people_of_book", lambda code: ([], False))
 
 
 @pytest.fixture

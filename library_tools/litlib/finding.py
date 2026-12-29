@@ -11,6 +11,7 @@ import re
 import urllib.parse
 
 from .metadata import (arxiv_entries, crossref_work, from_crossref, http_get, plain_reason)
+from .names import tidy_name
 from .pdfs import opening_pages
 from .settings import BOOK_TYPES, CROSSREF_API, INSPIRE_API, NetworkError, ServiceBusyError, say
 from .text import clean_ws, first_family, fold_for_search, latex_to_plain, similarity, split_name, squash, strip_tags, title_in_text
@@ -163,6 +164,33 @@ def _as_a_whole(code):
     return int(book.get("first_publish_year") or 0), [clean_ws(n) for n in book.get("author_name") or []]
 
 
+def people_of_book(code):
+    """The authors or editors of a book, from INSPIRE, whose records of physics books are made by hand, or else Crossref.
+
+    Parameters
+    ----------
+    code : str
+        An ISBN of it.
+
+    Returns
+    -------
+    tuple of (list of dict, bool)
+        The people, and whether they are its editors; none if neither has the book.
+    """
+    missed = None
+    for ask in (lambda: _inspire(f"isbns.value:{isbn13(code)}", 3), lambda: _crossref({"filter": f"isbn:{isbn13(code)}", "rows": 20})):
+        try:
+            book = next((b for b in ask() if b["type"] in BOOK_TYPES and b["authors"]), None)
+        except NetworkError as err:
+            missed = missed or err
+            continue
+        if book:
+            return [tidy_name(a) for a in book["authors"]], bool(book.get("editors_only"))
+    if missed:
+        raise missed
+    return [], False
+
+
 def book_by_isbn(code):
     """A book by its ISBN, from Crossref, or else INSPIRE, or else Open Library.
 
@@ -186,6 +214,8 @@ def book_by_isbn(code):
             work = crossref_work(stems.pop()) if len(stems) == 1 else None
             books = [{**work, "published": True}] if work and work["type"] in BOOK_TYPES else []
         if books:
+            if not books[0]["authors"]:
+                books[0]["authors"], books[0]["editors_only"] = people_of_book(code)
             return [{**books[0], "isbn": code}]
     except NetworkError as err:
         missed = err

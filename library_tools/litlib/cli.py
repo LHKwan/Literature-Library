@@ -127,7 +127,7 @@ def report(lib):
     damaged = [r for r in shown if any(f.get("damaged") for f in r["files"])]
     unidentified = [r for r in unidentified if r not in damaged]
     auto = [r for r in shown if r.get("state") == "ok" and r.get("summary_source") == "auto"]
-    say(f"\n{len(shown)} papers -> {HTML_NAME}, {BIB_NAME}, "
+    say(f"\n{len(shown)} paper{'' if len(shown) == 1 else 's'} -> {HTML_NAME}, {BIB_NAME}, "
         f"{os.path.relpath(lib.db_path, lib.root)}")
     if removed:
         say(f"{len(removed)} removed (PDF gone): confirm or keep them in the app's Removed tab.")

@@ -1,7 +1,7 @@
 // ---------- citations: what a paper cites here, the map, and papers often cited but missing ----------
 // Reference lists come from the app (litlib/library/citing.py), fetched when the Map tab is opened.
 const citedBy = p => DATA.papers.filter(q => (q.cites || []).includes(p.id));
-const shortName = p => p.first_author ? p.first_author + ' ' + p.year : p.key || p.title;
+const shortName = p => p.first_author ? p.first_author + ' ' + p.year + ((p.key || '').match(/\d{4}([a-z]{1,2})$/) || ['', ''])[1] : p.key || p.title;   // "Berthier 2011b", as in its key
 function paperLink(p, words) {
   return APP ? el('a', {class: 'paperlink', href: linkHref(p), 'data-link': p.id, title: p.title}, words || p.key || p.title) : el('b', {}, p.key || p.title);
 }

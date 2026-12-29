@@ -18,7 +18,7 @@ from .text import ascii_fold, clean_ws, fix_accents, other_script, outside_math,
 
 # Raised when the repairs below change: entries made before are repaired once more
 # (library/repairs.py). Those older than REFETCH_VERSION are looked up again instead.
-CLEANUP_VERSION = 17
+CLEANUP_VERSION = 18
 REFETCH_VERSION = 2
 
 # Journals that publish the arXiv preprint itself (arXiv "overlay" journals): a PDF of the
@@ -303,6 +303,8 @@ def _spaces_at_formulas(title, other):
         if dollar < 0 or re.search(r"\s", title[start:end]) or not re.search(r"\s", other[theirs[k - 1] + 1:theirs[k]]):
             continue
         at = dollar + title[:dollar].count("$") % 2   # before a formula, or after it
+        if title[at - 1] in "-\u2010\u2011\u2013/(":   # "High-$p_T$"
+            continue
         title = title[:at] + " " + title[at:]
     return title
 
@@ -356,6 +358,16 @@ def words_apart(title, *others):
     return title
 
 
+def scripts_joined(title, *others):
+    """The title without the space that a lost index left: ``high-p T`` where another source has ``high-pT``."""
+    for other in filter(None, others):
+        theirs = {ascii_fold(w).lower(): w for w in other.split()}
+        title = outside_math(title, lambda s: re.sub(
+            r"(\S*[^\W\d_]) ([A-Z]{1,2}|\d{1,2})(?=[\s,.:;]|$)",
+            lambda m: m[1] + m[2] if ascii_fold(m[1] + m[2]).lower() in theirs and ascii_fold(m[1]).lower() not in theirs else m[0], s))
+    return title
+
+
 def title_with_maths(title, *others):
     """The title with its formulas, if another source has them and this one lost them.
 
@@ -396,9 +408,11 @@ def title_with_capitals(title, *others):
     mixed = lambda w: not w.isupper() and not w[1:].islower() and len(w) > 1  # noqa: E731
     for other in others:
         theirs = word.findall(other or "")
+        capitals = [w for w in theirs if w.isupper() and len(w) > 1]
+        short = capitals if 3 * len(capitals) <= len(theirs) else []   # "GADGET", but not a title in capitals
         if [w.lower() for w in word.findall(title)] == [w.lower() for w in theirs]:
             spelled = iter(theirs)
-            title = word.sub(lambda m: (lambda w: w if mixed(w) and not mixed(m[0]) else m[0])(next(spelled)), title)
+            title = word.sub(lambda m: (lambda w: w if (mixed(w) or w in short and not m[0].isupper()) and not mixed(m[0]) else m[0])(next(spelled)), title)
     return title
 
 
@@ -433,7 +447,7 @@ def better_title(title, *others):
     """The title with the formulas (:func:`title_with_maths`) and the capitals
     (:func:`title_with_capitals`) that it lost in one source and has in another, and the spaces
     (:func:`title_with_spaces`)."""
-    title = title_with_lost_formulas(title, *others)
+    title = scripts_joined(title_with_lost_formulas(title, *others), *others)
     return title_with_capitals(title_with_maths(title_with_spaces(words_apart(title, *others), *others), *others), *others)
 
 
@@ -471,6 +485,33 @@ def tidy_journal(name):
     name = re.sub(r"(?<=[A-Za-z]{2})\.(?=[A-Z])", ". ", name or "")
     name = re.sub(r"\b([A-Z])\.(?=[A-Z][a-z])|(?<=\. )J\.(?=[A-Z]$)", lambda m: m[0] + " ", name)   # "J.Geom. Phys.", "Eur. Phys. J.C"
     return clean_ws(re.sub(r"(?<= )[a-z](?=[a-z]+\.(?: |$))", lambda m: m[0].upper(), name))
+
+
+_LEGAL_RE = re.compile(r"[\s,]+(?:LLC|L\.L\.C\.|Ltd\.?|Limited|Inc\.?|B\.?V\.?|GmbH|PLC|S\.?A\.?|A\.?G\.?|Co\.? KG|Pte\.?|Co\.)$")
+
+
+def tidy_publisher(name):
+    """A publisher as a reference list has it: without its legal form, its own abbreviation in brackets, or capitals throughout.
+
+    Parameters
+    ----------
+    name : str
+        As Crossref has it, e.g. ``WORLD SCIENTIFIC`` or ``Cambridge University Press (CUP)``.
+
+    Returns
+    -------
+    str
+        E.g. ``World Scientific``.
+    """
+    name = clean_ws(name or "")
+    name = re.sub(r"(?<=\w) \([A-Z&]{2,8}\)$", "", name)
+    name = re.sub(r"(Press|House|Verlag)[A-Z][a-z]+$", r"\1", name)   # "Oxford University PressOxford": its town
+    while _LEGAL_RE.search(name):
+        name = _LEGAL_RE.sub("", name)
+    if name.isupper() and len(name.split()) > 1:
+        small = ("and", "of", "the", "for")
+        name = " ".join(w.lower() if i and w.lower() in small else w.capitalize() if len(w) > 3 else w for i, w in enumerate(name.split()))
+    return name
 
 
 def abbreviate(journal, abbr="", kind="journal-article"):
@@ -641,6 +682,7 @@ def clean_meta(meta, cr_authors=None, ax_authors=None, text="", known_dois=(), u
     meta["authors"] = accents_from_text([tidy_name(a) for a in _not_in_capitals(meta.get("authors", []))], text)
     meta["title"] = tidy_title(meta.get("title", ""))
     meta["journal"] = tidy_journal(meta.get("journal", ""))
+    meta["publisher"] = tidy_publisher(meta.get("publisher", ""))
     if meta.get("published"):
         meta["journal_abbr"] = abbreviate(meta["journal"], meta.get("journal_abbr", ""), meta.get("type", ""))
         if not meta.get("volume"):

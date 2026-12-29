@@ -17,9 +17,11 @@ import urllib.parse
 from collections import Counter, defaultdict
 from functools import lru_cache
 
-from .metadata import http_get
+from .metadata import http_get, issue_year
 from .settings import CROSSREF_API, INSPIRE_API, SEMANTIC_API, NetworkError
-from .text import bare_doi, clean_ws, latex_to_plain, squash, strip_tags
+from .text import bare_doi, clean_ws, is_group, latex_to_plain, squash, strip_tags
+from .updates import BATCH as AT_ONCE
+from .updates import asks_too_much
 
 BATCH = 25            # papers per request
 NEAREST = 5           # papers kept as the closest ones of each paper
@@ -107,12 +109,14 @@ def crossref_fields(dois, fields, patient=True):
     dois = [d for d in dois if re.fullmatch(r"10\.\d{4,9}/[^\s,]+", d)]   # a comma would end the filter
     if not dois:
         return {}
+    if len(dois) > AT_ONCE:
+        return {**crossref_fields(dois[:AT_ONCE], fields, patient), **crossref_fields(dois[AT_ONCE:], fields, patient)}
     try:
         body = http_get(CROSSREF_API + "?" + urllib.parse.urlencode({
             "filter": ",".join("doi:" + d for d in dois), "select": "DOI," + fields, "rows": len(dois)}),
                         host_gap=1.0, patient=patient)
     except NetworkError as err:
-        if "HTTP 400" not in str(err):
+        if not asks_too_much(err, dois):
             raise
         if len(dois) == 1:   # Crossref does not take this one
             return {}
@@ -219,7 +223,7 @@ def inspire_records(papers, patient=True):
     list of dict
         Per paper ``prints`` (``journal``, ``volume``, ``page``, ``number``, ``year`` of each printing; errata and
         translations left out, the original before reprints), ``dois`` (in the same order), ``about`` (DOIs of notices about
-        the paper), ``authors``, ``editors`` (those of them who are), ``titles`` and ``imprint`` (first year of a book); empty if INSPIRE does not have it.
+        the paper), ``authors``, ``editors`` (those of them who are), ``groups`` (collaborations), ``titles`` and ``imprint`` (first year of a book); empty if INSPIRE does not have it.
     """
     notice = ("erratum", "addendum", "corrigendum", "editorial note", "publisher note")
 
@@ -228,7 +232,7 @@ def inspire_records(papers, patient=True):
         return sorted(kept, key=lambda i: i.get("material") == "reprint")
 
     found = {}
-    for meta in _inspire(papers, "publication_info,authors.full_name,authors.inspire_roles,dois,arxiv_eprints.value,titles.title,imprints.date", patient):
+    for meta in _inspire(papers, "publication_info,authors.full_name,authors.inspire_roles,collaborations,dois,arxiv_eprints.value,titles.title,imprints.date", patient):
         people = meta.get("authors") or []
         named = lambda some: [{"given": given.strip(), "family": family.strip()}  # noqa: E731
                               for family, _, given in (str(a.get("full_name") or "").partition(",") for a in some)]
@@ -237,6 +241,7 @@ def inspire_records(papers, patient=True):
                   "dois": list(dict.fromkeys(str(d.get("value") or "") for d in original_first(meta.get("dois")))),
                   "about": [str(d.get("value") or "").lower() for d in meta.get("dois") or [] if d.get("material") in notice],
                   "authors": named(people), "editors": named(a for a in people if "editor" in (a.get("inspire_roles") or [])),
+                  "groups": [c["value"] if is_group(c["value"]) else c["value"] + " Collaboration" for c in meta.get("collaborations") or [] if c.get("value")],
                   "titles": [t.get("title") or "" for t in meta.get("titles") or []],
                   "imprint": min([str(y)[:4] for y in (*(i.get("date") for i in meta.get("imprints") or []),
                                                        *(p.get("year") for p in meta.get("publication_info") or [])) if y], default="")}
@@ -301,11 +306,10 @@ def semantic_descriptions(papers):
 
 def crossref_descriptions(papers):
     """The same from Crossref (see :func:`inspire_descriptions`)."""
-    works, out = crossref_fields([p["doi"] for p in papers if p.get("doi")], "title,author,issued,abstract", patient=False), []
+    works, out = crossref_fields([p["doi"] for p in papers if p.get("doi")], "title,author,issued,published-print,published-online,journal-issue,issue,abstract", patient=False), []
     for work in (works.get(p.get("doi")) or {} for p in papers):
-        year = ((work.get("issued") or {}).get("date-parts") or [[""]])[0][:1]
         out.append(_described((work.get("title") or [""])[0], (work.get("author") or [{}])[0].get("family"),
-                              year[0] if year else "", work.get("abstract")))
+                              issue_year(work) or "", work.get("abstract")))
     return out
 
 
