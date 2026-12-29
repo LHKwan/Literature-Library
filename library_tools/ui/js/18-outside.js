@@ -15,6 +15,8 @@ function showOutside() {
       ' ' + (n === 1 ? 'is' : 'are') + ' outside the ' + CFG.papersDir + ' folder, so not in the library. To add them, move them into ' +
       CFG.papersDir + '/ and press Rescan folder.'));
   }
+  if (DATA.unsaved) lines.push(el('div', {class: 'unsaved'}, el('b', {}, 'Your last changes are not saved yet. '), DATA.unsaved.replace(/ Close it, or allow.*$/, ''),
+    ' They are kept while the app is open, and it tries again every few seconds.'));
   lines.push(waitingLine());
   const locked = DATA.unwritten || [];
   if (locked.length) lines.push(el('div', {class: 'unwritten'}, locked.join(' and ') + ' could not be written: open in another program, or read-only? ' +
@@ -42,7 +44,8 @@ function questionParts(q) {
     if (q.why === 'other') return [...head,
       say('This file no longer looks like “' + q.title + '”.' + (q.like ? ' It looks like ' + q.like + '.' : q.now ? ' It begins with “' + q.now + '”.' : '') +
         (q.lost ? ' The highlights or comments that were in the PDF are not in this one; to get them back, look in the version history that OneDrive, Google Drive or Dropbox keeps of this file.' : '')),
-      buttons(open, answer('keep', 'It is still ' + q.paper), answer('other', q.like ? 'It is ' + q.like : 'It is another paper'))];
+      buttons(open, answer('keep', 'It is still ' + q.paper), answer('other', q.like ? 'It is ' + q.like : 'It is another paper'),
+        q.like ? answer('new', 'It is another paper') : null)];
     if (q.why === 'older') return [...head,
       say('Highlights or comments that were in this PDF are missing now: it was changed outside the app, maybe replaced by an older version. To get them back, look in the version history that OneDrive, Google Drive or Dropbox keeps of this file, put that version here and press Rescan folder.'),
       buttons(open, answer('keep', 'Keep this version'))];
@@ -65,7 +68,7 @@ async function answerPdf(q, answer) {
   const j = await act('/api/answer_pdf', {id: q.id, folder: q.folder, name: q.name, answer});
   if (!j) return;
   closeModal();
-  watchJob(j.job, answer === 'other' ? 'Filing the PDF anew' : 'Keeping the PDF', async (job, card) => {
+  watchJob(j.job, answer !== 'keep' ? 'Filing the PDF anew' : 'Keeping the PDF', async (job, card) => {
     await reload(); seenChanges();
     if (job.state === 'done' && job.result) card.querySelector('.jhead span').textContent = '✓ The PDF is with ' + (job.result.key || '“' + job.result.title + '”');
     if ((DATA.questions || []).length && $('modal').hidden) openQuestions();

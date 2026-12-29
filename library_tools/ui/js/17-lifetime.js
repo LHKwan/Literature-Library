@@ -4,7 +4,8 @@ if (APP) {
   let stopped = false;
   const alive = async () => {
     try {
-      await api('/api/alive?page=' + pageId);
+      const j = await api('/api/alive?page=' + pageId);
+      if ((j.unsaved || '') !== (DATA.unsaved || '')) await reload();   // written by now, or no longer
       if (stopped) { stopped = false; showOutside(); }   // started again
     }
     catch (e) {

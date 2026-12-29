@@ -143,6 +143,8 @@ class OutsideMixin:
         text = info.get("text") or ""
         ids = find_ids("", info)
         doi, arxiv = (rec.get("doi") or "").lower(), rec.get("arxiv") or ""
+        if arxiv and ids.get("arxiv") and ids.get("arxiv_trusted", True) and ids["arxiv"] != arxiv:
+            return False   # it has the number of another paper, whatever words their titles share
         title = rec.get("title", "")
         named = title_in_text(title, text)
         if named and len(_squashed(title)) < 30:   # "Quantum simulation" is also a phrase
@@ -171,14 +173,15 @@ class OutsideMixin:
             The file.
         answer : str
             "keep": it belongs to this paper. "other": it is another paper; it gets an entry of
-            its own (or joins the paper it names), and this paper's PDF counts as gone.
+            its own (or joins the paper it looks like), and this paper's PDF counts as gone. "new":
+            the same, but it is not the paper it looks like either.
 
         Returns
         -------
         dict
             ``key`` and ``title`` of the paper the file is with now.
         """
-        if answer not in ("keep", "other"):
+        if answer not in ("keep", "other", "new"):
             raise ValueError("unknown answer")
         with self.lock:
             rec = self.find(rid)
@@ -186,10 +189,10 @@ class OutsideMixin:
             if f is None:
                 raise ValueError("That file has changed meanwhile. Press Rescan folder to see how it is now.")
             doubt = f.pop("doubt")
-            if answer == "other":
+            if answer != "keep":
                 rec["files"].remove(f)
                 rec.setdefault("removed_files", []).append({**doubt["was"], "removed_on": today()})
-                like = next((r for r in self.records if r["id"] == doubt.get("like")), None)
+                like = next((r for r in self.records if r["id"] == doubt.get("like") and answer == "other"), None)
                 if like is not None:
                     ids = find_ids("", read_pdf(self.papers / folder / name))
                     like["files"].append({**{k: f[k] for k in ("folder", "name", "sha1", "size", "mtime")},
@@ -198,7 +201,7 @@ class OutsideMixin:
                 self._rename(False)
                 self._caches()
                 self.save()
-        if answer == "other":
+        if answer != "keep":
             self.scan()   # finds the file anew: identified, named and listed like any other
         with self.lock:
             now = next((r for r in self.records if any(g["sha1"] == f["sha1"] for g in r["files"])), rec)

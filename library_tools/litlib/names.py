@@ -36,6 +36,11 @@ def dot_initials(given):
                     for w in words)
 
 
+# An "e" or "a" with a cedilla is in no alphabet of names: the Polish letter with an ogonek is meant. Library
+# catalogues tie letters together ("Kat\ufe20s\ufe21nel\u02b9son") and write the Russian soft sign, which names in print leave out.
+_NO_LETTERS = {0x228: "\u0118", 0x229: "\u0119", **dict.fromkeys([*range(0xfe20, 0xfe30), 0x361, 0x35c, 0x2b9, 0x2ba])}
+
+
 def tidy_name(person, typed=False):
     """Repair one author's name.
 
@@ -55,7 +60,7 @@ def tidy_name(person, typed=False):
         see :mod:`~litlib.nametable`), ``'t`` put before it, dots after initials,
         and without HTML and loose accents.
     """
-    given, family = (clean_ws(fix_accents(without_marks(person.get(k)))) for k in ("given", "family"))
+    given, family = (clean_ws(fix_accents(without_marks(person.get(k))).translate(_NO_LETTERS)) for k in ("given", "family"))
     given, _, suffix = given.rpartition(" ") if SUFFIX_RE.fullmatch(given.rpartition(" ")[2]) and " " in given else (given, "", "")
     given = given.rstrip(",") if suffix else given   # "W. Kent, Jr." + "Ford"
     family = re.sub(r"^((?:[A-Z]\.)+)(?=[A-Z][a-z])", r"\1 ", family)   # "D.Anglin"

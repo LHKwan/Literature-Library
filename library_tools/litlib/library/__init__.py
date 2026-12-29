@@ -74,6 +74,7 @@ class Library(DatabaseMixin, NotesMixin, NoteImagesMixin, ScanMixin, SummaryMixi
         self._comment_cache = {}
         self.reference_dir = self.tools / CACHE_DIR / "references"  # what each paper cites
         self.unwritten = []   # library.html or library.bib, if it could not be written at the last save
+        self.unsaved = ""   # why the last change is not in library.json (read-only, or open elsewhere); it is tried again
         self._references = None   # those files, once read
         self._network = (None, None)   # what citations() was made from, and its answer
         self.watch_path = self.tools / CACHE_DIR / "arxiv-watch.json"  # new papers on arXiv

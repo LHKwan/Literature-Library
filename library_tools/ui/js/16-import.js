@@ -137,9 +137,11 @@ function showImportPreview(res, before) {
 
 async function quit() {
   const busy = $('job').querySelector('.jobcard:not(.done)');
-  if (busy && !confirm('The app is still working (see the box at the bottom). If you stop it now, that is not finished. Stop it?')) return;
+  if (busy && !confirm('The app is still working (see the box at the bottom). If you stop it now, that is not finished; papers it is adding by their number are added at the next start. Stop it?')) return;
   const saved = await saveAllText('Stop the app');   // 'asked': the person has confirmed already
-  if (!saved || (saved !== 'asked' && !busy && !confirm('Stop the library app? (Your changes are saved.)'))) return;
+  if (DATA.unsaved) try { DATA.unsaved = (await api('/api/alive')).unsaved || ''; } catch (e) {}
+  if (!saved || (DATA.unsaved ? !confirm('Your last changes are NOT saved, and are lost if you stop the app now. ' + DATA.unsaved + '\n\nStop it all the same?')
+    : saved !== 'asked' && !busy && !confirm('Stop the library app? (Your changes are saved.)'))) return;
   try { await api('/api/quit', {}); } catch (e) {}
   document.body.append(el('div', {class: 'stopped'}, el('div', {}, 'The library app has stopped. You can close this tab.',
     el('div', {class: 'small muted', style: 'margin-top:8px'}, 'To open it again, ' + CFG.startHint + '.'))));

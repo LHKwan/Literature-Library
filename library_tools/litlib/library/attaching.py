@@ -13,7 +13,7 @@ from ..metadata import check_pdf
 from ..pdfs import file_sha1, read_pdf
 from ..records import merge_into
 from ..settings import say
-from ..text import pieces, squash
+from ..text import first_family, fold_for_search, pieces, squash, title_in_text
 from .attachments import KIND_WORDS, KINDS, file_kind, is_attachment, note_condition, order_files, own_files
 
 
@@ -195,6 +195,9 @@ class AttachingMixin:
                 if twin["sha1"] != sha1:
                     entry["similar_to"] = twin["sha1"]
                 notice = self._notice(rec, kind, {**twin, "_identical": twin["sha1"] == sha1})
+            if kind == "correction" and not notice and not self._about_paper(rec, info):
+                notice = (f"Attached, but look at it again: neither the title, the first author nor the DOI of {rec.get('key') or 'this paper'} is on the "
+                          "first pages of this PDF. If it is the wrong file, move it to the trash under PDFs in Details.")
             rec["files"] = order_files(rec["files"] + [entry])
             self._has_pdf_again(rec)
             self._forget_removed(sha1, keep=rec)
@@ -203,6 +206,14 @@ class AttachingMixin:
             self._caches()  # preview and search text of the new file
             self.save()
             return {"notice": notice}
+
+    @staticmethod
+    def _about_paper(rec, info):
+        """Whether an erratum or a notice names the paper it is said to belong to (also if its text cannot be read)."""
+        text = fold_for_search(info.get("text") or "")
+        family = fold_for_search(first_family(rec))
+        return (len(text) < 200 or bool(family and re.search(rf"\b{re.escape(family)}\b", text)) or title_in_text(rec.get("title") or "", text)
+                or bool(rec.get("doi")) and rec["doi"].lower() in text)
 
     def attach_to(self, rid, sha1, folder, target_id, kind):
         """Move one PDF to another paper, as one of its attachments.

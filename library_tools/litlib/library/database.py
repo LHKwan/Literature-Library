@@ -8,6 +8,7 @@ import re
 import time
 
 from ..files import free_path, one_spelling, save_text
+from ..messages import plain_error
 from ..records import normalise_record, ordered, spell_names
 from ..settings import BACKUP_EVERY, BIB_NAME, CACHE_DIR, DB_NAME, HTML_NAME, KEEP_BACKUPS, KEEP_DAILY, KEEP_MONTHLY, notice, say
 
@@ -57,6 +58,7 @@ def backup_date(name):
 class DatabaseMixin:
     """Part of :class:`Library`: library.json: loading, saving and backups."""
 
+    _no_backup = False   # whether the last backup failed, which is told once
     damaged = ""   # name of a damaged library.json that the start has just put aside
 
     # --- database --------------------------------------------------------------------
@@ -136,7 +138,9 @@ class DatabaseMixin:
         """Write library.json (keeping backups) and, by default, the page and .bib.
 
         Those two are only copies of what library.json has: if one cannot be written (locked, or
-        read-only), the change is saved all the same, and the page says so (``unwritten``).
+        read-only), the change is saved all the same, and the page says so (``unwritten``). If
+        library.json itself cannot be written, the change stays in the app only, the page says that
+        (``unsaved``), and :meth:`save_again` tries again.
 
         Parameters
         ----------
@@ -154,12 +158,19 @@ class DatabaseMixin:
             self.records.sort(key=lambda r: (r.get("added", ""), r.get("key") or r.get("title", "")))
             text = json.dumps({**self.db, "papers": [ordered(r) for r in self.records]},
                               indent=2, ensure_ascii=False) + "\n"
-            old = self.db_path.read_text(encoding="utf-8") if self.db_path.exists() else None
-            if text != old:
-                if old:
-                    self._keep_other(old)
-                    self._backup(old)
-                save_text(self.db_path, text)
+            try:
+                old = self.db_path.read_text(encoding="utf-8") if self.db_path.exists() else None
+                if text != old:
+                    if old:
+                        self._keep_other(old)
+                        self._backup_or_say(old)
+                    save_text(self.db_path, text, tries=1 if self.unsaved else 6)
+            except OSError as err:
+                self.unsaved = plain_error(err)
+                raise
+            if self.unsaved:
+                self.unsaved = ""
+                notice(f"{DB_NAME} can be written again: the changes that were only in the app are saved.")
             self._saved_text = text
             while self._old_notes:
                 self._old_notes.pop().unlink(missing_ok=True)
@@ -168,6 +179,33 @@ class DatabaseMixin:
                            if r.get("state") == "ok" and r.get("key")]
                 self._write_copy(BIB_NAME, "\n\n".join(entries) + "\n")
                 self._write_copy(HTML_NAME, self.page("static"))
+
+    def save_again(self):
+        """Try again to write a change that is not in library.json yet.
+
+        Returns
+        -------
+        str
+            Why it still cannot be written; "" if everything is saved.
+        """
+        if self.unsaved and self.lock.acquire(timeout=1):   # else a task works on it, and saves at its end
+            try:
+                self.save()
+            except (OSError, ValueError):
+                pass
+            finally:
+                self.lock.release()
+        return self.unsaved
+
+    def _backup_or_say(self, old_text):
+        """A backup, if one is due. If none can be made, that is said, but the change is saved all the same."""
+        try:
+            self._backup(old_text)
+            self._no_backup = False
+        except OSError as err:
+            if not self._no_backup:
+                notice(f"No backup of the library could be made in {self.tools.name}/{self.backup_dir.name}/: {plain_error(err)}")
+            self._no_backup = True
 
     def _keep_other(self, text):
         """Keep a library.json that another computer or program saved while the app was open: beside the

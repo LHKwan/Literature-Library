@@ -11,8 +11,9 @@ function backupSettings() {
     let found;
     try { found = (await api('/api/backups')).backups; } catch (e) { put(list, e.message); return; }
     if (!found.length) { put(list, el('span', {class: 'small muted'}, 'None yet: the first one is made when something changes.')); return; }
+    const time = (b, timeStyle) => new Date(b.date).toLocaleString(undefined, {dateStyle: 'medium', timeStyle});
     put(list, found.map(b => {
-      const when = new Date(b.date).toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'});
+      const when = time(b, found.some(o => o !== b && time(o, 'short') === time(b, 'short')) ? 'medium' : 'short');   // with seconds, if they tell two apart
       return el('div', {class: 'backup'}, el('span', {}, when),
         el('span', {class: 'small muted'}, b.papers === null ? 'cannot be read' : plural(b.papers, 'paper') + backupDiffers(b)),
         b.papers === null || b.same ? null : el('button', {class: 'link small', onclick: () => restoreBackup(b, when)}, 'Go back to this'));
@@ -29,7 +30,7 @@ function backupDiffers(b) {
   return ' · ' + (out || 'the same papers and details as now') + (b.left ? ' · before you went back' : '');
 }
 async function restoreBackup(b, when) {
-  if (!confirm('Go back to the library as it was on ' + when + ' (' + b.papers + ' papers)?\n\n' +
+  if (!confirm('Go back to the library as it was on ' + when + ' (' + plural(b.papers, 'paper') + ')?\n\n' +
     'Topics, projects of papers without a PDF, stars, reading status, summaries, corrections and papers identified since then are undone, and so are changes to this library\u2019s settings (name, colours, LaTeX macros, citations). Papers added since then stay if they have a PDF; those without a PDF leave the list.\n\nPDFs, their names and the text of your notes are not touched, and the present state is kept as a backup.')) return;
   if (!(await saveAllText('Go back'))) return;
   closeModal(); toast('Going back to ' + when + '\u2026', 60000);

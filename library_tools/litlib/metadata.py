@@ -68,6 +68,7 @@ from .text import (
 _last_call = {}
 _silent = set()       # hosts in _busy_until that gave no answer at all
 _busy_until = {}      # host -> time before which it is not asked again (it answered 429/503)
+NUMBERED_UNTIL = 1925   # the old Transactions number their papers in the title: "XXIX. An experimental investigation"
 BUSY_PAUSE = 300      # seconds a busy host is left alone after the last retry failed
 SLOW_PAUSE = 60       # the same after no answer to a question that does not wait
 BUSY_WAITS = (5, 20, 45)  # waits before each retry of a busy host, unless it says Retry-After
@@ -477,6 +478,8 @@ def from_crossref(msg):
     """
     msg = _without_none(msg)
     raw_title = (msg.get("title") or [""])[0]
+    if (issue_year(msg) or 9999) <= NUMBERED_UNTIL:
+        raw_title = re.sub(r"^[IVXLC]+\. (?=[A-Z])", "", raw_title)
     subtitle = (msg.get("subtitle") or [""])[0]
     kind = msg.get("type", "")
     if kind == "other" and msg.get("container-title") and msg.get("page"):   # Wiley's old volumes of reviews

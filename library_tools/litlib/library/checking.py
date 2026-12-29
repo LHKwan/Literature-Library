@@ -6,6 +6,7 @@ import re
 from ..citations import BATCH, inspire_records, semantic_fields
 from ..cleanup import merge_authors
 from ..crosscheck import disagreements
+from ..messages import unreached
 from ..people import all_editors, complete_people
 from ..settings import NetworkError, State, notice, progress, say, today
 from ..text import bare_doi, clean_ws, first_family, is_group
@@ -87,7 +88,7 @@ class CheckMixin:
                 with self.unlocked():
                     found = inspire_records([{k: (r.get(k) or "").lower() for k in ("doi", "arxiv")} for r, _ in chunk], patient=False)
             except NetworkError as err:
-                say(f"  ! INSPIRE could not be reached ({err}); sources are compared next time")
+                say(f"  ! {unreached('INSPIRE', err)}; sources are compared next time")
                 break
             for (rec, about), theirs in zip(chunk, found):
                 if _about(rec) != about or rec.get("locked"):
@@ -111,7 +112,7 @@ class CheckMixin:
         for rec in new:
             rec["doubts_told"] = self._disputed(rec)
         if new:
-            notice("The sources disagree, so compare with the paper before you cite: "
+            notice("Compare with the paper before you cite: "
                    + "; ".join(f"{r.get('key')} ({', '.join(self._disputed(r))})" for r in new[:5])
                    + (f"; and {len(new) - 5} more, marked “check details”" if len(new) > 5 else "") + ". Details → Correct details… changes the entry.")
 

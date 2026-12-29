@@ -286,6 +286,19 @@ _JOURNALS = {"prl": "Physical Review Letters", "rmp": "Reviews of Modern Physics
              "jcp": "The Journal of Chemical Physics", "jgr": "Journal of Geophysical Research",
              "jqsrt": "Journal of Quantitative Spectroscopy and Radiative Transfer", "memsai": "Memorie della Societ\u00e0 Astronomica Italiana",
              "physscr": "Physica Scripta", "planss": "Planetary and Space Science", "procspie": "Proceedings of SPIE", "psj": "The Planetary Science Journal",
+             # not in those: what people call journals of other fields of physics
+             "jfm": "Journal of Fluid Mechanics", "pof": "Physics of Fluids", "pop": "Physics of Plasmas", "physd": "Physica D", "physa": "Physica A",
+             "physb": "Physica B", "arfm": "Annual Review of Fluid Mechanics", "arcmp": "Annual Review of Condensed Matter Physics",
+             "jpa": "Journal of Physics A", "jpb": "Journal of Physics B", "jpcm": "Journal of Physics: Condensed Matter", "jsp": "Journal of Statistical Physics",
+             "jstat": "Journal of Statistical Mechanics: Theory and Experiment", "jmp": "Journal of Mathematical Physics", "cmp": "Communications in Mathematical Physics",
+             "jhep": "Journal of High Energy Physics", "plb": "Physics Letters B", "pla": "Physics Letters A", "npb": "Nuclear Physics B",
+             "epl": "Europhysics Letters", "epjc": "The European Physical Journal C", "epjb": "The European Physical Journal B", "njp": "New Journal of Physics",
+             "cqg": "Classical and Quantum Gravity", "apl": "Applied Physics Letters", "jap": "Journal of Applied Physics", "pnas": "Proceedings of the National Academy of Sciences",
+             "rpp": "Reports on Progress in Physics", "natphys": "Nature Physics", "natmat": "Nature Materials", "natcom": "Nature Communications", "sci": "Science",
+             "prx": "Physical Review X", "prxq": "PRX Quantum", "prresearch": "Physical Review Research", "prfluids": "Physical Review Fluids",
+             "prapplied": "Physical Review Applied", "ptp": "Progress of Theoretical Physics", "jpsj": "Journal of the Physical Society of Japan",
+             "zphys": "Zeitschrift f\u00fcr Physik", "annphys": "Annals of Physics", "ijmpa": "International Journal of Modern Physics A",
+             "ijmpb": "International Journal of Modern Physics B", "mpla": "Modern Physics Letters A", "jcompphys": "Journal of Computational Physics",
              **{"pr" + x: f"Physical Review {x.upper()}" for x in "abcdex"}}
 
 

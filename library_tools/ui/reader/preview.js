@@ -200,6 +200,7 @@
     // looked for near the target. A target with a name ("equation.3") is right to a few lines.
     async function corrected(link, to, kind) {
       const named = window.LibraryGuessedLinks.nameAt(await textOf(link.page), link.rect);
+      if (kind === 'ref' && named && named.kind === 'ref') return {to, kind, label: named.label};
       if (!named || kind && (kind !== 'eq' || named.kind !== kind)) return {to, kind};
       const first = Math.max(1, to.page - 1), last = Math.min(app.pdfDocument.numPages, to.page + 1);
       const pages = await Promise.all(Array.from({length: last - first + 1}, (_, i) => textOf(first + i)));

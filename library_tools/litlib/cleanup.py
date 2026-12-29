@@ -274,6 +274,7 @@ def tidy_title(title):
     title = re.sub(r"(?<=[A-Za-z]{2}-) (?=\$)", "", title)   # "Lyman- $\\alpha$"
     title = re.sub(r"(\$[^$]+)\$\$([_^])", lambda m: m[1] + m[2] if m[2] not in m[1] else m[0], title)   # "$\\mu$$_{xx}$"
     title = re.sub(r"(\$[^$]+\$)([a-z]{4}|[+=] )?", lambda m: m[1] + (" " if m[2] and "_" in m[1] else "") + (m[2] or ""), title)   # "CFT$_1$correspondence"
+    title = re.sub(r"(?<=[a-z]{2}-) (?=[A-Z]\b)", "", title)   # "order- N"
     title = re.sub(r"(?<=[a-z]{5})\.$", "", title)
     title = re.sub(r"\u2018\u2018([^\u2018\u2019]+)\u2019\u2019", "\u201c\\1\u201d", title)   # a double quote made of two single ones
     title = re.sub(r"(?<=[a-z]{3})\s*\$\^\{?(?:[*\u2217\u2020\u2021]|\\(?:ast|star|d?dagger)\s*)+\}?\$$", "", title)   # the same, raised

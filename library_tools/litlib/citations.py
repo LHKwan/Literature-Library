@@ -405,6 +405,8 @@ def network(papers, lists):
                 if here != rid:
                     cites[rid].add(here)
                 continue
+            if ref.get("more"):   # maybe the same paper as another reference of this list
+                continue
             group = top(names[0])
             cited[rid].add(group)
             entry = outside.setdefault(group, {"by": set(), "seen": []})
