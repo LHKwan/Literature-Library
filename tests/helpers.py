@@ -87,7 +87,8 @@ def text_pdf(path, pages, subject="", links=()):
         Value of the Subject field (the fake service reads a DOI from it).
     links : sequence of (int, int, int)
         Internal links ``(page, line, target page)`` (0-based): line ``line`` of page
-        ``page`` links to the top of ``target page``, like a link to an equation.
+        ``page`` links to the top of ``target page``, like a link to an equation. ``(..., height, name)``
+        links to that height in points, by a name such as ``cite.Prandtl``.
 
     Returns
     -------
@@ -119,17 +120,22 @@ def text_pdf(path, pages, subject="", links=()):
         kids.append(add(b"<< /Type /Page /Parent %d 0 R /MediaBox [0 0 595 842] "
                         b"/Resources << /Font << /F1 %d 0 R >> >> /Contents %d 0 R >>"
                         % (pages_id, font, content)))
-    for page, line, target in links:
+    named = {}
+    for page, line, target, *place in links:
         y = 790 - 12 * (line + 1)
-        annot = add(b"<< /Type /Annot /Subtype /Link /Rect [45 %d 400 %d] /Border [0 0 0] "
-                    b"/Dest [%d 0 R /XYZ 0 842 null] >>" % (y - 3, y + 10, kids[target]))
+        to = b"[%d 0 R /XYZ 0 %d null]" % (kids[target], place[0] if place else 842)
+        if place:
+            named[place[1]] = to
+        annot = add(b"<< /Type /Annot /Subtype /Link /Rect [45 %d 400 %d] /Border [0 0 0] /Dest %s >>"
+                    % (y - 3, y + 10, b"/" + place[1].encode() if place else to))
         annots.setdefault(page, []).append(annot)
     for page, numbers in annots.items():
         refs = b" ".join(b"%d 0 R" % n for n in numbers)
         objects[kids[page] - 1] = objects[kids[page] - 1][:-2] + b" /Annots [" + refs + b"] >>"
     objects[pages_id - 1] = (b"<< /Type /Pages /Count %d /Kids [%s] >>"
                              % (len(kids), b" ".join(b"%d 0 R" % k for k in kids)))
-    catalog = add(b"<< /Type /Catalog /Pages %d 0 R >>" % pages_id)
+    catalog = add(b"<< /Type /Catalog /Pages %d 0 R /Dests << %s >> >>"
+                  % (pages_id, b" ".join(b"/%s %s" % (n.encode(), to) for n, to in named.items())))
     info = add(b"<< /Title (x) /Subject (%s) >>" % _escape(subject).encode("latin-1"))
 
     out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")

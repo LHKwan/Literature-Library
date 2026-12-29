@@ -220,7 +220,7 @@ class ScanMixin:
                     base = {k: v for k, v in e.items() if k != "removed_on"}
                     asked = {(f["folder"], f["name"]): f.get("doubt") for f in rec["files"] if f["sha1"] == sha1}
                     for loc in locs:   # a question is about one file, not about its identical copies
-                        doubt = e.get("doubt") if len(asked) == len(locs) == 1 else asked.get((loc["folder"], loc["name"]))
+                        doubt = e.get("doubt") if not asked or len(asked) == len(locs) == 1 else asked.get((loc["folder"], loc["name"]))
                         f = _own_name({**base, **loc, "doubt": doubt}, given)
                         if not doubt:
                             del f["doubt"]

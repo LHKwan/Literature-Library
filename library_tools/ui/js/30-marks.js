@@ -52,17 +52,34 @@ function marksPanel(p, notes) {
     if ((seen && (!m.note || seen.note === markHash(m.note))) || notes.text().includes(markText(m, file(), main))) return 'in';
     return seen ? 'comment' : 'new';
   };
+  // A sentence highlighted over a page break is two marks: the last of one page, and the first of the next, going on
+  // in small letters. They are copied as one quote.
+  const next = m => {
+    const n = marks[marks.indexOf(m) + 1];
+    return n && n.page === m.page + 1 && m.quote && !m.note && !/[.!?:;]["\u201d')]?$/.test(m.quote) && /^\p{Ll}/u.test(n.quote) ? n : null;
+  };
   async function add(list) {
     if (busy || !list.length || !here()) return;
     busy = true; draw();
     try {
-      const texts = list.map(m => markText(m, file(), here().fileIndex === 0, state(m) === 'comment'));
+      if (list.length === 1) list = [marks.find(m => next(m) && next(m) === list[0] && state(m) !== 'in'), list[0], next(list[0])]
+        .filter(m => m && (m === list[0] || state(m) !== 'in'));
+      const joined = new Set(), texts = [];
+      for (const m of list) {
+        if (joined.has(m)) continue;
+        const n = next(m), main = here().fileIndex === 0;
+        if (n && list.includes(n) && state(m) !== 'comment' && state(n) !== 'comment') {
+          joined.add(n);
+          const quote = /\p{L}[-\u2010\u00ad]$/u.test(m.quote) ? m.quote.slice(0, -1) + n.quote : m.quote + ' ' + n.quote;
+          texts.push(markText({...m, quote, note: n.note}, file(), main));
+        } else texts.push(markText(m, file(), main, state(m) === 'comment'));
+      }
       const together = texts.join('\n\n');
       await notes.insert(together);
       if (!notes.text().includes(together)) return;   // the notes said why
       const j = await api('/api/noted', {id: p.id, marks: list.map(m => ({page: m.page, rect: m.rect, note: m.note ? markHash(m.note) : ''}))});
       paper().noted = j.noted;
-      toast(list.length === 1 ? 'Copied into your notes' : list.length + ' copied into your notes');
+      toast(texts.length === 1 ? 'Copied into your notes' : texts.length + ' copied into your notes');
     } catch (e) { toast(e.message); } finally { busy = false; draw(); }
   }
   function draw() {

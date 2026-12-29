@@ -18,7 +18,7 @@ from .text import ascii_fold, clean_ws, fix_accents, other_script, outside_math,
 
 # Raised when the repairs below change: entries made before are repaired once more
 # (library/repairs.py). Those older than REFETCH_VERSION are looked up again instead.
-CLEANUP_VERSION = 19
+CLEANUP_VERSION = 20
 REFETCH_VERSION = 2
 
 # Journals that publish the arXiv preprint itself (arXiv "overlay" journals): a PDF of the
@@ -272,6 +272,9 @@ def tidy_title(title):
     title = clean_ws(outside_math(title, lambda s: re.sub(r"\s+([:;,.?!])", r"\1", s)))
     title = re.sub(r"(?<!\S)([^\W\d_]) (?=[-\u2010\u2011][a-z]{2})", r"\1", title)   # "P -adic L -functions"
     title = re.sub(r"(?<=[A-Za-z]{2}-) (?=\$)", "", title)   # "Lyman- $\\alpha$"
+    title = re.sub(r"(\$[^$]+)\$\$([_^])", lambda m: m[1] + m[2] if m[2] not in m[1] else m[0], title)   # "$\\mu$$_{xx}$"
+    title = re.sub(r"(\$[^$]+\$)([a-z]{4}|[+=] )?", lambda m: m[1] + (" " if m[2] and "_" in m[1] else "") + (m[2] or ""), title)   # "CFT$_1$correspondence"
+    title = re.sub(r"(?<=[a-z]{2}-) (?=[A-Z]\b)", "", title)   # "order- N"
     title = re.sub(r"(?<=[a-z]{5})\.$", "", title)
     title = re.sub(r"\u2018\u2018([^\u2018\u2019]+)\u2019\u2019", "\u201c\\1\u201d", title)   # a double quote made of two single ones
     title = re.sub(r"(?<=[a-z]{3})\s*\$\^\{?(?:[*\u2217\u2020\u2021]|\\(?:ast|star|d?dagger)\s*)+\}?\$$", "", title)   # the same, raised
@@ -573,6 +576,8 @@ def abbreviate(journal, abbr="", kind="journal-article"):
         return usual
     if re.search(r"\s[A-Z]\.$", abbr) and re.search(rf"\b{abbr[-2]}(?:$|:)", journal):   # "Phil. Trans. R. Soc. A."
         abbr = abbr[:-1]
+    whole = {w.lower() for w in re.findall(r"[^\W\d_]{3,}", journal)}
+    abbr = re.sub(r"([^\W\d_]{3,})\.(?=\s)", lambda m: m[1] if m[1].lower() in whole else m[0], abbr)   # Cambridge's "J. Fluid. Mech."
     if "." in abbr:  # "J Supercond. Nov. Magn."
         return re.sub(r"^J (?=[A-Z])", "J. ", abbr) if journal.lower().startswith("journal") else abbr
     return usual or _dot_words(abbr, journal)

@@ -19,7 +19,8 @@ Double-click **`Open library.bat`** (on macOS or Linux, run `./open-library.sh` 
 terminal). The library opens in your browser. The black window (terminal) that appears
 *is* the app. When you are done, just close the library's browser tab: the app
 stops by itself about 20 seconds later and the black window closes (reloading the page, or
-having a second library tab open, keeps it running). *Quit* stops it at once. Everything
+having a second library tab open, keeps it running). *Quit* stops it at once; a paper that it is just adding by its
+number is added at the next start. Everything
 you change is saved immediately, including a note you were still typing when you closed
 the tab.
 
@@ -546,7 +547,7 @@ yellow line above the list says so, and **Look…** shows the questions.
 | Delete a PDF or a folder of them | The entries wait in *Removed*, with their notes; put a PDF back and its paper returns. |
 | Mark a PDF or a notes file read-only | Leaves it as it is, and says so when you highlight or type. |
 | **PDFs: the app asks** | |
-| Save **another paper** under the name of a PDF | *It is still …* or *It is another paper* (also if the old PDF had highlights, which it says). The second gives the file an entry of its own; the old paper waits in *Removed*. |
+| Save **another paper** under the name of a PDF | *It is still …* or *It is another paper*, or the paper of your library that it looks like (also if the old PDF had highlights, which it says). *It is another paper* gives the file an entry of its own; the old paper waits in *Removed*. |
 | Swap names **and** edit the files | The same question, naming the paper it looks like. |
 | Put a PDF **without your highlights** in place of the one that has them (an older version from OneDrive, a new download) | Warns that highlights or comments are missing now, and where to look for them. |
 | Replace a PDF with a cut-off or damaged one | Warns; put a good copy in its place. |
@@ -741,7 +742,7 @@ takes as it is (*New project → Upload project*). Nothing in the library change
   retracted, or has an expression of concern, says so. If Crossref did not answer, Details says that the
   paper is *not checked yet*. To keep an erratum with the
   paper, save its PDF from the journal and press *Attach its PDF…*; the label then becomes
-  *+ correction*. Search for `retracted` or `erratum` to list these papers. "The journal
+  *+ correction* (*correction only* if you have no PDF of the paper itself). The app says so if the PDF does not name the paper. Search for `retracted` or `erratum` to list these papers. "The journal
   corrected this paper online" means there is no separate notice: a PDF downloaded before that
   date has the old text. Your PDFs are not touched, and nothing about a notice is written into
   the BibTeX. No label means that no notice was found, not that there is none: a few publishers
@@ -771,7 +772,7 @@ The *Map* tab shows how your papers hang together.
   when you choose a project). Point at one to read its abstract. They are suggestions: nothing is added unless you press *Add…*.
 
 When you open the tab, the app fetches the reference lists it does not have yet, 25 papers at a time; a
-list is fetched only once. They come from Semantic Scholar, Crossref and INSPIRE, which are asked by DOI or arXiv
+list is fetched only once. They come from Semantic Scholar, Crossref and INSPIRE together, which are asked by DOI or arXiv
 number. A free service can be busy: the app then uses the others, and asks it again when you open the map on another day.
 The tab says which lists are not fetched yet, which may be incomplete because a service did not answer, and which
 papers have no list anywhere. Lists can also miss a reference, so a missing line
@@ -950,6 +951,10 @@ Anyone else who types the address sees *This library is open only to the person 
 
 - **“library.html could not be written”** (or `library.bib`) in the yellow line: another program holds the file, or it
   is read-only. Your change is saved; the file is written again at the next change once it is free.
+- **“Your last changes are not saved yet”** in the yellow line: `library.json` itself is held by another program, or is
+  read-only. Leave the app open and free the file: it is tried again every few seconds, and the line goes when all is saved.
+- **LaTeX says “Command \k unavailable in encoding OT1”**: a Polish letter such as "ę" in a name. Add
+  `\usepackage[T1]{fontenc}` to your document.
 - **"unidentified"**: the PDF has no arXiv ID or DOI the app can read, and no paper has the title and first author at the top
   of its first page (a scan, a thesis).
   Open *Details*, enter its DOI or arXiv ID, and press *Look it up*.

@@ -14,6 +14,7 @@ from ..cleanup import (
     tidy_publisher,
     tidy_title,
 )
+from ..messages import unreached
 from ..metadata import arxiv_entries
 from ..names import is_doubtful, tidy_name
 from ..pdfs import pretty_doi
@@ -136,7 +137,7 @@ class RepairMixin:
                 with self.unlocked():
                     known.update((e["arxiv"].lower(), (e["authors"], e.get("title", ""))) for e in arxiv_entries(asked_for))
             except NetworkError as err:
-                say(f"  ! arXiv could not be reached ({err}); details are checked again next time")
+                say(f"  ! {unreached('arXiv', err)}; details are checked again next time")
                 return
         for rec in (r for r in todo if not r.get("locked")):  # corrected by hand meanwhile
             if repair_record(rec, *known.get((rec.get("arxiv") or "").lower(), ())):

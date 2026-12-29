@@ -65,6 +65,11 @@ class Jobs:
         with self.lock:
             return self.jobs[self.current] if self.current else {}
 
+    def asked(self, fn):
+        """What a function was asked for in the tasks that are not finished: ``(first argument, keywords)`` of each."""
+        with self.lock:
+            return [(args[0], kwargs) for f, args, kwargs in self.calls.values() if f == fn]
+
     def start(self, label, fn, *args, **kwargs):
         """Run ``fn(*args, **kwargs)`` in a thread, unless another task is running.
 
@@ -307,7 +312,7 @@ class AppHandler(BaseHTTPRequestHandler):
             page = self._query(url).get("page", "")[:64]
             if page:
                 srv.page_alive(page)
-            return self._json({"ok": True})
+            return self._json({"ok": True, "unsaved": lib.save_again() if lib.unsaved else ""})
         if path == "/reader":
             return self._send(200, reader_page().encode("utf-8"), "text/html; charset=utf-8")
         if path in reader_scripts():
@@ -572,6 +577,8 @@ class AppHandler(BaseHTTPRequestHandler):
             if path == "/api/job":
                 return self._start_job(data, lib, jobs)
             if path == "/api/quit":
+                lib.keep_unfinished(jobs.asked(lib.add_or_wait))
+                lib.save_again()
                 self._json({"ok": True})
                 threading.Thread(target=self.server.shutdown, daemon=True).start()
                 return None

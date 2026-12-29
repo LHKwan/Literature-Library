@@ -5,6 +5,7 @@ import datetime as _dt
 import json
 
 from ..files import save_text
+from ..messages import unreached
 from ..settings import RECHECK_DAYS, NetworkError, State, notice, say, today
 from ..updates import BATCH, aps_names, aps_newer, aps_shipped, crossref_notices, days_since
 
@@ -53,7 +54,7 @@ class NoticesMixin:
                 with self.unlocked():
                     found = crossref_notices(sorted({doi for _, doi in chunk}))
             except NetworkError as err:
-                say(f"  ! Crossref could not be reached ({err}); looking for errata again next time")
+                say(f"  ! {unreached('Crossref', err)}; looking for errata again next time")
                 new = sum(not r.get("notices_on") for r in due)
                 if new:
                     notice(f"Crossref did not answer, so {new} paper{'s are' if new > 1 else ' is'} not checked for errata "

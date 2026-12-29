@@ -50,10 +50,12 @@ photochemi photochem | product prod | psychiatr psychiatr | purificat purif | ra
 stochastic stoch | sustainab sustain | textile text | toxicolog toxicol | tradition tradit | tropic trop | veterinar vet
 virolog virol | zoolog zool
 astroparticle astropart | facult fac | ecole ec | normale norm | superieur super | societ soc | academi acad | comptes c | rendus r
+reference ref | magazin mag | cimento cim | meteorolog meteorol | turbulen turbul | combustion combust | oceanograph oceanogr | hydraulic hydraul
+hydrodynamic hydrodyn | nanostructur nanostruct | nonlinear nonlinear | theoretic theor | mesoscopic mesosc | crystallograph crystallogr
 """
 _BEGINNINGS = dict(entry.split() for entry in _WORDS.replace("\n", " | ").split(" | ") if entry.strip())
 _SMALL = {"a", "its", "an", "the", "of", "in", "on", "for", "to", "and", "&", "with", "at", "by", "from", "de", "des", "du", "la", "le", "les",
-          "et", "der", "die", "das", "für", "und", "di", "del", "della", "e", "y"}
+          "et", "der", "die", "das", "für", "und", "di", "del", "della", "e", "y", "il", "el", "al"}
 
 
 def _word(word):
@@ -83,6 +85,7 @@ def abbreviate_words(journal):
     """
     name, journal = journal, re.sub(r"\bSection (?=[A-Z]\b)", "", journal or "")   # "... Research Section A: Accelerators, ..."
     journal = re.sub(r"(?<=\s[A-Z]):.*", "", journal)   # the letter names it: "Physica A", "J. Phys. A"
+    journal = re.sub(r"(?<=\s[A-Z]) Series \d+$", "", journal)   # as it does here: "Il Nuovo Cimento B Series 11"
     journal = re.sub(r"\b[ldLD]['\u2019](?=\w)", "", journal)   # "Annales de l'Institut Fourier"
     words = re.findall(r"[^\s,:]+", re.sub(r"(?<=\w{4})\. ", " ", journal))   # "Comptes Rendus. Mathématique"
     kept = [w for i, w in enumerate(words) if w.lower() not in _SMALL or (len(w) == 1 and w.isupper() and i)]   # "Physical Review A"

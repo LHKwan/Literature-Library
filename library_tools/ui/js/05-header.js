@@ -141,7 +141,7 @@ function renderTabs() {
     tab('dups', 'Duplicates', dups, true, 'Papers with more than one PDF: keep both or remove one'));
   $('filters').style.display = listTab() || S.tab === 'map' ? '' : 'none';
   syncSel();
-  $('count').textContent = live + ' papers';
+  $('count').textContent = plural(live, 'paper');
 }
 function renderAll() {
   hidePop();

@@ -104,9 +104,12 @@
   const finishDrawing = () => {
     if (touched && !penDown && app.pdfViewer.annotationEditorMode === 15 && Date.now() - strokeAt > DRAWING_PAUSE) { commit(); touched = false; }
   };
-  document.addEventListener('pointerup', e => {
-    if (app && app.pdfViewer && app.pdfViewer.annotationEditorMode === 15 && e.target.closest && e.target.closest('.page')) touched = true;
+  // A line that begins on a page counts, also when it ends outside the page or over a panel.
+  let onPage = false;
+  document.addEventListener('pointerdown', e => {
+    onPage = !!(app && app.pdfViewer && app.pdfViewer.annotationEditorMode === 15 && e.target.closest && e.target.closest('.page'));
   }, true);
+  document.addEventListener('pointerup', () => { if (onPage) touched = true; onPage = false; }, true);
   document.addEventListener('input', e => { if (e.target.closest && e.target.closest('.freeTextEditor')) touched = true; }, true);
 
   // Back after following a link (to an equation, figure or reference): our own short history,

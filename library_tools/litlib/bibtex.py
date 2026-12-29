@@ -169,7 +169,7 @@ _LETTER = re.compile("[\\s\\S][\u0300-\u036f]*")   # with the accents that Unico
 def _known_letters(text):
     """Commands for the accented letters that LaTeX does not read as they are ("ễ"); "é" stays."""
     def letter(c):
-        tex = _accented(c) if c > "\u024f" or len(unicodedata.normalize("NFD", c)) > 2 or len(c) > 1 else ""
+        tex = _accented(c) if c > "\u017f" or len(unicodedata.normalize("NFD", c)) > 2 or len(c) > 1 else ""
         return f"{{{tex}}}" if tex else c
     return outside_math(text, lambda s: s if s.isascii() else "".join(map(letter, _LETTER.findall(unicodedata.normalize("NFC", s)))))
 

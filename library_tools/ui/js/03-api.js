@@ -35,7 +35,7 @@ async function api(path, body, more, again) {
 }
 async function act(path, body, okMsg) {
   try { const j = await api(path, body); if (okMsg) toast(okMsg); return j; }
-  catch (e) { alert(e.message); return null; }
+  catch (e) { alert(e.message); if (APP && e.status === 500) await reload(); return null; }   // what is in the app now, saved or not
 }
 async function reload() {
   try { DATA = prepare(await api('/api/library')); } catch (e) { alert(e.message); return; }

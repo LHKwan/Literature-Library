@@ -58,6 +58,26 @@ class WaitingMixin:
             notice(f"{text} is not added yet: {_why(err)}. The app keeps it and adds it by itself when it gets an answer.")
             return {"waiting": text}
 
+    def keep_unfinished(self, asked):
+        """Keep the papers whose looking up is broken off, as the app is stopped: they are added at the next start.
+
+        Parameters
+        ----------
+        asked : list of tuple
+            ``(text, choices)`` of each, as for :meth:`add_or_wait`.
+        """
+        asked = [(text, choices) for text, choices in asked if self._has_number(text)]
+        if asked and self.lock.acquire(timeout=5):
+            try:
+                texts = [text for text, _ in asked]
+                self.db["waiting"] = [w for w in self.db.get("waiting") or [] if w.get("text") not in texts] + [
+                    {"text": text, **{k: v for k, v in choices.items() if k != "ask"}, "why": "the app was stopped meanwhile", "since": today()}
+                    for text, choices in asked]
+                self.save()
+                say(f"~ {', '.join(texts)}: not added yet, kept for the next start")
+            finally:
+                self.lock.release()
+
     def add_waiting(self):
         """Try to add the papers that wait.
 

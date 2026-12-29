@@ -1,7 +1,7 @@
 // ---------- files of a paper: its PDF(s) and its attachments ----------
 // Each file is the paper itself or an attachment: supplementary material (found
 // automatically), a correction, your notes or anything else (set by hand).
-const KIND_LABEL = {main: 'Paper', si: 'Supplementary', correction: 'Correction', notes: 'My notes', other: 'Other'};
+const KIND_LABEL = {main: 'Paper', si: 'Supplementary', correction: 'Correction or notice', notes: 'My notes', other: 'Other'};
 const KIND_BADGE = {si: 'supplementary', correction: 'correction', notes: 'my notes', other: 'attachment'};
 function isAttachment(f) { return !!f.role && f.role !== 'main'; }
 function mainCount(p) { return p.files.filter(f => !isAttachment(f)).length; }

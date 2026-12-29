@@ -6,9 +6,10 @@ import pytest
 
 from litlib import bibfile
 from litlib.bibtex import bibtex
-from litlib.cleanup import recased, tex_to_text, tidy_title
+from litlib.cleanup import abbreviate, recased, tex_to_text, tidy_title
 from litlib.crosscheck import disagreements
 from litlib.finding import _without_edition
+from litlib.journals import abbreviate_words
 from litlib.library import checking
 from litlib.messages import plain_error
 from litlib.metadata import from_crossref
@@ -196,3 +197,21 @@ def test_a_second_import_waits_for_the_first():
     ("A STUDY OF GALAXIES AND STARS", "Something else about the night sky", "")])
 def test_small_letters_but_the_words_of_the_journal(title, other, want):
     assert recased(title, other) == want
+
+
+def test_a_full_word_of_the_journal_has_no_full_stop():
+    assert abbreviate("Journal of Fluid Mechanics", "J. Fluid. Mech.") == "J. Fluid Mech."
+    assert abbreviate("Annals of Physics", "Ann. Phys. (N.Y.)") == "Ann. Phys. (N.Y.)"
+
+
+def test_a_space_after_an_index_and_one_formula_of_two():
+    assert tidy_title(r"AdS$_2$/CFT$_1$correspondence") == r"AdS$_2$/CFT$_1$ correspondence"
+    assert tidy_title(r"The equation u$_t$+ uu$_x$= $\mu$$_{xx}$") == r"The equation u$_t$ + uu$_x$ = $\mu_{xx}$"
+    for right in (r"The $k$th term of H$_2$O", r"MoS$_2$-based $p$-wave", r"Sr$_2$RuO$_4$", r"$x_1$$_2$"):
+        assert tidy_title(right) == right
+
+
+def test_names_of_journals_by_rule():
+    assert abbreviate_words("Il Nuovo Cimento B Series 11") == "Nuovo Cim. B"
+    assert abbreviate_words("Journal of Physical and Chemical Reference Data") == "J. Phys. Chem. Ref. Data"
+    assert abbreviate_words("Philosophical Magazine") == "Philos. Mag."

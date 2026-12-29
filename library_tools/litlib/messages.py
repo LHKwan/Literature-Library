@@ -12,6 +12,11 @@ from pathlib import Path
 from .settings import NetworkError, RefusedError, ServiceBusyError, State, service_name
 
 
+def unreached(service, err):
+    """That a service did not answer, and why: "INSPIRE could not be reached (timed out)". The reason may say so already."""
+    return re.sub(r"^.*: (?=" + re.escape(service) + r"\b)", "", str(err)) if service in str(err) else f"{service} could not be reached ({err})"
+
+
 def _name(filename):
     return Path(str(filename)).name if filename else "a file"
 

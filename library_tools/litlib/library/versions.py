@@ -12,6 +12,7 @@ from __future__ import annotations
 from ..cleanup import OVERLAY_DOI_PREFIXES, doi_starts
 from ..metadata import arxiv_entries
 from ..pdfs import arxiv_version
+from ..messages import unreached
 from ..settings import RECHECK_DAYS, NetworkError, State, say, today
 from ..updates import days_since
 from .attachments import is_attachment, own_files
@@ -73,7 +74,7 @@ class VersionMixin:
                 with self.unlocked():
                     found = {e["arxiv"].lower(): e for e in arxiv_entries(asked, patient=False)}
             except NetworkError as err:
-                say(f"  ! arXiv could not be reached ({err}); checking again next time")
+                say(f"  ! {unreached('arXiv', err)}; checking again next time")
                 return
             for rec in chunk:
                 entry = found.get(rec["arxiv"].lower())

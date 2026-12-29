@@ -7,6 +7,7 @@ import re
 from ..citations import (BATCH, crossref_descriptions, crossref_references, inspire_descriptions, inspire_references, names_of, network,
                          semantic_descriptions, semantic_references)
 from ..files import patiently, save_text
+from ..messages import unreached
 from ..settings import RECHECK_DAYS, NetworkError, State, notice, progress, say, today
 from ..text import first_family
 from ..updates import days_since
@@ -19,6 +20,21 @@ NAMED_AT_ONCE = 20 * BATCH   # papers looked up in one task, the most cited firs
 def _worth(refs):
     """How good a reference list is: how many papers it names by number, then its length."""
     return sum("doi" in r or "arxiv" in r for r in refs), len(refs)
+
+
+def _united(lists):
+    """The best of a paper's reference lists, with what only another one names by a number of its own.
+
+    No service has every reference. What is added is marked ``more``: it may be a paper that the best list
+    names otherwise, so it draws lines on the map but is not counted among the papers to suggest.
+    """
+    lists = sorted(lists, key=_worth, reverse=True)
+    best = list(lists[0])
+    for refs in lists[1:]:
+        known = {n for r in best for n in (r.get("doi"), r.get("arxiv")) if n}
+        best += [{**r, "more": True} for r in refs
+                 if (r.get("doi") or r.get("arxiv")) and not known & {r.get("doi"), r.get("arxiv")}]
+    return best
 
 
 def _number(entry):
@@ -89,7 +105,7 @@ class CitingMixin:
         for rec in self.records:
             if rec.get("state") == "ok" and (rec.get("doi") or rec.get("arxiv")):
                 kept = self._references_of(rec)
-                if _due(kept, kept and kept["refs"]):
+                if _due(kept, kept and kept["refs"] and kept.get("united")):   # one list alone, as it was before, can lack some
                     out.append(rec)
         return out
 
@@ -124,9 +140,9 @@ class CitingMixin:
                         continue
                     old = self._reference_files().get(rid) or {}
                     if any(paper[k] and paper[k] == old.get(k) for k in paper):   # never a worse list than before
-                        refs = max(refs, old["refs"], key=_worth)
+                        refs = _united([refs, old["refs"]])
                     found += bool(refs)
-                    self._keep_references(rid, {**paper, "asked": today(), "sure": not down, "refs": refs})
+                    self._keep_references(rid, {**paper, "asked": today(), "sure": not down, "united": True, "refs": refs})
                 if len(down) == 3:
                     break
             if down and not found and waiting:
@@ -143,7 +159,7 @@ class CitingMixin:
 
     @staticmethod
     def _ask_references(papers, down, asking=lambda name: None):
-        """The best reference list of each of a few papers.
+        """The reference list of each of a few papers, from all services (see :func:`_united`).
 
         Parameters
         ----------
@@ -162,17 +178,16 @@ class CitingMixin:
         lists = [[] for _ in papers]
         for name, get in (("Semantic Scholar", semantic_references), ("Crossref", crossref_references),
                           ("INSPIRE", inspire_references)):
-            asked = [i for i in range(len(papers)) if name != "INSPIRE" or not lists[i]]
-            if name in down or not asked:
+            if name in down:
                 continue
             asking(name)
             try:
-                for i, refs in zip(asked, get([papers[i] for i in asked])):
-                    lists[i] = max(lists[i], [r for r in refs if r], key=_worth)
+                for of_paper, refs in zip(lists, get(papers)):
+                    of_paper.append([r for r in refs if r])
             except NetworkError as err:
-                say(f"  ! {name}: {err}")
+                say(f"  ! {unreached(name, err)}")
                 down.add(name)
-        return [refs or (None if down else []) for refs in lists]
+        return [_united(of_paper or [[]]) or (None if down else []) for of_paper in lists]
 
     def _keep_references(self, stem, content):
         """Save one file of ``cache/references``."""
@@ -214,7 +229,7 @@ class CitingMixin:
                         if name == "INSPIRE" and more.get("year"):
                             printed.add(i)
                 except NetworkError as err:
-                    say(f"  ! {name}: {err}")
+                    say(f"  ! {unreached(name, err)}")
                     down.add(name)
             self._keep_titles(todo, about, sure=False)   # if the app is closed now, the others are asked tomorrow
         self._keep_titles(todo, about, sure=not down)
