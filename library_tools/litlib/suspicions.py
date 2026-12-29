@@ -8,7 +8,7 @@ import datetime as _dt
 import re
 import unicodedata
 
-from .bibtex import braces_match
+from .bibtex import braces_match, unprintable
 from .settings import MANY_AUTHORS
 from .text import is_group, is_others, other_script, outside_math, squash
 
@@ -59,6 +59,10 @@ def suspicions(rec):
         out.append(f"the journal is only \u201c{rec['journal']}\u201d")
     if other_script(title):
         out.append("the title is not in Latin letters")
+    for text, where in ((title, "the title"), *((name, f"the name {name}") for name in names)):
+        stops = "" if other_script(text) else unprintable(text)
+        if stops:
+            out.append(f"{where} has \u201c{stops}\u201d, which LaTeX may not print")
     few = len(names) <= MANY_AUTHORS   # the lists of large collaborations have namesakes and groups
     seen = [squash(n) for n in names] if few else []
     twice = {n for n, s in zip(names, seen) if s and seen.count(s) > 1}

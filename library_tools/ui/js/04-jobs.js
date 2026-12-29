@@ -57,10 +57,17 @@ function watchJob(id, label, onDone, again) {
     const told = jobWarnings(job);
     if (told) box.insertBefore(told, log);
     if (box === $('job').lastElementChild) $('job').scrollTop = $('job').scrollHeight;
-    if (ok && !job.notice && !told) setTimeout(close, 4000);
+    if (ok && !job.notice && !told) setTimeout(() => { if (!box.dataset.asks) close(); }, 4000);
     if (onDone) onDone(job, box); else await reload();
   };
   setTimeout(tick, 400);
+}
+// A finished task has a question: it is asked at once, or, while another window is open (you may be typing there), waits in the task's card.
+function askWhenFree(card, words, ask) {
+  if ($('modal').hidden) { card.remove(); fitCards(); ask(); return; }
+  if (!card.isConnected) $('job').append(card);
+  const open = el('button', {class: 'primary small', onclick: () => { card.remove(); fitCards(); ask(); }}, words);   // the card is below an open window
+  card.querySelector('.jhead').after(el('div', {class: 'jnotice'}, open)); card.dataset.asks = '1'; fitCards();
 }
 // A page opened (or reloaded) while the app still works on something shows how far it is.
 async function watchCurrent() {

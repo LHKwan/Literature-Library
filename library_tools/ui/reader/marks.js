@@ -89,6 +89,13 @@
       toEnd: !body.some(t => side(t) > right(last) || side(t) === right(last) && (y(t) < last[1] - 0.4 * Math.abs(usual) || y(t) < last[3] && x(t) > last[2] + usual)),
       fromStart: !body.some(t => side(t) < right(first) || side(t) === right(first) && (y(t) > first[3] || y(t) > first[1] && x(t) + t.width < first[0] - usual))};
   }
+  // How high a mark begins: one that goes from the foot of a column to the top of the next begins at the foot.
+  function startsAt(a, middle) {
+    const boxes = quads(a), left = boxes.filter(b => b[2] < middle + 20), right = boxes.filter(b => b[0] > middle - 20);
+    const crosses = left.length && right.length && left.length + right.length === boxes.length
+      && Math.max(...left.map(b => b[3])) < Math.min(...right.map(b => b[1])) - 2 * (left[0][3] - left[0][1]);
+    return crosses ? Math.max(...left.map(b => b[3])) : a.rect[3];
+  }
   async function read(doc) {
     const all = (await doc.getAnnotationsByType(TYPES)).filter(a => a.rect), marks = [], byId = new Map();
     const text = a => String((a.contentsObj && a.contentsObj.str) || (a.textContent || []).join('\n')).replace(/\r\n?/g, '\n').trim();
@@ -111,7 +118,7 @@
       for (const a of here.filter(a => !a.inReplyTo)) {
         const quote = oneLine(words.get(a.id) || '', whole), note = text(a);
         // some programs put the marked words themselves into the comment
-        const mark = {page: number, rect: a.rect, quote, note: plain(note) === quote ? '' : note, right: a.rect[0] > middle};
+        const mark = {page: number, rect: a.rect, quote, note: plain(note) === quote ? '' : note, right: a.rect[0] > middle, top: startsAt(a, middle)};
         if (quote) Object.assign(mark, reaches(a, items, page.view));
         byId.set(a.id, mark); found.push(mark);
       }
@@ -119,7 +126,7 @@
         const to = byId.get(a.inReplyTo), note = text(a);
         if (to && note) { to.note += (to.note ? '\n' : '') + note; byId.set(a.id, to); }
       }
-      found.sort((a, b) => a.right - b.right || b.rect[3] - a.rect[3]);   // the left column first
+      found.sort((a, b) => a.right - b.right || b.top - a.top);   // the left column first
       marks.push(...found);
     }
     return marks.filter(m => m.quote || m.note);

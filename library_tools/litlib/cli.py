@@ -6,7 +6,7 @@ import os
 import sys
 from pathlib import Path
 
-from .firststart import ask_rename, is_library, offer_backup, offer_library
+from .firststart import ask_rename, ask_yes, is_library, offer_backup, offer_library
 from .library import Library
 from .server import serve
 from .settings import (
@@ -15,6 +15,7 @@ from .settings import (
     DB_NAME,
     HTML_NAME,
     LOCATION_FILE,
+    PAPERS_DIR,
     PORT,
     PROGRAM_DIR,
     TOOLS_DIR,
@@ -196,9 +197,11 @@ def main(argv=None):
                 f"{script_dir / LOCATION_FILE}. If it is in OneDrive or on a drive that is not "
                 "connected, start OneDrive (or connect the drive) and try again. To open another "
                 "library, give its folder, with --remember to make it the new default.")
-        else:
-            say(f"Not a folder: {root}")
-        return 1
+            return 1
+        say(f"There is no folder {root}.")
+        if args.dry_run or root.exists() or not root.parent.is_dir() or not ask_yes("Create it for a new library?", args.yes):
+            return 1
+        (root / PAPERS_DIR).mkdir(parents=True)
     if args.remember and not args.library:
         say("--remember needs a library folder, e.g.  build_library.py \"D:\\Papers\" "
             "--remember")

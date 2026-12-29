@@ -35,7 +35,7 @@ class AddMixin:
         return rec
 
     @staticmethod
-    def _has_number(text):
+    def has_number(text):
         """Whether an arXiv ID, a DOI or a link was typed, not a title or an ISBN."""
         ids = ids_from_text(text)
         return bool(ids.get("arxiv") or ids.get("doi")) or text.startswith("http")
@@ -74,7 +74,7 @@ class AddMixin:
         State.offline = State.offline_requested
         if arxiv and not ids.get("arxiv"):
             ids["arxiv"] = arxiv
-        if ask and not self._has_number(text):
+        if ask and not self.has_number(text):
             return {"found": self.find_online(text)}
         try:
             meta = fetch_metadata(ids, {})
@@ -404,6 +404,7 @@ class AddMixin:
             elif old is not None and old["sha1"] != file_sha1(dest):
                 self.trash_file(rid, old["sha1"], old["folder"])
             self._rename(False)
+            self._check_sources([rec])   # the names and numbers printed on the new PDF
             self.save()
 
     def _known(self, meta, but=None):

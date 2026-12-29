@@ -18,7 +18,7 @@ from .text import ascii_fold, clean_ws, fix_accents, other_script, outside_math,
 
 # Raised when the repairs below change: entries made before are repaired once more
 # (library/repairs.py). Those older than REFETCH_VERSION are looked up again instead.
-CLEANUP_VERSION = 20
+CLEANUP_VERSION = 21
 REFETCH_VERSION = 2
 
 # Journals that publish the arXiv preprint itself (arXiv "overlay" journals): a PDF of the
@@ -727,7 +727,8 @@ def clean_meta(meta, cr_authors=None, ax_authors=None, text="", known_dois=(), u
     meta["pages"] = re.sub(r"^(\w+)[-\u2013]\1$", r"\1", str(meta.get("pages") or ""))   # "1396-1396"
     if meta.get("published"):
         meta.update(monthly_numbers(meta.get("doi")))
-    meta["abstract"] = tex_to_text(meta.get("abstract", ""))
+    from .formulas import signs_of_commands   # it needs this module by way of bibtex.py
+    meta["abstract"] = outside_math(tex_to_text(meta.get("abstract", "")), signs_of_commands)
     if meta.get("doi"):
         meta["doi"] = keep_doi_case(meta["doi"], *known_dois)
     return meta
