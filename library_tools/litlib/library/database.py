@@ -206,19 +206,21 @@ class DatabaseMixin:
                 self.unwritten.remove(name)
 
     def _backup(self, old_text, force=False):
-        """Keep a dated copy of the previous library.json (at most one per hour, or ``force``)."""
+        """Keep a dated copy of the previous library.json (at most one per hour, or ``force``); returns its name."""
         self.backup_dir.mkdir(parents=True, exist_ok=True)
         backups = sorted(self.backup_dir.glob("library_*.json"))
         if not force and backups and time.time() - backups[-1].stat().st_mtime < BACKUP_EVERY:
             return
         stamp = _dt.datetime.now().strftime("%Y%m%d-%H%M%S")
         # numbered after two restores in one second
-        save_text(free_path(self.backup_dir, f"library_{stamp}.json", ".json"), old_text)
+        path = free_path(self.backup_dir, f"library_{stamp}.json", ".json")
+        save_text(path, old_text)
         for name in too_old([p.name for p in self.backup_dir.glob("library_*.json")]):
             try:
                 (self.backup_dir / name).unlink()
             except OSError:
                 pass
+        return path.name
 
     def shown(self):
         """Records shown in the library (not removed)."""

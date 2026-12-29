@@ -11,27 +11,27 @@ _WORDS = """
 abstract abstr | academy acad | accelerator accel | acoustic acoust | acta= acta | activit act | advanced adv
 advances adv | aeronautic aeronaut | algebra algebr | america am | analys anal | analytic anal | annal ann | annual annu
 applicat appl | applied appl | archive arch | artificial artif | astronomical astron | astronomy astron
-astrophysic astrophys | atmospher atmos | atom at | australian aust | biochemi biochem | bioinformatic bioinform
-biolog biol | biomedic biomed | biophysic biophys | british br | bulletin bull | canadian can | catalysis catal
-cell= cell | ceramic ceram | chaos= chaos | chemical chem | chemistry chem | chinese chin | classical class | clinical clin
+akademie akad | account acc | astrophysic astrophys | atmospher atmos | atom at | australian aust | biochemi biochem | bioinformatic bioinform
+berichte= ber | biolog biol | biomedic biomed | biophysic biophys | british br | bulletin bull | canadian can | catalysis catal
+cell= cell | ceramic ceram | chaos= chaos | chemical chem | chemisch chem | chemistry chem | chinese chin | classical class | clinical clin
 combinatori comb | communication commun | composite compos | computation comput | computer comput | computing comput
 condensed condens | conference conf | contemporary contemp | cosmolog cosmol | crystal cryst | current curr
-cybernetic cybern | data= data | design des | development dev | differential differ | digital digit | discussion discuss
+czechoslovak czech | cybernetic cybern | data= data | design des | development dev | differential differ | digital digit | discussion discuss
 dynamic dyn | earth= earth | ecolog ecol | econom econ | education educ | electric electr | electrochemi electrochem
 electronic electron | elementary elem | energy= energy | engineering eng | environment environ | equation equ
-ergodic ergod | european eur | evolution evol | experiment exp | foundation found | frontier front | function funct
-general gen | geolog geol | geometr geom | geophysic geophys | global glob | gravitation gravit | gravity grav
+ergodic ergod | european eur | evolution evol | experiment exp | foundation found | fisic fis | fortschritt fortschr | frontier front | function funct
+general gen | geolog geol | geometr geom | gesellschaft ges | geophysic geophys | global glob | gravitation gravit | gravity grav
 histor hist | industr ind | informati inf | innovati innov | instrument instrum | integra integr | intelligen intell
 interdisciplinary interdiscip | international int | invention invent | italian ital | japanese jpn | journal j
 laboratory lab | language lang | lecture lect | letter lett | light= light | logic= log | london lond | low= low
 machine mach | magneti magn | management manage | material mater | mathemati math | measurement meas | mechanical mech
 mechanics mech | medical med | medicine med | microscop microsc | modeling model | modelling model | modern mod
-molecular mol | molecule mol | monthly mon | nanoscience nanosci | nanotechnolog nanotechnol | national natl | natural nat
-nature= nat | neuroscien neurosci | notice not | nuclear nucl | numerical numer | operat oper | optic opt
-optoelectronic optoelectron | organic org | particle part | philosoph philos | physica= physica | physical phys
-physics= phys | physik= phys | physiolog physiol | polymer polym | probability probab | problem probl | proceedings proc | processing process
+molecular mol | molecule mol | monatsheft monatsh | monthly mon | nanoscience nanosci | nanotechnolog nanotechnol | national natl | natural nat
+nature= nat | naturforsch naturforsch | neuroscien neurosci | notice not | nuclear nucl | numerical numer | operat oper | optic opt
+optoelectronic optoelectron | organic org | pacific pac | particle part | philosoph philos | physica= physica | physical phys
+physics= phys | physik= phys | physikalisch phys | physiolog physiol | physique= phys | polonica= pol | polymer polym | probability probab | problem probl | proceedings proc | processing process
 programm program | progress prog | psycholog psychol | publication publ | pure= pure | quarterly q | radiation radiat
-radiophysic radiophys | recherche rech | record rec | relativity relativ | report rep | research res | review rev | royal r
+radiophysic radiophys | recherche rech | record rec | relativity relativ | report rep | research res | review rev | royal r | sitzungsberichte sitzungsber | uspekhi= usp | wissenschaft wiss
 russian russ | satellite satell | scandinav scand | science sci | scientifi sci | semiconductor semicond | sensor sens
 series ser | simulation simul | society soc | software softw | soviet sov | space= space | spectroscop spectrosc
 state= state | statistic stat | structur struct | studies stud | superconductiv supercond | supplement suppl | surface surf
@@ -88,6 +88,7 @@ def abbreviate_words(journal):
     kept = [w for i, w in enumerate(words) if w.lower() not in _SMALL or (len(w) == 1 and w.isupper() and i)]   # "Physical Review A"
     if len(kept) < 2 or journal.isupper():
         return ""
+    kept = ["Phys." if i and w.lower() == "physica" else w for i, w in enumerate(kept)]   # "Acta Physica", but "Physica A"
     kept = [w if not i else w[0].upper() + w[1:] for i, w in enumerate(kept)]   # "Communications on pure and applied mathematics"
     short = re.sub(r"\.\.+", ".", " ".join(re.sub(r"[^\W\d_]+", lambda m: _word(m[0]), w) for w in kept))
     return short if short != name else ""

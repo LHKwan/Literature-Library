@@ -65,6 +65,7 @@ from .text import (
 )
 
 _last_call = {}
+_silent = set()       # hosts in _busy_until that gave no answer at all
 _busy_until = {}      # host -> time before which it is not asked again (it answered 429/503)
 BUSY_PAUSE = 300      # seconds a busy host is left alone after the last retry failed
 SLOW_PAUSE = 60       # the same after no answer to a question that does not wait
@@ -161,7 +162,7 @@ def http_get(url, host_gap=0.0, retries=3, binary=False, max_bytes=None, hosts=N
         raise NetworkError("offline")
     host = urllib.parse.urlparse(url).netloc
     if _busy_until.get(host, 0.0) > time.time():
-        raise ServiceBusyError(host)
+        raise ServiceBusyError(host, reached=host not in _silent)
     busy = 0
     agent = USER_AGENT + (f" (mailto:{CONTACT_EMAIL})" if CONTACT_EMAIL else "")
     last_error = None
@@ -217,9 +218,11 @@ def http_get(url, host_gap=0.0, retries=3, binary=False, max_bytes=None, hosts=N
             time.sleep(2 * attempt)
     if busy:
         _busy_until[host] = time.time() + BUSY_PAUSE
+        _silent.discard(host)
         raise ServiceBusyError(host)
     if not patient:   # not waited for again and again in a list of many
         _busy_until[host] = time.time() + SLOW_PAUSE
+        _silent.add(host)
     raise NetworkError(f"{host}: {last_error}")
 
 
@@ -824,7 +827,7 @@ def _with_whole_names(meta, ax):
 def plain_reason(err):
     """Which service does not answer, in a few words."""
     host = getattr(err, "host", "") or str(err).partition(":")[0]
-    return (f"{service_name(host)} is busy" if isinstance(err, ServiceBusyError)
+    return (f"{service_name(host)} is busy" if isinstance(err, ServiceBusyError) and err.reached
             else f"{service_name(host)} could not be reached")
 
 

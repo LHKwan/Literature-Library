@@ -126,7 +126,7 @@ function metaControls(p) {
       onclick: () => editMetaDialog(p)}, 'Correct details…')));
   if (p.locked && p.state === 'ok') out.append(el('div', {class: 'muted'}, 'Locked: rescans leave its details as they are. ',
     el('button', {class: 'link small', title: 'Rescans and update checks may change its details again',
-      onclick: () => update(p, {locked: false}, 'Rescans may update it again')}, 'Unlock')));
+      onclick: () => update(p, {locked: false}, 'Unlocked. Your details stay until something newer is found; “Wrong paper?” fetches the registered ones')}, 'Unlock')));
   return out.children.length ? out : null;
 }
 // For an unidentified PDF: a title by hand, or "not a paper" (your notes, a thesis...).

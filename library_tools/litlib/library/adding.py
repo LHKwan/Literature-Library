@@ -466,7 +466,7 @@ class AddMixin:
                 continue
             self._look_for_title(line, known or {}, items, unused)
         items.sort(key=lambda i: i.get("line") is not None)
-        used = {h for i in items for h in i["headings"]}
+        used = {h for i in items for h in [*i["headings"], i.get("section")]}   # also of papers found by title
         unused = [u for u in unused if u["text"] not in used]
         merged, index = [], {}
         rank = {"next": 0, "reading": 1, "someday": 2, "read": 3}

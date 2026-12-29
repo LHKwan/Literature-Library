@@ -478,7 +478,8 @@ _GROUP_RE = re.compile(r"\b(?:collaborations?|consortium|group|team|project|surv
 
 def one_english(text):
     """Lower-case text with British and American spelling made alike ("behaviour", "ionization")."""
-    return re.sub(r"(?<=\w)z(?=[aei])", "s", text.replace("our", "or").replace("ogue", "og"))
+    text = re.sub(r"(?<=\w)z(?=[aei])", "s", text.replace("our", "or").replace("ogue", "og"))
+    return re.sub(r"(?<=t)er(?=is)", "r", text)   # "parameterised", "parametrised"
 
 
 def is_group(name):

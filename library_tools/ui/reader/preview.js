@@ -60,8 +60,9 @@
 
   // The part of the page to show, {left, right, top, bottom}: the figure or table with its caption,
   // the whole width of an equation, the one reference; else some lines from the target on.
-  function region(view, to, kind, lines, label) {
-    const [x0, y0, x1, y1] = view, y = to.y == null ? y1 : Math.min(y1, to.y), at = layout(lines, view);
+  function region(view, to, kind, lines, label) {   // label: its number, if known
+    const [x0, y0, x1, y1] = view, at = layout(lines, view);
+    let y = to.y == null ? y1 : Math.min(y1, to.y);
     const cut = (span, top, bottom) => ({left: Math.max(x0, span[0] - 10), right: Math.min(x1, span[1] + 10), top: Math.min(y1, top), bottom: Math.max(y0, bottom)});
     const plain = span => { const top = Math.max(y0 + 60, y + 4); return cut(span, top, top - 130); };
     const first = span => lines.filter(l => l.x1 > span[0] - 4 && l.x0 < span[1] + 4).find(l => topOf(l) <= y + 0.6 * l.fs);
@@ -71,6 +72,12 @@
       // equation's target can be its number, at the right end of the left column
       const number = kind === 'eq' && lines.some(l => l.x1 > to.x && l.x1 < at.c + 6 && Math.abs(l.y - y) < 40 && /\(\D{0,3}\d[\w.]*\)\s*$/.test(l.s));
       if (!number && Math.abs(to.x - at.columns[1][0]) < Math.abs(to.x - at.columns[0][0])) span = at.columns[1];
+    }
+    if (kind === 'eq' && label) {   // where that number stands beside its equation
+      const end = new RegExp('(^|\\s)\\(' + label.replace(/\./g, '\\.') + '\\)\\s*$');
+      const n = lines.filter(l => l.y < y + 40 && l.y > y - 180 && end.test(l.s) && (l.s.length < 60 || l.x1 - l.x0 < 0.88 * (at.columns[0][1] - at.columns[0][0])))
+        .sort((a, b) => Math.abs(a.y - y) - Math.abs(b.y - y))[0];
+      if (n) y = n.y + 10;
     }
     const crosses = l => l && l.x0 < at.c - 12 && l.x1 > at.c + 12;
     if (crosses(first(span))) span = at.full;
@@ -182,18 +189,38 @@
       const page = Number(a.closest('.page').dataset.pageNumber), id = a.closest('section').dataset.annotationId;
       if (!dests.has(page)) dests.set(page, app.pdfDocument.getPage(page).then(p => p.getAnnotations()));
       const link = (await dests.get(page)).find(x => x.id === id);
-      return link && link.dest;
+      return link && {dest: link.dest, page, rect: link.rect};
+    }
+    async function textOf(n) {
+      const page = await app.pdfDocument.getPage(n), text = await page.getTextContent();
+      return {view: page.view, items: text.items.filter(i => i.str !== undefined)
+        .map(i => ({s: i.str, t: i.transform, w: i.width, h: i.height, eol: i.hasEOL, f: i.fontName}))};
+    }
+    // Old PDFs aim their links up to a page beside the thing: what the text calls it ("Eq. (3)") is
+    // looked for near the target. A target with a name ("equation.3") is right to a few lines.
+    async function corrected(link, to, kind) {
+      const named = window.LibraryGuessedLinks.nameAt(await textOf(link.page), link.rect);
+      if (!named || kind && (kind !== 'eq' || named.kind !== kind)) return {to, kind};
+      const first = Math.max(1, to.page - 1), last = Math.min(app.pdfDocument.numPages, to.page + 1);
+      const pages = await Promise.all(Array.from({length: last - first + 1}, (_, i) => textOf(first + i)));
+      const at = window.LibraryGuessedLinks.placeOf(pages, named);
+      if (!at) return {to, kind: kind || named.kind};
+      const place = {...at, page: at.page + first - 1}, view = pages[at.page - 1].view;
+      const below = (place.page - to.page) * (view[3] - view[1]) + (to.y == null ? view[3] : to.y) - place.y;
+      return kind && (below < -80 || below > 250) ? {to, kind} : {to: place, kind: named.kind, label: named.label};
     }
     async function show(a) {
       const mine = ++turn, doc = app.pdfDocument, guess = guessedLink(a);
       try {
-        const dest = guess ? null : await destOf(a);
-        const to = guess ? guess.to : dest && await target(doc, dest);
+        const link = guess ? null : await destOf(a), dest = link && link.dest;
+        let to = guess ? guess.to : dest && await target(doc, dest);
         if (!to || mine !== turn) return;
+        let kind = guess ? guess.kind : kindOf(dest), label = guess && guess.label;
+        if (!guess) ({to, kind, label} = await corrected(link, to, kind).catch(() => ({to, kind})));
+        if (mine !== turn) return;
         const page = await doc.getPage(to.page);
         if (!texts.has(to.page)) texts.set(to.page, linesOf(page).catch(() => []));
-        const kind = guess ? guess.kind : kindOf(dest);
-        const lines = await texts.get(to.page), r = region(page.view, to, kind, lines, guess && guess.label);
+        const lines = await texts.get(to.page), r = region(page.view, to, kind, lines, label);
         const sizes = lines.filter(l => l.y < r.top && l.y > r.bottom && l.x1 > r.left && l.x0 < r.right && l.s.length > 15).map(l => l.fs);
         const wide = r.right - r.left, fs = mid(sizes, 0.5) || 10;
         const most = r.picture ? LARGEST : Math.min(LARGEST, Math.max(Math.min(LETTERS / fs, TEXT_WIDTH / wide), SMALLEST / fs));

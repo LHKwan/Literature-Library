@@ -81,7 +81,8 @@ def _changed(rec, meta):
     printed = rec.get("published") and meta.get("published") or (rec.get("doi") or "").lower() == (meta.get("doi") or "-").lower()
     for what in ("year", "volume", "pages") if printed else ():   # the year of a preprint is another one
         old, new = (re.split(r"[-\u2010-\u2014]", str(r.get(what) or ""))[0].strip().lstrip("0").lower() for r in (rec, meta))
-        if old and new and old != new and not (what == "volume" and same_volume(meta, old)):
+        issue = what == "volume" and old == str(rec.get("year") or "-") and str(rec.get("issue") or "").lstrip("0") == new   # JHEP as volume 2013, number 5
+        if old and new and old != new and not issue and not (what == "volume" and same_volume(meta, old)):
             out.append(f"{what} {meta[what]} (your .bib file: {rec[what]})")
     if printed and not _same_journal(rec, meta):
         out.append(f"journal {meta.get('journal_abbr') or meta['journal']} (your .bib file: {rec.get('journal_abbr') or rec['journal']})")
