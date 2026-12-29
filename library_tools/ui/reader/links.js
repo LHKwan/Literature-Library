@@ -211,12 +211,13 @@
     }
     const lastRef = refs.size ? Math.max(...refs.keys()) : 0;
 
-    // 3. Captions: "FIG. 3." / "Figure 3:" / "TABLE II" at the start of a line.
+    // 3. Captions: "FIG. 3." / "FIG. 3 The" / "Figure 3:" / "TABLE II" at the start of a line.
     const figs = new Map(), tabs = new Map();
     info.forEach((pg, p) => {
-      const re = /(^|\n)[ \t]*(FIG\.|Fig\.|FIGURE|Figure|TABLE|Table)[ \t\u00a0]*([0-9]{1,2}|[IVX]{1,6})(?:[.:|]|[ \t]*[-–—][ \t])/g;
+      const re = /(^|\n)[ \t]*(FIG\.|Fig\.|FIGURE|Figure|TABLE|Table)[ \t\u00a0]*([0-9]{1,2}|[IVX]{1,6})(?:[.:|]|[ \t]*[-–—][ \t]|(?=([ \t]+[(\p{Lu}])))/gu;
       let m;
       while ((m = re.exec(pg.pt.text))) {
+        if (m[4] && !/^[A-Z]+\.?$/.test(m[2])) continue;   // without a full stop only in capitals: "FIG. 1 The circuit"
         const a = m.index + m[1].length;
         const r = spanRect(pages[p], pg.pt, a, a + 1);
         if (!r) continue;

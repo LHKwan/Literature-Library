@@ -22,9 +22,10 @@
   }
   // The words under a mark, from the pieces of text on the page: for PDFs whose text is inside a
   // form, where pdf.js finds none. Within a piece, letters are taken to be equally wide.
-  function under(a, items) {
-    const q = a.quadPoints ? [...Array(a.quadPoints.length / 8).keys()].map(i => Array.from(a.quadPoints.slice(8 * i, 8 * i + 8)))
+  const quads = a => a.quadPoints ? [...Array(a.quadPoints.length / 8).keys()].map(i => Array.from(a.quadPoints.slice(8 * i, 8 * i + 8)))
       .map(v => [Math.min(v[0], v[2], v[4], v[6]), Math.min(v[1], v[3], v[5], v[7]), Math.max(v[0], v[2], v[4], v[6]), Math.max(v[1], v[3], v[5], v[7])]) : [a.rect];
+  function under(a, items) {
+    const q = quads(a);
     let out = '', gap = '';
     for (const t of items) {
       if (!t.str && !t.hasEOL) continue;
@@ -68,6 +69,26 @@
     while (lines.length > 1 && edge(lines[0])) lines.shift();
     return lines.join('\n');
   }
+  // Whether a mark reaches the end of the page's text, and its beginning: only then can its sentence go on in a mark
+  // on the next page. Small print and a lone line at the edge (a running head, a page number) do not count.
+  function reaches(a, items, view) {
+    const boxes = quads(a), size = t => Math.abs(t.transform[3]), y = t => t.transform[5], x = t => t.transform[4];
+    const solid = items.filter(t => t.transform && /\p{L}/u.test(t.str || '')).sort((s, t) => y(t) - y(s));
+    let half = solid.reduce((n, t) => n + t.str.length, 0) / 2;
+    const usual = ([...solid].sort((s, t) => size(s) - size(t)).find(t => (half -= t.str.length) <= 0) || {transform: [0, 0, 0, 10]}).transform[3];
+    const lines = solid.filter(t => size(t) > 0.93 * Math.abs(usual) && Math.abs(t.transform[1]) < 0.1 * size(t)), gap = 1.6 * Math.abs(usual);
+    const edge = from => {   // the lines without a lone one at that edge
+      const [first, next] = [...new Set(from.map(y))];
+      return next !== undefined && Math.abs(first - next) > gap ? from.filter(t => y(t) !== first) : from;
+    };
+    const body = edge(edge(lines).reverse()), middle = (view[0] + view[2]) / 2, wide = body.filter(t => t.width > 0.25 * (view[2] - view[0]));
+    const two = wide.length && wide.filter(t => x(t) < middle - gap && x(t) + t.width > middle + gap).length < 0.2 * wide.length;
+    const right = b => two && (b[0] + b[2]) / 2 > middle, side = t => two && x(t) + t.width / 2 > middle;
+    const order = [...boxes].sort((b, c) => right(b) - right(c) || c[1] - b[1]), first = order[0], last = order.at(-1);
+    return {
+      toEnd: !body.some(t => side(t) > right(last) || side(t) === right(last) && (y(t) < last[1] - 0.4 * Math.abs(usual) || y(t) < last[3] && x(t) > last[2] + usual)),
+      fromStart: !body.some(t => side(t) < right(first) || side(t) === right(first) && (y(t) > first[3] || y(t) > first[1] && x(t) + t.width < first[0] - usual))};
+  }
   async function read(doc) {
     const all = (await doc.getAnnotationsByType(TYPES)).filter(a => a.rect), marks = [], byId = new Map();
     const text = a => String((a.contentsObj && a.contentsObj.str) || (a.textContent || []).join('\n')).replace(/\r\n?/g, '\n').trim();
@@ -78,9 +99,9 @@
         for (const a of await page.getAnnotations()) if (a.overlaidText) words.set(a.id, a.overlaidText);
       }
       const bare = here.filter(a => ON_TEXT.has(a.annotationType) && !words.has(a.id));
-      let whole = '';
+      let whole = '', items = [];
       if (words.size || bare.length) {
-        const {items} = await page.getTextContent();
+        ({items} = await page.getTextContent());
         for (const a of bare) words.set(a.id, under(a, items));
         for (const a of here) if (words.has(a.id) && !bare.includes(a)) words.set(a.id, touched(words.get(a.id), a, items));
         for (const [id, w] of words) words.set(id, withoutPageNumber(withoutNotes(w, items), items));
@@ -91,6 +112,7 @@
         const quote = oneLine(words.get(a.id) || '', whole), note = text(a);
         // some programs put the marked words themselves into the comment
         const mark = {page: number, rect: a.rect, quote, note: plain(note) === quote ? '' : note, right: a.rect[0] > middle};
+        if (quote) Object.assign(mark, reaches(a, items, page.view));
         byId.set(a.id, mark); found.push(mark);
       }
       for (const a of here.filter(a => a.inReplyTo)) {   // an answer to a comment goes with it

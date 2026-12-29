@@ -29,7 +29,8 @@ def dot_initials(given):
         The names; words that are not initials are unchanged. ``Yu`` and the like count as
         initials only among single letters without dots, since they are also whole names.
     """
-    words = re.sub(r"(?<=[A-Za-z]\.)(?=[A-Z][a-z]?\.)", " ", clean_ws(given)).split(" ")  # "A.Yu."
+    given = re.sub(r"(?<!\S)((?:[A-Z]\.-?)+[A-Z])(?!\S)", r"\1.", clean_ws(given))   # "J.C"
+    words = re.sub(r"(?<=[A-Za-z]\.)(?=[A-Z][a-z]?\.)", " ", given).split(" ")  # "A.Yu."
     bare = any(_ONE_RE.fullmatch(w) for w in words)
     pairs = bare and all(_INITIAL_RE.fullmatch(w) or w in _PAIRS for w in words)
     return " ".join(w.replace("-", ".-") + "." if _ONE_RE.fullmatch(w) or (pairs and w in _PAIRS) else w

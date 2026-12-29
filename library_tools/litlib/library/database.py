@@ -216,7 +216,8 @@ class DatabaseMixin:
         path = free_path(self.tools, f"library-from-elsewhere-{_dt.datetime.now():%Y%m%d-%H%M%S}.json", ".json")
         save_text(path, text)
         notice(f"{DB_NAME} was changed outside the app while it was open (on another computer?). That version is kept as "
-               f"{self.tools.name}/{path.name}; the app goes on with its own.")
+               f"{self.tools.name}/{path.name}; the app goes on with its own. "
+               f"If something of the other computer is missing here, close the app and exchange the names of the two files.")
 
     def _keep_foreign_bib(self, text):
         """Keep a library.bib that another program changed, before the app writes its own again."""

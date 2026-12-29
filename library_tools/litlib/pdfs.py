@@ -718,6 +718,10 @@ def ids_from_text(text, link_text=""):
     if m:
         ids["doi"] = "10.21468/" + m.group(1)
         return ids
+    m = re.search(r"pubs\.rsc\.org/.*/article[a-z]*/\d{4}/[a-z]{2}/([a-z]\d[a-z0-9]{6,8})\b", text, re.I)
+    if m:
+        ids["doi"] = "10.1039/" + m.group(1).lower()
+        return ids
     m = DOI_RE.search(where)
     if m and not is_arxiv_doi(m.group(1)):
         ids["doi"] = _doi_in_address(where) if url and not re.fullmatch(r"(?:dx\.)?doi\.org", url.hostname or "") else clean_doi(m[1])

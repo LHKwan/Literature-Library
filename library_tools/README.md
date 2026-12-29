@@ -483,7 +483,8 @@ attaches to the entry automatically.
 
 **Nothing is deleted behind your back.** If a PDF disappears from `papers/`, its entry
 (with notes, tags and summary) waits in the *Removed* tab until you choose: put the PDF back into `papers/`
-(under any name), keep the entry without a PDF (it keeps its project), or delete it. PDFs you remove in the app
+(under any name), keep the entry without a PDF (it keeps its project), or delete it. A paper that was in the library before it had
+a PDF stays in the list, also when that PDF goes. PDFs you remove in the app
 go to `library_tools/trash/` first; *Empty trash* (with two or more) deletes all those listed for good. Papers with more than one PDF (identical copies, or arXiv
 and journal versions) are listed in the *Duplicates* tab.
 

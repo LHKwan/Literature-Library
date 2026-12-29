@@ -116,6 +116,8 @@ class AttachingMixin:
     @staticmethod
     def _has_pdf_again(rec):
         """An entry that waited in *Removed* is a paper like the others once it has a PDF."""
+        if rec.get("link_only"):
+            rec["was_link"] = True
         rec["link_only"] = False
         if rec.get("state") == "missing":
             rec["state"] = "ok" if rec.get("key") else "unidentified"

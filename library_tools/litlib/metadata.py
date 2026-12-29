@@ -533,7 +533,8 @@ def from_crossref(msg):
         "year": issue_year(msg),
         "type": kind,
         "abstract": abstract,
-        "isbn": (msg.get("ISBN") or [""])[0].rsplit("/", 1)[-1] if kind in BOOK_TYPES else "",
+        "isbn": next((i["value"] for i in msg.get("isbn-type") or [] if i.get("type") == "print" and i.get("value")),   # not that of the e-book
+                     (msg.get("ISBN") or [""])[0]).rsplit("/", 1)[-1] if kind in BOOK_TYPES else "",
         "edition": re.sub(r"^1$", "", str(msg.get("edition-number") or "")) if kind in BOOK_TYPES else "",   # a first edition is not named
         "institution": clean_ws(_institution(msg)) if item_kind({"type": kind, "published": True}) in ("thesis", "other") else "",
         "editors": [_person(a) for a in msg.get("editor") or [] if a.get("family")] if kind == "book-chapter" and msg.get("author") else [],
@@ -878,6 +879,8 @@ def _with_whole_names(meta, ax):
 def plain_reason(err):
     """Which service does not answer, in a few words."""
     host = getattr(err, "host", "") or str(err).partition(":")[0]
+    if re.search(r" (is busy|could not be reached)\b", host):
+        return re.split(r"\. (?=[A-Z])", host)[0]   # it says so itself
     return (f"{service_name(host)} is busy" if isinstance(err, ServiceBusyError) and err.reached
             else f"{service_name(host)} could not be reached")
 
@@ -993,7 +996,7 @@ def _merged(ids, info, ax, cr, partial):
         "title": better_title(cr["title"], ax["title"] if ax else "") if use_cr_title else (ax or cr)["title"],
         "authors": (cr if cr and cr["authors"] else ax or cr)["authors"],
         "editors_only": bool(cr and cr.get("editors_only")),
-        "year": (cr["year"] if cr and cr["year"] else (ax["year"] if ax else 0)),
+        "year": (cr or ax)["year"],   # a chapter registered without one: not that of its preprint
         **{k: cr[k] if cr else "" for k in ("journal", "journal_abbr", "publisher", "volume", "issue", "pages")},
         "doi": cr["doi"] if cr else _known_doi(ids, ax) if partial else "",
         "type": cr["type"] if cr else "preprint",

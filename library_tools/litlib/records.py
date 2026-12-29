@@ -17,7 +17,7 @@ FIELD_ORDER = ("id", "key", "state", "title", "authors", "year", "journal", "jou
                "publisher", *EXTRA_FIELDS, "volume", "issue", "pages", "doi", "arxiv", "arxiv_category",
                "arxiv_latest", "journal_ref", "url", "type", "published", "projects", "tags",
                "reading_status", "starred", "summary", "summary_source", "notes", "abstract",
-               "link_only", "locked", "not_paper", "own_key", "meta_v", "partial", "imported", "added", "inbox", "checked",
+               "link_only", "was_link", "locked", "not_paper", "own_key", "meta_v", "partial", "imported", "added", "inbox", "checked",
                "versions_checked", "notices", "notices_for", "notices_on", "doubts", "file_says", "agreed", "sources_for", "doubts_told", "removed_on", "keep_both", "files", "removed_files")
 
 
@@ -359,6 +359,8 @@ def same_paper(rec, meta):
 
 def has_pdf(rec):
     """Mark an entry as having a PDF (again), after one was added to it."""
+    if rec.get("link_only"):
+        rec["was_link"] = True   # if its PDF goes, the paper stays (EditMixin.stays_without)
     rec["link_only"] = False
     if rec.get("state") == "missing":
         rec["state"] = "ok"

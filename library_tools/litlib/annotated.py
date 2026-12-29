@@ -103,7 +103,7 @@ def latex(title, date, entries, paper, image, macros):
         rec = e["record"]
         tex = NoteTex(rec.get("key") or rec["id"], paper, image)
         name, volume, rest = e["venue"]
-        where = (rf"\emph{{{text_to_tex(name)}}}" if name else "") + (rf" \textbf{{{text_to_tex(volume)}}}" if volume else "") + text_to_tex(rest)
+        where = (rf"\emph{{{text_to_tex(name)}}}" if name else "") + (rf" \textbf{{{text_to_tex(volume)}}}" if volume else "") + re.sub(r"(?<=\d)-(?=\d)", "--", text_to_tex(rest))
         year = f"({rec['year']})" if rec.get("year") else ""
         links = r" $\cdot$ ".join(tex_link(url, text_to_tex(words)) for words, url in _links(rec))
         first = _sentence(where, text_to_tex(_people(rec)), clean_ws(f"{where} {year}"))

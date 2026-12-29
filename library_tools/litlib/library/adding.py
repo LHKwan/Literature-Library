@@ -84,6 +84,8 @@ class AddMixin:
                 raise
             meta = {k: own.get(k) for k in META_FIELDS}   # it is here already: nothing needs to be looked up
         if not meta:
+            if text.startswith("http") and not (ids.get("doi") or ids.get("arxiv")):
+                raise ValueError("The address of that page does not contain a DOI or an arXiv number. Copy the DOI from the page, or type the title.")
             raise ValueError("Could not identify that paper: check the link, arXiv ID or DOI.")
         with self.lock:
             rec = self._known(meta)
@@ -112,6 +114,11 @@ class AddMixin:
             if new:
                 self._check_new([rec])
                 self.save()
+        preprint = next((r for r in self.records if new and rec.get("doi") and r is not rec
+                         and any(f"doi:{rec['doi']}".lower() in w.lower() for w in r.get("altered") or [])), None)
+        if preprint:
+            notice(f"{preprint.get('key')}, a preprint by the same authors, may be the same paper as {rec.get('key')}: compare the two. If it is, "
+                   f"look {preprint.get('key')} up by the DOI {rec['doi']} (Details → Wrong paper?), and the two become one.")
         about = self._erratum_of(rec) if new else ""
         if about:   # its record in Crossref does not say so
             notice(f"{rec.get('key')} is not a paper of its own: that DOI is an erratum (or a comment) about "
@@ -278,6 +285,8 @@ class AddMixin:
             raise ValueError(f"No paper was found with {what}, so nothing was changed. Check the number and try again.")
         with self.lock:
             rec = self.find(rid)
+            if any(not self.pdf_path(f).is_file() for f in rec["files"]):   # moved in the file manager while you were asked
+                self.quick_sync()
             known = rec.get("state") != "unidentified"
             twin = self._known(meta, but=rec)
             if twin is not None and known and not merge:

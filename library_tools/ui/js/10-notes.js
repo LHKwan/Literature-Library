@@ -3,7 +3,7 @@ const NOTES_HINT = 'Markdown with LaTeX: $E = mc^2$ inline, $$\\int f\\,dx$$ dis
 function notesBox(p, compact) {
   const locked = p.notes_unread ? el('div', {class: 'vnote small unreadnote'}, 'The notes file of this paper cannot be read at the moment (open in another program, or not text). What it says is not shown here.') : null;
   let body = p.notes || '', version = p.notes_version || '', dirty = false, timer = null, ta = null, saving = 0;
-  let offline = false;
+  let offline = false, refused = false;
   let sent = null;   // the text last sent to the app
   const box = el('div', {class: 'field notes'});
   const rendered = el('div', {class: 'rendered'});
@@ -42,7 +42,7 @@ function notesBox(p, compact) {
     saving++;
     try {
       const j = await api('/api/update', {id: p.id, fields: {notes: text, notes_version: version}});
-      conflict.hidden = true; offline = false;
+      conflict.hidden = true; offline = refused = false;
       version = j.notes_version || ''; body = text; p.notes = text; p.notes_version = version; prepareOne(p);
       if (ta && ta.value === text) {
         dirty = false;
@@ -90,7 +90,12 @@ function notesBox(p, compact) {
         if (!offline) toast(e.message);
         offline = true; sent = before; status.textContent = 'Not saved: the app is not running. Your text is kept here';
         clearTimeout(timer); timer = setTimeout(() => save(true), 5000);
-      } else { status.textContent = ''; if (!lostNotes(p, ta && ta.value, e.message)) toast(e.message); }
+      } else if (lostNotes(p, ta && ta.value, e.message)) status.textContent = '';
+      else {   // e.g. the file or its folder is read-only: this stays here until it is written
+        if (!refused) toast(e.message);
+        refused = true; sent = before; status.textContent = 'Not saved: the notes file cannot be written. Your text is kept here and tried again';
+        clearTimeout(timer); timer = setTimeout(() => save(true), 5000);
+      }
       return false;
     } finally { saving--; }
   }
@@ -205,7 +210,7 @@ function notesBox(p, compact) {
     clearTimeout(timer); show(ta.value); return save();
   }
   if (APP) dropImages(box, addImages);
-  const api_ = {node: box, id: p.id, title: p.title, compact, editing: () => !!ta, inConflict: () => !conflict.hidden,
+  const api_ = {node: box, id: p.id, title: p.title, compact, editing: () => !!ta, inConflict: () => !conflict.hidden, isRefused: () => refused,
     draft: () => ({text: ta.value, base: body, version, sent, dirty, from: api_}), text: () => (ta ? ta.value : body), refresh: () => reloadNote(false),
     redraw: () => show(ta ? ta.value : body),
     flush: () => save(), isDirty: () => dirty, drop: () => { clearTimeout(timer); dirty = false; ta = null; }, lastChance, add, insert};

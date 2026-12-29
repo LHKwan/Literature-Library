@@ -53,10 +53,10 @@ function marksPanel(p, notes) {
     return seen ? 'comment' : 'new';
   };
   // A sentence highlighted over a page break is two marks: the last of one page, and the first of the next, going on
-  // in small letters. They are copied as one quote.
+  // in small letters, with no words of the page between them (see reaches in reader/marks.js). They are copied as one quote.
   const next = m => {
     const n = marks[marks.indexOf(m) + 1];
-    return n && n.page === m.page + 1 && m.quote && !m.note && !/[.!?:;]["\u201d')]?$/.test(m.quote) && /^\p{Ll}/u.test(n.quote) ? n : null;
+    return n && n.page === m.page + 1 && m.toEnd && n.fromStart && m.quote && !m.note && !/[.!?:;]["\u201d')]?$/.test(m.quote) && /^\p{Ll}/u.test(n.quote) ? n : null;
   };
   async function add(list) {
     if (busy || !list.length || !here()) return;

@@ -166,6 +166,28 @@ def _as_a_whole(code):
     return int(book.get("first_publish_year") or 0), [clean_ws(n) for n in book.get("author_name") or []]
 
 
+def printed_year(code):
+    """The year in which the edition with an ISBN was printed, from Open Library.
+
+    Crossref often has the year in which the e-book went online instead.
+
+    Parameters
+    ----------
+    code : str
+        The ISBN, with or without hyphens.
+
+    Returns
+    -------
+    int
+        0 if it is not known there.
+    """
+    code = re.sub(r"[^\dXx]", "", code)
+    found = _json(OPEN_LIBRARY_API, {"bibkeys": f"ISBN:{code}", "format": "json", "jscmd": "data"}) if code else {}
+    book = found.get(f"ISBN:{code}") if isinstance(found, dict) else None
+    year = re.search(r"\b(1[5-9]|20)\d\d\b", str((book or {}).get("publish_date") or ""))
+    return int(year[0]) if year else 0
+
+
 def people_of_book(code):
     """The authors or editors of a book, from INSPIRE, whose records of physics books are made by hand, or else Crossref.
 
@@ -381,10 +403,12 @@ def find_papers(text, limit=8, missed=None):
         name = squash(latex_to_plain(hit["title"]))
         same = {x for x in ((hit.get("doi") or "").lower(), hit.get("arxiv") or "") if x}
         known, year = name + "|" + fold_for_search(first_family(hit)), hit.get("year") or 0
-        if any(not year or not y or abs(year - y) <= APART for y in dated.setdefault(known, [])):
+        place = squash(hit.get("journal") or "") if hit.get("doi") and hit.get("type") not in ("posted-content", "preprint") else ""
+        near = [there for y, there in dated.setdefault(known, []) if not year or not y or abs(year - y) <= APART]
+        if near and (not place or place in near or not any(near)):   # a lecture printed in a journal and in proceedings is two publications
             same.add(known)   # the preprint of a paper already listed, say; many years later it is another publication
             seen.add(known)
-        dated[known].append(year)
+        dated[known].append((year, place))
         if same & seen or _fit(hit, words, text) < 0.6:
             seen |= same
             continue

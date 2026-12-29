@@ -50,7 +50,8 @@
     const start = all[first ? 0 : all.length - 1].r.height, size = start < 0.9 * usual ? start : usual;
     while (!last && out.length > 1) {
       const p = out.at(-1), above = out.slice(0, -1).filter(q => q.r.bottom <= p.r.top + 2 && q.r.right > p.r.left && q.r.left < p.r.right).map(q => q.r.bottom);
-      const alone = p.r.top > box.top + 0.85 * box.height && above.length && p.r.top - Math.max(...above) > 0.8 * size;
+      const low = p.r.top > box.top + 0.85 * box.height;   // the number may stand between two columns, below neither
+      const alone = low && (above.length ? p.r.top - Math.max(...above) > 0.8 * size : /^\s*\d{1,4}\s*$/.test(p.node.data));
       if (p.r.height > 0.9 * size && !alone) break;
       out.pop();
     }
