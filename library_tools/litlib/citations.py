@@ -25,6 +25,7 @@ BATCH = 25            # papers per request
 NEAREST = 5           # papers kept as the closest ones of each paper
 SHARED_AT_LEAST = 2   # references in common, to count as close
 CITED_AT_LEAST = 3    # papers of the library that cite a paper, to suggest it
+LONG_TITLE = 25       # letters; two papers of one year hardly share a longer one
 SHORT_TITLE = 12      # letters; a shorter title ("Anyons") says too little
 _ARXIV_DOI = re.compile(r"10\.48550/arxiv\.(.+)", re.I)
 _SEMANTIC_FIELDS = "externalIds," + ",".join("references." + f for f in (
@@ -218,7 +219,7 @@ def inspire_records(papers, patient=True):
     list of dict
         Per paper ``prints`` (``journal``, ``volume``, ``page``, ``number``, ``year`` of each printing; errata and
         translations left out, the original before reprints), ``dois`` (in the same order), ``about`` (DOIs of notices about
-        the paper) and ``authors``; empty if INSPIRE does not have it.
+        the paper), ``authors``, ``editors`` (those of them who are), ``titles`` and ``imprint`` (first year of a book); empty if INSPIRE does not have it.
     """
     notice = ("erratum", "addendum", "corrigendum", "editorial note", "publisher note")
 
@@ -227,13 +228,18 @@ def inspire_records(papers, patient=True):
         return sorted(kept, key=lambda i: i.get("material") == "reprint")
 
     found = {}
-    for meta in _inspire(papers, "publication_info,authors.full_name,dois,arxiv_eprints.value", patient):
-        names = [str(a.get("full_name") or "").partition(",") for a in meta.get("authors") or []]
+    for meta in _inspire(papers, "publication_info,authors.full_name,authors.inspire_roles,dois,arxiv_eprints.value,titles.title,imprints.date", patient):
+        people = meta.get("authors") or []
+        named = lambda some: [{"given": given.strip(), "family": family.strip()}  # noqa: E731
+                              for family, _, given in (str(a.get("full_name") or "").partition(",") for a in some)]
         record = {"prints": [{"journal": p.get("journal_title") or "", "volume": str(p.get("journal_volume") or ""), "page": str(p.get("page_start") or ""),
                               "number": str(p.get("artid") or ""), "year": p.get("year") or 0} for p in original_first(meta.get("publication_info"))],
                   "dois": list(dict.fromkeys(str(d.get("value") or "") for d in original_first(meta.get("dois")))),
                   "about": [str(d.get("value") or "").lower() for d in meta.get("dois") or [] if d.get("material") in notice],
-                  "authors": [{"given": given.strip(), "family": family.strip()} for family, _, given in names]}
+                  "authors": named(people), "editors": named(a for a in people if "editor" in (a.get("inspire_roles") or [])),
+                  "titles": [t.get("title") or "" for t in meta.get("titles") or []],
+                  "imprint": min([str(y)[:4] for y in (*(i.get("date") for i in meta.get("imprints") or []),
+                                                       *(p.get("year") for p in meta.get("publication_info") or [])) if y], default="")}
         found.update(dict.fromkeys(_numbers(meta), record))
     return [_by_number(found, p) or {} for p in papers]
 
@@ -322,13 +328,15 @@ def names_of(ref):
     Returns
     -------
     list of str
-        Its DOI, arXiv number, title with first author, and journal with volume and page; the
+        Its DOI, arXiv number, title with first author or year, and journal with volume and page; the
         surest first. Empty if it has none of them (it is then left out).
     """
     names = [kind + ref[kind].lower() for kind in ("doi", "arxiv") if ref.get(kind)]
     title = _letters(ref.get("title") or "")
     if len(title) >= SHORT_TITLE and ref.get("author"):
         names.append(f"title{title}|{_letters(_family(ref['author']))}")
+    if len(title) >= LONG_TITLE and ref.get("year"):   # a reprint in a book can have other names
+        names.append(f"year{title}|{ref['year']}")
     if ref.get("venue") and ref.get("volume") and ref.get("page"):
         names.append(f"at{_letters(ref['venue'])}|{ref['volume'].lower()}|{ref['page'].lower()}")
     return names

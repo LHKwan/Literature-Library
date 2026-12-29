@@ -238,7 +238,7 @@ class CitingMixin:
         for rec in self.records:
             if rec.get("state") != "ok":
                 continue
-            ref = {"doi": rec.get("doi"), "arxiv": rec.get("arxiv"), "title": rec.get("title"), "author": first_family(rec),
+            ref = {"doi": rec.get("doi"), "arxiv": rec.get("arxiv"), "title": rec.get("title"), "author": first_family(rec), "year": str(rec.get("year") or ""),
                    "volume": rec.get("volume"), "page": (rec.get("pages") or "").split("-")[0].split("\u2013")[0]}
             names[rec["id"]] = [n for journal in dict.fromkeys((rec.get("journal_abbr"), rec.get("journal")))
                                 for n in names_of({**ref, "venue": journal})]

@@ -244,7 +244,7 @@ a program: the app says so, and you open the paper's DOI link, save the PDF and 
 
 **Without a number.** Type a title, some of its words with an author's name
 (`Kitaev anyons 2006`), or a book's ISBN. The app asks Crossref, arXiv and INSPIRE (which also
-knows theses and old preprints), and for books Open Library, and lists what fits; click the
+knows theses, old preprints and books of physics), and for other books Open Library, and lists what fits; click the
 right one. A hit without a DOI or arXiv number opens the form below, filled in, for you to
 check. Open Library is a catalogue that anyone can edit, and the year it gives for a title is that of the first edition: compare
 such a book with its title page. If one of them does not answer, the list says so: try again a minute later. An ISBN whose
@@ -544,7 +544,7 @@ yellow line above the list says so, and **Look…** shows the questions.
 | Delete a PDF or a folder of them | The entries wait in *Removed*, with their notes; put a PDF back and its paper returns. |
 | Mark a PDF or a notes file read-only | Leaves it as it is, and says so when you highlight or type. |
 | **PDFs: the app asks** | |
-| Save **another paper** under the name of a PDF | *It is still …* or *It is another paper*. The second gives the file an entry of its own; the old paper waits in *Removed*. |
+| Save **another paper** under the name of a PDF | *It is still …* or *It is another paper* (also if the old PDF had highlights, which it says). The second gives the file an entry of its own; the old paper waits in *Removed*. |
 | Swap names **and** edit the files | The same question, naming the paper it looks like. |
 | Put a PDF **without your highlights** in place of the one that has them (an older version from OneDrive, a new download) | Warns that highlights or comments are missing now, and where to look for them. |
 | Replace a PDF with a cut-off or damaged one | Warns; put a good copy in its place. |
@@ -781,7 +781,7 @@ does not prove that a paper is not cited.
 Crossref, which has what the publishers register, is not always right. So each paper that you add or import is
 compared at once with INSPIRE, with the journal reference on arXiv and with the first pages of its PDF. If none of them
 confirms a volume, page, year or list of authors, and one says something else, the entry gets the badge **check
-details**, and *Details* names both: "year 2015 (INSPIRE: 2014)". The app does not choose for you, since the others are
+details**, and *Details* names both: "year 2015 (INSPIRE: 2014)", for a book also when its DOI is that of a later reprint. The app does not choose for you, since the others are
 wrong about as often. Compare with the paper, then press *It is right*, or *Correct details…* to change it. To see all
 such papers, search for `check details`. The first pages of the PDF are also compared with the spelling of
 the names and of the title, and they show when the PDF is only the paper's supplement. Papers that INSPIRE does not have, mostly outside high-energy physics,
@@ -898,7 +898,7 @@ To go back, open *Settings → Backups of the library* and choose a date. Topics
 corrections and identifications made since then are undone, and so are this library's settings (name, colours, LaTeX
 macros, citations). *Remove my annotations* still works afterwards. PDFs, their names and the text of your notes are not touched. Papers added since then stay as they are, with key and notes, if they have a PDF; those without a PDF leave the list, and the app names them. A paper that has your highlights or a new file name since then keeps its PDF and notes. The present state is kept as a backup, so you can return to it.
 The list says how each backup differs from now. The state you left is kept as a backup too, to go forward again; the one
-marked *as it is now* is what you went back to.
+marked *as it is now* is what you went back to, and *before you went back* marks the state you left.
 
 The library folder, with its backups, can be moved between Windows, macOS and Linux: copy the whole folder and open it there with the
 program. Avoid `: * ? " < > |` in names you give to files and folders yourself: Windows does not allow them.

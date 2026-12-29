@@ -6,7 +6,8 @@ import re
 
 from .nametable import is_given, starts_surname
 from .settings import NAME_PARTICLES
-from .text import ascii_fold, clean_ws, fix_accents, fold_for_search, is_group, without_marks
+from .text import (SUFFIX_RE, ascii_fold, clean_ws, fix_accents, fold_for_search, is_group,
+                   without_marks, without_suffix)
 
 # Initials written with two letters in names transliterated from Russian ("A. Yu. Kitaev")
 _PAIRS = {"Yu", "Ya", "Ye", "Zh", "Kh", "Ts", "Ch", "Sh"}
@@ -55,6 +56,11 @@ def tidy_name(person, typed=False):
         and without HTML and loose accents.
     """
     given, family = (clean_ws(fix_accents(without_marks(person.get(k)))) for k in ("given", "family"))
+    given, _, suffix = given.rpartition(" ") if SUFFIX_RE.fullmatch(given.rpartition(" ")[2]) and " " in given else (given, "", "")
+    given = given.rstrip(",") if suffix else given   # "W. Kent, Jr." + "Ford"
+    family = re.sub(r"^((?:[A-Z]\.)+)(?=[A-Z][a-z])", r"\1 ", family)   # "D.Anglin"
+    if suffix and without_suffix(family) == family:
+        family += " " + suffix
     whole = clean_ws(f"{given} {family}")
     if is_group(whole):  # also one that was once split into {"given": "{LIGO", "family": "Collaboration}"}
         return {"given": "", "family": whole.strip("{}")}

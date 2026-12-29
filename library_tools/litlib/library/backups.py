@@ -29,6 +29,9 @@ def compared(then, here):
         ``gone`` (papers only in the other state), ``newer`` (only here), ``changed`` (with other details, topics or status):
         how many; and ``names``, with a few keys of each.
     """
+    number = lambda r: (r.get("doi") or r.get("arxiv") or "").lower()  # noqa: E731
+    known = {number(r): i for i, r in here.items() if number(r)}   # added on two computers, a paper has two ids
+    then = {i if i in here or known.get(number(r), i) in then else known[number(r)]: r for i, r in then.items()}
     other = {"gone": [then[i] for i in then if i not in here], "newer": [here[i] for i in here if i not in then],
              "changed": [here[i] for i in here if i in then and any((then[i].get(k) or "") != (here[i].get(k) or "") for k in _YOURS)]}
     return {**{k: len(v) for k, v in other.items()},
@@ -52,7 +55,7 @@ class BackupMixin:
             ``name``, ``date`` (ISO, local time), ``papers`` (how many it holds; None if
             the file cannot be read) and, compared with now, ``gone`` (papers it has that are not in the
             library now), ``newer`` (the other way round) and ``changed`` (those with other details or topics), with ``names`` of some;
-            ``same`` if it is library.json as it is now.
+            ``same`` if it is library.json as it is now, ``left`` if it is the state before someone went back.
         """
         here = {r["id"]: r for r in self.shown()}
         now = self.db_path.read_bytes() if self.db_path.exists() else b""
@@ -66,7 +69,7 @@ class BackupMixin:
                 papers = {"papers": len(then), **compared(then, here)}
             except (OSError, ValueError, KeyError, TypeError, AttributeError):
                 papers = {"papers": None}
-            papers["same"] = path.read_bytes() == now
+            papers["same"], papers["left"] = path.read_bytes() == now, path.name in (self.db.get("left") or [])
             date = _dt.datetime.strptime(m.group(1), "%Y%m%d-%H%M%S")
             out.append({"name": path.name, "date": date.isoformat(), **papers})
         return out
@@ -100,7 +103,8 @@ class BackupMixin:
                 raise ValueError(f"That backup is damaged ({err}): nothing was changed. "
                                  "Choose another one.") from None
             if self.db_path.exists():
-                self._backup(self.db_path.read_text(encoding="utf-8"), force=True)
+                left = self._backup(self.db_path.read_text(encoding="utf-8"), force=True)
+                db["left"] = [*(self.db.get("left") or []), left][-20:]   # the states left by going back, to find them again
             self.quick_sync()   # names given outside the app since the last scan
             names = {(f["sha1"], f["folder"], f["name"]): f for r in self.records for f in r["files"]}
             notes = {r["id"]: (self.note_path(r), self.read_note(r)[0]) for r in self.records

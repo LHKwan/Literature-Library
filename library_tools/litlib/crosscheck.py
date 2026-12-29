@@ -11,9 +11,10 @@ import re
 
 from .cleanup import surname_key
 from .records import volume_pending
-from .settings import MANY_AUTHORS
+from .settings import BOOK_TYPES, MANY_AUTHORS
 from .supplements import looks_like_supplement
-from .text import ascii_fold, first_family, fix_accents, fold_for_search, is_group, is_others, one_english, tidy_pdf_text
+from .text import (ascii_fold, first_family, fix_accents, fold_for_search, is_group, is_others,
+                   latex_to_plain, one_english, tidy_pdf_text, without_suffix)
 
 _NEAR = 60        # letters between volume and page on a page that cites itself
 _MANY = 12        # authors: more do not fit on the pages looked at
@@ -83,6 +84,8 @@ def _about_numbers(rec, inspire, text):
         if not rec.get("arxiv") or not there and not _PRINTED_RE.search(reference):
             return []
         return [f"cited as a preprint ({f'INSPIRE: {_place(there[0])}' if there else f'arXiv: {reference}'})"]
+    if rec.get("type") in BOOK_TYPES and rec.get("year") and inspire.get("imprint", "").isdigit() and inspire["imprint"] != str(rec["year"]):
+        return [f"year {rec['year']} (INSPIRE: {inspire['imprint']}; one of them may be a reprint)"]
     if rec.get("type") not in ("journal-article", "proceedings-article") or not rec.get("volume") or not rec.get("pages"):
         known = next((p for p in inspire.get("prints", []) if p["volume"] and (p["page"] or p["number"])), None)
         lacks = " and ".join(what for what in ("volume", "pages") if not rec.get(what))
@@ -120,7 +123,7 @@ def _about_authors(rec, inspire, text):
     words = set(re.findall(r"[a-z]+", ascii_fold(fix_accents(text)).lower()))
     out = []
     for a, b in zip(mine, theirs):
-        one, two = surname_key(a["family"]), surname_key(b["family"])
+        one, two = surname_key(without_suffix(a["family"])), surname_key(without_suffix(b["family"]))
         if one == two or one[:1] != two[:1] or difflib.SequenceMatcher(None, one, two).ratio() < _LIKE:
             continue
         if not set(re.findall(r"[a-z]+", ascii_fold(a["family"]).lower())) <= words:
@@ -154,10 +157,30 @@ def _spellings(rec, text):
     gone = [a["family"] for a in people if len(flat(a["family"])) > 3 and flat(a["family"]) not in page]
     if len(people) <= _MANY and (2 * len(gone) <= len(people) or len(people) == 1):
         out += [f"author {name} (the PDF: {other})" for name, other in ((name, near(flat(name))) for name in gone) if other]
+    words_of = [flat(w) for w in re.findall(r"[^\W\d_]+", re.sub(r"\$[^$]*\$", " ", rec.get("title") or ""))]
+
+    def beside(word, other):   # in the title as the PDF prints it, not somewhere in its text
+        at = words_of.index(word)
+        return len(words_of) < 2 or at > 0 and words_of[at - 1] + other in page or at + 1 < len(words_of) and other + words_of[at + 1] in page
+
     title = {w: flat(w) for w in re.findall(r"[^\W\d_]{5,}", re.sub(r"\$[^$]*\$", " ", rec.get("title") or ""))}
     lost = [(w, near(k)) for w, k in title.items() if k not in page]
     if 2 * len(lost) < len(title):
-        out += [f"“{w}” in the title (the PDF: {other})" for w, other in lost if other]
+        out += [f"“{w}” in the title (the PDF: {other})" for w, other in lost if other and beside(title[w], other)]
+    return out
+
+
+def _about_title(rec, inspire, text):
+    """A word of the title that INSPIRE spells a little differently and the PDF does not have."""
+    def words(title):
+        return [one_english(w) for w in re.findall(r"[a-z]{6,}", ascii_fold(latex_to_plain(re.sub(r"\$[^$]*\$", " ", title))).lower())]
+    mine, theirs = words(rec.get("title") or ""), {w for t in inspire.get("titles", []) for w in words(t)}
+    page = re.sub(r"[^a-z]", "", one_english(ascii_fold(text).lower()))
+    out = []
+    for word in mine:
+        near = [w for w in difflib.get_close_matches(word, theirs - set(mine), 1, 0.85) if w[0] == word[0] and w.rstrip("s") != word.rstrip("s")]
+        if near and word not in page and not any(word in w or w in word for w in theirs):
+            out.append(f"“{word}” in the title (INSPIRE: {near[0]})")
     return out
 
 
@@ -183,4 +206,6 @@ def disagreements(rec, inspire, text="", readable=True):
     """
     if (rec.get("doi") or "-").lower() in inspire.get("about", []):
         inspire = {}   # its record is that of the paper which this erratum corrects
-    return _about_numbers(rec, inspire, text) + _about_authors(rec, inspire, text) + ((_about_pdf(rec, text) or _spellings(rec, text)) if readable else [])
+    seen = (_about_pdf(rec, text) or _spellings(rec, text)) if readable else []
+    return _about_numbers(rec, inspire, text) + _about_authors(rec, inspire, text) + seen + (
+        [] if any(" in the title " in s for s in seen) else _about_title(rec, inspire, text))

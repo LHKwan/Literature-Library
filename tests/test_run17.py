@@ -132,7 +132,7 @@ def test_a_doi_of_another_paper_is_marked(library, scan, monkeypatch):
 
 def test_a_book_from_the_catalogue_is_to_be_checked(monkeypatch):
     answers = {"openlibrary.org/api": {"ISBN:9780262035613": {"title": "Learning", "authors": [{"name": "Ada Byron"}], "publish_date": "3 January 2017"}},
-               "openlibrary.org/search": {"docs": [{"first_publish_year": 2016}]}}
+               "openlibrary.org/search": {"docs": [{"first_publish_year": 2016}]}, "inspirehep.net": {}}
     monkeypatch.setattr(finding, "_crossref", lambda params: [])
     monkeypatch.setattr(finding, "_json", lambda url, params, **k: next(v for name, v in answers.items() if name in url))
     assert "2016 as the first year" in finding.book_by_isbn("9780262035613")[0]["altered"][0]

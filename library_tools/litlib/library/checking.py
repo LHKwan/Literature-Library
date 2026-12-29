@@ -90,6 +90,8 @@ class CheckMixin:
             for (rec, about), theirs in zip(chunk, found):
                 if _about(rec) != about or rec.get("locked"):
                     continue   # changed meanwhile
+                if rec.get("editors_only") and theirs:   # INSPIRE lists the authors of the chapters too
+                    theirs = {**theirs, "authors": theirs["editors"]}
                 if len(rec["authors"]) == 1 and theirs.get("authors") and not is_group(first_family(rec)):
                     rec["authors"] = merge_authors(rec["authors"], theirs["authors"], proceedings=False)   # only the first was registered
                     about = _about(rec)

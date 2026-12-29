@@ -431,7 +431,14 @@
         }
       }
     });
+    links.places = {eq: eqs, ref: refs, fig: figs, table: tabs};   // what stands where, by its number
     return links;
+  }
+
+  // Where, on these pages, the thing with this number stands: {page, x, y}, or undefined.
+  function placeOf(pages, {kind, label}) {
+    const found = guess(pages).places[kind];
+    return found && (found.get(kind === 'ref' ? +label : label) || found.get(label.replace(/[a-z]$/, '')));
   }
 
   // Does the PDF already link to places in itself? Then leave it alone (links to web pages,
@@ -440,7 +447,32 @@
     return annotationsPerPage.some(list => list.some(a => a.subtype === 'Link' && a.dest));
   }
 
-  const api = {guess, hasOwnLinks};
+  // What the text under a PDF's own link names, {kind, label}, e.g. {kind: 'eq', label: '3'} for the "3" of "Eq. (3)";
+  // null if it is something else. Old PDFs give their targets no names and aim some lines too high.
+  function nameAt(page, rect) {
+    const pt = pageText(page), [x0, y0, x1, y1] = rect;
+    let a = -1, b = -1;
+    for (let k = 0; k < pt.at.length; k++) {
+      const r = pt.at[k] && /\S/.test(pt.text[k]) && spanRect(page, pt, k, k + 1);
+      if (!r || r[1] + r[3] < 2 * y0 || r[1] + r[3] > 2 * y1 || r[0] + r[2] < 2 * x0 || r[0] + r[2] > 2 * x1) continue;
+      if (a < 0) a = k;
+      b = k + 1;
+    }
+    if (a < 0) return null;
+    const m = [...pt.text.slice(a, b).matchAll(/[\w.]*\w/g)].reverse().find(w => /\d|^[IVXLC]+$/.test(w[0]));   // the whole "Eq. (3)" can be the link
+    if (!m) return null;
+    a += m.index; b = a + m[0].length;
+    while (/[\w.]/.test(pt.text[a - 1] || '')) a--;
+    while (/\w/.test(pt.text[b] || '')) b++;
+    const label = pt.text.slice(a, b), before = pt.text.slice(Math.max(0, a - 40), a), after = pt.text.slice(b, b + 40);
+    const kind = /\[[\d\s,\-\u2010-\u2014]*$/.test(before) && /^[\d\s,\-\u2010-\u2014]*\]/.test(after) && /^\d+$/.test(label) ? 'ref'
+      : !new RegExp('^' + LABEL + '$').test(label) ? null
+      : /\b(?:Eq|Eqs|Eqn|Eqns|Equations?)\b\.?[\s(),\w.\-\u2010-\u2014]{0,14}\($/i.test(before) && after[0] === ')' ? 'eq'
+      : /\b(?:Figs?|Figures?)\b\.?\s*$/i.test(before) ? 'fig' : /\bTables?\s*$/i.test(before) ? 'table' : null;
+    return kind && {kind, label};
+  }
+
+  const api = {guess, hasOwnLinks, nameAt, placeOf};
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.LibraryGuessedLinks = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -164,7 +164,7 @@ def _as_a_whole(code):
 
 
 def book_by_isbn(code):
-    """A book by its ISBN, from Crossref or else Open Library.
+    """A book by its ISBN, from Crossref, or else INSPIRE, or else Open Library.
 
     Parameters
     ----------
@@ -189,6 +189,14 @@ def book_by_isbn(code):
             return [{**books[0], "isbn": code}]
     except NetworkError as err:
         missed = err
+    try:   # its records of physics books are made by hand
+        known = [b for b in _inspire(f"isbns.value:{isbn13(code)}", 3) if b["type"] == "book" and b["authors"]]
+        if known:
+            book = max(known, key=lambda b: (bool(b["publisher"]), len(b["authors"])))
+            title, edition = _without_edition(book["title"])
+            return [{**book, "title": title, **({"edition": edition} if edition else {}), "isbn": code}]
+    except NetworkError:
+        pass   # Open Library is asked instead
     data = _json(OPEN_LIBRARY_API, {"bibkeys": f"ISBN:{code}", "format": "json", "jscmd": "data"}, patient=True)
     book = data.get(f"ISBN:{code}") if isinstance(data, dict) else None
     if not book:
@@ -205,6 +213,8 @@ def book_by_isbn(code):
     more = [p for p in _one_each([*authors, *(split_name(n) for n in _persons(everyone, publisher))])
             if not any(fold_for_search(p["family"]) == fold_for_search(a["family"]) for a in authors)]
     check = f"title, authors and year, which are from Open Library: anyone can edit it{f', and it has {first} as the first year of this book' if first and year and first != int(year[0]) else ''}"
+    if not everyone:
+        check += "; whether it has more authors could not be looked up"
     if more:
         check += f"; for other editions it also names {', '.join(clean_ws(p['given'] + ' ' + p['family']) for p in more)}"
     return [{"title": title, "authors": authors,
@@ -232,6 +242,9 @@ def from_inspire(item):
     thesis = item.get("thesis_info") or {}
     people = [a for a in item.get("authors") or [] if a.get("full_name")]
     writers = [a for a in people if "editor" not in (a.get("inspire_roles") or [])]
+    editors = [a for a in people if a not in writers]
+    if editors and "book" in (item.get("document_type") or []) and len(writers) > 3 + len(editors):
+        people, writers = editors, []   # the authors of the chapters of an edited book
     pages = info.get("artid") or "-".join(str(info[k]) for k in ("page_start", "page_end") if info.get(k))
     kind = next((_INSPIRE_TYPES[t] for t in item.get("document_type") or [] if t in _INSPIRE_TYPES), "")
     journal = re.sub(r"\.(?=[A-Za-z])", ". ", info.get("journal_title") or "")

@@ -52,7 +52,7 @@ async function update(p, fields, msg) {
   if (!j) return false;
   Object.assign(p, fields);
   if (fields.tags && fields.tags.length) p.new = false;  // the server takes it out of New too
-  if ('summary' in fields) p.summary_auto = !fields.summary;
+  if ('summary' in fields) { p.summary_auto = !fields.summary; p.summary_by = ''; p.summary_by_claude = false; }   // your words now
   prepareOne(p);
   rowCache.delete(p.id); renderAll(); return true;
 }

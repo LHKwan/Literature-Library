@@ -154,10 +154,10 @@ class ServiceBusyError(NetworkError):
     """Raised when a service answers but asks us to slow down (HTTP 429 or 503): the
     network works, so the app stays online and tries that service again later."""
 
-    def __init__(self, host, message=None):
-        super().__init__(message or f"{service_name(host)} is busy just now (too many requests); "
-                                    "try again in a minute")
-        self.host = host
+    def __init__(self, host, message=None, reached=True):
+        super().__init__(message or (f"{service_name(host)} is busy just now (too many requests); try again in a minute" if reached
+                                     else f"{service_name(host)} could not be reached just now; it is asked again in a few minutes"))
+        self.host, self.reached = host, reached   # not reached: no answer a moment ago, so not asked again yet
 
 
 class RefusedError(NetworkError):

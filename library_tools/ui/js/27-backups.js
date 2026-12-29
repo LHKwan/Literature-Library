@@ -26,7 +26,7 @@ function backupDiffers(b) {
   const which = k => { const n = (b.names || {})[k] || []; return n.length ? ' (' + n.join(', ') + (b[k] > n.length ? '\u2026' : '') + ')' : ''; };
   const out = dots(b.gone ? b.gone + ' not here now' + which('gone') : '', b.newer ? 'without ' + b.newer + ' of now' + which('newer') : '',
     b.changed ? b.changed + ' with other details, topics or status' + which('changed') : '');
-  return ' · ' + (out || 'as now');
+  return ' · ' + (out || 'the same papers and details as now') + (b.left ? ' · before you went back' : '');
 }
 async function restoreBackup(b, when) {
   if (!confirm('Go back to the library as it was on ' + when + ' (' + b.papers + ' papers)?\n\n' +

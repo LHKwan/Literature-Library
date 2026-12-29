@@ -121,13 +121,15 @@ class OutsideMixin:
                 doubt = {"why": "damaged"}
         elif info["password"]:   # nothing can be told of it
             f["password"] = True
-        elif self._marks_lost(path, f, was, f["sha1"] in old.get("past", []) or bool(
+        else:
+            lost = self._marks_lost(path, f, was, f["sha1"] in old.get("past", []) or bool(
                 # seen before; or shorter, while the app only adds to the end of the file
-                original and f["size"] < (old.get("size") or 0) and head == original["sha1"])):
-            doubt = {"why": "older"}
-        elif not known and not self._fits(rec, info, self._cached_text(was)):
-            like = like or next((r for r in self.records if r is not rec and self._names(r, info)), None)
-            doubt = {"why": "other", "now": _headline(info), **({"like": like["id"]} if like else {})}
+                original and f["size"] < (old.get("size") or 0) and head == original["sha1"]))
+            if not known and not self._fits(rec, info, self._cached_text(was)):
+                like = like or next((r for r in self.records if r is not rec and self._names(r, info)), None)
+                doubt = {"why": "other", "now": _headline(info), **({"like": like["id"]} if like else {}), **({"lost": True} if lost else {})}
+            elif lost:
+                doubt = {"why": "older"}
         if doubt:
             f["doubt"] = {**doubt, "was": was}
             say(f"    ! {f['name']}: " + {
@@ -367,7 +369,7 @@ class OutsideMixin:
                     out.append({"kind": "pdf", "why": d["why"], "id": rec["id"], "paper": name(rec),
                                 "title": rec.get("title", ""), "folder": f["folder"], "name": f["name"],
                                 "file": "/".join(filter(None, (PAPERS_DIR, f["folder"], f["name"]))),
-                                "now": d.get("now", ""), "like": name(like) if like else ""})
+                                "now": d.get("now", ""), "lost": bool(d.get("lost")), "like": name(like) if like else ""})
         for rec, why, found in self._note_questions():
             out.append({"kind": "note", "why": why, "id": rec["id"], "paper": name(rec), "title": rec.get("title", ""),
                         "file": f"{self.notes_dir.name}/{self.note_path(rec).name}", "found": found})

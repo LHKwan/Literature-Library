@@ -40,7 +40,8 @@ function questionParts(q) {
     const answer = (what, label, primary) => el('button', {class: primary ? 'primary' : null, onclick: () => answerPdf(q, what)}, label);
     const head = [el('b', {}, q.paper), el('div', {class: 'small muted'}, file(q.file))];
     if (q.why === 'other') return [...head,
-      say('This file no longer looks like “' + q.title + '”.' + (q.like ? ' It looks like ' + q.like + '.' : q.now ? ' It begins with “' + q.now + '”.' : '')),
+      say('This file no longer looks like “' + q.title + '”.' + (q.like ? ' It looks like ' + q.like + '.' : q.now ? ' It begins with “' + q.now + '”.' : '') +
+        (q.lost ? ' The highlights or comments that were in the PDF are not in this one; to get them back, look in the version history that OneDrive, Google Drive or Dropbox keeps of this file.' : '')),
       buttons(open, answer('keep', 'It is still ' + q.paper), answer('other', q.like ? 'It is ' + q.like : 'It is another paper'))];
     if (q.why === 'older') return [...head,
       say('Highlights or comments that were in this PDF are missing now: it was changed outside the app, maybe replaced by an older version. To get them back, look in the version history that OneDrive, Google Drive or Dropbox keeps of this file, put that version here and press Rescan folder.'),
@@ -58,7 +59,7 @@ function questionParts(q) {
       buttons(el('button', {onclick: async () => { await reload(); openQuestions(); }}, 'Look again'), answer('gone', 'I deleted it'))];
   }
   return [el('b', {}, 'Two copies of the library’s database'), el('div', {class: 'small muted'}, file('library_tools/library.json'), ' (in use): ' + q.now), el('div', {class: 'small muted'}, file(q.file), ': ' + q.other),
-    say('OneDrive makes such a copy when the library was used on two computers at once. Close the app, keep the right one under the name library.json, and delete the other.')];
+    say('OneDrive, Google Drive and Dropbox make such a copy when the library was used on two computers at once. Close the app, keep the right one under the name library.json, and delete the other.')];
 }
 async function answerPdf(q, answer) {
   const j = await act('/api/answer_pdf', {id: q.id, folder: q.folder, name: q.name, answer});
