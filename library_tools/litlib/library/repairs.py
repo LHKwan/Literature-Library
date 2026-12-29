@@ -11,6 +11,7 @@ from ..cleanup import (
     better_title,
     merge_authors,
     monthly_numbers,
+    tidy_publisher,
     tidy_title,
 )
 from ..metadata import arxiv_entries
@@ -56,6 +57,8 @@ def repair_record(rec, ax_authors=(), ax_title=""):
         authors = [split_whole(a) for a in authors]
     authors = [tidy_name(a) for a in merge_authors(authors, ax_authors if rec.get("published") else [])]
     new = {"authors": authors, "title": tidy_title(better_title(rec.get("title", ""), ax_title)), "doi": pretty_doi(rec.get("doi") or "")}
+    if rec.get("publisher"):
+        new["publisher"] = tidy_publisher(rec["publisher"])
     if rec.get("published"):
         new["journal_abbr"] = abbreviate(rec.get("journal", ""), rec.get("journal_abbr", ""), rec.get("type", ""))
         new.update(monthly_numbers(new["doi"]))

@@ -13,6 +13,7 @@ from .attachments import own_files
 
 CHECKS = "2|"   # another one when more is compared: every entry is then checked again
 
+EARLIER = 2   # years: what was printed so long before the preprint may be another paper
 VENUE_DAYS = 90   # a preprint is looked up again after so long
 
 
@@ -138,6 +139,10 @@ class CheckMixin:
                 if rec.get("arxiv") != number or rec.get("published"):
                     continue   # changed meanwhile
                 rec["venue_on"], place = today(), _appeared(theirs)
+                if any("INSPIRE" in d for d in rec.get("doubts") or []):
+                    place = ""   # INSPIRE says already where it is printed
+                elif place and theirs.get("year") and rec.get("year") and int(theirs["year"]) < int(rec["year"]) - EARLIER:
+                    place += f", of {theirs['year']}: perhaps another paper of the same title"
                 said = f"cited as a preprint (Semantic Scholar: {place})" if place else ""
                 if said and said != rec.get("venue_says"):
                     new.append(f"{rec.get('key')} ({place})")

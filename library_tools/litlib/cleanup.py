@@ -18,7 +18,7 @@ from .text import ascii_fold, clean_ws, fix_accents, other_script, outside_math,
 
 # Raised when the repairs below change: entries made before are repaired once more
 # (library/repairs.py). Those older than REFETCH_VERSION are looked up again instead.
-CLEANUP_VERSION = 17
+CLEANUP_VERSION = 18
 REFETCH_VERSION = 2
 
 # Journals that publish the arXiv preprint itself (arXiv "overlay" journals): a PDF of the
@@ -473,6 +473,32 @@ def tidy_journal(name):
     return clean_ws(re.sub(r"(?<= )[a-z](?=[a-z]+\.(?: |$))", lambda m: m[0].upper(), name))
 
 
+_LEGAL_RE = re.compile(r"[\s,]+(?:LLC|L\.L\.C\.|Ltd\.?|Limited|Inc\.?|B\.?V\.?|GmbH|PLC|S\.?A\.?|A\.?G\.?|Co\.? KG|Pte\.?|Co\.)$")
+
+
+def tidy_publisher(name):
+    """A publisher as a reference list has it: without its legal form, its own abbreviation in brackets, or capitals throughout.
+
+    Parameters
+    ----------
+    name : str
+        As Crossref has it, e.g. ``WORLD SCIENTIFIC`` or ``Cambridge University Press (CUP)``.
+
+    Returns
+    -------
+    str
+        E.g. ``World Scientific``.
+    """
+    name = clean_ws(name or "")
+    name = re.sub(r"(?<=\w) \([A-Z&]{2,8}\)$", "", name)
+    while _LEGAL_RE.search(name):
+        name = _LEGAL_RE.sub("", name)
+    if name.isupper() and len(name.split()) > 1:
+        small = ("and", "of", "the", "for")
+        name = " ".join(w.lower() if i and w.lower() in small else w.capitalize() if len(w) > 3 else w for i, w in enumerate(name.split()))
+    return name
+
+
 def abbreviate(journal, abbr="", kind="journal-article"):
     """Abbreviated journal name.
 
@@ -641,6 +667,7 @@ def clean_meta(meta, cr_authors=None, ax_authors=None, text="", known_dois=(), u
     meta["authors"] = accents_from_text([tidy_name(a) for a in _not_in_capitals(meta.get("authors", []))], text)
     meta["title"] = tidy_title(meta.get("title", ""))
     meta["journal"] = tidy_journal(meta.get("journal", ""))
+    meta["publisher"] = tidy_publisher(meta.get("publisher", ""))
     if meta.get("published"):
         meta["journal_abbr"] = abbreviate(meta["journal"], meta.get("journal_abbr", ""), meta.get("type", ""))
         if not meta.get("volume"):
