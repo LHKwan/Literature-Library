@@ -21,6 +21,7 @@ from pathlib import Path
 
 from . import access, aiconfig
 from .ask import MAX_COPY_CHARS, AskError, ask, copy_pages, copy_prompt
+from .library.elsewhere import DETAILS
 from .messages import plain_error
 from .settings import (
     PAPERS_DIR,
@@ -52,6 +53,7 @@ class Jobs:
         self.jobs = {}
         self.lock = threading.Lock()
         self.current = None   # id of the task that is running, if any
+        self.before = None    # called before a task that may change the library
         self.waiting = []     # ids of the tasks that run after it, in order
         self.calls = {}       # id -> (function, args, kwargs) of tasks not finished
 
@@ -154,6 +156,8 @@ class Jobs:
         _job_local.log = job["log"]
         _job_local.job = job
         try:
+            if self.before and jid == self.current:
+                self.before()
             job["result"] = fn(*args, **kwargs)
         except Exception as err:  # reported to the page
             job["error"] = plain_error(err)
@@ -189,6 +193,7 @@ class AppServer(ThreadingHTTPServer):
         self.token = secrets.token_urlsafe(24)
         self.access = access.Access(self.server_address[1])
         self.jobs = Jobs()
+        self.jobs.before = lambda: self.lib.follow()
         self.pages = {}          # page id -> time it was last heard from
         self.closed_at = None    # when a page last said goodbye
         self.pages_lock = threading.Lock()
@@ -211,6 +216,18 @@ class AppServer(ThreadingHTTPServer):
         with self.pages_lock:
             self.pages.pop(page, None)
             self.closed_at = time.monotonic()
+
+    def look_outside(self):
+        """Go on with a library.json that was changed outside the app, unless a task is running, which
+        works on the entries of before (see :mod:`litlib.library.elsewhere`)."""
+        lib = self.lib
+        if self.jobs.busy() or not lib.changed_elsewhere() or not lib.lock.acquire(timeout=1):
+            return
+        try:
+            if not self.jobs.busy():
+                lib.follow()
+        finally:
+            lib.lock.release()
 
     def watch_pages(self):
         """Stop the app once no page has been open for a while (runs in its own thread)."""
@@ -331,7 +348,8 @@ class AppHandler(BaseHTTPRequestHandler):
             page = self._query(url).get("page", "")[:64]
             if page:
                 srv.page_alive(page)
-            return self._json({"ok": True, "unsaved": lib.save_again() if lib.unsaved else ""})
+            srv.look_outside()
+            return self._json({"ok": True, "unsaved": lib.save_again() if lib.unsaved else "", "seen": lib.seen()})
         if path == "/reader":
             return self._send(200, reader_page().encode("utf-8"), "text/html; charset=utf-8")
         if path in reader_scripts():
@@ -346,6 +364,7 @@ class AppHandler(BaseHTTPRequestHandler):
             return self._program_file(MATHJAX_DIR, path[len("/mathjax/"):])
         if path in ("/", "/index.html"):
             try:
+                srv.look_outside()
                 with lib.lock:
                     page = lib.page("app", srv.token)
             except ConnectionError:   # the browser did not wait for the answer
@@ -459,6 +478,7 @@ class AppHandler(BaseHTTPRequestHandler):
             try:
                 body = self.rfile.read(length)
                 lib.check_there()
+                self.server.look_outside()
                 if url.path == "/api/note_image":
                     return self._json({"ok": True, "path": lib.save_note_image(q.get("id", ""), body)})
                 if url.path == "/api/attach_imported":
@@ -512,6 +532,7 @@ class AppHandler(BaseHTTPRequestHandler):
                 return self._json({"error": str(err)}, 400)
             except OSError as err:
                 return self._json({"error": f"Could not save the setting: {err}"}, 500)
+        self.server.look_outside()   # before the change, which is then made to the newest version
         if path not in ("/api/job", "/api/quit"):
             if not lib.lock.acquire(timeout=5):
                 return self._json({"error": "Please wait: the app is busy with "
@@ -559,6 +580,12 @@ class AppHandler(BaseHTTPRequestHandler):
     def _dispatch(self, path, data, lib, jobs):
         """Do what the page asks for (see :data:`ACTIONS` and :data:`ANSWERS`) and answer it."""
         try:
+            lost = lib.clash(self.headers.get("X-Seen"), **TOUCHED[path](data)) if path in TOUCHED else ""
+            if lost:
+                return self._json({"error": f"Not saved: {lost} was changed outside this app (on another computer?) since the page showed it. "
+                                   "The page now shows it as it is. " + (
+                                       "This window still has the values of before: Save puts them in place of the new ones; close it to keep those."
+                                       if path == "/api/edit_meta" else "If you still want your change, make it again."), "elsewhere": True}, 409)
             if path in ACTIONS:
                 ACTIONS[path](lib, data)
                 return self._json({"ok": True})
@@ -682,6 +709,18 @@ ACTIONS = {   # answered with "ok" alone
     "/api/answer_note": lambda lib, d: lib.answer_note(d["id"], str(d.get("name") or ""), d.get("answer")),
     "/api/page_error": lambda lib, d: say(f"  ! The page made a mistake: {str(d.get('text') or '')[:300]}"),
     "/api/seen_changes": lambda lib, d: lib.seen_changes(),
+    "/api/seen_arrived": lambda lib, d: lib.seen_arrived(d["lines"]),
+}
+TOUCHED = {   # what an action writes over, for Library.clash (notes have a version of their own, and topics of many papers are added)
+    "/api/update": lambda d: {"ids": [d["id"]], "fields": set(d.get("fields") or {}) - {"notes", "notes_version"}},
+    "/api/update_many": lambda d: {"ids": [i for i in d.get("ids") or [] if isinstance(i, str)],
+                                   "fields": {"reading_status", "starred"} & set(d.get("changes") or {})},
+    "/api/set_summaries": lambda d: {"ids": [i["id"] for i in d.get("items") or [] if isinstance(i, dict) and "id" in i], "fields": ["summary"]},
+    "/api/edit_meta": lambda d: {"ids": [d["id"]], "fields": DETAILS},
+    "/api/accept_details": lambda d: {"ids": [d["id"]], "fields": DETAILS},
+    "/api/forget": lambda d: {"ids": [d["id"]]},
+    "/api/set_macros": lambda d: {"ids": [], "settings": ["macros"]},
+    "/api/set_watch": lambda d: {"ids": [], "settings": ["arxiv_watch"]},
 }
 ANSWERS = {   # answered with "ok" and these fields
     "/api/set_color": lambda lib, d: {"colors": lib.set_color(d.get("kind"), d.get("name"), d.get("color", ""))},

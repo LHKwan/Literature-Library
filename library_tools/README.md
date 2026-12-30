@@ -579,7 +579,7 @@ yellow line above the list says so, and **Look…** shows the questions.
 | A **second** notes file of a paper (OneDrive's `…-LAPTOP.md`, your own copy) | *Add its text to the notes* or *Leave it alone*. |
 | **Better not** | |
 | Edit `library_tools/library.json` or rename `library_tools/` | Everything the app knows is there: use the app instead (*Correct details…*). A damaged file is refused with advice; see [Backups](#backups). |
-| Use the library on two computers at once | OneDrive then makes a second `library-….json`; the app tells you which files to compare. |
+| Use the library on two computers at once | Changes that arrive from the other computer are shown and named, but two changes made at the same time are not merged; see [OneDrive](#onedrive-dropbox-and-other-cloud-folders). |
 | Move the library folder while the app runs | Nothing is saved until you close the app and open the folder at its new place. |
 
 A PDF without text (a scanned article) cannot be compared, so another paper saved over it, or
@@ -894,11 +894,20 @@ the library folder; delete it, so that you do not start it by mistake.
 
 - PDFs can be "online-only": the app never reads a PDF it has seen before, so it does not
   make the cloud service download them. Opening a paper downloads it, as usual.
-- Do not run the app on two computers at the same time. If the service finds conflicting
-  versions it keeps both (e.g. `library-LAPTOP.json`); the app then warns you at start-up.
-  Keep the right one, renamed to `library.json`, and delete the other.
-- If the service brings another `library.json` while the app is open, the app keeps its own and puts the other
-  beside it as `library-from-elsewhere-….json`, with a notice. What you did on the other computer is in that file.
+- **Two computers, one after the other.** You can leave the app open on both. When the service brings
+  what you did on the other computer, the app shows it within about ten seconds, and at once when you come back to
+  its page. A yellow line says what is different, e.g. *Changed: Bloch2008 (topics); new: Wurtz2020*; *OK* closes it.
+  Let the service finish before you change computers: the app can only show what has arrived.
+- If you change something that was changed on the other computer and that your page did not show yet, the app does
+  not replace it: it says so, shows the new state, and you decide again. An open *Correct details…* keeps
+  what you typed.
+- **Both at the same time.** Changes made on both computers before the service has exchanged them are not merged.
+  The app goes on with the `library.json` that the service chose and keeps this computer's version beside it as
+  `library-from-this-computer-….json`; the service may keep one too (e.g. `library-LAPTOP.json`). The yellow line then
+  asks, and **Look…** shows which papers differ. Make the few missing changes again and delete the second file; or
+  close the app on both computers, and give the other file the name `library.json`.
+- While a long task runs (a rescan, an import), the app cannot take over another version. The one that arrives
+  then is kept as `library-from-elsewhere-….json`, with a notice.
 
 ## Safety of downloads
 

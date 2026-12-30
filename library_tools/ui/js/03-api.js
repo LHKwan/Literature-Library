@@ -16,7 +16,7 @@ function renewToken() {
 }
 window.libraryRenew = renewToken;
 async function api(path, body, more, again) {
-  const opts = {headers: {'X-Token': CFG.token}, ...more};
+  const opts = {headers: {'X-Token': CFG.token, 'X-Seen': formSeen || DATA.seen || ''}, ...more};
   if (body !== undefined) {
     opts.method = 'POST'; opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body);
   }
@@ -30,6 +30,10 @@ async function api(path, body, more, again) {
   }
   let j = {};
   try { j = await r.json(); } catch (e) {}
+  if (j.elsewhere) {   // changed on another computer meanwhile: shown first, then said
+    await reload();
+    if (formSeen) formSeen = DATA.seen;
+  }
   if (!r.ok) { const err = new Error(j.error || 'Request failed (' + r.status + ')'); err.data = j; err.status = r.status; throw err; }
   return j;
 }

@@ -126,6 +126,7 @@ class User:
         for pattern, name in (
                 (r'"library": "[0-9a-f]{12,32}"', "LIBRARY"),
                 (r'("?(?:mtime|notes_version|version)"?: ?)("\d[^"]*"|\d+)', r"\1T"),
+                (r',\n  "saves": "[^"]*"', ""), (r'"seen": "\w+:\d+"', "SEEN"),   # name the run of the app
                 (r"\d{8}-\d{6}(_\d+)?", "STAMP"), (r"\.renaming_\d+", "RENAMING"),
                 (r"\d{4}-\d\d-\d\d[ T]\d\d:\d\d(:\d\d)?", "WHEN"),
                 (r"\d\d? \w+ 20\d\d,? \d\d:\d\d", "WHEN")):

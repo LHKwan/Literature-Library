@@ -9,6 +9,10 @@ function showOutside() {
     .filter(([n]) => n).map(([n, what]) => n + ' ' + what);
   if (said.length) lines.push(el('div', {class: 'found-changes'}, 'PDFs since you last looked: ' + said.join(', ') + '. ',
     el('button', {class: 'link', onclick: e => { e.target.parentNode.remove(); seenChanges(); b.hidden = !b.children.length; }}, 'OK')));
+  const arrived = DATA.arrived || [];
+  if (arrived.length) lines.push(el('div', {class: 'arrived'}, arrived.map(line => el('div', {}, line)),
+    el('button', {class: 'link', onclick: () => { DATA.arrived = []; api('/api/seen_arrived', {lines: arrived.length}).catch(() => {}); showOutside(); }}, 'OK'),
+    arrived.some(line => /settings of the library/.test(line)) ? el('button', {class: 'link', style: 'margin-left:10px', onclick: async () => { if (await saveAllText('Reload the page')) location.reload(); }}, 'Reload the page to see the new settings') : null));
   if (out.length) {
     const n = out.reduce((a, o) => a + o[1], 0);
     lines.push(el('div', {}, plural(n, 'PDF') + ' in ' + out.map(o => o[0] + '/').join(', ') +
@@ -62,7 +66,7 @@ function questionParts(q) {
       buttons(el('button', {onclick: async () => { await reload(); openQuestions(); }}, 'Look again'), answer('gone', 'I deleted it'))];
   }
   return [el('b', {}, 'Two copies of the library’s database'), el('div', {class: 'small muted'}, file('library_tools/library.json'), ' (in use): ' + q.now), el('div', {class: 'small muted'}, file(q.file), ': ' + q.other),
-    say('OneDrive, Google Drive and Dropbox make such a copy when the library was used on two computers at once. Close the app, keep the right one under the name library.json, and delete the other.')];
+    say('The library was changed on two computers at once, so there are two versions; no change is lost, but each has some that the other lacks. Make the missing ones again here and delete the second file. Or close the app on both computers, give the right file the name library.json, and delete the other.')];
 }
 async function answerPdf(q, answer) {
   const j = await act('/api/answer_pdf', {id: q.id, folder: q.folder, name: q.name, answer});
