@@ -53,10 +53,13 @@
   function withoutNotes(words, items) {
     for (let i = 1; i < items.length; i++) {
       const [t, before] = [items[i], items[i - 1]], size = x => Math.abs(x.transform ? x.transform[3] : 0), number = (t.str || '').trim();
-      const end = (/(?:\p{Ll}{3}|\p{Ll}{2}[.,;:)])$/u.exec(before.str || '') || [])[0];
+      let line = '';   // what stands before it: the number of a reference, "[252]", is in pieces
+      for (let k = i - 1; k >= 0 && k > i - 6 && !items[k].hasEOL; k--) line = (items[k].str || '') + line;
+      const cited = /\[[\d,\s\u2013-]+\][.,;:]?$/.test(line);
+      const end = cited || (/(?:\p{Ll}{3}|\p{Ll}{2}[.,;:)])$/u.exec(before.str || '') || [])[0];
       if (!end || before.hasEOL || !/^\d{1,3}(?:[,\u2013-]\s?\d{1,3})*$/.test(number) || size(t) > 0.8 * size(before) || t.transform[5] < before.transform[5] + 0.2 * size(before)) continue;
-      const tail = before.str.slice(-12) + number;
-      words = words.replace(tail, () => before.str.slice(-12));
+      const lead = (cited ? line : before.str).slice(-12);
+      words = words.replace(lead + number, () => lead);
     }
     return words;
   }
@@ -85,7 +88,7 @@
     const two = wide.length && wide.filter(t => x(t) < middle - gap && x(t) + t.width > middle + gap).length < 0.2 * wide.length;
     const right = b => two && (b[0] + b[2]) / 2 > middle, side = t => two && x(t) + t.width / 2 > middle;
     const order = [...boxes].sort((b, c) => right(b) - right(c) || c[1] - b[1]), first = order[0], last = order.at(-1);
-    return {
+    return {first, top: first[3],
       toEnd: !body.some(t => side(t) > right(last) || side(t) === right(last) && (y(t) < last[1] - 0.4 * Math.abs(usual) || y(t) < last[3] && x(t) > last[2] + usual)),
       fromStart: !body.some(t => side(t) < right(first) || side(t) === right(first) && (y(t) > first[3] || y(t) > first[1] && x(t) + t.width < first[0] - usual))};
   }
@@ -136,6 +139,8 @@
   // closeMenus: closes the open menu of a tool
   function attach(app, file, save, closeMenus) {
     const O = window.PDFViewerApplicationOptions, viewer = document.getElementById('viewerContainer');
+    let known = [];         // the same, once they are read
+    let pressed = null;     // the first press of a double-click: when, and whether on a highlight
     let saved = null;       // the marks of the file as last saved from here (a promise)
     const tell = () => { try { parent.libraryMarksChanged?.(window); } catch (e) {} };
     // What is in the file: pdf.js's open document is still the one from before the last save.
@@ -148,7 +153,9 @@
     }
     window.readerMarks = () => {
       if (!app.pdfDocument) return Promise.resolve([]);
-      return (saved = saved || read(app.pdfDocument));
+      saved = saved || read(app.pdfDocument);
+      saved.then(list => { known = list; }, () => {});
+      return saved;
     };
     app.eventBus.on('documentloaded', () => { saved = null; tell(); });
 
@@ -174,10 +181,14 @@
       const size = m => m.boxes.reduce((sum, b) => sum + (b[2] - b[0]) * (b[3] - b[1]), 0);
       return list => list.filter(m => m.page === view.id && m.boxes.some(b => b[0] - 1 < x && x < b[2] + 1 && b[1] - 1 < y && y < b[3] + 1)).sort((a, b) => size(a) - size(b))[0];
     };
+    const highlightAt = e => [e.target, ...document.elementsFromPoint(e.clientX, e.clientY)].map(n => n.closest('.highlightAnnotation, .highlightEditor')).find(Boolean);
+    viewer.addEventListener('pointerdown', e => {
+      if (!pressed || e.timeStamp - pressed.at > 500) pressed = {at: e.timeStamp, on: !!(highlightAt(e) || at(e)(known))};
+    }, true);
     viewer.addEventListener('dblclick', async e => {
       if (e.button || !e.target.closest || e.target.closest('a, button, .editToolbar, #commentPopup, dialog, .freeTextEditor, .inkEditor, .stampEditor, .freeTextAnnotation, .inkAnnotation, .stampAnnotation')) return;
-      const under = [e.target, ...document.elementsFromPoint(e.clientX, e.clientY)].map(n => n.closest('.highlightAnnotation, .highlightEditor')).find(Boolean);
-      const find = at(e), tool = app.pdfViewer.annotationEditorMode > 0;
+      const under = highlightAt(e), find = at(e), tool = app.pdfViewer.annotationEditorMode > 0;
+      if (tool && !(pressed && pressed.on)) return;   // with the highlighter on, a double-click on plain text highlights that word
       if (under && !tool) e.stopPropagation();   // not into pdf.js's editing yet
       if (window.readerAutoSave() && !(await save())) return;   // a highlight made just now; the status says why not
       const mark = find(await window.readerMarks());

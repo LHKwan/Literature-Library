@@ -1,6 +1,9 @@
 """Browser tests of the jumps between a highlight in the PDF and its quote in the notes."""
 import pytest
 
+from pypdf import PdfReader, PdfWriter
+from pypdf.generic import NameObject, StreamObject
+
 from helpers import text_pdf
 from test_ui_marks import annotate, highlighted, marked, notes_text, wait_notes  # noqa: F401  (marked is a fixture)
 from test_ui_reader import close_reader, highlight
@@ -18,6 +21,9 @@ def on_page(page, number, x, y):
     at = pdf_frame(page).evaluate("""([n, x, y]) => { const v = PDFViewerApplication.pdfViewer.getPageView(n - 1), r = v.div.getBoundingClientRect();
         const [a, b] = v.viewport.convertToViewportPoint(x, y); return [r.left + a, r.top + b]; }""", [number, x, y])
     box = page.locator("#reader iframe").bounding_box()
+    page.evaluate("""() => { window.LIT = null; if (window.WATCHED) return; window.WATCHED = true;
+        new MutationObserver(all => { for (const {target: t} of all) if (t.matches('#reader .rendered .flash')) window.LIT = t.innerText; })
+            .observe(document.body, {subtree: true, attributes: true, attributeFilter: ['class']}); }""")
     page.mouse.dblclick(box["x"] + at[0], box["y"] + at[1])
 
 
@@ -29,9 +35,14 @@ def write_notes(page, text):
 
 
 def lit(page):
-    """The words of what lights up in the notes."""
-    page.wait_for_selector("#reader .rendered .flash")
-    return page.locator("#reader .rendered .flash").inner_text()
+    """The words of what lit up in the notes since the last :func:`on_page` (a slow computer may miss the light itself)."""
+    for _ in range(100):
+        words = page.evaluate("window.LIT")
+        if words is not None:
+            return words
+        page.wait_for_timeout(100)
+    raise AssertionError("nothing lit up; the page says: " + page.evaluate("document.querySelector('#toast').textContent + ' | ' + location.hash") +
+                         " | " + str(pdf_frame(page).evaluate("[document.querySelector('#libraryStatus').textContent, PDFViewerApplication.pdfViewer.currentScale, readerFile()]")))
 
 
 def dark(page):
@@ -203,4 +214,35 @@ def test_the_other_pdf_of_a_paper(demo_library, start_app, open_page):
     dark(page)
     on_page(page, 1, 100, 733)
     assert "mode 3" in lit(page) or "exact diagonalisation" in lit(page)
+    assert not ui.errors
+
+
+def test_the_stamp_in_the_margin_is_not_highlighted(library, start_app, open_page):
+    """arXiv's stamp runs upwards beside the text, and comes last in the page."""
+    path = text_pdf(library / "papers" / "stamped.pdf", [["Filler words"] * 11 + ["The gap closes when the"], ["coupling reaches one"] + ["Filler words"] * 11])
+    writer = PdfWriter(clone_from=PdfReader(path))
+    first, stamp = writer.pages[0], StreamObject()
+    stamp.set_data(first.get_contents().get_data() + b"\nBT /F1 20 Tf 0 1 -1 0 30 400 Tm (arXiv:1711.0 [quant-ph]) Tj ET")
+    first[NameObject("/Contents")] = writer._add_object(stamp)
+    writer.write(path)
+    ui = open_page(start_app(library), viewport=(1500, 900))
+    page = ui.page
+    page.locator("tr.paper a.title").first.click()
+    frame = page.frame_locator("#reader iframe")
+    frame.locator(".page[data-page-number='2'] .textLayer span").first.wait_for(timeout=30000)
+    frame.locator("#editorHighlightButton").click()
+    page.wait_for_timeout(500)
+    pdf_frame(page).evaluate("""() => { const at = (n, words) => [...document.querySelectorAll(`.page[data-page-number='${n}'] .textLayer span`)].find(s => s.textContent.startsWith(words)).firstChild;
+        getSelection().setBaseAndExtent(at(1, 'The gap'), 0, at(2, 'coupling'), 20);
+        PDFViewerApplication.pdfViewer._layerProperties.annotationEditorUIManager.highlightSelection('test'); }""")
+    page.locator(".marks button", has_text="Add 2 new to notes").click(timeout=15000)
+    assert wait_notes(ui, "reaches one").startswith("> \u201cThe gap closes when the coupling reaches one\u201d")
+    marks = pdf_frame(page).evaluate("readerMarks().then(l => l.map(m => m.boxes.length))")
+    assert marks == [1, 1]
+    # with the highlighter on, a double-click on other words is not a jump
+    dark(page)
+    page.locator("#toast.show").wait_for(state="hidden")
+    on_page(page, 2, 60, 755)
+    page.wait_for_timeout(1500)
+    assert page.locator("#toast.show").count() == 0
     assert not ui.errors

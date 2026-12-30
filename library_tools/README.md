@@ -110,7 +110,7 @@ images. To **comment**, highlight some text (or select a drawing or text box) an
 the speech-bubble button that appears next to it; the speech-bubble button in the toolbar
 lists all comments of the paper, also those made in other PDF programs. With the highlighter
 on, drag along a line of text; you may start just beside it, and go on over a page break (each
-page then gets its own highlight, without footnotes and running heads between them; a caption between two columns is
+page then gets its own highlight, without footnotes, running heads and arXiv's stamp in the margin; a caption between two columns is
 left out too). In a narrow window,
 *Text box* and *Image* are in the » menu. (Away from text, as on a figure,
 it draws a freehand band.)

@@ -356,6 +356,11 @@ def same_paper(rec, meta):
         return [str(r.get("year") or ""), re.split(r"[-\u2013]", str(r.get("pages") or ""))[0].strip()]
     volumes, venues = [str(r.get("volume") or "") for r in (rec, meta)], [r.get("journal") or "" for r in (rec, meta)]
     together = volumes[0] == volumes[1] if all(volumes) else all(venues) and similarity(*venues) >= 0.8   # the chapters of a book have no volume
+    if not all(volumes) and together:   # a chapter typed without its pages, or registered without its year
+        pairs = [(a, b) for a, b in zip(place(rec), place(meta)) if a.strip("0") and b.strip("0")]
+        if len(pairs) == 1 and pairs[0][0] == pairs[0][1]:
+            return similarity(rec["title"], meta["title"]) >= 0.97 and (
+                not (rec.get("authors") and meta.get("authors")) or name_token(first_family(rec)) == name_token(first_family(meta)))
     return all(place(rec)) and place(rec) == place(meta) and together and similarity(rec["title"], meta["title"]) >= 0.8
 
 

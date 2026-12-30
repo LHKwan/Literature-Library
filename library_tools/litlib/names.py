@@ -62,6 +62,7 @@ def tidy_name(person, typed=False):
         and without HTML and loose accents.
     """
     given, family = (clean_ws(fix_accents(without_marks(person.get(k))).translate(_NO_LETTERS)) for k in ("given", "family"))
+    given, family = (re.sub(r"(?<=[^\W\d_]|\.)[\s,*\u2217\u2020\u2021\u00a7\u00b6\u2016]*[*\u2217\u2020\u2021\u00a7\u00b6\u2016]+$", "", n) for n in (given, family))   # marks of footnotes ("Walsh\u2217")
     given, _, suffix = given.rpartition(" ") if SUFFIX_RE.fullmatch(given.rpartition(" ")[2]) and " " in given else (given, "", "")
     given = given.rstrip(",") if suffix else given   # "W. Kent, Jr." + "Ford"
     family = re.sub(r"^((?:[A-Z]\.)+)(?=[A-Z][a-z])", r"\1 ", family)   # "D.Anglin"

@@ -228,7 +228,7 @@
     found = found.filter(m => m.page <= app.pdfDocument.numPages);
     if (!found.length) return;
     if (!opening) rememberPlace();
-    const m = found[0], first = [...m.boxes].sort((a, b) => Math.abs(a[3] - m.top) - Math.abs(b[3] - m.top))[0];
+    const m = found[0], first = m.first || [...m.boxes].sort((a, b) => Math.abs(a[3] - m.top) - Math.abs(b[3] - m.top))[0];
     app.pdfLinkService.goToXY(m.page, first[0], first[3], {center: 'both'});
     for (const old of document.querySelectorAll('.libraryFlash')) old.remove();
     for (const m of found) {

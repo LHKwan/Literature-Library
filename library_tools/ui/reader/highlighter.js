@@ -16,6 +16,15 @@
     }
     return out;
   }
+  // The direction of a piece of text (pdf.js turns it), in quarter turns
+  const turn = p => { const m = /^matrix\(([^,]+),([^,]+)/.exec(getComputedStyle(p.node.parentElement).transform); return m ? Math.round(Math.atan2(+m[2], +m[1]) / (Math.PI / 2)) & 3 : 0; };
+  // Text that runs another way than most of the page, such as arXiv's stamp in the margin: no part of a sentence
+  function stamps(page) {
+    const letters = [0, 0, 0, 0];
+    for (const p of page) letters[p.turn = turn(p)] += p.node.data.length;
+    const usual = letters.indexOf(Math.max(...letters));
+    return page.filter(p => p.turn !== usual);
+  }
   const outside = (v, a, b) => v < a ? a - v : v > b ? v - b : 0;
   // The piece nearest to a point: the line first, then the place on it.
   function nearest(all, x, y) {
@@ -68,7 +77,8 @@
     const all = sel.getRangeAt(0), out = [];
     const layers = [...document.querySelectorAll('.textLayer')].filter(l => all.intersectsNode(l));
     for (const layer of layers) {
-      const page = pieces(layer), here = page.filter(p => all.intersectsNode(p.node));
+      const whole = pieces(layer), aside = stamps(whole), page = whole.filter(p => !aside.includes(p));
+      const here = page.filter(p => all.intersectsNode(p.node));
       const texts = (here.length ? sentence(here, page, layer.getBoundingClientRect(), layer === layers[0], layer === layers.at(-1)) : here).map(p => p.node);
       if (!texts.length) continue;
       const first = texts[0], last = texts.at(-1), part = document.createRange();
@@ -101,10 +111,17 @@
     const whole = {left: edge('min', 'left'), right: edge('max', 'right'), top: edge('min', 'top'), bottom: edge('max', 'bottom')};   // with the spaces between
     return boxes.filter(b => !inside(whole, at(b)) || [...kept].some(p => inside(p.r, at(b))));
   }
+  function withoutStamps(boxes, layer) {
+    const page = pieces(layer), aside = stamps(page), sel = getSelection().getRangeAt(0), all = layer.getBoundingClientRect();
+    if (!aside.length || (layer.dataset.mainRotation || '0') !== '0' || page.filter(p => sel.intersectsNode(p.node)).every(p => aside.includes(p))) return boxes;
+    const over = b => { const x = all.left + (b.x + b.width / 2) * all.width, y = all.top + (b.y + b.height / 2) * all.height; return aside.some(({r}) => x > r.left && x < r.right && y > r.top && y < r.bottom); };
+    const left = boxes.filter(b => !over(b));
+    return left.length ? left : boxes;
+  }
   const choose = r => getSelection().setBaseAndExtent(r.startContainer, r.startOffset, r.endContainer, r.endOffset);
   function overPages(ui) {
     const one = ui.highlightSelection.bind(ui), plain = ui.getSelectionBoxes.bind(ui);
-    const boxes = layer => { const found = plain(layer); return found && layer ? withoutCaptions(found, layer) : found; };
+    const boxes = layer => { const found = plain(layer); return found && layer ? withoutCaptions(withoutStamps(found, layer), layer) : found; };
     const each = (parts, how, comment) => parts.forEach(({part}, i) => { choose(part); one(how, comment && i === parts.length - 1); });
     ui.highlightSelection = (how = '', comment = false) => {
       const parts = pageParts();

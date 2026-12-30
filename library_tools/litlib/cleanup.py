@@ -276,6 +276,7 @@ def tidy_title(title):
     title = re.sub(r"(\$[^$]+\$)([a-z]{4}|[+=] )?", lambda m: m[1] + (" " if m[2] and "_" in m[1] else "") + (m[2] or ""), title)   # "CFT$_1$correspondence"
     title = re.sub(r"(?<=[a-z]{2}-) (?=[A-Z]\b)", "", title)   # "order- N"
     title = re.sub(r"(?<=[a-z]{5})\.$", "", title)
+    title = re.sub(r"(?<=\w)\s*[:;,/]+$", "", title)   # a catalogue left out the subtitle or the edition
     title = re.sub(r"\u2018\u2018([^\u2018\u2019]+)\u2019\u2019", "\u201c\\1\u201d", title)   # a double quote made of two single ones
     title = re.sub(r"(?<=[a-z]{3})\s*\$\^\{?(?:[*\u2217\u2020\u2021]|\\(?:ast|star|d?dagger)\s*)+\}?\$$", "", title)   # the same, raised
     title = re.sub(r"(?:(?<=[a-z]{2}|[A-Z]{2})|\s)[*\u2217\u2020\u2021]+$", "", title)   # the mark of a footnote ("EMISSION LINES*")

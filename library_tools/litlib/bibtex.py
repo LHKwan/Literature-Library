@@ -234,6 +234,7 @@ def to_latex(text):
     str
         E.g. ``Schollw{\\"o}ck`` or ``bulk--boundary``. Maths in ``$...$`` is unchanged.
     """
+    text = outside_math(text, lambda s: SCRIPTS.sub(lambda m: script_tex(m[0]), s))   # "\u03c7\u00b2" keeps its exponent
     return outside_math(text, lambda s: "".join(c if c.isascii() else _latex_char(c) for c in _LETTER.findall(unicodedata.normalize("NFC", s))))
 
 
