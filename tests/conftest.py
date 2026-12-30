@@ -300,7 +300,7 @@ class Page:
         self.waiting = set()   # requests to the app that are not answered yet, in any tab
         self.context.on("request", lambda r: "/api/" in r.url and self.waiting.add(r))
         for event in ("requestfinished", "requestfailed"):
-            self.context.on(event, self.waiting.discard)
+            self.context.on(event, lambda request: self.waiting.discard(request))
         self._pause = self.page.wait_for_timeout
         self.page.wait_for_timeout = self.pause   # used by the tests after a click
         self.page.on("pageerror", lambda err: self.errors.append(str(err)))

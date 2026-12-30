@@ -7,7 +7,7 @@ from ..cleanup import with_lost_letters
 from ..files import free_path, shown_path
 from ..metadata import download_arxiv_pdf, fetch_metadata, same_people
 from ..openaccess import free_pdf
-from ..pdfs import file_sha1, find_ids, ids_from_text, read_pdf, title_hints
+from ..pdfs import file_sha1, find_ids, ids_from_text, is_arxiv_doi, read_pdf, title_hints
 from ..finding import named_in
 from ..reading_lists import A_BOOK, NO_NUMBER, NO_PAPER, may_be_title, parse_reading_list
 from ..records import (META_FIELDS, apply_meta, authors_text, differences, same_number, file_stem, has_pdf, new_record, same_paper,
@@ -97,6 +97,12 @@ class AddMixin:
             else:
                 say(f"  already in the library as {rec.get('key')}")
                 self._wanted(rec, meta)
+                asked = ids.get("doi") or ""
+                if asked and not rec.get("doi"):   # typed by hand without it
+                    rec["doi"] = meta.get("doi") or ""
+                elif asked and rec["doi"].lower() != asked.lower() and not is_arxiv_doi(asked):
+                    notice(f"{rec.get('key')} was in the library already, cited by another DOI ({rec['doi']}: {venue_text(rec)}). "
+                           f"To cite it by {asked} instead, use Details \u2192 Wrong paper?.")
                 if pdf and any(self.pdf_path(f).is_file() for f in own_files(rec)):
                     say("  it already has its PDF: nothing downloaded")
                     pdf = False

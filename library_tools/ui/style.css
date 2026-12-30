@@ -288,6 +288,8 @@ mjx-container[display="true"] { min-width: 0 !important; max-width: 100%; overfl
 .rendered table th { font-weight: 600; background: var(--pre); }
 .rendered pre { background: var(--pre); padding: 6px 9px; border-radius: 5px; overflow-x: auto; font-size: 12.5px; }
 /* the PDF's highlights and comments above the notes */
+.flash { animation: flash 1.8s ease-out; }   /* where a jump led to (30-marks.js) */
+@keyframes flash { 0%, 50% { background: rgba(255, 146, 43, .35); box-shadow: 0 0 0 3px rgba(255, 146, 43, .35); } }
 .marks { margin: 2px 0 8px; } .marks .row { gap: 8px; }
 .marklist { border: 1px solid var(--line); border-radius: 7px; margin-top: 5px; max-height: 38vh; overflow-y: auto; font-size: 13.5px; }
 .mark { display: grid; grid-template-columns: 44px 1fr auto; gap: 8px; padding: 6px 9px; align-items: start; }

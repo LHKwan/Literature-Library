@@ -122,7 +122,7 @@ function openReader(p, fileIndex, opts) {
     document.addEventListener('mousemove', move); document.addEventListener('mouseup', up);
   });
   const notes = notesBox(p, false);
-  const marks = f ? marksPanel(p, notes) : null;   // the PDF's highlights and comments, to copy
+  const marks = f ? marksPanel(p, notes, opts && opts.goal) : null;   // the PDF's highlights and comments, to copy
   if (marks) notes.node.firstElementChild.after(marks.node);
   const pane = el('div', {class: 'rpane'});
   const tabs = el('div', {class: 'rtabs'});
@@ -170,7 +170,8 @@ function openReader(p, fileIndex, opts) {
   else if (/^#read=/.test(location.hash)) history.replaceState({reader: readerState() || (wide ? 'tab' : 'list'), wide}, '', address);
   else history.pushState({reader: 'list'}, '', address);
   typeset(root.querySelector('.rtitle'));
-  reader = {p, frame, notes, marks, fileIndex: fileIndex || 0, tab: 'Notes', showTab, drawFiles, wide, page};
+  reader = {p, frame, notes, marks, fileIndex: fileIndex || 0, tab: 'Notes', showTab, drawFiles, wide, page,
+    openNotes: () => { if (body.classList.contains('folded')) fold(false); if (reader.tab !== 'Notes') showTab('Notes'); }};
   if (readerChannel) readerChannel.postMessage({type: 'open', id: p.id, from: TAB_ID});
 }
 // Two readers of one PDF would save over each other: this one closes as the new tab opens,

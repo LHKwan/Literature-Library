@@ -814,6 +814,12 @@ def fetch_metadata(ids, info):
         except NetworkError as err:
             say(f"    ! {cr['title'][:70]}: {plain_reason(err)}, so its arXiv version is looked for at the next scan")
             missed = err
+        if ax and ax["doi"] and not ids.get("doi") and ax["doi"].lower() != cr["doi"].lower():
+            # found by its title only, under which the authors also have a talk: arXiv says which one it is
+            try:
+                cr = _find_published(ids, info, ax) or cr
+            except NetworkError as err:
+                missed = err
     if not ax and not cr:
         if missed:
             raise missed

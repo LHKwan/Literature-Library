@@ -44,7 +44,7 @@ For a run that covers everything (a baseline): each line goes to one user, who w
 32. Highlight (one line, two lines, two columns, over a page break), comment, text box, drawing, image; saved by itself, by Ctrl+S; opened in another program
 33. *Remove my annotations*
 34. Links: click, ↩, Backspace, preview of an equation, reference, figure, table; a PDF without links
-35. *To notes*, *Add … new to notes*, the quote word for word, its page link
+35. *To notes*, *Add … new to notes*, the quote word for word, its page link; double-click from a quote to its highlight and from a highlight to its quote, also after editing the quote
 36. One paper in two tabs; the PDF changed outside while open
 37. Find in the PDF, outline, thumbnails, shortcuts with left and right keys
 

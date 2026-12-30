@@ -18,6 +18,8 @@
     let pdf = '', now = null, saved = '', ready = false, timer = null, told = 0, sending = null;
     const headers = () => ({'X-Token': ask.token(), 'Content-Type': 'application/json'});
 
+    let placed;   // settled once the PDF is at the place where it opens: only then can it go on to a highlight
+    window.readerPlaced = new Promise(done => { placed = done; });
     app.eventBus.on('documentinit', async () => {
       const doc = app.pdfDocument, v = app.pdfViewer;
       pdf = doc.fingerprints[0];
@@ -35,6 +37,7 @@
         v.scrollPageIntoView({pageNumber: place.page, destArray: [null, {name: 'XYZ'}, place.left, place.top, null],
                               allowNegativeOffset: true, ignoreDestinationZoom: true});
       } else if (ask.page > 1 && ask.page <= doc.numPages) v.currentPageNumber = ask.page;
+      placed();
       setTimeout(() => { ready = true; tell(v.currentPageNumber); }, 300);
     });
 

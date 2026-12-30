@@ -13,12 +13,17 @@
     .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/g, '');
   const plain = s => String(s || '').replace(/\s+/g, ' ').trim();
 
+  function compound(a, b, page) {
+    const p = page.toLowerCase(), two = (a + ' ' + b).toLowerCase();
+    return p.includes((a + '-' + b).toLowerCase()) || Math.min(a.length, b.length) > 3 && new RegExp('(?<![\\p{L}\\d])' + two + '(?!\\p{L})', 'u').test(p);
+  }
   // The marked words as one line. A word broken at the end of a line is joined again; the hyphen
-  // stays when the page also has the word with one ("late-time").
+  // stays when the page also has the word with one ("late-time"), or as two words ("black hole").
   function oneLine(text, page) {
     return plain(written(text).replace(/[\ufb00-\ufb06]/g, c => LIGATURES[c])
       .replace(/([\u00a8\u00b4\u02c6\u02dc\u02c7])(\p{L})/gu, (all, a, l) => { const one = (l + ACCENTS[a]).normalize('NFC'); return one.length === 1 ? one : all; })
-      .replace(/([\p{L}\d]+)[-\u2010\u00ad]\n\s*(\p{Ll}+)/gu, (_, a, b) => page.toLowerCase().includes((a + '-' + b).toLowerCase()) ? a + '-' + b : a + b));
+      .replace(/([\p{L}\d]+)[-\u2010\u00ad]\n\s*(\p{Ll}+)/gu, (_, a, b) => compound(a, b, page) ? a + '-' + b : a + b)
+      .replace(/(\p{L}\u2013)\n\s*(?=\p{L})/gu, '$1'));
   }
   // The words under a mark, from the pieces of text on the page: for PDFs whose text is inside a
   // form, where pdf.js finds none. Within a piece, letters are taken to be equally wide.
@@ -53,10 +58,13 @@
   function withoutNotes(words, items) {
     for (let i = 1; i < items.length; i++) {
       const [t, before] = [items[i], items[i - 1]], size = x => Math.abs(x.transform ? x.transform[3] : 0), number = (t.str || '').trim();
-      const end = (/(?:\p{Ll}{3}|\p{Ll}{2}[.,;:)])$/u.exec(before.str || '') || [])[0];
+      let line = '';   // what stands before it: the number of a reference, "[252]", is in pieces
+      for (let k = i - 1; k >= 0 && k > i - 6 && !items[k].hasEOL; k--) line = (items[k].str || '') + line;
+      const cited = /\[[\d,\s\u2013-]+\][.,;:]?$/.test(line);
+      const end = cited || (/(?:\p{Ll}{3}|\p{Ll}{2}[.,;:)])$/u.exec(before.str || '') || [])[0];
       if (!end || before.hasEOL || !/^\d{1,3}(?:[,\u2013-]\s?\d{1,3})*$/.test(number) || size(t) > 0.8 * size(before) || t.transform[5] < before.transform[5] + 0.2 * size(before)) continue;
-      const tail = before.str.slice(-12) + number;
-      words = words.replace(tail, () => before.str.slice(-12));
+      const lead = (cited ? line : before.str).slice(-12);
+      words = words.replace(lead + number, () => lead);
     }
     return words;
   }
@@ -85,7 +93,7 @@
     const two = wide.length && wide.filter(t => x(t) < middle - gap && x(t) + t.width > middle + gap).length < 0.2 * wide.length;
     const right = b => two && (b[0] + b[2]) / 2 > middle, side = t => two && x(t) + t.width / 2 > middle;
     const order = [...boxes].sort((b, c) => right(b) - right(c) || c[1] - b[1]), first = order[0], last = order.at(-1);
-    return {
+    return {first, top: first[3],
       toEnd: !body.some(t => side(t) > right(last) || side(t) === right(last) && (y(t) < last[1] - 0.4 * Math.abs(usual) || y(t) < last[3] && x(t) > last[2] + usual)),
       fromStart: !body.some(t => side(t) < right(first) || side(t) === right(first) && (y(t) > first[3] || y(t) > first[1] && x(t) + t.width < first[0] - usual))};
   }
@@ -118,7 +126,7 @@
       for (const a of here.filter(a => !a.inReplyTo)) {
         const quote = oneLine(words.get(a.id) || '', whole), note = text(a);
         // some programs put the marked words themselves into the comment
-        const mark = {page: number, rect: a.rect, quote, note: plain(note) === quote ? '' : note, right: a.rect[0] > middle, top: startsAt(a, middle)};
+        const mark = {page: number, rect: a.rect, quote, note: plain(note) === quote ? '' : note, boxes: quads(a), right: a.rect[0] > middle, top: startsAt(a, middle)};
         if (quote) Object.assign(mark, reaches(a, items, page.view));
         byId.set(a.id, mark); found.push(mark);
       }
@@ -132,23 +140,28 @@
     return marks.filter(m => m.quote || m.note);
   }
 
-  // file: which file is shown; save: writes finished marks into it and leaves the tool on
-  function attach(app, file, save) {
+  // file: which file is shown; save: writes finished marks into it and leaves the tool on;
+  // closeMenus: closes the open menu of a tool
+  function attach(app, file, save, closeMenus) {
     const O = window.PDFViewerApplicationOptions, viewer = document.getElementById('viewerContainer');
+    let pressed = null;     // the first press of a double-click: when, on what, and the marks before it
     let saved = null;       // the marks of the file as last saved from here (a promise)
     const tell = () => { try { parent.libraryMarksChanged?.(window); } catch (e) {} };
     // What is in the file: pdf.js's open document is still the one from before the last save.
-    async function fromFile() {
-      const {folder, name, sha1} = file();
-      const url = '/papers/' + [...folder.split('/'), name].filter(Boolean).map(encodeURIComponent).join('/') + '?v=' + sha1;
-      const task = window.pdfjsLib.getDocument({url, cMapUrl: O.get('cMapUrl'), cMapPacked: true,
+    const fromFile = ({folder, name, sha1} = file()) =>
+      open({url: '/papers/' + [...folder.split('/'), name].filter(Boolean).map(encodeURIComponent).join('/') + '?v=' + sha1});
+    async function open(what) {
+      const task = window.pdfjsLib.getDocument({...what, cMapUrl: O.get('cMapUrl'), cMapPacked: true,
         standardFontDataUrl: O.get('standardFontDataUrl'), wasmUrl: O.get('wasmUrl')});
       try { return await read(await task.promise); } finally { task.destroy(); }
     }
     window.readerMarks = () => {
       if (!app.pdfDocument) return Promise.resolve([]);
+      // with automatic saving off: also those not saved yet, which stay out of the file
+      if (!window.readerAutoSave() && window.readerFile().dirty) return app.pdfDocument.saveDocument().then(data => open({data}));
       return (saved = saved || read(app.pdfDocument));
     };
+    window.readerMarksOf = f => fromFile(f);   // of another PDF of the paper
     app.eventBus.on('documentloaded', () => { saved = null; tell(); });
 
     // "To notes" beside a selected highlight, text box or drawing
@@ -158,12 +171,44 @@
       button.disabled = true;
       try {
         const page = editor.pageIndex + 1, rect = editor.getPDFRect();
-        if (!(await save())) return;   // the status in the toolbar says why
+        if (window.readerAutoSave() && !(await save())) return;   // the status in the toolbar says why
         const far = m => m.rect.reduce((sum, v, i) => sum + Math.abs(v - rect[i]), 0);
         const mark = (await window.readerMarks()).filter(m => m.page === page).sort((a, b) => far(a) - far(b))[0];
         await parent.libraryMarkToNotes?.(window, mark && far(mark) < 16 ? mark : null);
       } finally { button.disabled = false; }
     }
+    // A double-click on a highlight goes to its quote in the notes. If it has none, the highlight is selected as pdf.js
+    // does it, with "To notes" beside it. Text boxes and drawings are opened for editing by a double-click, as before.
+    const at = e => {   // the mark under the mouse, the smallest if there are several
+      const div = e.target.closest('.page'), view = div && app.pdfViewer.getPageView(Number(div.dataset.pageNumber) - 1);
+      if (!view) return () => null;
+      const r = div.getBoundingClientRect(), [x, y] = view.viewport.convertToPdfPoint(e.clientX - r.left - div.clientLeft, e.clientY - r.top - div.clientTop);
+      const size = m => m.boxes.reduce((sum, b) => sum + (b[2] - b[0]) * (b[3] - b[1]), 0);
+      return list => list.filter(m => m.page === view.id && m.boxes.some(b => b[0] - 1 < x && x < b[2] + 1 && b[1] - 1 < y && y < b[3] + 1)).sort((a, b) => size(a) - size(b))[0];
+    };
+    const highlightAt = e => {   // with the tools off, those made just now can be found only as pdf.js does it, by this class
+      const layers = viewer.querySelectorAll('.annotationEditorLayer.nonEditing');
+      for (const l of layers) l.classList.add('getElements');
+      const found = [e.target, ...document.elementsFromPoint(e.clientX, e.clientY)].map(n => n.closest('.highlightAnnotation, .highlightEditor')).find(Boolean);
+      for (const l of layers) l.classList.remove('getElements');
+      return found;
+    };
+    viewer.addEventListener('pointerdown', e => {
+      if (!pressed || e.timeStamp - pressed.at > 500) pressed = {at: e.timeStamp, on: !!highlightAt(e), find: at(e), tool: app.pdfViewer.annotationEditorMode > 0, marks: window.readerMarks()};
+      else if (!pressed.tool && !e.target.closest('.editToolbar') && highlightAt(e)) e.stopPropagation();   // else pdf.js edits it, see below
+    }, true);
+    viewer.addEventListener('dblclick', async e => {
+      if (e.button || !e.target.closest || e.target.closest('a, button, .editToolbar, #commentPopup, dialog, .freeTextEditor, .inkEditor, .stampEditor, .freeTextAnnotation, .inkAnnotation, .stampAnnotation')) return;
+      const under = highlightAt(e), find = at(e), tool = pressed ? pressed.tool : app.pdfViewer.annotationEditorMode > 0;
+      if (tool && !(pressed && (pressed.on || pressed.find(await pressed.marks)))) return;   // with the highlighter on, a double-click on plain text highlights that word
+      if (under && !tool) e.stopPropagation();   // not into pdf.js's editing yet
+      if (window.readerAutoSave() && !(await save())) return;   // a highlight made just now; the status says why not
+      const mark = find(await window.readerMarks());
+      if (mark && await parent.libraryMarkFind?.(window, mark, !under)) return;
+      if (!under || tool) return;
+      app.eventBus.on('annotationeditormodechanged', () => setTimeout(closeMenus), {once: true});   // the highlighter's colours could cover "To notes"
+      app.eventBus.dispatch('switchannotationeditormode', {source: window, mode: 9, editId: under.dataset.annotationId || under.id, mustEnterInEditMode: true});
+    }, true);
     new MutationObserver(() => {
       for (const buttons of viewer.querySelectorAll('.editToolbar > .buttons')) {
         const editor = buttons.closest('[id^="pdfjs_internal_editor_"]'), bin = buttons.querySelector('.deleteButton');

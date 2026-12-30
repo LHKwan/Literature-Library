@@ -11,8 +11,58 @@ function notesBox(p, compact) {
   rendered.addEventListener('click', e => {   // a link to a page of the PDF (30-marks.js)
     const a = e.target.closest('a[data-page]');
     if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
-    e.preventDefault(); followPageLink(byId(p.id) || p, a.dataset.page);
+    e.preventDefault(); followPageLink(byId(p.id) || p, a.dataset.page, pageLinks().find(l => l.node === a));
   });
+  // A double-click on a quote goes to its highlight in the PDF, as its link does
+  rendered.addEventListener('dblclick', e => {
+    if (!APP || e.target.closest('a')) return;
+    const block = e.target.closest('blockquote') || e.target.closest(BLOCKS);
+    if (!block) return;
+    const here = pageLinks().filter(l => l.block === block && (block.tagName === 'BLOCKQUOTE' || /&at=/.test(l.ref)));
+    // of several quotes in one block, the one that was clicked: its link is the next one
+    const link = here.find(l => l.node === block || e.target.compareDocumentPosition(l.node) & Node.DOCUMENT_POSITION_FOLLOWING && after(l.node, e)) || here.at(-1);
+    if (!link) return;
+    if (link.ref) followPageLink(byId(p.id) || p, link.ref, link, true);
+    else if (reader && reader.p.id === p.id && reader.marks) reader.marks.show(link, true);
+    else toast('This quote has no link to a page of the PDF.');
+  });
+  // Is a node below or to the right of where the mouse is? (Its line may begin before the words clicked.)
+  const after = (node, e) => { const r = [...node.getClientRects()].at(-1); return !r || r.bottom > e.clientY && (r.top > e.clientY || r.right > e.clientX); };
+  const BLOCKS = 'li, td, th, p, h1, h2, h3, h4';
+  // The links to pages in the notes as shown, each with the words it stands for: those before it, back to the link
+  // before, or for a comment ("p. 5: ...") those after it. A quote whose link was deleted is there too.
+  function pageLinks() {
+    const links = [...rendered.querySelectorAll('a[data-page]')].map(node => ({node, ref: node.dataset.page, block: node.closest('blockquote') || node.closest(BLOCKS) || rendered}));
+    const text = (block, from, to) => {
+      const r = document.createRange(); r.selectNodeContents(block);
+      if (from) r.setStartAfter(from);
+      if (to) r.setEndBefore(to);
+      const part = r.cloneContents(); for (const br of part.querySelectorAll('br')) br.replaceWith(' ');
+      return part.textContent;
+    };
+    links.forEach((l, i) => {
+      const [before, next] = [links[i - 1], links[i + 1]].map(o => (o && o.block === l.block ? o.node : null));
+      l.words = text(l.block, before, l.node);
+      if (!/\p{L}{2}/u.test(l.words)) l.words = text(l.block, l.node, next);
+    });
+    const bare = [...rendered.querySelectorAll('blockquote')].filter(b => !links.some(l => l.block === b));
+    return [...links, ...bare.map(b => ({node: b, ref: '', block: b, words: text(b)}))];
+  }
+  // Show where a link is, in the result and in the open typing box (whose cursor stays where it is)
+  function reveal(link) {
+    link.block.scrollIntoView({block: 'center'}); flash(link.block);
+    if (!ta || !link.ref) return;
+    const same = pageLinks().filter(l => l.ref === link.ref).findIndex(l => l.node === link.node), sign = '](' + link.ref + ')';
+    let at = -1;
+    for (let k = 0; k <= same; k++) at = ta.value.indexOf(sign, at + 1);
+    if (at < 0) return;
+    const copy = el('div', {'aria-hidden': 'true'}), css = getComputedStyle(ta), mark = el('span', {}, '|');
+    for (const k of ['font', 'letterSpacing', 'padding', 'boxSizing', 'tabSize', 'lineHeight']) copy.style[k] = css[k];
+    Object.assign(copy.style, {position: 'absolute', visibility: 'hidden', whiteSpace: 'pre-wrap', overflowWrap: 'break-word', width: ta.clientWidth + 'px'});
+    copy.append(ta.value.slice(0, at), mark); ta.after(copy);
+    ta.scrollTop = mark.offsetTop - ta.clientHeight / 2;
+    copy.remove();
+  }
   const status = el('span', {class: 'hint'});
   const editBtn = el('button', {class: 'link small'});
   const codeBtn = APP ? el('button', {class: 'link small', title: 'Open this note as a Markdown file in VS Code (notes/' + (p.key || 'untitled') + '.md)'}, 'Open in VS Code') : null;
@@ -21,6 +71,7 @@ function notesBox(p, compact) {
   const conflict = el('div', {class: 'conflict', hidden: true});
   const show = text => {
     rendered.innerHTML = text ? renderNotes(text, APP ? p : null) : '<span class="muted small">No notes yet.' + (APP ? ' Click <b>Add notes</b>' + (codeBtn ? ' or open the file in VS Code' : '') + '.' : '') + '</span>';
+    for (const b of APP ? rendered.querySelectorAll('blockquote') : []) if (b.querySelector('a[data-page]')) b.title = 'Double-click to show it in the PDF';
     typeset(rendered);
   };
   const label = () => {
@@ -213,7 +264,7 @@ function notesBox(p, compact) {
   const api_ = {node: box, id: p.id, title: p.title, compact, editing: () => !!ta, inConflict: () => !conflict.hidden, isRefused: () => refused,
     draft: () => ({text: ta.value, base: body, version, sent, dirty, from: api_}), text: () => (ta ? ta.value : body), refresh: () => reloadNote(false),
     redraw: () => show(ta ? ta.value : body),
-    flush: () => save(), isDirty: () => dirty, drop: () => { clearTimeout(timer); dirty = false; ta = null; }, lastChance, add, insert};
+    flush: () => save(), isDirty: () => dirty, drop: () => { clearTimeout(timer); dirty = false; ta = null; }, lastChance, add, insert, pageLinks, reveal};
   noteBoxes.add(api_);
   if (APP) reloadNote(false);   // the file may have changed since the page was loaded
   return api_;

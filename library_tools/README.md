@@ -110,7 +110,7 @@ images. To **comment**, highlight some text (or select a drawing or text box) an
 the speech-bubble button that appears next to it; the speech-bubble button in the toolbar
 lists all comments of the paper, also those made in other PDF programs. With the highlighter
 on, drag along a line of text; you may start just beside it, and go on over a page break (each
-page then gets its own highlight, without footnotes and running heads between them; a caption between two columns is
+page then gets its own highlight, without footnotes, running heads and arXiv's stamp in the margin; a caption between two columns is
 left out too). In a narrow window,
 *Text box* and *Image* are in the » menu. (Away from text, as on a figure,
 it draws a freehand band.)
@@ -132,16 +132,16 @@ safe when you leave:
 In a small window the button is called *Save*, and it is blue while something is not saved yet.
 If a save fails, the toolbar says "Not saved" with the reason and keeps *Save to library* active. The
 PDF may be renamed or moved in your file manager while it is open: the app finds it again.
-With **Settings → Save highlights… automatically** off, only *Save to library* saves, and the
-app asks before you leave with unsaved annotations.
+With **Settings → Save highlights… automatically** off, only *Save to library* saves the PDF (*To notes*
+writes your notes, not the PDF), and the app asks before you leave with unsaved annotations.
 
 **Copy highlights and comments into your notes.** Select a highlight and press *To notes*
 beside it, or open *Highlights and comments* above the notes: it lists all of them in this PDF, also
 those made in other programs, each with its own *To notes*. *Add 3 new to notes* copies the ones
-not copied before. Each becomes a quote with your comment below it and a link to its page:
+not copied before. Each becomes a quote with your comment below it and a link to its place in the PDF:
 
 ```markdown
-> “The gap closes at the transition.” ([p. 5](#page=5))
+> “The gap closes at the transition.” ([p. 5](#page=5&at=54,431,292,467))
 
 Compare with the numerics in Fig. 3.
 ```
@@ -151,9 +151,23 @@ Compare with the numerics in Fig. 3.
 - A copied highlight is remembered, so it is not offered as new again, even if you deleted the
   copy. *In notes ✓* copies it once more if you want. A comment you add or change later is offered
   by itself (*Add comment*).
-- The page link opens the PDF at that page here in the app; in other Markdown editors it does nothing.
+- The link works here in the app; in other Markdown editors it does nothing.
 - Words are copied as they are stored in the PDF: formulas usually come out garbled, and a scanned page
   has no words to copy (a comment on it can be copied).
+
+**Jump between a quote and its highlight.** Where you jump to lights up for a moment.
+
+| Double-click… | What happens |
+|---|---|
+| a quote in the notes (or click its *p. 5*) | The PDF goes to the highlight. **↩ Back** returns to where you were. It also works from the notes in the list of papers, which opens the PDF. |
+| a highlight in the PDF | The notes scroll to its quote, also in the open typing box, whose cursor stays where it was. If you copied it more than once, each double-click goes to the next copy. |
+| a highlight that is not in your notes | The app says so, with *To notes* beside the highlight. |
+
+You can edit a quote as you like: the numbers after `at=` in its link are the place in the PDF, so keep the link. Quotes
+copied before December 30, 2026, have only the page; they are found by their words, and if no highlight clearly
+matches, you get the page. If you deleted the highlight, you get the place where it was, with a message. To
+change the colour of a highlight or delete it, turn the highlighter on and click it. In the typing box, a
+double-click selects a word, as usual.
 
 **Ask about the paper.** The reader's *Ask* tab (next to Notes and Details) answers
 questions about the open PDF. Choose who answers under **Settings → AI for the reader's Ask
