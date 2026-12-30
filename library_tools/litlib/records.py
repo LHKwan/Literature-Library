@@ -7,7 +7,7 @@ import secrets
 from .cleanup import CLEANUP_VERSION, keep_better_names
 from .files import one_spelling
 from .itemtypes import EXTRA_FIELDS, NOT_ARTICLES, about, item_kind
-from .settings import today
+from .settings import BOOK_TYPES, today
 from .text import clean_projects, clean_tags, clean_ws, first_family, is_group, is_others, name_token, short_title, similarity
 
 META_FIELDS = ("title", "authors", "editors_only", "year", "journal", "journal_abbr",
@@ -351,6 +351,9 @@ def same_paper(rec, meta):
     """
     doi, ax = (meta.get("doi") or "").lower(), meta.get("arxiv") or ""
     if (doi and (rec.get("doi") or "").lower() == doi) or (ax and rec.get("arxiv") == ax):
+        return True
+    codes = [re.sub(r"[^0-9X]", "", str(r.get("isbn") or "").upper()) if r.get("type") in BOOK_TYPES else "" for r in (rec, meta)]
+    if codes[0] and codes[0] == codes[1] and name_token(first_family(rec)) == name_token(first_family(meta)):   # one title with and without its subtitle
         return True
     if doi and rec.get("doi") or not (rec.get("title") and meta.get("title")):
         return False

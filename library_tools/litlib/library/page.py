@@ -65,7 +65,7 @@ class PageMixin:
             self._see_note(rec)
             short, full = authors_text(rec)
             # the paper's own PDFs first, then its supplementary material
-            files = [{"folder": f["folder"], "name": f["name"], "sha1": f["sha1"],
+            files = [{"folder": f["folder"], "name": f["name"], "sha1": f["sha1"], "names": f.get("names", []),
                       "version": f.get("version", ""), "arxiv_v": f.get("arxiv_v") or 0,
                       "edited": bool(f.get("original")), "marks": annotation_count(f),
                       "size": f.get("size") or 0, "mtime": f.get("mtime") or 0, "damaged": f.get("damaged", ""),

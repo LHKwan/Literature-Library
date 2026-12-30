@@ -43,13 +43,20 @@ from ..suspicions import text_trouble
 from ..text import auto_summary, clean_projects, clean_ws, first_family, name_token, squash
 from ..updates import days_since
 from .attachments import KINDS, file_kind, is_attachment, note_condition, order_files
-from .copies import copy_suffix
+from .copies import copy_suffix, renamed
 from .notes import join_notes
 
 
 def _work(rec):
     """What a paper without a number is known by: its title, year and first author."""
     return "|".join((squash(rec.get("title", "")), str(rec.get("year") or ""), squash(first_family(rec))))
+
+
+def _at(f, loc):
+    """The entry of a PDF at the place where it was found."""
+    f = dict(f)
+    renamed(f, loc["name"])
+    return {**f, **loc}
 
 
 def _own_name(f, given=()):
@@ -221,7 +228,7 @@ class ScanMixin:
                     asked = {(f["folder"], f["name"]): f.get("doubt") for f in rec["files"] if f["sha1"] == sha1}
                     for loc in locs:   # a question is about one file, not about its identical copies
                         doubt = e.get("doubt") if not asked or len(asked) == len(locs) == 1 else asked.get((loc["folder"], loc["name"]))
-                        f = _own_name({**base, **loc, "doubt": doubt}, given)
+                        f = _own_name(_at({**base, "doubt": doubt}, loc), given)
                         if rec.get("state") == "unidentified" and not f.get("app_name") and len(locs) == 1 and loc["name"] != e["name"]:
                             f["own_name"] = True   # you named it before the app could
                         if not doubt:
@@ -247,7 +254,7 @@ class ScanMixin:
                         by_sha[loc["sha1"]].remove(loc)
                         if not by_sha[loc["sha1"]]:
                             del by_sha[loc["sha1"]]
-                    changed = _own_name({**{k: v for k, v in e.items() if k != "removed_on"}, **loc}, given)
+                    changed = _own_name(_at({k: v for k, v in e.items() if k != "removed_on"}, loc), given)
                     self._remember_version(changed, e["sha1"])
                     self._reread(rec, changed)
                     self._question_pdf(rec, changed, e, like=taken.get((loc["folder"], loc["name"].lower()), (None, None))[1])
@@ -314,6 +321,17 @@ class ScanMixin:
             if f"project:{old}" in colors:
                 colors[f"project:{new}"] = colors.pop(f"project:{old}")
             say(f"  project {old} is now called {new}")
+        folders = {loc["folder"].split("/")[0] for loc in found if loc["folder"]}
+        tags = {p for rec in self.records for p in rec.get("projects", [])} - folders
+        for new in sorted(folders):   # a folder made for a project that was only a name: "islands" for "Islands"
+            for old in [t for t in tags if t.casefold() == new.casefold()]:
+                for rec in self.records:
+                    if old in rec.get("projects", []):
+                        rec["projects"] = clean_projects(new if p == old else p for p in rec["projects"])
+                colors = self.db.get("colors") or {}
+                if f"project:{old}" in colors:
+                    colors.setdefault(f"project:{new}", colors.pop(f"project:{old}"))
+                say(f"  project {old} is written {new} now, like its folder")
 
     def _replaced_by_known(self, by_sha):
         """Files that now hold a copy of another paper's PDF, saved over their own. They stay with
@@ -528,7 +546,8 @@ class ScanMixin:
             if not rec["guessed"]:
                 del rec["guessed"]
         if not meta and not info["damaged"]:
-            say(f"    ! {loc['name']} is not identified: add its DOI or arXiv number in its Details")
+            say(f"    ! {loc['name']} is not looked up: the app works offline. The next Rescan folder with a connection does it" if State.offline_requested and (ids["doi"] or ids["arxiv"]) else
+                f"    ! {loc['name']} is not identified: add its DOI or arXiv number in its Details")
         self.records.append(rec)
 
     @contextmanager
@@ -951,7 +970,8 @@ class ScanMixin:
                 else:
                     f["name"] = tmp.name
                 continue
-            f["name"] = f["app_name"] = target.name
+            renamed(f, target.name)
+            f["app_name"] = target.name
             f.pop("own_name", None)
             f["mtime"] = int(target.stat().st_mtime)
 

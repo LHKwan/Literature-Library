@@ -39,7 +39,7 @@ function renderMap() {
   if (!MAP.data) { put(main, el('div', {class: 'empty'}, 'Drawing the map…')); return; }
   hidePop();
   const live = livePapers(), shown = live.filter(matches), all = shown.length === live.length;
-  $('count').textContent = (all ? '' : shown.length + ' of ') + live.length + ' papers';
+  $('count').textContent = (all ? '' : shown.length + ' of ') + plural(live.length, 'paper');
   main.style.setProperty('--above', Math.round(main.getBoundingClientRect().top + window.scrollY + 38) + 'px');   // the filters can take two lines
   const g = mapGraph(MAP.data, shown);
   if (!all && !g.nodes.length) g.nodes = shown;   // what you chose is drawn, also without any line

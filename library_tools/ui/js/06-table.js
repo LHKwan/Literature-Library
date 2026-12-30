@@ -90,7 +90,7 @@ function renderLibrary() {
     'No new papers. Papers that Rescan folder or + Add paper finds wait here until you give them a topic or press Done.')
     : el('div', {class: 'empty'}, 'No papers match these filters. ',
     el('button', {class: 'link', onclick: () => $('clear').click()}, 'Clear filters')));
-  $('count').textContent = (list.length === live ? live : list.length + ' of ' + live) + ' papers';
+  $('count').textContent = list.length === live ? plural(live, 'paper') : list.length + ' of ' + plural(live, 'paper');
   for (const node of fresh) lazyMath.observe(node);
   syncSel();
 }

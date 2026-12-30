@@ -8,13 +8,14 @@ import shutil
 import stat
 from pathlib import Path
 
-from ..files import free_path, put_in_place, same_file
+from ..files import free_path, put_in_place, same_file, shown_path
 from ..metadata import check_pdf
 from ..pdfs import file_sha1, ids_from_text, read_pdf
 from ..records import apply_meta
 from ..settings import ARXIV_ID_RE, ARXIV_URL_RE, LIBRARY_TITLE, STATUSES, ConflictError, notice, say, today
 from ..text import bare_doi, clean_projects, clean_tags, clean_ws
 from .attachments import is_attachment, note_condition
+from .copies import renamed
 
 
 def _starts_with(data, original):
@@ -507,8 +508,9 @@ class EditMixin:
                 except OSError:
                     continue
                 rel = path.parent.relative_to(self.papers).as_posix()
-                say(f"  {f['name']} was moved or renamed: now {rel}/{name}")
-                f["folder"], f["name"] = ("" if rel == "." else rel), name
+                say(f"  {f['name']} was moved or renamed: now {shown_path('' if rel == '.' else rel, name)}")
+                f["folder"] = "" if rel == "." else rel
+                renamed(f, name)
                 return path
         raise ValueError("The PDF was moved, renamed or deleted outside the app and is no longer "
                          "in the papers folder. Your highlights are still on the page: put the "

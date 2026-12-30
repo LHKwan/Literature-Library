@@ -152,6 +152,29 @@ def _inspire(papers, fields, patient=True):
     return [hit.get("metadata") or {} for hit in ((_read(body) or {}).get("hits") or {}).get("hits") or []]
 
 
+def numbers_of_inspire(text, ids):
+    """The DOI and the arXiv number of a paper given by the address of its page on INSPIRE.
+
+    Parameters
+    ----------
+    text : str
+        What was typed, e.g. ``https://inspirehep.net/literature/1122534``.
+    ids : dict
+        Output of :func:`~litlib.pdfs.ids_from_text`.
+
+    Returns
+    -------
+    dict
+        ``ids``, with ``doi`` and ``arxiv`` filled in if the page has them.
+    """
+    page = re.search(r"\binspirehep\.net/(?:api/)?(?:literature|record)/(\d+)", text or "", re.I)
+    if not page or ids.get("doi") or ids.get("arxiv"):
+        return ids
+    found = (_read(http_get(f"{INSPIRE_API}/{page[1]}?fields=dois,arxiv_eprints.value", host_gap=0.5)) or {}).get("metadata") or {}
+    first = lambda field: next((str(n["value"]) for n in found.get(field) or [] if n.get("value")), "")   # noqa: E731
+    return {**ids, "doi": first("dois"), "arxiv": first("arxiv_eprints")}
+
+
 def _numbers(meta):
     """DOIs and arXiv numbers of an INSPIRE record, in lower case."""
     return [str(n.get("value")).lower() for n in (meta.get("dois") or []) + (meta.get("arxiv_eprints") or [])]
