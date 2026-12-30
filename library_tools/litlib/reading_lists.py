@@ -29,6 +29,7 @@ _LABEL_RE = re.compile(r"(?:to-?do|title|authors?|abstract|comments?|journal(?:-
                        r"categories|date|year|doi|url|links?|report-no|msc-class)\s*:", re.I)
 
 # "+ Add paper" looks books up, and a list of papers does not
+NO_DOI = "found, but it has no DOI or arXiv number: \u201c+ Add paper\u201d adds it by its title"
 A_BOOK = "a book: add it with \u201c+ Add paper\u201d, which takes its ISBN or title"
 _BOOK_RE = re.compile(r"\bISBN(?:-1[03])?\s*:?\s*\d[\d -]{7,}[\dX]|^\W*97[89][ -]?\d[\d -]{8,13}\W*$", re.I)
 
@@ -157,6 +158,9 @@ def parse_reading_list(text, titles=()):
             name = clean_ws(mark.group(2) if mark else line).strip(":*_ ")
             if not mark and (len(name) > _PROSE_CHARS or name.endswith((".", "!", "?")) or name[0].islower() and len(name.split()) > _PROSE_WORDS):
                 topic(name, NO_PAPER)  # leaves "gap" as it is
+                continue
+            if name in titles:   # the headings above it stay in force
+                topic(name, NO_PAPER)
                 continue
             bullets, gap = [], False
             level, status = len(mark.group(1)) if mark else plain, name.lower() in STATUS_WORDS

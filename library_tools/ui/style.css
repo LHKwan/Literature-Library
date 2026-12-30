@@ -395,7 +395,7 @@ tr.paper.added > td { background: var(--accent-bg); transition: background .4s; 
 .map circle { fill: var(--accent); stroke: var(--panel); stroke-width: 1.5; cursor: pointer; }
 .map circle:hover { stroke: var(--fg); }
 .map circle.on { stroke: var(--fg); stroke-width: 2.5; }
-.map text { font-size: 11.5px; fill: var(--fg); pointer-events: none; paint-order: stroke; stroke: var(--panel); stroke-width: 3px; }
+.map text { font-size: 11.5px; fill: var(--fg); cursor: pointer; user-select: none; paint-order: stroke; stroke: var(--panel); stroke-width: 3px; }
 .map .dim { opacity: .13; }
 .map line.dim { opacity: .25; }
 

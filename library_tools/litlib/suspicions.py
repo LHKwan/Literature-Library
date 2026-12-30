@@ -44,7 +44,7 @@ def suspicions(rec):
     """
     out, title = [], rec.get("title") or ""
     names = [f"{a.get('given', '')} {a.get('family', '')}".strip() for a in rec.get("authors") or [] if not is_others(a)]
-    if re.search(r"[^\W\d_]\?[^\W\d_]", title):
+    if re.search(r"(?:^|\s|\w)\?\w", title):   # also of a formula: "of ?4-theory"
         out.append("a letter was lost in the title")
     for name in names:
         if "?" in name:

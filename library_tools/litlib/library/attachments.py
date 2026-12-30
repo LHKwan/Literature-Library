@@ -207,7 +207,8 @@ class AttachmentMixin:
                                  "instead, or mark another PDF as the paper first.")
             rec["files"].remove(f)
             entry = {k: v for k, v in f.items() if k != "role"}
-            if entry.pop("app_name", None) and entry.get("original_name"):   # no longer the name of the other paper
+            yours = entry.get("own_name")
+            if entry.pop("app_name", None) and entry.get("original_name") and not yours:   # no longer the name of the other paper
                 path = self.pdf_path(entry)
                 target = free_path(path.parent, entry["original_name"])
                 try:
@@ -215,7 +216,7 @@ class AttachmentMixin:
                     entry["name"] = target.name
                 except OSError:   # open in another program
                     pass
-            new = new_record(title=entry.get("original_name") or entry["name"], files=[entry])
+            new = new_record(title=entry["name"] if yours else entry.get("original_name") or entry["name"], files=[entry])
             new["title"] = new["title"][:-4] if new["title"].lower().endswith(".pdf") else new["title"]
             if rec.get("keep_both"):
                 rec["keep_both"] = [k for k in rec["keep_both"] if k != f"{sha1}:{folder}"]

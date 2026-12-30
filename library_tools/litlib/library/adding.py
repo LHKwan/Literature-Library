@@ -9,7 +9,7 @@ from ..metadata import download_arxiv_pdf, fetch_metadata, same_people
 from ..openaccess import free_pdf
 from ..pdfs import file_sha1, find_ids, ids_from_text, is_arxiv_doi, read_pdf, title_hints
 from ..finding import named_in
-from ..reading_lists import A_BOOK, NO_NUMBER, NO_PAPER, may_be_title, parse_reading_list
+from ..reading_lists import A_BOOK, NO_DOI, NO_NUMBER, NO_PAPER, may_be_title, parse_reading_list
 from ..records import (META_FIELDS, apply_meta, authors_text, differences, same_number, file_stem, has_pdf, new_record, other_printing, same_paper,
                        typed_twin, venue_text)
 from ..messages import plain_error
@@ -105,8 +105,13 @@ class AddMixin:
                 say(f"  already in the library as {rec.get('key')}")
                 self._wanted(rec, meta)
                 asked = ids.get("doi") or ""
-                if asked and not rec.get("doi"):   # typed by hand without it
+                if asked and not rec.get("doi"):   # typed by hand, or from a file without it
                     rec["doi"] = meta.get("doi") or ""
+                    filled = [k for k in ("journal", "volume", "issue", "pages", "arxiv") if meta.get(k) and not rec.get(k)]
+                    for k in filled + (["journal_abbr"] if "journal" in filled else []):   # what you typed stays
+                        rec[k] = meta[k]
+                    notice(f"{rec.get('key')}, which had no DOI, has it now"
+                           + (f", and its {', '.join('arXiv number' if k == 'arxiv' else k for k in filled)}" if filled else "") + ".")
                 elif asked and rec["doi"].lower() != asked.lower() and not is_arxiv_doi(asked):
                     notice(f"{rec.get('key')} was in the library already, cited by another DOI ({rec['doi']}: {venue_text(rec)}). "
                            f"To cite it by {asked} instead, use Details \u2192 Wrong paper?.")
@@ -564,7 +569,7 @@ class AddMixin:
                 say(f"    ! “{text[:60]}” {line['reason']}")
                 return
             if hits and not metas:
-                line["reason"] = A_BOOK
+                line["reason"] = A_BOOK if all(h.get("type") in BOOK_TYPES for h in hits) else NO_DOI
                 return
         for m in metas or []:   # letters that the service has lost, as you typed them
             m["title"] = with_lost_letters(m["title"], [text])

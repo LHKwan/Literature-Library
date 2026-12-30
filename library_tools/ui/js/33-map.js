@@ -135,7 +135,7 @@ function drawMap(box, g, pick) {
     const point = now => { for (const [line, cls] of on ? [] : lines.get(p.id)) { line.classList.toggle(cls, now); line.style.strokeOpacity = now ? '' : faint; } };
     c.addEventListener('mouseenter', () => point(true)); c.addEventListener('mouseleave', () => point(false));
     const tip = svg('title'); tip.textContent = plain(p.title) + '\n' + aboutLine(p); c.append(tip);
-    const t = svg('text'); t.textContent = shortName(p);
+    const t = svg('text', {'data-id': p.id}); t.textContent = shortName(p);
     disks.prepend(c); words.append(t);   // the most cited on top
     return {p, c, t, r: size(p), w: t.textContent.length * 6.3};
   });

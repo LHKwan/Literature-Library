@@ -277,7 +277,7 @@ def arxiv_entries(params, patient=True):
             "year": int(get("a:published")[:4] or 0),
             "submitted": get("a:published")[:10],
             "revised": int(get("a:updated")[:4] or 0),
-            "doi": get("x:doi"),
+            "doi": re.sub(r"^(10\.\d+)/{2,}", r"\1/", get("x:doi")),   # typed by the authors: "10.1103//RevModPhys.80.517"
             "journal_ref": get("x:journal_ref"),
             "arxiv_category": category.get("term", "") if category is not None else "",
         })
@@ -397,6 +397,13 @@ def _another_edition(entry, target):
         and re.sub(r"\D", "", target["volume"]).lstrip("0") not in numbers
 
 
+def _other_people(entry, target):
+    """Whether most authors of an arXiv entry are missing in a published record that has several: another work of the same title."""
+    names, theirs = ({surname_key(_surname(a.get("family", ""))) for a in r.get("authors", [])} for r in (entry, target))
+    groups = any(is_group(a.get("family", "")) for r in (entry, target) for a in r.get("authors", []))
+    return not groups and len(names) > 1 and len(theirs) > 1 and 2 * len(names & theirs) < len(names)
+
+
 ARXIV_FROM = 1990   # arXiv began in 1991: an earlier paper is there only if somebody put it there later
 
 
@@ -434,7 +441,8 @@ def arxiv_search(target):
     for query in queries:
         best, best_score = None, 0.0
         for entry in arxiv_entries({"search_query": query, "max_results": 25}):
-            if target.get("year") and entry["year"] > target["year"] + 1 or supplement_title(entry["title"]) or _another_edition(entry, target):
+            if target.get("year") and entry["year"] > target["year"] + 1 or supplement_title(entry["title"]) or _another_edition(entry, target) \
+                    or _other_people(entry, target):
                 continue
             score = is_match(entry, target)
             if query == by_title and score < 2 and not _same_by_title(entry, target):
@@ -842,12 +850,15 @@ def fetch_metadata(ids, info):
     if maybe and not cr:
         meta["altered"].append(f"cited as a preprint, but the same authors have “{maybe['title']}” in {maybe['journal']} {maybe['volume']} "
                                f"({maybe['year']}), doi:{maybe['doi']}")
-    return _with_whole_names(_with_book_people(_with_lost_letters(meta), cr), ax)
+    return _with_whole_names(_with_book_people(_with_lost_letters(meta, ax), cr), ax)
 
 
-def _with_lost_letters(meta):
-    """Ask INSPIRE for the title and the names of a paper in which Crossref has lost letters."""
+def _with_lost_letters(meta, ax=None):
+    """The title and the names of a paper in which Crossref has lost letters, from arXiv or else INSPIRE."""
     from .citations import inspire_titles   # it needs this module
+    if ax:
+        typed = re.sub(r"(?<=\w)\^(\w|\{[^{}$]*\})", r"$^\1$", ax["title"]) if "$" not in ax["title"] else ax["title"]   # "R^4"
+        meta["title"] = with_lost_letters(meta["title"], [typed])
     names = [f"{a['family']}, {a['given']}" for a in meta["authors"]]
     if State.offline or not meta["doi"] or not any(LOST_LETTER.search(t) for t in [meta["title"], *names]):
         return meta

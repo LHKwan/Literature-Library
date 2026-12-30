@@ -133,7 +133,8 @@ In a small window the button is called *Save*, and it is blue while something is
 If a save fails, the toolbar says "Not saved" with the reason and keeps *Save to library* active. The
 PDF may be renamed or moved in your file manager while it is open: the app finds it again.
 With **Settings → Save highlights… automatically** off, only *Save to library* saves the PDF (*To notes*
-writes your notes, not the PDF), and the app asks before you leave with unsaved annotations.
+writes your notes, not the PDF), and the app asks before you leave with unsaved annotations. If another
+program changes the PDF meanwhile, the reader says so; saving then keeps both versions.
 
 **Copy highlights and comments into your notes.** Select a highlight and press *To notes*
 beside it, or open *Highlights and comments* above the notes: it lists all of them in this PDF, also
@@ -526,6 +527,7 @@ also when the SI was downloaded first) and renamed `Key_Short_Title_SI.pdf` (`_S
 for more). It is not counted as a duplicate; the paper's row shows *+ SI*. Open *Details*
 to see the paper's *Files*: each file can be marked *supplementary* or *main PDF* by hand
 (your choice is kept), and *Separate* turns a file that does not belong into its own entry.
+Your notes stay with the paper: quotes copied from that file then no longer lead to its highlights.
 
 **Other files of a paper.** Besides supplementary material, a paper can keep corrections,
 your own notes (say, a scan of handwritten pages) or any other PDF. In the paper's

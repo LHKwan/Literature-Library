@@ -289,6 +289,7 @@ class AttachingMixin:
                 self._retire_key(rec.get("key"), rec, target)
                 self.records.remove(rec)
             target["files"] = order_files(target["files"] + [entry])
+            self._order_copies()
             self._has_pdf_again(target)
             self._forget_removed(sha1, keep=target)
             say(f"  {entry['name']} now with {target.get('key') or target['title'][:60]} "

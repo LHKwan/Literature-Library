@@ -14,7 +14,7 @@ from .records import volume_pending
 from .settings import BOOK_TYPES, MANY_AUTHORS
 from .supplements import looks_like_supplement
 from .text import (ascii_fold, first_family, fix_accents, fold_for_search, is_group, is_others,
-                   latex_to_plain, one_english, tidy_pdf_text, without_suffix)
+                   latex_to_plain, norm_title, one_english, tidy_pdf_text, without_suffix)
 
 _NEAR = 60        # letters between volume and page on a page that cites itself
 _MANY = 12        # authors: more do not fit on the pages looked at
@@ -179,6 +179,10 @@ def _about_title(rec, inspire, text):
     mine, theirs = words(rec.get("title") or ""), {w for t in inspire.get("titles", []) for w in words(t)}
     page = re.sub(r"[^a-z]", "", one_english(ascii_fold(text).lower()))
     out = []
+    start, there = norm_title(latex_to_plain(rec.get("title") or "")), [t for t in inspire.get("titles", []) if t]
+    longer = [re.search(r"[:.]\s+(\S+\s.+)$", t) for t in there]
+    if there and start and all(m and norm_title(latex_to_plain(t[:m.start()])) == start for t, m in zip(there, longer)):
+        out.append(f"the title, without \u201c{longer[0][1]}\u201d (INSPIRE has it)")
     for word in mine:
         near = [w for w in difflib.get_close_matches(word, theirs - set(mine), 1, 0.85) if w[0] == word[0] and w.rstrip("s") != word.rstrip("s")]
         if near and word not in page and not any(word in w or w in word for w in theirs):
