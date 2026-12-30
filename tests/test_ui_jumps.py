@@ -18,6 +18,14 @@ def pdf_frame(page):
     return page.locator("#reader iframe").element_handle().content_frame()
 
 
+def on_made(page):
+    """Double-click the middle of the highlight made last: how high it stands depends on the fonts of the computer."""
+    r = pdf_frame(page).evaluate("""() => { const all = document.querySelectorAll('.highlightEditor'), e = all[all.length - 1],
+        div = e.closest('.page'), v = PDFViewerApplication.pdfViewer.getPageView(Number(div.dataset.pageNumber) - 1), a = e.getBoundingClientRect(), b = div.getBoundingClientRect();
+        return [v.id, ...v.viewport.convertToPdfPoint(a.left + a.width / 2 - b.left, a.top + a.height / 2 - b.top)]; }""")
+    on_page(page, *r)
+
+
 def on_page(page, number, x, y):
     """Double-click a place of a page of the PDF, given in points from its lower left corner."""
     pdf_frame(page).locator(".highlightAnnotation, .highlightEditor").first.wait_for(state="attached")
@@ -173,14 +181,14 @@ def test_a_deleted_highlight_and_a_new_one(library, start_app, open_page):
     wait_notes(ui, "Another line")
     dark(page)
     before = frame.locator(".highlightEditor").count()
-    on_page(page, 1, 100, 757)
+    on_made(page)
     assert "Another line" in lit(page)
     page.wait_for_timeout(1200)
     assert frame.locator(".highlightEditor").count() == before
     frame.locator("#editorHighlightButton").click()
     page.wait_for_function("() => document.querySelector('#reader iframe').contentWindow.PDFViewerApplication.pdfViewer.annotationEditorMode === 0")
     dark(page)
-    on_page(page, 1, 100, 757)
+    on_made(page)
     assert "Another line" in lit(page)
     assert not ui.errors
 
@@ -304,12 +312,12 @@ def test_nothing_is_saved_with_automatic_saving_off(library, start_app, open_pag
     highlight(page, frame, "Another line")
     frame.locator(".libraryToNotes:visible").click()
     wait_notes(ui, "Another line of words here")
-    on_page(page, 1, 100, 757)
+    on_made(page)
     assert "Another line" in lit(page)
     assert pdf.read_bytes() == before
     frame.locator("#librarySave:not([disabled])").click()
     page.wait_for_function("() => !document.querySelector('#reader iframe').contentWindow.readerFile().dirty")
     dark(page)
-    on_page(page, 1, 100, 757)
+    on_made(page)
     assert "Another line" in lit(page)
     assert not ui.errors
