@@ -1,4 +1,6 @@
 """Browser tests of the jumps between a highlight in the PDF and its quote in the notes."""
+from urllib.parse import quote
+
 import pytest
 
 from pypdf import PdfReader, PdfWriter
@@ -18,8 +20,15 @@ def pdf_frame(page):
 
 def on_page(page, number, x, y):
     """Double-click a place of a page of the PDF, given in points from its lower left corner."""
-    at = pdf_frame(page).evaluate("""([n, x, y]) => { const v = PDFViewerApplication.pdfViewer.getPageView(n - 1), r = v.div.getBoundingClientRect();
-        const [a, b] = v.viewport.convertToViewportPoint(x, y); return [r.left + a, r.top + b]; }""", [number, x, y])
+    pdf_frame(page).locator(".highlightAnnotation, .highlightEditor").first.wait_for(state="attached")
+    was = None
+    while True:   # the PDF takes its new size a moment after the panel beside it was folded
+        at = pdf_frame(page).evaluate("""([n, x, y]) => { const v = PDFViewerApplication.pdfViewer.getPageView(n - 1), r = v.div.getBoundingClientRect();
+            const [a, b] = v.viewport.convertToViewportPoint(x, y); return [r.left + a, r.top + b]; }""", [number, x, y])
+        if at == was:
+            break
+        was = at
+        page.wait_for_timeout(250)
     box = page.locator("#reader iframe").bounding_box()
     page.evaluate("""() => { window.LIT = null; if (window.WATCHED) return; window.WATCHED = true;
         new MutationObserver(all => { for (const {target: t} of all) if (t.matches('#reader .rendered .flash')) window.LIT = t.innerText; })
@@ -241,8 +250,66 @@ def test_the_stamp_in_the_margin_is_not_highlighted(library, start_app, open_pag
     assert marks == [1, 1]
     # with the highlighter on, a double-click on other words is not a jump
     dark(page)
-    page.locator("#toast.show").wait_for(state="hidden")
     on_page(page, 2, 60, 755)
     page.wait_for_timeout(1500)
-    assert page.locator("#toast.show").count() == 0
+    assert "in your notes" not in page.locator("#toast").inner_text()
+    assert not ui.errors
+
+
+def test_two_pdfs_with_one_name_and_another_order(demo_library, start_app, open_page):
+    """The link names the folder where the names are the same; what was copied from another PDF than its link says is found too."""
+    from test_ui_files import SI_LINES, TITLE
+    for folder, rows in (("one", [4]), ("two", [6])):
+        path = text_pdf(demo_library / "papers" / "spin-dynamics" / folder / "supp.pdf", [[*SI_LINES, folder]])
+        annotate(path, [(0, highlighted(rows))])
+    ui = open_page(start_app(demo_library), viewport=(1500, 900))
+    page = ui.page
+    files = next(p for p in ui.db().values() if p["title"].startswith(TITLE))["files"]
+    assert len(files) == 3 and files[1]["name"] == files[2]["name"] and files[1]["folder"] != files[2]["folder"]
+    page.locator("tr.paper a.title", has_text=TITLE).click()
+    choice, shown = page.locator("#reader .rhead select"), "n => document.querySelector('#reader .rhead select')?.value === n"
+    choice.select_option("2")
+    page.locator(".marks button", has_text="Add 1 new to notes").click(timeout=20000)
+    page.locator("#toast", has_text="Copied into your notes").wait_for()
+    link = page.locator("#reader .rendered a[data-page]").get_attribute("data-page")
+    assert link.endswith("&file=" + quote(files[2]["folder"] + "/" + files[2]["name"], safe=""))
+    choice.select_option("1")
+    page.wait_for_function(shown, arg="1")
+    page.locator("#reader .rendered blockquote").dblclick(position={"x": 40, "y": 8})
+    page.wait_for_function(shown, arg="2")
+    shown_in_pdf(page, 1)
+    # a link that names no file, or the wrong one, as after the order or the names of the PDFs changed
+    write_notes(page, "> \u201cx\u201d ([p. 1](" + link.split("&file=")[0] + "))")
+    on_page(page, 1, 100, 709)
+    assert "x" in lit(page)
+    choice.select_option("0")
+    page.wait_for_function(shown, arg="0")
+    page.locator("#reader .rendered a[data-page]").click()
+    page.wait_for_function(shown, arg="2", timeout=20000)
+    shown_in_pdf(page, 1)
+    assert not ui.errors
+
+
+def test_nothing_is_saved_with_automatic_saving_off(library, start_app, open_page):
+    text_pdf(library / "papers" / "one.pdf", [["The gap closes at the transition", "Filler", "Another line of words here"] + ["Filler"] * 9])
+    ui = open_page(start_app(library), viewport=(1500, 900))
+    page = ui.page
+    page.evaluate("localStorage.setItem('library:autoSave', '0')")
+    page.locator("tr.paper a.title").first.click()
+    frame = page.frame_locator("#reader iframe")
+    frame.locator(".textLayer span").first.wait_for(timeout=30000)
+    pdf = next((library / "papers").glob("*.pdf"))
+    before = pdf.read_bytes()
+    frame.locator("#editorHighlightButton").click()
+    highlight(page, frame, "Another line")
+    frame.locator(".libraryToNotes:visible").click()
+    wait_notes(ui, "Another line of words here")
+    on_page(page, 1, 100, 757)
+    assert "Another line" in lit(page)
+    assert pdf.read_bytes() == before
+    frame.locator("#librarySave:not([disabled])").click()
+    page.wait_for_function("() => !document.querySelector('#reader iframe').contentWindow.readerFile().dirty")
+    dark(page)
+    on_page(page, 1, 100, 757)
+    assert "Another line" in lit(page)
     assert not ui.errors

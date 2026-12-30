@@ -9,8 +9,10 @@ const sameMark = (m, n) => m.page === n.page && m.rect.every((v, i) => Math.abs(
 // the words were edited: "#page=5&at=48,700,300,720" (points; "&then=..." is the rest on the next page).
 const placeOf = rect => rect.map(v => Math.round(v)).join(',');
 const withoutPlaces = text => text.replace(/(\(#page=\d+)(?:&at=[-\d,]+)?(?:&then=[-\d,]+)?/g, '$1');
-function markText(m, f, main, commentOnly) {
-  const link = '[p. ' + m.page + '](#page=' + m.page + '&at=' + placeOf(m.rect) + (m.then ? '&then=' + placeOf(m.then) : '') + (main ? '' : '&file=' + encodeURIComponent(f.name)
+// files: the PDFs of the paper. The folder is named only where two of them have the same name.
+const fileRef = (f, files) => (files.some(g => g !== f && g.name === f.name) && f.folder ? f.folder + '/' : '') + f.name;
+function markText(m, f, main, commentOnly, files = []) {
+  const link = '[p. ' + m.page + '](#page=' + m.page + '&at=' + placeOf(m.rect) + (m.then ? '&then=' + placeOf(m.then) : '') + (main ? '' : '&file=' + encodeURIComponent(fileRef(f, files))
     .replace(/[()]/g, c => (c === '(' ? '%28' : '%29'))) + ')';
   const quote = m.quote.replace(/\$/g, '\\$');
   return m.quote && !commentOnly ? '> \u201c' + quote + '\u201d (' + link + ')' + (m.note ? '\n\n' + m.note : '') : link + ': ' + m.note;
@@ -22,7 +24,10 @@ function pageOf(p, ref) {
   let name = '', i = 0;
   try { name = decodeURIComponent(part('file') || ''); } catch (e) {}
   if (name) {
-    i = p.files.findIndex(f => f.name === name);
+    const at = name.lastIndexOf('/'), folder = name.slice(0, Math.max(at, 0));
+    name = name.slice(at + 1);
+    if (at > 0) i = p.files.findIndex(f => f.name === name && f.folder === folder);
+    if (at <= 0 || i < 0) i = p.files.findIndex(f => f.name === name);
     if (i < 0) i = p.files.findIndex(f => rest(f.name) === rest(name));
   } else if (!p.files.length) i = -1;
   const place = name => { const v = (part(name) || '').split(',').map(Number); return v.length === 4 && v.every(isFinite) ? v : null; };
@@ -55,7 +60,7 @@ function marksPanel(p, notes, goal) {
   // 'in' the notes already, 'comment' (copied before, but the comment is new), or 'new'
   const state = m => {
     const main = here().fileIndex === 0, seen = (paper().noted || []).find(n => sameMark(m, n));
-    const written = () => withoutPlaces(notes.text()).includes(withoutPlaces(markText(m, file(), main)));
+    const written = () => withoutPlaces(notes.text()).includes(withoutPlaces(markText(m, file(), main, false, paper().files)));
     if ((seen && (!m.note || seen.note === markHash(m.note))) || written()) return 'in';
     return seen ? 'comment' : 'new';
   };
@@ -67,6 +72,7 @@ function marksPanel(p, notes, goal) {
   };
   async function add(list) {
     if (busy || !list.length || !here()) return;
+    list = list.map(m => marks.find(n => sameMark(n, m) && n.quote === m.quote) || m);
     busy = true; draw();
     try {
       if (list.length === 1) list = [marks.find(m => next(m) && next(m) === list[0] && state(m) !== 'in'), list[0], next(list[0])]
@@ -78,8 +84,8 @@ function marksPanel(p, notes, goal) {
         if (n && list.includes(n) && state(m) !== 'comment' && state(n) !== 'comment') {
           joined.add(n);
           const quote = /\p{L}[-\u2010\u00ad]$/u.test(m.quote) ? m.quote.slice(0, -1) + n.quote : m.quote + ' ' + n.quote;
-          texts.push(markText({...m, quote, note: n.note, then: n.rect}, file(), main));
-        } else texts.push(markText(m, file(), main, state(m) === 'comment'));
+          texts.push(markText({...m, quote, note: n.note, then: n.rect}, file(), main, false, paper().files));
+        } else texts.push(markText(m, file(), main, state(m) === 'comment', paper().files));
       }
       const together = texts.join('\n\n');
       await notes.insert(together);
@@ -121,25 +127,32 @@ function marksPanel(p, notes, goal) {
   }
   // The marks that a link of the notes is about: by its place, else (copied by an earlier version, or the
   // highlight was changed) by its words, if one mark fits clearly better than the others.
-  function marksOf(link) {
+  // anyFile: also for a link to another PDF of the paper, whose order changes when one is added.
+  function marksOf(link, list = marks, anyFile = false) {
     const {page, i, at, then} = link.ref ? pageOf(paper(), link.ref) : {page: 0, i: here().fileIndex};
-    if (i !== here().fileIndex) return [];
-    const by = (rect, n) => rect && marks.find(m => m.page === n && m.rect.every((v, k) => Math.abs(v - rect[k]) <= NEAR + 0.5));
+    if (i !== here().fileIndex && !anyFile) return [];
+    const by = (rect, n) => rect && list.find(m => m.page === n && m.rect.every((v, k) => Math.abs(v - rect[k]) <= NEAR + 0.5));
     const found = [by(at, page), by(then, page + 1)].filter(Boolean);
-    if (found.length) return found;
-    const fits = marks.map(m => ({m, fit: likeness(link.words, m.quote || m.note)})).filter(x => x.fit).sort((a, b) => b.fit - a.fit);
+    if (found.length || anyFile) return found;
+    const fits = list.map(m => ({m, fit: likeness(link.words, m.quote || m.note)})).filter(x => x.fit).sort((a, b) => b.fit - a.fit);
     const near = fits.filter(x => x.m.page === page), [best, other] = near.length ? near : fits;
     if (!best || (other && other.fit > 0.75 * best.fit)) return [];
     const n = next(best.m);
     return n && likeness(link.words, n.quote) > 0.75 ? [best.m, n] : [best.m];
   }
   // From the notes to the highlight of a link
-  function show(link, quote, opening) {
+  async function show(link, quote, opening) {
     if (!here()) return;
     if (!loaded) { goal = {link, quote}; return; }
-    const found = marksOf(link), {page, at} = link.ref ? pageOf(paper(), link.ref) : {};
+    const found = marksOf(link, marks, link.moved), {page, at} = link.ref ? pageOf(paper(), link.ref) : {};
     if (found.length) { store.set('jumped', '1'); inFrame('readerShowMarks', found, opening); }
     else if (at) {
+      const r = here(), others = paper().files.filter((f, k) => k !== r.fileIndex);
+      for (const f of link.moved ? [] : others) {   // copied from another PDF, before the order or the names of the files changed
+        const list = await r.frame.contentWindow.readerMarksOf(f).catch(() => []);
+        if (here() !== r) return;
+        if (marksOf(link, list, true).length) { openAt(paper(), paper().files.indexOf(f), page, {link: {...link, moved: true}, quote}); return; }
+      }
       inFrame('readerShowMarks', [{page, rect: at, top: at[3], boxes: [at]}], opening);
       toast('This highlight is no longer in the PDF. This is where it was.');
     } else {
@@ -150,7 +163,8 @@ function marksPanel(p, notes, goal) {
   // From a highlight to its quote in the notes: the next one with each double-click, if there are several
   let last = null, turn = 0;
   function find(m) {
-    const mine = notes.pageLinks().filter(l => marksOf(l).includes(m));
+    const links = notes.pageLinks(), direct = links.filter(l => marksOf(l).includes(m));
+    const mine = direct.length ? direct : links.filter(l => marksOf(l, marks, true).includes(m));
     if (!mine.length) return false;
     turn = last && sameMark(last, m) ? (turn + 1) % mine.length : 0; last = m;
     here().openNotes(); store.set('jumped', '1');
@@ -198,5 +212,6 @@ window.libraryMarkFind = async (frame, mark, offer) => {
 window.libraryMarkToNotes = async (frame, mark) => {
   if (!fromReader(frame) || !reader.marks) return;
   if (!mark) { toast('There is no text under this mark to copy (a scanned page or a figure?). Add a comment to it and copy that.'); return; }
-  await reader.marks.add([mark]);
+  await reader.marks.update();
+  if (fromReader(frame)) await reader.marks.add([mark]);
 };

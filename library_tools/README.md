@@ -132,8 +132,8 @@ safe when you leave:
 In a small window the button is called *Save*, and it is blue while something is not saved yet.
 If a save fails, the toolbar says "Not saved" with the reason and keeps *Save to library* active. The
 PDF may be renamed or moved in your file manager while it is open: the app finds it again.
-With **Settings → Save highlights… automatically** off, only *Save to library* saves, and the
-app asks before you leave with unsaved annotations.
+With **Settings → Save highlights… automatically** off, only *Save to library* saves the PDF (*To notes*
+writes your notes, not the PDF), and the app asks before you leave with unsaved annotations.
 
 **Copy highlights and comments into your notes.** Select a highlight and press *To notes*
 beside it, or open *Highlights and comments* above the notes: it lists all of them in this PDF, also
