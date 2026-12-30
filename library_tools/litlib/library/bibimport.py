@@ -553,13 +553,15 @@ class BibImportMixin:
                     meta["arxiv"] = meta["arxiv"] or rec.get("arxiv", "")
                 if item_kind(meta) == "other" and item_kind(rec) != "other" and meta.get("published"):   # registered without its kind
                     meta["type"] = rec["type"]
+                if {item_kind(meta), item_kind(rec)} == {"chapter", "conference"}:   # lectures printed as a book: publishers call it either
+                    meta["type"] = rec["type"]
                 meta["abstract"] = meta.get("abstract") or rec.get("abstract", "")
                 for k in ("year", "journal", "journal_abbr", "volume", "issue", "pages", "publisher"):   # what only the file has
                     if meta.get("published") == rec.get("published"):
                         meta[k] = meta.get(k) or rec.get(k)
                 for k in EXTRA_FIELDS:
                     if rec.get(k):
-                        meta[k] = meta.get(k) or rec[k]
+                        meta[k] = rec[k] if k == "isbn" else meta.get(k) or rec[k]   # that of the printing you have
                 if len(meta["authors"]) == 1:   # some publishers register the first author only
                     meta["authors"] = merge_authors(meta["authors"], rec["authors"], proceedings=False)
                 meta["authors"] = better_spelled(_in_file_order(meta["authors"], rec["authors"]), rec["authors"])

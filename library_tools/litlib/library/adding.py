@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 
+from ..citations import numbers_of_inspire
 from ..cleanup import with_lost_letters
 from ..files import free_path, shown_path
 from ..metadata import download_arxiv_pdf, fetch_metadata, same_people
@@ -40,7 +41,7 @@ class AddMixin:
     @staticmethod
     def has_number(text):
         """Whether an arXiv ID, a DOI or a link was typed, not a title or an ISBN."""
-        ids = ids_from_text(text)
+        ids = ids_from_text(text)   # a link to INSPIRE is one too
         return bool(ids.get("arxiv") or ids.get("doi")) or text.startswith("http")
 
     def add(self, text, folder="", pdf=False, tags=(), projects=(), status="", ask=False, arxiv="", reference=""):
@@ -79,6 +80,7 @@ class AddMixin:
         State.offline = State.offline_requested
         if arxiv and not ids.get("arxiv"):
             ids["arxiv"] = arxiv
+        ids = numbers_of_inspire(text, ids)
         if _CUT_NUMBER_RE.fullmatch(text.strip()):
             raise ValueError(f"\u201c{text.strip()}\u201d looks like an arXiv number that is cut off: they look like 2004.09812 or hep-th/9711200.")
         if ask and not self.has_number(text):
@@ -248,7 +250,11 @@ class AddMixin:
         bool
             False if the person should be asked.
         """
-        if similarity(rec.get("title", ""), meta["title"]) >= 0.8 or title_in_text(meta["title"], text):
+        if similarity(rec.get("title", ""), meta["title"]) >= 0.8:
+            return True
+        if known and title_in_text(rec.get("title", ""), text[:4000]):   # the PDF has the title it is filed under: a sister paper shares its words
+            return False
+        if title_in_text(meta["title"], text):
             return True
         if len(text) < 200:   # nothing to compare with
             return not known
@@ -474,7 +480,12 @@ class AddMixin:
         State.offline = State.offline_requested
         items = []
         for n, item in enumerate(raw, 1):
-            ids = ids_from_text(item["url"], item["text"])
+            ids, failed = ids_from_text(item["url"], item["text"]), ""
+            try:
+                ids = numbers_of_inspire(item["url"], ids) if item["url"] not in (known or {}) else ids
+            except NetworkError as err:
+                failed = plain_error(err)
+                say(f"    ! {failed}")
             label = item["text"] or item["url"]
             say(f"  {n}/{len(raw)}: {label[:80]}")
             progress(n, len(raw) + len(lines), "papers")
@@ -483,8 +494,8 @@ class AddMixin:
                 say(f"    already in the library as {here.get('key')}")
                 items.append({**item, "meta": {k: here.get(k) for k in META_FIELDS}})
                 continue
-            meta, failed = (known or {}).get(item["url"]), ""
-            if not meta and item["url"] not in (known or {}):
+            meta = (known or {}).get(item["url"])
+            if not failed and not meta and item["url"] not in (known or {}):
                 try:
                     meta = fetch_metadata(ids, {})
                 except NetworkError as err:

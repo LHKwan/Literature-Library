@@ -11,6 +11,21 @@ from .attachments import is_attachment, own_files
 VERSION_RANK = {"published": 0, "unknown": 1, "arxiv": 2}
 
 
+def renamed(f, name):
+    """Give the entry of a PDF its new name; the old ones stay known, for the links in your notes.
+
+    Parameters
+    ----------
+    f : dict
+        File entry, changed in place.
+    name : str
+        The new name.
+    """
+    if f["name"] != name:
+        f["names"] = [n for n in f.get("names", []) if n not in (name, f["name"])][-9:] + [f["name"]]
+        f["name"] = name
+
+
 def has_annotations(f):
     """Whether a PDF is known to hold annotations: saved in the reader, or found in it.
 

@@ -28,6 +28,7 @@ function pageOf(p, ref) {
     name = name.slice(at + 1);
     if (at > 0) i = p.files.findIndex(f => f.name === name && f.folder === folder);
     if (at <= 0 || i < 0) i = p.files.findIndex(f => f.name === name);
+    if (i < 0) i = p.files.findIndex(f => (f.names || []).includes(name));   // renamed since
     if (i < 0) i = p.files.findIndex(f => rest(f.name) === rest(name));
   } else if (!p.files.length) i = -1;
   const place = name => { const v = (part(name) || '').split(',').map(Number); return v.length === 4 && v.every(isFinite) ? v : null; };

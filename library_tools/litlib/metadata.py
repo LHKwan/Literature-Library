@@ -214,7 +214,10 @@ def http_get(url, host_gap=0.0, retries=3, binary=False, max_bytes=None, hosts=N
                 busy += 1
                 if busy > (len(BUSY_WAITS) if patient else HASTY_WAITS):
                     break
-                time.sleep(_retry_after(err) or BUSY_WAITS[busy - 1])
+                wait = _retry_after(err) or BUSY_WAITS[busy - 1]
+                if patient and wait >= 5:
+                    say(f"  {host} is busy: asking again in {wait:.0f} seconds")
+                time.sleep(wait)
                 continue
             if err.code not in (408, 500, 502, 504):
                 _refusals[host] = _refusals.get(host, 0) + 1
@@ -225,6 +228,8 @@ def http_get(url, host_gap=0.0, retries=3, binary=False, max_bytes=None, hosts=N
         except (urllib.error.URLError, OSError) as err:
             _last_call[host] = time.time()
             last_error = str(getattr(err, "reason", err))
+            if patient and time.time() - turn > 20 and attempt < retries:
+                say(f"  {host} has not answered so far: asking again")
         if attempt < retries:
             time.sleep(2 * attempt)
     if busy:

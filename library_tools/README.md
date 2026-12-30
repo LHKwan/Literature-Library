@@ -245,7 +245,7 @@ for a PDF that another program changed, as it would take away that program's ann
 
 ## Adding papers
 
-**+ Add paper** takes a link, an arXiv ID or a DOI, and downloads the PDF if arXiv or an open-access journal has one.
+**+ Add paper** takes a link (arXiv, a journal, INSPIRE), an arXiv ID or a DOI, and downloads the PDF if arXiv or an open-access journal has one.
 DOIs of data sets, software and theses (Zenodo, universities) work as well. A large PDF shows how much has arrived. Papers you download by hand go into `papers/` (a
 sub-folder is a project); then press *Rescan folder*. You can add the next paper while the last one is
 still being fetched; they wait in line.
@@ -309,7 +309,7 @@ Someday
 - https://quantum-journal.org/papers/q-2017-09-19-29/
 ```
 
-- **Papers.** Links (arXiv, doi.org, journal pages), DOIs with or without `doi:`, and arXiv
+- **Papers.** Links (arXiv, doi.org, INSPIRE, journal pages), DOIs with or without `doi:`, and arXiv
   IDs with or without `arXiv:`, old ones such as `cond-mat/0403310` included. A line can name
   several.
 - **Titles.** A line of three words or more without a number, and without papers under it, may be the title of a paper, or a

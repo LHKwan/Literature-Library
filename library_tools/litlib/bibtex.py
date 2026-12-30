@@ -374,13 +374,15 @@ def bibtex(record, full_journal=False, eprint=True, latex=False):
         kind = {"conference": "inproceedings", "chapter": "incollection"}.get(item_kind(record), "article")
         venue = journal_name(record, full_journal or kind == "incollection" or kind == "inproceedings" and not record.get("volume"))   # one book, not a series: never abbreviated
         fields.append(("journal" if kind == "article" else "booktitle", _bib_text(venue)))
-        pages = re.sub(r"\s*[\u2010-\u2014]\s*", "-", record.get("pages", ""))
+        pages = re.sub(r"\s*[\u2010-\u2014]\s*|(?<=\d)\s+-+\s*(?=\d)", "-", record.get("pages", ""))
         if re.fullmatch(r"(\w+)-\1", pages):   # "P08024-P08024" is one article number
             pages = pages.split("-")[0]
         if re.fullmatch(r"[\w:.]+-[\w:.]+", pages):
             pages = pages.replace("-", "--")
         if kind == "incollection":
             fields += [("editor", people_of("editors")), publisher, isbn]
+        elif kind == "inproceedings" and not record.get("volume"):   # a book, not a volume of a series or a journal
+            fields.append(publisher)
         # the issue says nothing that volume and pages do not say, unless there is no volume (Publ. Math. IHES 52)
         issue = "" if record.get("volume") or kind != "article" else record.get("issue") or ""
         fields += [("volume", _bib_text(record.get("volume", ""))), ("number", _bib_text(str(issue))), ("pages", _bib_text(pages)), year, doi]
