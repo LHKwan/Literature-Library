@@ -102,6 +102,7 @@ port if that one is busy), so a bookmark keeps working in the browser that the a
 | Move from Zotero or Mendeley | *Import list → Choose the exported folder…*: papers, PDFs, notes and keywords ([how to export](library_tools/README.md#from-zotero-mendeley-or-a-bib-file)). |
 | Read and annotate | Click a title. Highlight, comment or draw: each is saved into the PDF automatically (or press Ctrl+S). |
 | Copy a highlight into your notes | Select it and press *To notes*; or use the list *Highlights and comments* above the notes, one at a time or all new ones. |
+| Go from a quote to its highlight, or back | Double-click the quote in the notes, or the highlight in the PDF. |
 | Link one paper to another | Type `[[` in the notes and pick the paper. Its *Details* then say *Mentioned in*. |
 | Go back to the list | *← Library*, or the browser's Back button. F5 keeps the paper open at its page, and you can bookmark it. |
 | See where a link in a PDF leads | Hold the mouse over it for a preview: the reference, the equation, or the whole figure or table with its caption. Click to go there, *↩* to come back. |

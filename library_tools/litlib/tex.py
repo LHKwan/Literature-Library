@@ -24,7 +24,7 @@ IMAGE = re.compile(r"!\[((?:[^\[\]\n]|\[[^\[\]\n]*\])*)\]\(([^)\s]+)\)")
 _EMBED = re.compile(r"!\[\[([^\[\]|#\n]+\.(?:png|jpe?g|gif|webp))(?:\|([^\[\]\n]*))?\]\]", re.I)   # Obsidian's
 _SPACED = re.compile(r"(!\[(?:[^\[\]\n]|\[[^\[\]\n]*\])*\]\()(?:<([^<>\n]+)>|((?:[^()\n]|\([^()\n]*\))+?\.(?:png|jpe?g|gif|webp)))\)", re.I)
 _TO_NOTE = re.compile(r"\[([^\]\n]+)\]\(<?([^()<>\n:]+)\.md>?\)")
-PAGE_LINK = re.compile(r"\[([^\]\n]+)\]\(#page=\d+(?:&file=[^()\s]+)?\)")   # to a page of the paper's own PDF
+PAGE_LINK = re.compile(r"\[([^\]\n]+)\]\(#page=\d+(?:&[^()\s]+)?\)")   # to a page of the paper's own PDF
 _ITEM = re.compile(r"(\s*)([-*+]|\d+[.)])\s+(.*)$")
 _RULE = re.compile(r"\s{0,3}(?:-\s*){3,}$|\s{0,3}(?:\*\s*){3,}$")
 _TABLE = re.compile(r"\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$")

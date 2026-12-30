@@ -59,6 +59,10 @@
     font: 600 12px/1 system-ui, "Segoe UI", sans-serif; white-space: nowrap; cursor: pointer; }
   .editToolbar .libraryToNotes:hover { text-decoration: underline; }
   .editToolbar .libraryToNotes:disabled { opacity: .5; }
+  /* a highlight that was jumped to (readerShowMarks) */
+  .libraryFlash { position: absolute; z-index: 5; pointer-events: none; border-radius: 3px; outline: 2px solid #d9480f; outline-offset: 2px;
+    background: rgba(255, 146, 43, .45); animation: libraryFlash 1.8s ease-out forwards; }
+  @keyframes libraryFlash { 0%, 50% { opacity: 1; } 100% { opacity: 0; } }
   /* comments made in other programs (ui/reader/oldnotes.js) */
   .libraryOld { cursor: pointer; }
   .libraryOldTop { font-size: 12px; opacity: .7; margin-bottom: 4px; }
@@ -210,12 +214,34 @@
   }
   window.readerGuessedLinks = () => guessed ? [...guessed.values()].flat() : null;   // for tests
 
-  // to a page, or to a place on it (page links in the notes, the list of highlights)
-  window.readerGoTo = (page, rect) => {
+  // to a page (page links in the notes)
+  window.readerGoTo = page => {
     if (!app || !app.pdfDocument || page > app.pdfDocument.numPages) return;
     rememberPlace();
-    if (rect) app.pdfLinkService.goToXY(page, rect[0], rect[3], {center: 'both'});
-    else app.pdfViewer.scrollPageIntoView({pageNumber: page});
+    app.pdfViewer.scrollPageIntoView({pageNumber: page});
+  };
+  // to a highlight (from its quote, or the list of highlights), which lights up for a moment. Several: a sentence over
+  // a page break. opening: the PDF was opened for this, so there is no place to go back to.
+  window.readerShowMarks = async (found, opening) => {
+    if (!app || !app.pdfDocument) return;
+    await window.readerPlaced;
+    found = found.filter(m => m.page <= app.pdfDocument.numPages);
+    if (!found.length) return;
+    if (!opening) rememberPlace();
+    const m = found[0], first = [...m.boxes].sort((a, b) => Math.abs(a[3] - m.top) - Math.abs(b[3] - m.top))[0];
+    app.pdfLinkService.goToXY(m.page, first[0], first[3], {center: 'both'});
+    for (const old of document.querySelectorAll('.libraryFlash')) old.remove();
+    for (const m of found) {
+      const {div, viewport} = app.pdfViewer.getPageView(m.page - 1);
+      for (const b of m.boxes) {
+        const [x0, y0, x1, y1] = [...viewport.convertToViewportPoint(b[0], b[1]), ...viewport.convertToViewportPoint(b[2], b[3])], box = document.createElement('div');
+        box.className = 'libraryFlash';
+        Object.assign(box.style, {left: 100 * Math.min(x0, x1) / viewport.width + '%', top: 100 * Math.min(y0, y1) / viewport.height + '%',
+          width: 100 * Math.abs(x1 - x0) / viewport.width + '%', height: 100 * Math.abs(y1 - y0) / viewport.height + '%'});
+        box.addEventListener('animationend', () => box.remove());
+        div.append(box);
+      }
+    }
   };
   window.readerBack = back;             // the library page forwards Alt+Left and Backspace here
   window.readerCanGoBack = () => backStack.length > 0;
@@ -424,7 +450,7 @@
       marks = window.LibraryMarks.attach(app, () => state, async () => {
         for (let i = 0; saving && i < 100; i++) await new Promise(r => setTimeout(r, 100));
         return !changed() || save({auto: true});
-      });
+      }, closeMenus);
       window.LibraryPreview.attach(app, a => guessedLink.get(a));
     });
   };

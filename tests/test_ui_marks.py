@@ -55,7 +55,7 @@ def wait_notes(ui, words):
     raise AssertionError(f"{words!r} not in {notes_text(ui)!r}")
 
 
-QUOTE = "> “The entropy grows with late-time relaxation of the chain, which costs \\$5.” ([p. 1](#page=1))\n\nKey claim"
+QUOTE = "> “The entropy grows with late-time relaxation of the chain, which costs \\$5.” ([p. 1](#page=1&at=48,764,300,787))\n\nKey claim"
 
 
 def test_one_at_a_time_then_only_the_new_ones(marked):
@@ -73,8 +73,8 @@ def test_one_at_a_time_then_only_the_new_ones(marked):
     page.locator("#reader button", has_text="Hide typing box").click()
     page.locator(".marks button", has_text="Add 3 new to notes").click()
     text = wait_notes(ui, "check")
-    assert text == ("My own words\n\n> “Other late-time words” ([p. 1](#page=1))\n\n[p. 1](#page=1): a box\n\n"
-                    "[p. 2](#page=2): check\nthe sign of $J$")
+    assert text == ("My own words\n\n> “Other late-time words” ([p. 1](#page=1&at=48,752,300,763))\n\n[p. 1](#page=1&at=350,600,430,620): a box\n\n"
+                    "[p. 2](#page=2&at=400,698,422,720): check\nthe sign of $J$")
     page.locator(".marks .hint", has_text="all in your notes").wait_for()
     page.reload()
     page.locator(".marks .hint", has_text="all in your notes").wait_for(timeout=30000)
@@ -110,7 +110,7 @@ def test_at_the_cursor_of_an_open_typing_box(marked):
     box.evaluate("t => t.setSelectionRange(6, 6)")
     page.locator(".marks button", has_text="Highlights and comments").click()
     page.locator(".mark").nth(2).locator("text=To notes").click()
-    assert wait_notes(ui, "a box") == "before\n\n[p. 1](#page=1): a box\n\nafter"
+    assert wait_notes(ui, "a box") == "before\n\n[p. 1](#page=1&at=350,600,430,620): a box\n\nafter"
 
 
 def test_changed_in_another_program_meanwhile(marked):

@@ -118,7 +118,7 @@
       for (const a of here.filter(a => !a.inReplyTo)) {
         const quote = oneLine(words.get(a.id) || '', whole), note = text(a);
         // some programs put the marked words themselves into the comment
-        const mark = {page: number, rect: a.rect, quote, note: plain(note) === quote ? '' : note, right: a.rect[0] > middle, top: startsAt(a, middle)};
+        const mark = {page: number, rect: a.rect, quote, note: plain(note) === quote ? '' : note, boxes: quads(a), right: a.rect[0] > middle, top: startsAt(a, middle)};
         if (quote) Object.assign(mark, reaches(a, items, page.view));
         byId.set(a.id, mark); found.push(mark);
       }
@@ -132,8 +132,9 @@
     return marks.filter(m => m.quote || m.note);
   }
 
-  // file: which file is shown; save: writes finished marks into it and leaves the tool on
-  function attach(app, file, save) {
+  // file: which file is shown; save: writes finished marks into it and leaves the tool on;
+  // closeMenus: closes the open menu of a tool
+  function attach(app, file, save, closeMenus) {
     const O = window.PDFViewerApplicationOptions, viewer = document.getElementById('viewerContainer');
     let saved = null;       // the marks of the file as last saved from here (a promise)
     const tell = () => { try { parent.libraryMarksChanged?.(window); } catch (e) {} };
@@ -164,6 +165,27 @@
         await parent.libraryMarkToNotes?.(window, mark && far(mark) < 16 ? mark : null);
       } finally { button.disabled = false; }
     }
+    // A double-click on a highlight goes to its quote in the notes. If it has none, the highlight is selected as pdf.js
+    // does it, with "To notes" beside it. Text boxes and drawings are opened for editing by a double-click, as before.
+    const at = e => {   // the mark under the mouse, the smallest if there are several
+      const div = e.target.closest('.page'), view = div && app.pdfViewer.getPageView(Number(div.dataset.pageNumber) - 1);
+      if (!view) return () => null;
+      const r = div.getBoundingClientRect(), [x, y] = view.viewport.convertToPdfPoint(e.clientX - r.left - div.clientLeft, e.clientY - r.top - div.clientTop);
+      const size = m => m.boxes.reduce((sum, b) => sum + (b[2] - b[0]) * (b[3] - b[1]), 0);
+      return list => list.filter(m => m.page === view.id && m.boxes.some(b => b[0] - 1 < x && x < b[2] + 1 && b[1] - 1 < y && y < b[3] + 1)).sort((a, b) => size(a) - size(b))[0];
+    };
+    viewer.addEventListener('dblclick', async e => {
+      if (e.button || !e.target.closest || e.target.closest('a, button, .editToolbar, #commentPopup, dialog, .freeTextEditor, .inkEditor, .stampEditor, .freeTextAnnotation, .inkAnnotation, .stampAnnotation')) return;
+      const under = [e.target, ...document.elementsFromPoint(e.clientX, e.clientY)].map(n => n.closest('.highlightAnnotation, .highlightEditor')).find(Boolean);
+      const find = at(e), tool = app.pdfViewer.annotationEditorMode > 0;
+      if (under && !tool) e.stopPropagation();   // not into pdf.js's editing yet
+      if (window.readerAutoSave() && !(await save())) return;   // a highlight made just now; the status says why not
+      const mark = find(await window.readerMarks());
+      if (mark && await parent.libraryMarkFind?.(window, mark, !under)) return;
+      if (!under || tool) return;
+      app.eventBus.on('annotationeditormodechanged', () => setTimeout(closeMenus), {once: true});   // the highlighter's colours could cover "To notes"
+      app.eventBus.dispatch('switchannotationeditormode', {source: window, mode: 9, editId: under.dataset.annotationId || under.id, mustEnterInEditMode: true});
+    }, true);
     new MutationObserver(() => {
       for (const buttons of viewer.querySelectorAll('.editToolbar > .buttons')) {
         const editor = buttons.closest('[id^="pdfjs_internal_editor_"]'), bin = buttons.querySelector('.deleteButton');

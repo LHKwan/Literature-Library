@@ -98,8 +98,8 @@ function renderNotes(text, p) {
       return a ? stash(a[0]) + (a[2] === null ? all : words ? words : stash(esc(a[2]))) + stash(a[1]) : all;
     })
     .replace(/\[([^\]\n]+)\]\((https?:\/\/(?:[^()\s]|\([^()\s]*\))+)\)/g, (_, words, url) => anchor(url) + words + '</a>')
-    .replace(/\[([^\]\n]+)\]\((#page=\d+(?:&amp;file=[^()\s]+)?)\)/g, (_, words, ref) => (p ? stash('<a href="' + esc(pageHref(p, ref.replace('&amp;', '&'))) +
-      '" data-page="' + ref + '" title="Show this page of the PDF">') + words + '</a>' : words))
+    .replace(/\[([^\]\n]+)\]\((#page=\d+(?:&amp;[^()\s]+)?)\)/g, (_, words, ref) => (p ? stash('<a href="' + esc(pageHref(p, ref.replace(/&amp;/g, '&'))) +
+      '" data-page="' + ref + '" title="' + (/&amp;at=/.test(ref) ? 'Show this highlight in the PDF' : 'Show this page of the PDF') + '">') + words + '</a>' : words))
     .replace(/&lt;(https?:\/\/[^\s\u0000]+?)&gt;/g, (_, url) => anchor(url) + stash(url) + '</a>')
     .replace(/(^|[\s(*_~|])(https?:\/\/[^\s\u0000]+)/g, (_, before, url) => {
       let end = /(?:&quot;|&gt;|&lt;|[.,;:!?*_~'])+$/.exec(url); end = end ? end[0] : '';   // punctuation after the address
