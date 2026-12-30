@@ -238,7 +238,9 @@ the version from your other computer): within a few seconds the reader shows the
 If you have highlights here that are not saved yet, both versions are kept: the other
 program's stays as it is, and yours becomes a second PDF, `… (your highlights).pdf`, which the
 reader goes on with. The *Duplicates* tab lists the two. *Remove my annotations* is not offered
-for a PDF that another program changed, as it would take away that program's annotations too.
+for a PDF that another program changed, as it would take away that program's annotations too; *Details* says so.
+
+**The file of the notes is renamed or deleted while you read:** the reader says so, and *Find it…* offers to use the renamed file again.
 
 ## Adding papers
 
@@ -917,7 +919,7 @@ can hold the database and the notes (not the PDFs, which can be downloaded again
 To go back, open *Settings → Backups of the library* and choose a date. Topics, summaries,
 corrections and identifications made since then are undone, and so are this library's settings (name, colours, LaTeX
 macros, citations). *Remove my annotations* still works afterwards. PDFs, their names and the text of your notes are not touched. Papers added since then stay as they are, with key and notes, if they have a PDF; those without a PDF leave the list, and the app names them. A paper that has your highlights or a new file name since then keeps its PDF and notes. The present state is kept as a backup, so you can return to it.
-The list says how each backup differs from now. The state you left is kept as a backup too, to go forward again; the one
+The list says how each backup differs from now (topics, status, details…); of several that differ in nothing, one line stands for all. The state you left is kept as a backup too, to go forward again; the one
 marked *as it is now* is what you went back to, and *before you went back* marks the state you left.
 
 The library folder, with its backups, can be moved between Windows, macOS and Linux: copy the whole folder and open it there with the

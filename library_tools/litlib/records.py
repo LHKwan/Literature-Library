@@ -8,7 +8,7 @@ from .cleanup import CLEANUP_VERSION, keep_better_names
 from .files import one_spelling
 from .itemtypes import EXTRA_FIELDS, NOT_ARTICLES, about, item_kind
 from .settings import today
-from .text import clean_projects, clean_tags, clean_ws, first_family, is_others, name_token, short_title, similarity
+from .text import clean_projects, clean_tags, clean_ws, first_family, is_group, is_others, name_token, short_title, similarity
 
 META_FIELDS = ("title", "authors", "editors_only", "year", "journal", "journal_abbr",
                "publisher", "volume", "issue", "pages", "doi", "type", "arxiv",
@@ -226,6 +226,9 @@ def authors_text(record, limit=3):
     families = [a.get("family", "") for a in authors if not is_others(a)]
     short = ", ".join(families[:limit]) + (" et al." if len(authors) > min(limit, len(families)) else "")
     full = names_text(authors)
+    groups = [re.sub(r"^the | collaborations?$", "", f.strip("{}"), flags=re.I) for f in families if is_group(f)]
+    if groups and len(families) > limit + len(groups) and not is_group(families[0]):   # its members would say nothing
+        short = f"{families[0]} et al. ({', '.join(groups)})"
     if record.get("editors_only") and short:
         short += " (eds.)"
     return short, full
@@ -362,6 +365,29 @@ def same_paper(rec, meta):
             return similarity(rec["title"], meta["title"]) >= 0.97 and (
                 not (rec.get("authors") and meta.get("authors")) or name_token(first_family(rec)) == name_token(first_family(meta)))
     return all(place(rec)) and place(rec) == place(meta) and together and similarity(rec["title"], meta["title"]) >= 0.8
+
+
+def typed_twin(rec, new):
+    """Whether an entry without any number, as typed by hand, may be a paper that is added: the same title, first author and about the same year."""
+    return (rec.get("state") == "ok" and not rec.get("doi") and not rec.get("arxiv") and bool(rec.get("title"))
+            and similarity(rec["title"], new.get("title") or "") >= 0.97 and name_token(first_family(rec)) == name_token(first_family(new))
+            and abs(int(rec.get("year") or 0) - int(new.get("year") or 0)) <= 1)
+
+
+def other_printing(rec, reference):
+    """Whether a reference names another volume and year than an entry has: another edition of a review, say.
+
+    Parameters
+    ----------
+    rec : dict
+        The entry.
+    reference : str
+        The reference as another paper prints it, e.g. ``Living Rev. Relativity 19, 1 (2016)``.
+    """
+    numbers = {n.lstrip("0") for n in re.findall(r"\d+", reference)}
+    volume = re.sub(r"\D", "", str(rec.get("volume") or "")).lstrip("0")
+    years = {int(y) for y in re.findall(r"(?<![\d.])(?:19|20)\d\d(?![\d.])", re.sub(r"\d+[-\u2013]\d+", " ", reference))}
+    return bool(volume and rec.get("year") and years) and volume not in numbers and min(abs(y - int(rec["year"])) for y in years) > 1
 
 
 def has_pdf(rec):

@@ -419,6 +419,7 @@ def _attached(value):
     list of dict
         ``about`` (the attachment's title) and ``paths``: how its path may be meant, the likeliest first.
     """
+    value = re.sub(r"(?<!\\)\\([_&#%$])", r"\1", value)   # signs of LaTeX: Mendeley's "al\_2016.pdf"
     value = re.sub(r"\{?\$?\\(?:text)?backslash\$?(?:\{\}|\})?\$?", lambda m: "\\", value)
     out = []
     for one in re.split(r"(?<!\\);", re.sub(r"file:/+(?=[A-Za-z]:)|file://(?=/)", "", value)):

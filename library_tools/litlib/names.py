@@ -63,6 +63,7 @@ def tidy_name(person, typed=False):
     """
     given, family = (clean_ws(fix_accents(without_marks(person.get(k))).translate(_NO_LETTERS)) for k in ("given", "family"))
     given, family = (re.sub(r"(?<=[^\W\d_]|\.)[\s,*\u2217\u2020\u2021\u00a7\u00b6\u2016]*[*\u2217\u2020\u2021\u00a7\u00b6\u2016]+$", "", n) for n in (given, family))   # marks of footnotes ("Walsh\u2217")
+    given = re.sub(r"(?<=\.)(?=['\u2019]t$)", " ", given)   # "G.'t" + "Hooft"
     given, _, suffix = given.rpartition(" ") if SUFFIX_RE.fullmatch(given.rpartition(" ")[2]) and " " in given else (given, "", "")
     given = given.rstrip(",") if suffix else given   # "W. Kent, Jr." + "Ford"
     family = re.sub(r"^((?:[A-Z]\.)+)(?=[A-Z][a-z])", r"\1 ", family)   # "D.Anglin"
@@ -190,8 +191,15 @@ def settled(authors, others, text):
     return out
 
 
+def is_spelled_out(name, other):
+    """Whether ``name`` is ``other`` with "ue" for "ü" and so on ("Luescher", "Lüscher")."""
+    spelled = other.lower().translate({0xe4: "ae", 0xf6: "oe", 0xfc: "ue", 0xf8: "oe", 0xe5: "aa"})
+    return spelled != other.lower() and fold_for_search(spelled) == fold_for_search(name)
+
+
 def better_spelled(authors, others):
-    """Surnames with the capitals and accents that only another source has: "LeCun" for "Lecun", "García" for "Garcia".
+    """Surnames with the capitals and accents that only another source has: "LeCun" for "Lecun", "García" for "Garcia",
+    "Lüscher" for "Luescher".
 
     Registers lose them, and nobody adds them by mistake.
 
@@ -211,7 +219,8 @@ def better_spelled(authors, others):
     if len(authors) != len(others):
         return authors
     return [{**a, "family": b["family"]} if a.get("family") != b.get("family") and not b.get("family", "").isupper()
-            and fold_for_search(a.get("family", "")) == fold_for_search(b.get("family", "")) and marks(b["family"]) > marks(a["family"])
+            and (fold_for_search(a.get("family", "")) == fold_for_search(b.get("family", "")) or is_spelled_out(a.get("family", ""), b.get("family", "")))
+            and marks(b["family"]) > marks(a["family"])
             else a for a, b in zip(authors, others)]
 
 

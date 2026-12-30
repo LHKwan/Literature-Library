@@ -23,8 +23,8 @@ LINK = re.compile(r"(!?)\[\[([^\[\]|#\n]+)(#[^\[\]|\n]*)?(?:\\?\|([^\[\]\n]+))?\
 IMAGE = re.compile(r"!\[((?:[^\[\]\n]|\[[^\[\]\n]*\])*)\]\(([^)\s]+)\)")
 _EMBED = re.compile(r"!\[\[([^\[\]|#\n]+\.(?:png|jpe?g|gif|webp))(?:\|([^\[\]\n]*))?\]\]", re.I)   # Obsidian's
 _SPACED = re.compile(r"(!\[(?:[^\[\]\n]|\[[^\[\]\n]*\])*\]\()(?:<([^<>\n]+)>|((?:[^()\n]|\([^()\n]*\))+?\.(?:png|jpe?g|gif|webp)))\)", re.I)
-_TO_NOTE = re.compile(r"\[([^\]\n]+)\]\(<?([^()<>\n:]+)\.md>?\)")
-PAGE_LINK = re.compile(r"\[([^\]\n]+)\]\(#page=\d+(?:&[^()\s]+)?\)")   # to a page of the paper's own PDF
+_TO_NOTE = re.compile(r"\[((?:[^\[\]\n]|\[[^\[\]\n]*\])+)\]\(<?([^()<>\n:]+)\.md>?\)")
+PAGE_LINK = re.compile(r"\[((?:[^\[\]\n]|\[[^\[\]\n]*\])+)\]\(#page=\d+(?:&[^()\s]+)?\)")   # to a page of the paper's own PDF
 _ITEM = re.compile(r"(\s*)([-*+]|\d+[.)])\s+(.*)$")
 _RULE = re.compile(r"\s{0,3}(?:-\s*){3,}$|\s{0,3}(?:\*\s*){3,}$")
 _TABLE = re.compile(r"\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$")
@@ -249,7 +249,7 @@ class NoteTex:
                                                 for part in re.split(r"(`[^`\n]+`)", text)))
         text = re.sub(r"`([^`\n]+)`", lambda m: self._keep(rf"\texttt{{{text_to_tex(m[1], code=True)}}}"), text)
         text = LINK.sub(self._paper, text)
-        text = re.sub(r"\[([^\]\n]+)\]\((https?://(?:[^()\s]|\([^()\s]*\))+)\)",
+        text = re.sub(r"\[((?:[^\[\]\n]|\[[^\[\]\n]*\])+)\]\((https?://(?:[^()\s]|\([^()\s]*\))+)\)",
                       lambda m: self._keep(rf"\href{{{_address(m[2])}}}{{") + m[1] + self._keep("}"), text)
         text = PAGE_LINK.sub(r"\1", text)
         text = re.sub(r"<(https?://[^\s\0]+?)>", lambda m: self._address(m[1]), text)

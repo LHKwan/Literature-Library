@@ -385,7 +385,16 @@ def _numbered_by_inspire(target):
     except NetworkError:
         return None
     entry = arxiv_lookup(number) if number else None
-    return entry if entry and (is_match(entry, target) or same_authors(entry, target)) else None
+    return entry if entry and (is_match(entry, target) or same_authors(entry, target) or len(entry["authors"]) == len(target["authors"])
+                               and fold_for_search(first_family(entry)) == fold_for_search(first_family(target))) else None   # a review with a new title
+
+
+def _another_edition(entry, target):
+    """Whether arXiv says that an entry was printed in another volume, years before or after: another edition of the same review."""
+    years = [int(y) for y in re.findall(r"(?<!\d)(?:19|20)\d\d(?!\d)", entry.get("journal_ref") or "")]
+    numbers = {n.lstrip("0") for n in re.findall(r"\d+", entry.get("journal_ref") or "")}
+    return bool(years and target.get("year") and target.get("volume")) and min(abs(y - target["year"]) for y in years) > 1 \
+        and re.sub(r"\D", "", target["volume"]).lstrip("0") not in numbers
 
 
 ARXIV_FROM = 1990   # arXiv began in 1991: an earlier paper is there only if somebody put it there later
@@ -425,7 +434,7 @@ def arxiv_search(target):
     for query in queries:
         best, best_score = None, 0.0
         for entry in arxiv_entries({"search_query": query, "max_results": 25}):
-            if target.get("year") and entry["year"] > target["year"] + 1 or supplement_title(entry["title"]):
+            if target.get("year") and entry["year"] > target["year"] + 1 or supplement_title(entry["title"]) or _another_edition(entry, target):
                 continue
             score = is_match(entry, target)
             if query == by_title and score < 2 and not _same_by_title(entry, target):

@@ -23,7 +23,8 @@
     return plain(written(text).replace(/[\ufb00-\ufb06]/g, c => LIGATURES[c])
       .replace(/([\u00a8\u00b4\u02c6\u02dc\u02c7])(\p{L})/gu, (all, a, l) => { const one = (l + ACCENTS[a]).normalize('NFC'); return one.length === 1 ? one : all; })
       .replace(/([\p{L}\d]+)[-\u2010\u00ad]\n\s*(\p{Ll}+)/gu, (_, a, b) => compound(a, b, page) ? a + '-' + b : a + b)
-      .replace(/(\p{L}\u2013)\n\s*(?=\p{L})/gu, '$1'));
+      .replace(/(\p{L}\u2013)\n\s*(?=\p{L})/gu, '$1')
+      .replace(/(\p{L}[-\u2010])\n\s*(?=[\p{Lu}\d])/gu, '$1'));   // "Bose-" over "Einstein"
   }
   // The words under a mark, from the pieces of text on the page: for PDFs whose text is inside a
   // form, where pdf.js finds none. Within a piece, letters are taken to be equally wide.
@@ -52,6 +53,29 @@
     const on = [...lines, line].filter(l => under(a, l)).map(l => squash(l.map(t => t.str || '').join('')));
     const kept = words.split('\n').filter(w => on.some(l => l.includes(squash(w)) || (l && squash(w).includes(l))));
     return kept.length ? kept.join('\n') : words;
+  }
+  // pdf.js leaves out the last letter of a line, and the end of the line with it, when the mark is a hair narrower than
+  // the line ("a particula" + "challenge"). They are put back where the words on both sides are those of the page.
+  function mended(words, a, items) {
+    const lines = [], boxes = quads(a);
+    let line = [];
+    for (const t of items) { line.push(t); if (t.hasEOL) { lines.push(line); line = []; } }
+    const rows = [...lines, line].map(l => l.filter(t => t.str && t.transform)).filter(l => l.length).map(l => {
+      const last = l[l.length - 1], size = Math.abs(last.transform[3]), y = last.transform[5] + 0.2 * size, box = boxes.filter(b => b[1] < y && y < b[3]);
+      return {text: l.map(t => t.str).join('').trimEnd(), on: box.length > 0, toEnd: box.some(b => Math.abs(b[2] - last.transform[4] - last.width) < 0.6 * size)};
+    });
+    rows.forEach(({text, on, toEnd}, i) => {
+      const next = rows[i + 1];
+      if (!on || !toEnd || text.length < 12) return;
+      for (let k = 0; k < 4; k++) {
+        const left = text.slice(-10 - k, text.length - k), lost = text.slice(text.length - k);
+        if (next && next.on) {
+          const right = next.text.slice(0, 8);
+          if (words.includes(left + right)) { words = words.replace(left + right, () => left + lost + '\n' + right); return; }
+        } else if (k && words.endsWith(left)) { words += lost; return; }
+      }
+    });
+    return words;
   }
   // The number of a reference or footnote stands small and high behind a word: it is not part of the
   // sentence. After a single letter or a digit it is an exponent, and stays.
@@ -118,7 +142,7 @@
       if (words.size || bare.length) {
         ({items} = await page.getTextContent());
         for (const a of bare) words.set(a.id, under(a, items));
-        for (const a of here) if (words.has(a.id) && !bare.includes(a)) words.set(a.id, touched(words.get(a.id), a, items));
+        for (const a of here) if (words.has(a.id) && !bare.includes(a)) words.set(a.id, touched(mended(words.get(a.id), a, items), a, items));
         for (const [id, w] of words) words.set(id, withoutPageNumber(withoutNotes(w, items), items));
         whole = items.map(t => (t.str || '') + (t.hasEOL ? '\n' : '')).join('');
       }
@@ -209,6 +233,17 @@
       app.eventBus.on('annotationeditormodechanged', () => setTimeout(closeMenus), {once: true});   // the highlighter's colours could cover "To notes"
       app.eventBus.dispatch('switchannotationeditormode', {source: window, mode: 9, editId: under.dataset.annotationId || under.id, mustEnterInEditMode: true});
     }, true);
+    // The buttons beside a mark near the edge of the window would be cut off: moved until they are inside.
+    const keepInside = () => {
+      const box = viewer.getBoundingClientRect(), right = box.left + viewer.clientWidth;
+      for (const bar of viewer.querySelectorAll('[data-main-rotation="0"] .editToolbar')) {
+        bar.style.translate = '';
+        const r = bar.getBoundingClientRect(), by = r.left < box.left + 4 ? box.left + 4 - r.left : Math.min(0, right - 4 - r.right);
+        if (r.width && by) bar.style.translate = by + 'px 0';
+      }
+    };
+    for (const what of ['pointerup', 'focusin']) viewer.addEventListener(what, () => setTimeout(keepInside));
+    app.eventBus.on('scalechanging', () => setTimeout(keepInside, 300));
     new MutationObserver(() => {
       for (const buttons of viewer.querySelectorAll('.editToolbar > .buttons')) {
         const editor = buttons.closest('[id^="pdfjs_internal_editor_"]'), bin = buttons.querySelector('.deleteButton');
@@ -220,6 +255,7 @@
         line.className = 'divider';
         bin.before(button, line);
       }
+      setTimeout(keepInside);
     }).observe(viewer, {childList: true, subtree: true});
 
     return {saved: () => { saved = fromFile(); saved.catch(() => { saved = null; }); tell(); }};

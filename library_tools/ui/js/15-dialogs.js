@@ -115,7 +115,7 @@ window.libraryAddReference = (frame, text) => {
   const here = DATA.papers.find(p => p.key && (number && p.arxiv === number[1] || doi && (p.doi || '').toLowerCase() === typed.toLowerCase()));
   const own = here || (typed === text && ownReference(text));
   if (own) { toast('In your library already: ' + own.key); return; }
-  openAdd({text: typed});
+  openAdd({text: typed, reference: text});
 };
 // The paper of the library that a reference names: its first author, with its title or its volume and first page.
 function ownReference(text) {
@@ -146,7 +146,7 @@ function openAdd(before) {
     if (!text.value.trim()) { text.focus(); return; }
     const f = folder.value === '__new__' ? '' : folder.value;
     const body = {type: 'add', text: text.value.trim(), pdf: pdf.checked, folder: pdf.checked ? f : '',
-      projects: !pdf.checked && f ? [f.split('/')[0]] : [], tags: topics.value, status: status.value};
+      projects: !pdf.checked && f ? [f.split('/')[0]] : [], tags: topics.value, status: status.value, reference: was.reference || ''};
     const again = {...body, folderChoice: folder.value};
     closeModal();
     const started = await startJob(body, 'Adding ' + cut(body.text, 60), async (job, card) => {

@@ -13,7 +13,7 @@ import re
 import unicodedata
 
 from .journals import abbreviate_words
-from .names import fuller_given, settled, tidy_name
+from .names import fuller_given, is_spelled_out, settled, tidy_name
 from .text import ascii_fold, clean_ws, fix_accents, other_script, outside_math, tex_accents
 
 # Raised when the repairs below change: entries made before are repaired once more
@@ -141,7 +141,7 @@ def merge_authors(crossref, arxiv, proceedings=True):
             a = arxiv[i]
         if twin and _has_accents(twin.get("family", "") + twin.get("given", "")) \
                 and not _has_accents(a["family"] + a["given"]) \
-                and ascii_fold(twin.get("family", "")) == a["family"]:
+                and (ascii_fold(twin.get("family", "")) == a["family"] or is_spelled_out(a["family"], twin.get("family", ""))):
             given = twin.get("given", "") if ascii_fold(twin.get("given", "")) == a["given"] else a["given"]
             a = {"given": given, "family": twin["family"]}
         if twin:

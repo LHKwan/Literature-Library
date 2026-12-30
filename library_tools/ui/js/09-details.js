@@ -147,7 +147,8 @@ function detailsGrid(p, withNotes) {
       f.damaged ? el('span', {class: 'badge warn', title: 'Download it again and put it in place of this one'}, 'damaged: ' + f.damaged) : null,
       f.password ? passwordBadge() : null, textBadge(f),
       APP && f.edited ? el('button', {class: 'link small', title: 'Restore the PDF exactly as it was before you annotated it',
-        onclick: () => undoEdits(p, f)}, 'Remove my annotations') : null,
+        onclick: () => undoEdits(p, f)}, 'Remove my annotations')
+        : APP && annotated(f) ? el('span', {class: 'hint', title: 'The app can restore only a PDF whose first highlights were made here and that no other program has changed since'}, 'annotated or changed in another program: remove annotations there') : null,
       fileActions(p, f),
       APP ? el('button', {class: 'link danger small', title: 'Move this PDF to the trash (you can undo it in the Removed tab)',
         onclick: () => trashFile(p, f)}, 'Move to trash') : null));
