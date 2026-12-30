@@ -242,7 +242,7 @@ function attachedBadge(p) {
 const SUMMARY_LONG = 300;  // characters: shorter summaries are never cut
 // Its words without the marks of headings, lists, links and emphasis; maths stays as it is.
 const withoutMarkdown = text => text.split(/(\$\$?(?:\\.|[^$\\])+\$\$?)/).map((part, i) => i % 2 ? part : part
-  .replace(/(^|\n)[ \t]*(?:#{1,6}|[-*+]|>)[ \t]+/g, '$1').replace(/!?\[([^\]\n]+)\]\([^)\s]+\)/g, '$1').replace(/\*\*(.+?)\*\*|~~(.+?)~~|`([^`\n]+)`/g, '$1$2$3')
+  .replace(/(^|\n)[ \t]*(?:#{1,6}|[-*+]|>)[ \t]+/g, '$1').replace(/!?\[((?:[^\[\]\n]|\[[^\[\]\n]*\])+)\]\([^)\s]+\)/g, '$1').replace(/\*\*(.+?)\*\*|~~(.+?)~~|`([^`\n]+)`/g, '$1$2$3')
   .replace(/(^|[\s(])([*_])([^*_\n]+)\2(?=[\s).,;:!?]|$)/g, '$1$3')).join('');
 function summaryLines(p) {
   const text = el('p', {class: 'summary'}, p.summary_auto ? el('span', {class: 'auto', title: 'First sentences of the abstract; write your own or let Gemini or Claude write one in Details'}, 'from abstract')

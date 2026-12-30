@@ -69,7 +69,10 @@ function notesBox(p, compact) {
   const imageBtn = el('button', {class: 'link small', hidden: true, title: 'Add an image from this computer; you can also paste one (Ctrl+V) or drop it here',
     onclick: () => chooseImages(addImages)}, 'Add image…');
   const conflict = el('div', {class: 'conflict', hidden: true});
+  let gone = false;   // its file was there a moment ago
   const show = text => {
+    if (!text && gone) { put(rendered, el('span', {class: 'small warn'}, 'The file of these notes was renamed or deleted outside the app. ',
+      el('button', {class: 'link', onclick: async () => { await reload(); if ((DATA.questions || []).length) openQuestions(); else toast('It is there again, or it was empty.'); }}, 'Find it…'))); return; }
     rendered.innerHTML = text ? renderNotes(text, APP ? p : null) : '<span class="muted small">No notes yet.' + (APP ? ' Click <b>Add notes</b>' + (codeBtn ? ' or open the file in VS Code' : '') + '.' : '') + '</span>';
     for (const b of APP ? rendered.querySelectorAll('blockquote') : []) if (b.querySelector('a[data-page]')) b.title = 'Double-click to show it in the PDF';
     typeset(rendered);
@@ -164,6 +167,7 @@ function notesBox(p, compact) {
     if ((dirty || saving) && !discard) return;   // typed meanwhile: saving looks at both
     conflict.hidden = true;
     if (j.version === version && !discard) return;
+    gone = !!version && !j.version && !!body.trim();
     body = j.body; version = j.version; p.notes = body; p.notes_version = version; dirty = false; prepareOne(p);
     if (ta) setText(body);
     show(body); label(); rowCache.delete(p.id);

@@ -9,8 +9,8 @@ import stat
 import time
 
 from ..files import same_file, save_text
-from ..records import authors_text
-from ..settings import NOTES_DIR, ConflictError, say
+from ..records import names_text
+from ..settings import MANY_AUTHORS, NOTES_DIR, ConflictError, say
 
 
 def decode_note(data):
@@ -99,7 +99,8 @@ class NotesMixin:
     def _front_matter(rec, more=()):
         """Header written at the top of a note file (for reading it outside the app), with the lines
         that were added to it in another program."""
-        short, full = authors_text(rec, limit=99)
+        authors = rec.get("authors", [])
+        full = names_text(authors, limit=20 if len(authors) > MANY_AUTHORS else 0)   # the members of a collaboration would fill pages
         return ("---\n"
                 f"paper: {rec.get('key') or rec['id']}\n"
                 f"title: {json.dumps(rec.get('title', ''), ensure_ascii=False)}\n"

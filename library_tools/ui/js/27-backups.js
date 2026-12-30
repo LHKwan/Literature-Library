@@ -11,6 +11,13 @@ function backupSettings() {
     let found;
     try { found = (await api('/api/backups')).backups; } catch (e) { put(list, e.message); return; }
     if (!found.length) { put(list, el('span', {class: 'small muted'}, 'None yet: the first one is made when something changes.')); return; }
+    // of those that differ from now in nothing or in the same things, one after the other, the newest is enough
+    const words = new Map(found.map(b => [b, b.papers === null ? '' : backupDiffers({...b, left: false})])), said = b => words.get(b);
+    found = found.filter((b, i) => {
+      const above = found.slice(0, i).reverse().find(o => !o.folded);
+      if (!above || above.same || b.same || !said(b) || said(b) !== said(above) || (b.fields || []).length) return true;
+      b.folded = true; above.alike = (above.alike || 0) + 1; return false;
+    });
     const time = (b, timeStyle) => new Date(b.date).toLocaleString(undefined, {dateStyle: 'medium', timeStyle});
     put(list, found.map(b => {
       const when = time(b, found.some(o => o !== b && time(o, 'short') === time(b, 'short')) ? 'medium' : 'short');   // with seconds, if they tell two apart
@@ -26,8 +33,8 @@ function backupDiffers(b) {
   if (b.same) return ' \u00b7 as it is now';
   const which = k => { const n = (b.names || {})[k] || []; return n.length ? ' (' + n.join(', ') + (b[k] > n.length ? '\u2026' : '') + ')' : ''; };
   const out = dots(b.gone ? b.gone + ' not here now' + which('gone') : '', b.newer ? 'without ' + b.newer + ' of now' + which('newer') : '',
-    b.changed ? b.changed + ' with other details, topics or status' + which('changed') : '');
-  return ' · ' + (out || 'the same papers and details as now') + (b.left ? ' · before you went back' : '');
+    b.changed ? b.changed + ' with other ' + ((b.fields || []).join(', ') || 'details') + which('changed') : '');
+  return ' · ' + (out || 'the same papers and details as now' + (b.alike ? ' (and ' + plural(b.alike, 'earlier backup') + ' like it)' : '')) + (b.left ? ' · before you went back' : '');
 }
 async function restoreBackup(b, when) {
   if (!confirm('Go back to the library as it was on ' + when + ' (' + plural(b.papers, 'paper') + ')?\n\n' +

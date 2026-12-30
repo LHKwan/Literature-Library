@@ -473,7 +473,8 @@ def bare_doi(value):
     return urllib.parse.unquote(value[m.end():]) if m else re.sub(r"^doi(?::\s*|\s+(?=10\.))", "", value, flags=re.I)
 
 
-_GROUP_RE = re.compile(r"\b(?:collaborations?|consortium|group|team|project|survey|network|experiment|committee|observatory)$", re.I)
+_GROUP_RE = re.compile(r"\b(?:collaborations?|consortium|group|team|project|survey|network|experiment|committee|observatory)(?:\s*\([^()]*\))?$", re.I)
+_GROUPS_RE = re.compile(r"\bcollaborations$", re.I)   # "Fermilab Lattice, HPQCD, and MILC Collaborations"
 
 
 def one_english(text):
@@ -497,7 +498,7 @@ def is_group(name):
         a word for a group: "Collaboration", "Consortium", "Team", "Project", "Survey"...
     """
     name = clean_ws(name)
-    return bool(re.fullmatch(r"\{.+\}", name) or (" " in name and "," not in name and _GROUP_RE.search(name)))
+    return bool(re.fullmatch(r"\{.+\}", name) or (" " in name and ("," not in name and _GROUP_RE.search(name) or _GROUPS_RE.search(name))))
 
 
 def without_marks(name):

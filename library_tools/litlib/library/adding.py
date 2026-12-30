@@ -10,8 +10,8 @@ from ..openaccess import free_pdf
 from ..pdfs import file_sha1, find_ids, ids_from_text, is_arxiv_doi, read_pdf, title_hints
 from ..finding import named_in
 from ..reading_lists import A_BOOK, NO_NUMBER, NO_PAPER, may_be_title, parse_reading_list
-from ..records import (META_FIELDS, apply_meta, authors_text, differences, same_number, file_stem, has_pdf, new_record, same_paper,
-                       venue_text)
+from ..records import (META_FIELDS, apply_meta, authors_text, differences, same_number, file_stem, has_pdf, new_record, other_printing, same_paper,
+                       typed_twin, venue_text)
 from ..messages import plain_error
 from ..settings import (ARXIV_ID_RE, ARXIV_URL_RE, BOOK_TYPES, DOI_RE, NO_TAG_HEADINGS, PAPERS_DIR, STATUS_WORDS, STATUSES,
                         NetworkError, RefusedError, ServiceBusyError, State, notice, progress, say, today)
@@ -21,6 +21,9 @@ from ..updates import APS_PREFIX, aps_targets
 from .projects import check_folder_name
 from .attachments import order_files, own_files
 from .copies import has_annotations
+
+_CUT_NUMBER_RE = re.compile(r"(?:arxiv:\s*)?(?:(?:astro-ph|cond-mat|gr-qc|hep-(?:ex|lat|ph|th)|math-ph|nlin|nucl-(?:ex|th)|physics|quant-ph|math|cs|q-bio)"
+                            r"(?:\.[A-Z]{2})?/\d{1,6}|\d{4}\.\d{1,3})", re.I)
 
 
 class AddMixin:
@@ -40,7 +43,7 @@ class AddMixin:
         ids = ids_from_text(text)
         return bool(ids.get("arxiv") or ids.get("doi")) or text.startswith("http")
 
-    def add(self, text, folder="", pdf=False, tags=(), projects=(), status="", ask=False, arxiv=""):
+    def add(self, text, folder="", pdf=False, tags=(), projects=(), status="", ask=False, arxiv="", reference=""):
         """Add a paper from a link, arXiv ID or DOI.
 
         Parameters
@@ -59,6 +62,8 @@ class AddMixin:
             With only a title or an ISBN to go by, add nothing: return what fits, to choose from.
         arxiv : str
             Its arXiv ID, if known besides the DOI in ``text``: enough when Crossref does not answer.
+        reference : str
+            The reference in another paper that it was looked for with: a remark is made if that names another printing.
 
         Returns
         -------
@@ -74,6 +79,8 @@ class AddMixin:
         State.offline = State.offline_requested
         if arxiv and not ids.get("arxiv"):
             ids["arxiv"] = arxiv
+        if _CUT_NUMBER_RE.fullmatch(text.strip()):
+            raise ValueError(f"\u201c{text.strip()}\u201d looks like an arXiv number that is cut off: they look like 2004.09812 or hep-th/9711200.")
         if ask and not self.has_number(text):
             return {"found": self.find_online(text)}
         try:
@@ -125,6 +132,13 @@ class AddMixin:
         if preprint:
             notice(f"{preprint.get('key')}, a preprint by the same authors, may be the same paper as {rec.get('key')}: compare the two. If it is, "
                    f"look {preprint.get('key')} up by the DOI {rec['doi']} (Details → Wrong paper?), and the two become one.")
+        twin = next((r for r in self.records if new and r is not rec and typed_twin(r, rec)), None)
+        if twin:
+            notice(f"{twin.get('key')}, which you typed without a DOI or arXiv number, may be the same paper as {rec.get('key')}: compare the two. If it is, "
+                   f"look {twin.get('key')} up by {rec.get('doi') or rec.get('arxiv')} (Details \u2192 Wrong paper?), and the two become one.")
+        if new and other_printing(rec, reference):
+            notice(f"{rec.get('key')} is cited as {venue_text(rec)}, but the reference you added it from says \u201c{reference.strip()[:300]}\u201d: "
+                   "it may mean another edition. Compare the two before you cite.")
         about = self._erratum_of(rec) if new else ""
         if about:   # its record in Crossref does not say so
             notice(f"{rec.get('key')} is not a paper of its own: that DOI is an erratum (or a comment) about "

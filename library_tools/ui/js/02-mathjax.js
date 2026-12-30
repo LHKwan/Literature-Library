@@ -60,7 +60,7 @@ function standardLinks(text) {
   return text.split(/(`[^`\n]+`)/).map((part, i) => i % 2 ? part : part
     .replace(/!\[\[([^\[\]|#\n]+\.(?:png|jpe?g|gif|webp))(?:\|([^\[\]\n]*))?\]\]/gi, (_, path, alt) => '![' + (/^[0-9x]*$/.test(alt || '') ? '' : alt) + '](' + safe(path) + ')')
     .replace(/(!\[(?:[^\[\]\n]|\[[^\[\]\n]*\])*\]\()(?:<([^<>\n]+)>|((?:[^()\n]|\([^()\n]*\))+?\.(?:png|jpe?g|gif|webp)))\)/gi, (_, start, a, b) => start + safe(a || b) + ')')
-    .replace(/\[([^\]\n]+)\]\(<?([^()<>\n:]+)\.md>?\)/g, (all, words, name) => {
+    .replace(/\[((?:[^\[\]\n]|\[[^\[\]\n]*\])+)\]\(<?([^()<>\n:]+)\.md>?\)/g, (all, words, name) => {
       try { name = decodeURIComponent(name); } catch (e) { return all; }
       return paperOfKey(name) ? '[[' + name + '|' + words + ']]' : all;
     })).join('');
@@ -97,8 +97,8 @@ function renderNotes(text, p) {
       const a = no ? null : linkHtml(name, part, words, !!p);
       return a ? stash(a[0]) + (a[2] === null ? all : words ? words : stash(esc(a[2]))) + stash(a[1]) : all;
     })
-    .replace(/\[([^\]\n]+)\]\((https?:\/\/(?:[^()\s]|\([^()\s]*\))+)\)/g, (_, words, url) => anchor(url) + words + '</a>')
-    .replace(/\[([^\]\n]+)\]\((#page=\d+(?:&amp;[^()\s]+)?)\)/g, (_, words, ref) => (p ? stash('<a href="' + esc(pageHref(p, ref.replace(/&amp;/g, '&'))) +
+    .replace(/\[((?:[^\[\]\n]|\[[^\[\]\n]*\])+)\]\((https?:\/\/(?:[^()\s]|\([^()\s]*\))+)\)/g, (_, words, url) => anchor(url) + words + '</a>')
+    .replace(/\[((?:[^\[\]\n]|\[[^\[\]\n]*\])+)\]\((#page=\d+(?:&amp;[^()\s]+)?)\)/g, (_, words, ref) => (p ? stash('<a href="' + esc(pageHref(p, ref.replace(/&amp;/g, '&'))) +
       '" data-page="' + ref + '" title="' + (/&amp;at=/.test(ref) ? 'Show this highlight in the PDF' : 'Show this page of the PDF') + '">') + words + '</a>' : words))
     .replace(/&lt;(https?:\/\/[^\s\u0000]+?)&gt;/g, (_, url) => anchor(url) + stash(url) + '</a>')
     .replace(/(^|[\s(*_~|])(https?:\/\/[^\s\u0000]+)/g, (_, before, url) => {

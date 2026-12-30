@@ -13,6 +13,8 @@ from .notes import decode_note, header_lines, join_notes
 
 _YOURS = ("key", "title", "authors", "year", "journal", "volume", "pages", "doi", "arxiv", "tags", "projects", "reading_status",
           "starred", "summary")   # what is compared, of a backup and the present state
+_FIELDS = {**dict.fromkeys(_YOURS, "details"), "key": "key", "tags": "topics", "projects": "projects", "reading_status": "reading status",
+           "starred": "star", "summary": "summary"}   # in the words of the page
 
 
 def compared(then, here):
@@ -27,14 +29,15 @@ def compared(then, here):
     -------
     dict
         ``gone`` (papers only in the other state), ``newer`` (only here), ``changed`` (with other details, topics or status):
-        how many; and ``names``, with a few keys of each.
+        how many; ``names``, with a few keys of each; and ``fields``, what differs in those changed, in words.
     """
     number = lambda r: (r.get("doi") or r.get("arxiv") or "").lower()  # noqa: E731
     known = {number(r): i for i, r in here.items() if number(r)}   # added on two computers, a paper has two ids
     then = {i if i in here or known.get(number(r), i) in then else known[number(r)]: r for i, r in then.items()}
     other = {"gone": [then[i] for i in then if i not in here], "newer": [here[i] for i in here if i not in then],
              "changed": [here[i] for i in here if i in then and any((then[i].get(k) or "") != (here[i].get(k) or "") for k in _YOURS)]}
-    return {**{k: len(v) for k, v in other.items()},
+    fields = {word for i in here if i in then for k, word in _FIELDS.items() if (then[i].get(k) or "") != (here[i].get(k) or "")}
+    return {**{k: len(v) for k, v in other.items()}, "fields": sorted(fields),
             "names": {k: [r.get("key") or r.get("title", "")[:40] for r in v[:4]] for k, v in other.items()}}
 
 

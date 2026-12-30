@@ -43,7 +43,7 @@ def test_backups_say_what_differs(ui):
     page.locator("header button", has_text="Settings").click()
     page.locator("#mbox summary", has_text="Backups of the library").click()
     page.locator("#mbox .backup").first.wait_for()
-    assert "with other details, topics or status" in page.locator("#mbox .backup").first.inner_text() and not ui.errors
+    assert "with other topics" in page.locator("#mbox .backup").first.inner_text() and not ui.errors
 
 
 def test_a_typed_title_is_not_dropped(ui):

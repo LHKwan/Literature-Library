@@ -621,7 +621,7 @@ class AppHandler(BaseHTTPRequestHandler):
             jid = jobs.enqueue("rescan", lib.scan, refresh=bool(data.get("refresh")), rename=not data.get("keep_names"))
         elif kind == "add":
             how = jobs.enqueue if lib.has_number(data["text"]) else jobs.beside   # a title or an ISBN: only looked for
-            jid = how("add", lib.add_or_wait, data["text"], folder=data.get("folder", ""), ask=True, arxiv=str(data.get("arxiv") or ""),
+            jid = how("add", lib.add_or_wait, data["text"], folder=data.get("folder", ""), ask=True, arxiv=str(data.get("arxiv") or ""), reference=str(data.get("reference") or ""),
                                pdf=bool(data.get("pdf")), tags=data.get("tags", []),
                                projects=data.get("projects", []), status=data.get("status", ""))
         elif kind == "add_waiting":
