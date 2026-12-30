@@ -470,7 +470,8 @@ def bare_doi(value):
     """A typed DOI without its web address or "doi:"."""
     value = clean_ws(str(value or ""))
     m = re.match(r"(?:https?://)?(?:dx\.|www\.)?doi\.org/", value, re.I)
-    return urllib.parse.unquote(value[m.end():]) if m else re.sub(r"^doi(?::\s*|\s+(?=10\.))", "", value, flags=re.I)
+    value = urllib.parse.unquote(value[m.end():]) if m else re.sub(r"^doi(?::\s*|\s+(?=10\.))", "", value, flags=re.I)
+    return re.sub(r"^(10\.\d+)/{2,}", r"\1/", value)
 
 
 _GROUP_RE = re.compile(r"\b(?:collaborations?|consortium|group|team|project|survey|network|experiment|committee|observatory)(?:\s*\([^()]*\))?$", re.I)

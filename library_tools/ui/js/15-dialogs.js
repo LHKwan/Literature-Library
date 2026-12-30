@@ -70,7 +70,12 @@ async function reidentify(p, fields, merge, corrected) {
     const twin = job.result && job.result.twin;
     const other = job.result && job.result.other;
     const mine = job.result && job.result.corrected;
-    if (!twin && !other && !mine) { await reload(); return; }
+    if (!twin && !other && !mine) {
+      await reload();
+      const q = byId((job.result || {}).id || p.id) || byId(p.id);
+      if (q) toast('Found: ' + dots(q.key, plain(q.title), q.venue), 6000);
+      return;
+    }
     askWhenFree(card, 'Answer a question…', () => {
       if (mine) {
         openModal('You corrected this entry by hand', el('div', {},

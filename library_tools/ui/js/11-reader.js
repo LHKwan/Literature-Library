@@ -31,6 +31,10 @@ async function lookOutside(first) {
     const now = await api('/api/pdf_state?' + new URLSearchParams({id: r.p.id, sha1: s.sha1, folder: s.folder, name: s.name}));
     const t = reader === r && shown();
     // with highlights not saved yet, saving keeps both versions
+    if (t && t.dirty && t.sha1 === s.sha1 && now.sha1 !== s.sha1 && r.told !== now.sha1) {
+      r.told = now.sha1;
+      toast('This PDF was changed by another program, and your highlights here are not saved yet. Save to library keeps both versions.', 9000);
+    }
     if (!t || t.busy || t.dirty || t.sha1 !== s.sha1 || (now.sha1 === s.sha1 && now.name === s.name && now.folder === s.folder)) return;
     await leavePlace();
     await reloadQuiet();

@@ -73,7 +73,7 @@ def test_services_that_do_not_answer_are_named(library, monkeypatch):
         raise ServiceBusyError("api.crossref.org")
     monkeypatch.setattr(finding, "_crossref", busy)
     monkeypatch.setattr(finding, "_inspire", lambda *a, **k: [])
-    monkeypatch.setattr(finding, "_arxiv", lambda words: [])
+    monkeypatch.setattr(finding, "_arxiv", lambda words, text="": [])
     monkeypatch.setattr(finding, "_books_by_title", lambda text: [])
     lib = b.Library(library, library / "library_tools")
     assert lib.find_online("Bose-Einstein condensation Pethick") == {"hits": [], "missed": ["Crossref is busy"]}

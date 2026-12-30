@@ -166,12 +166,12 @@ def with_lost_letters(text, others):
     Returns
     -------
     str
-        The first of ``others`` that is the same but for the lost places, spaces and capitals; else ``text``.
+        The first of ``others`` that is the same but for the lost places, spaces, capitals and the signs of formulas; else ``text``.
     """
     if not LOST_LETTER.search(text or ""):
         return text
-    bare = lambda s: re.sub(r"\s+", "", s).casefold()   # noqa: E731
-    pattern = ".{0,2}".join(re.escape(bare(part)) for part in LOST_LETTER.split(text))
+    bare = lambda s: re.sub(r"[\s$^_{}]+", "", s).casefold()   # noqa: E731
+    pattern = ".{0,6}".join(re.escape(bare(part)) for part in LOST_LETTER.split(text))
     return next((clean_ws(o) for o in others if o and not LOST_LETTER.search(o) and re.fullmatch(pattern, bare(o))), text)
 
 

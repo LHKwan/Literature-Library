@@ -332,9 +332,14 @@ def _by_doi(doi):
     return [{**hit, "published": True}] if hit else []
 
 
-def _arxiv(words):
-    query = " AND ".join("all:" + w for w in words[:8])
-    return [{**e, "published": False, "type": "preprint"} for e in arxiv_entries({"search_query": query, "max_results": 6}, patient=False)] if words else []
+def _arxiv(words, text=""):
+    if not words:
+        return []
+    found = arxiv_entries({"search_query": " AND ".join("all:" + w for w in words[:8]), "max_results": 6}, patient=False)
+    phrase = " ".join(re.findall(r"\w+", latex_to_plain(text)))
+    if len(found) == 6 and len(words) <= 6 and not any(similarity(e["title"], text) >= 0.95 for e in found):   # common words: "Dynamics of dark energy"
+        found += arxiv_entries({"search_query": f'ti:"{phrase}"', "max_results": 6}, patient=False)
+    return [{**e, "published": False, "type": "preprint"} for e in found]
 
 
 APART = 3   # years between a preprint and its paper
@@ -384,7 +389,7 @@ def find_papers(text, limit=8, missed=None):
         return []
     hits, errors, aps = [], [], aps_doi(text)
     services = (lambda: _crossref({"query.bibliographic": re.sub(r"\bet al\b\.?", "", latex_to_plain(text)), "rows": 10}),
-                lambda: _arxiv(words), lambda: _inspire(" ".join(words)), lambda: _books_by_title(text))
+                lambda: _arxiv(words, text), lambda: _inspire(" ".join(words)), lambda: _books_by_title(text))
     for ask in (*((lambda: _by_doi(aps),) if aps else ()), *services):
         try:
             hits += ask()

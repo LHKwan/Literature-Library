@@ -51,7 +51,9 @@ function setFileRole(p, f, role) {
     role === 'main' ? 'Marked as the paper itself' : 'Marked as ' + KIND_BADGE[role]));
 }
 function separateFile(p, f) {
-  if (!confirm('Make "' + f.name + '" an entry of its own?\n\nIt is then unidentified: give it its DOI or arXiv ID in its Details.')) return;
+  const quoted = annotated(f) && /\]\(#page=/.test(p.notes || '');
+  if (!confirm('Make "' + f.name + '" an entry of its own?\n\nIt is then unidentified: give it its DOI or arXiv ID in its Details.' +
+    (quoted ? '\n\nThis PDF has highlights. Your notes stay with ' + (p.key || 'this paper') + ': quotes in them that come from this PDF no longer lead to their highlights.' : ''))) return;
   return withReaderClosed(p, () => act('/api/separate_file', {id: p.id, sha1: f.sha1, folder: f.folder}, 'Now an entry of its own'));
 }
 const showNotice = j => { if (j && j.notice) alert(j.notice); };

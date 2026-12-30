@@ -473,6 +473,8 @@ def describe(entry):
     m = re.search(r"(?<!\d)(1[0-9]|20)\d\d(?!\d)", get("year") or get("date"))
     series = get("series") if entry["type"] in ("inproceedings", "conference") and get("volume") else ""
     kind = _TYPES.get(entry["type"], "other")
+    if entry["type"] == "inbook" and not get("booktitle", "journal", "journaltitle"):   # BibTeX: a part of the book that the title names
+        kind = "book"
     if kind == "book":
         series = get("series")
     journal = clean_ws(get("journal", "journaltitle") or series or get("booktitle"))   # "PoS LATTICE2019, 276"
@@ -508,7 +510,8 @@ def describe(entry):
                                                    ("habilitation", "habilitation")) if re.search(words, said, re.I)), "phd")
     if not (doi or arxiv):   # no service knows more: what the file says of it is all there is
         how = _LINK.sub("", plain(get("howpublished"))).strip(" ,;:.")
-        note = [plain(get("note", "addendum")), f"Accessed {plain(get('urldate'))}" if get("urldate") else ""]
+        part = f"Chapter {plain(get('chapter'))}" if entry["type"] == "inbook" and kind == "book" and get("chapter") else ""
+        note = [part, plain(get("note", "addendum")), f"Accessed {plain(get('urldate'))}" if get("urldate") else ""]
         if kind == "other":
             called = plain(get("type")) if " " in get("type") else ""   # not BibLaTeX's own words, such as "techreport"
             called = called or _CALLED.get(entry["type"], "")
