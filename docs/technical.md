@@ -480,8 +480,8 @@ with their scripts, that Claude follows when the job comes up or when asked with
 - [`test-users`](../.claude/skills/test-users/SKILL.md): how a run of simulated test users is
   planned, asked for, carried out and reported.
 
-The screenshots in `docs/screenshots` are taken from the demo library by
-`python scripts/shots.py` (it shows the Ask tab with a stand-in for Gemini, so no key is needed).
+The screenshots in `docs/screenshots` are taken by `python scripts/shots.py` from the demo
+library, filled in with more invented papers by `scripts/_showcase.py` (it shows the Ask tab with a stand-in for Gemini, so no key is needed).
 
 ## History
 
@@ -582,6 +582,7 @@ Built in December 2026, one pull request per feature:
 | [#91](https://github.com/LHKwan/Literature-Library/pull/91) | What a full round of test users after #90 found. Quotes: the last letter of a line that a mark misses by a hair is put back with its line break (`mended` in `marks.js`), "Bose-" over "Einstein" is one word, and words with a "[" before a link do not spoil it. Editions: an arXiv text printed in another volume years apart is not taken for a review found by its title (`_another_edition`), INSPIRE's number counts even if the title was changed there, and a paper added from a reference that names another volume and year is pointed out (`other_printing`). Names: "G.'t" + "Hooft", "Luescher" with arXiv's "Lüscher", groups such as "(FLAG)" do not count as an author when lists are compared, "Abbott et al. (LIGO Scientific, Virgo)" in the list. A paper typed by hand and added again by its number is pointed out; an arXiv number that is cut off is refused; the reader says when the file of the notes was renamed or deleted; backups say which details differ, and those that differ in nothing are one line; the buttons beside a highlight stay inside the window |
 | [#92](https://github.com/LHKwan/Literature-Library/pull/92) | What the second full round found. Citations: an arXiv paper of the same title is another paper when most of its authors are missing in a published list that has several (`_other_people`); a title in which Crossref lost its formulas ("of ?4-theory") comes from arXiv or is marked; a subtitle that only INSPIRE has is pointed out; a DOI with two slashes is mended; an `@inbook` whose title is the book is a book, with "Chapter 13" as its note. Adding: an entry without a DOI is completed when its paper is added by the DOI; a title of common words is asked for as a phrase on arXiv; a heading of a reading list that is a paper leaves the reading status in force. PDFs: *Separate* keeps a name you gave and says when quotes in the notes lose their highlights; an attached copy with highlights opens first at once; the reader says when another program changed a PDF with unsaved highlights. *Look it up* ends with what was found; names on the map can be clicked; *Mentioned in* shows maths |
 | [#93](https://github.com/LHKwan/Literature-Library/pull/93) | What the third full round found. PDFs: an entry remembers the names its PDF had (`names`, `renamed` in `copies.py`), so that a quote still finds its supplement after that was renamed outside the app. Citations: *Wrong paper?* asks when the PDF has the title it is filed under, also if the paper found shares its authors and words (`_looks_right`); a chapter in your `.bib` file stays one where the publisher registers it as a conference paper, and your ISBN stays; `@inproceedings` in a book of its own has its publisher; pages typed "101 - 120" print as a range. Books are recognised by their ISBN whatever their subtitle. Adding: links to INSPIRE (`numbers_of_inspire`). A project that was only a name takes the spelling of a folder made for it ("islands" for "Islands"). A service that keeps the app waiting is named in the terminal |
+| [#95](https://github.com/LHKwan/Literature-Library/pull/95) | A README that shows the main features in pictures and says that the app is a beta; its table of tasks moved to the user guide, its questions to `docs/faq.md`; the pictures show an invented library (`scripts/_showcase.py`) |
 
 ## Known issues
 
@@ -627,8 +628,6 @@ program, which is not done without the owner's decision.
 
 ## Limitations
 
-- Not protected from other users logged in to the same computer (see *Data, network access and
-  privacy*).
 - One user at a time: do not run the app on two computers on the same synced folder at once. The app keeps both databases, but does not merge them.
 - Identification needs an arXiv ID or DOI somewhere in the PDF; scanned papers without one
   must be identified by hand.

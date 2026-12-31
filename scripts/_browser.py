@@ -37,12 +37,25 @@ def launch(playwright):
 
 
 @contextmanager
-def demo_app():
-    """Run the app on a temporary copy of examples/demo; yields (base URL, library folder, link that lets a browser in)."""
+def demo_app(prepare=None):
+    """Run the app on a temporary copy of examples/demo.
+
+    Parameters
+    ----------
+    prepare : callable, optional
+        Called with the copy's folder before the app starts.
+
+    Yields
+    ------
+    tuple of (str, pathlib.Path, str)
+        Base URL, library folder, and the link that lets a browser in.
+    """
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp) / "demo"
         shutil.copytree(REPO / "examples" / "demo", root,
                         ignore=shutil.ignore_patterns("cache", "backups", "trash", ".app_port"))
+        if prepare:
+            prepare(root)
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             port = s.getsockname()[1]
