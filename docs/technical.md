@@ -480,8 +480,8 @@ with their scripts, that Claude follows when the job comes up or when asked with
 - [`test-users`](../.claude/skills/test-users/SKILL.md): how a run of simulated test users is
   planned, asked for, carried out and reported.
 
-The screenshots in `docs/screenshots` are taken from the demo library by
-`python scripts/shots.py` (it shows the Ask tab with a stand-in for Gemini, so no key is needed).
+The screenshots in `docs/screenshots` are taken by `python scripts/shots.py` from the demo
+library, filled in with more invented papers by `scripts/_showcase.py` (it shows the Ask tab with a stand-in for Gemini, so no key is needed).
 
 ## History
 
@@ -583,6 +583,7 @@ Built in December 2026, one pull request per feature:
 | [#92](https://github.com/LHKwan/Literature-Library/pull/92) | What the second full round found. Citations: an arXiv paper of the same title is another paper when most of its authors are missing in a published list that has several (`_other_people`); a title in which Crossref lost its formulas ("of ?4-theory") comes from arXiv or is marked; a subtitle that only INSPIRE has is pointed out; a DOI with two slashes is mended; an `@inbook` whose title is the book is a book, with "Chapter 13" as its note. Adding: an entry without a DOI is completed when its paper is added by the DOI; a title of common words is asked for as a phrase on arXiv; a heading of a reading list that is a paper leaves the reading status in force. PDFs: *Separate* keeps a name you gave and says when quotes in the notes lose their highlights; an attached copy with highlights opens first at once; the reader says when another program changed a PDF with unsaved highlights. *Look it up* ends with what was found; names on the map can be clicked; *Mentioned in* shows maths |
 | [#93](https://github.com/LHKwan/Literature-Library/pull/93) | What the third full round found. PDFs: an entry remembers the names its PDF had (`names`, `renamed` in `copies.py`), so that a quote still finds its supplement after that was renamed outside the app. Citations: *Wrong paper?* asks when the PDF has the title it is filed under, also if the paper found shares its authors and words (`_looks_right`); a chapter in your `.bib` file stays one where the publisher registers it as a conference paper, and your ISBN stays; `@inproceedings` in a book of its own has its publisher; pages typed "101 - 120" print as a range. Books are recognised by their ISBN whatever their subtitle. Adding: links to INSPIRE (`numbers_of_inspire`). A project that was only a name takes the spelling of a folder made for it ("islands" for "Islands"). A service that keeps the app waiting is named in the terminal |
 | [#94](https://github.com/LHKwan/Literature-Library/pull/94) | Safer on two computers (`litlib/library/elsewhere.py`): when `library.json` is changed outside the app while it is open, the app goes on with the new version and the page names what is different (`follow`, `arrived`). `saves` in `library.json` tells whether that version was made from the app's own; if not, the app's is kept beside it and asked about. A change on the page that would replace one it did not show yet is refused with the reason (`clash`, `TOUCHED` in `server.py`). `soak.py` plays the other computer too |
+| [#95](https://github.com/LHKwan/Literature-Library/pull/95) | A README that shows the main features in pictures and says that the app is a beta; its table of tasks moved to the user guide, its questions to `docs/faq.md`; the pictures show an invented library (`scripts/_showcase.py`) |
 
 ## Known issues
 
@@ -628,8 +629,6 @@ program, which is not done without the owner's decision.
 
 ## Limitations
 
-- Not protected from other users logged in to the same computer (see *Data, network access and
-  privacy*).
 - One user at a time. The app may be open on two computers with the same synced folder, and follows what arrives, but changes made on both before
   they are exchanged are not merged: both databases are kept, and the app asks.
 - Identification needs an arXiv ID or DOI somewhere in the PDF; scanned papers without one

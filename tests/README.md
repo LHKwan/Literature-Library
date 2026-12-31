@@ -155,7 +155,7 @@ which runs the app on a test library.
 `markdown`):
 
 - `python scripts/md2pdf.py README.md README.pdf` renders a README to PDF;
-- `python scripts/shots.py` regenerates `docs/screenshots` from the demo library.
+- `python scripts/shots.py` regenerates `docs/screenshots` from an invented library (`scripts/_showcase.py`).
 
 Longer checks before a pull request (comparing the behaviour with an earlier version, random use
 with `kill -9`, pressing every button) are in
