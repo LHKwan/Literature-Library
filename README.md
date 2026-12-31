@@ -51,8 +51,8 @@ You need Python 3.10 or newer and Chrome, Edge or Firefox.
 3. **Open** it: double-click `Open library.bat` (Windows), or run `./open-library.sh` (macOS, Linux).
 4. **Add papers**: put PDFs into `papers/` and press *Rescan folder*, or press *+ Add paper* and paste a DOI or arXiv link.
 
-**Without conda:** install with `python -m pip install pypdf pypdfium2`. On Windows, then open the library with
-`python library_tools/build_library.py --serve`, because `Open library.bat` needs conda.
+**Without conda:** install with `python -m pip install pypdf pypdfium2` instead (if Windows does not know `python`,
+use `py -3`), then open it in the same way.
 
 **Just looking?** `python library_tools/build_library.py examples/demo --serve` opens six invented papers.
 
