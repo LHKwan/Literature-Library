@@ -478,6 +478,16 @@ itself. After switching to Miniconda (or onto a new computer) run the same comma
 To update the environment after `environment.yml` changes:
 `conda env update -f environment.yml --prune`.
 
+Without conda, install [Python](https://www.python.org/downloads/) 3.10 or newer, then the packages:
+
+```
+python -m pip install pypdf pypdfium2
+```
+
+(on Windows, `py -3 -m pip install pypdf pypdfium2` if `python` is not known). If there is no `literature`
+environment, `Open library.bat` takes the first Python on your `PATH` that has pypdf, or else the one that `py -3`
+starts. Its window says which one it uses.
+
 The packages: **pypdf** reads PDFs; **pypdfium2** draws the hover previews (the top of
 page 1, margins trimmed, about 80 KB each) and extracts text for full-text search. Nothing
 else is needed. Without pypdfium2 everything except
@@ -1049,9 +1059,10 @@ Anyone else who types the address sees *This library is open only to the person 
   installed and the link still does nothing, the browser blocked it; open the file by hand.
 - **The PDF does not show in the reader**: the file may be damaged or online-only with no
   connection. *Open* under *PDF* in *Details* tries the browser's own viewer.
-- **`Open library.bat` cannot find Python**: create the environment (see *Setting up*).
-  The launcher finds it through conda's own list of environments, wherever conda is
-  installed. If it still fails, `conda env list` (in Anaconda Prompt) shows where the
+- **`Open library.bat` cannot find Python, or its packages**: follow what its window says, or see
+  *Setting up*. The packages may be in another Python than the one it found: the line it shows
+  installs them in the right one. A conda environment is found through conda's own list, wherever
+  conda is installed. If it still is not found, `conda env list` (in Anaconda Prompt) shows where the
   `literature` environment is; add that folder's parent to the list in the `.bat` file.
 
 ## Starting another library
