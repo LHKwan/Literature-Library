@@ -3,8 +3,8 @@
 A folder of paper PDFs with an app to browse, read, annotate, tag and cite them. Papers
 are identified automatically (arXiv and Crossref), renamed consistently, and cited in their
 published version whenever one exists. This guide explains every feature step by step; the
-[README](../README.md) has the short version and an FAQ, and the
-[technical reference](../docs/technical.md) the details behind it.
+[README](../README.md) shows the main features in pictures, the [questions and answers](../docs/faq.md)
+cover what people ask first, and the [technical reference](../docs/technical.md) has the details behind it.
 
 | | |
 |---|---|
@@ -12,6 +12,38 @@ published version whenever one exists. This guide explains every feature step by
 | Hovering over a title shows the top of the first page. | Topics: existing tags with how many papers use each. |
 | ![Summary from claude.ai](../docs/screenshots/summary.png) | ![Dark mode](../docs/screenshots/library-dark.png) |
 | A summary from claude.ai, pasted back. | Dark mode follows the system setting. |
+| ![Details of a paper](../docs/screenshots/details.png) | ![Settings](../docs/screenshots/settings.png) |
+| *Details*: notes, status, topics, files, summary, and what the paper cites. | *Settings*: library name, journal names, file names, colours, AI. |
+
+## Everyday use
+
+| To… | Do this |
+|---|---|
+| Add a paper | Put the PDF in `papers/` (a sub-folder is a project) and press *Rescan folder*, or use *+ Add paper* with an arXiv link, a DOI, an ISBN, or a title and author. |
+| Add a thesis, talk, lecture notes, data set | *+ Add paper → Enter it by hand…*: choose the kind, and the form asks for what its citation needs. |
+| Add a paper that another one cites | In the reader, hold the mouse over the reference and press *Add to library…*. |
+| Get the PDF of a paper without one | Its *Details*: *Download PDF from arXiv* or, for a paper that is not there, *Find a free PDF* (open-access copies only). |
+| Add many papers at once | *Import list*: paste links, DOIs, arXiv IDs or titles, one per line; headings become topics (format under [Adding papers](#adding-papers)). |
+| Move from Zotero or Mendeley | *Import list → Choose the exported folder…*: papers, PDFs, notes and keywords ([how to export](#from-zotero-mendeley-or-a-bib-file)). |
+| Read and annotate | Click a title. Highlight, comment or draw: each is saved into the PDF automatically (or press Ctrl+S). |
+| Copy a highlight into your notes | Select it and press *To notes*; or use the list *Highlights and comments* above the notes, one at a time or all new ones. |
+| Go from a quote to its highlight, or back | Double-click the quote in the notes, or the highlight in the PDF. |
+| Link one paper to another | Type `[[` in the notes and pick the paper. Its *Details* then say *Mentioned in*. |
+| Go back to the list | *← Library*, or the browser's Back button. F5 keeps the paper open at its page, and you can bookmark it. |
+| See where a link in a PDF leads | Hold the mouse over it for a preview: the reference, the equation, or the whole figure or table with its caption. Click to go there, *↩* to come back. |
+| Ask a question | In the reader, open the *Ask* tab (first choose an AI in *Settings*, e.g. Gemini with a free key; see the [questions and answers](../docs/faq.md)). |
+| Write a summary | *Details → Summarize with Gemini* (or *with Claude*, or *with claude.ai* by copy and paste: whichever you chose in *Settings*), or *Write a summary* yourself. |
+| Get the newest version | A paper labelled *newer arXiv v3* has a newer version on arXiv: *Details → Get v3* downloads it next to yours; tick the box beside it to put the old version in the trash. |
+| See errata and retractions | A paper labelled *retracted* or *erratum* has a notice: *Details* links to it, and *Attach its PDF…* keeps the notice with the paper. Search for `retracted` or `erratum` to list them. |
+| Hear of new papers on arXiv | *Settings → arXiv watch*: type keywords and authors. Once a day the app looks for new papers and lists them in an *arXiv* tab, to add or dismiss. Off by default. |
+| See how papers are connected | The *Map* tab draws which of your papers cite each other, and lists papers that several of yours cite but you do not have. *Details* names the papers a paper cites and is cited by. |
+| Sort out copies | The *Duplicates* tab shows each copy's version, size and date, and which one has your annotations. Move the ones you don't need to the trash. |
+| Rename a project | Choose it in the *All projects* menu and press *Rename project…*; its folder is renamed too. |
+| Rename the library, colour labels | *Settings → Library name*, and *Settings → Colours of reading statuses, projects and topics*. |
+| Cite | Press *BibTeX* on a row, or tick several papers and copy all their entries. *Settings* chooses full or short journal names, arXiv numbers for published papers, and accents as LaTeX commands. |
+| Write an annotated bibliography | Tick papers and press *Bibliography…*, or choose a project and press *Annotated bibliography…*: the papers with their summaries and notes, as Markdown or LaTeX. |
+| Correct an entry | *Details → Correct details…*: title, authors, journal, DOI, key and so on. Rescans keep what you type. |
+| Find a paper | Type in the search box, with quotes for an exact phrase (`"skin effect"`); choose *Inside the PDFs* to search their full text. |
 
 ## Starting the app
 
@@ -39,7 +71,9 @@ which become projects) and what stays (sub-folders without PDFs), and asks befor
 anything. Its first scan shows how far it is, then the new file names and asks once before renaming. PDFs in
 other folders beside `papers/` are not part of the library: the page and the terminal say
 which, so you can move them into `papers/`. While a scan runs, the page shows how far it
-is ("12 of 40").
+is ("12 of 40"). A scan looks every paper up online, about 5 seconds each. Files are moved, never changed or deleted.
+If the folder itself is already called `papers`, the app takes it for the papers folder of a library: put it into a
+folder of its own first (e.g. `Library/papers`), and give the app that one.
 
 **Settings** (the button next to *Quit*) holds, in this order:
 

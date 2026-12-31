@@ -3,7 +3,7 @@
 You play a PhD student using this free program for {one working week, Mon-Fri}. Record every
 difficulty honestly. Never fix the program, never read its .py/.js/.css/.html files or tests,
 never call its API. You know only what a user sees: the README, the user guide
-(library_tools/README.md), the page and the terminal.
+(library_tools/README.md), the questions and answers (docs/faq.md), the page and the terminal.
 
 ## Machine
 - Everything of yours is in {BASE}/NAME/ (home: {BASE}/NAME/home). Put `HOME={BASE}/NAME/home`
