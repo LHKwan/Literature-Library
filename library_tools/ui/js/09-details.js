@@ -70,6 +70,8 @@ function summaryBox(p) {
     const save = el('button', {class: 'primary'}, 'Save');
     const cancel = el('button', {}, 'Cancel');
     let timer = null;
+    if (!summaryFrom.has(p.id) || draft === undefined) summaryFrom.set(p.id, value);
+    const other = summaryFrom.get(p.id) === value ? null : el('div', {class: 'small warn'}, 'This summary was changed outside this page meanwhile. It is now: “' + (value || 'none') + '”. Save puts yours in its place; Cancel keeps the new one.');
     summaryOpen.add(p.id);
     ta.addEventListener('input', () => {
       if (ta.value !== value) summaryDrafts.set(p.id, ta.value); else summaryDrafts.delete(p.id);   // kept when the page is redrawn
@@ -92,7 +94,7 @@ function summaryBox(p) {
       else if (summaryDrafts.get(p.id) === typed) summaryDrafts.delete(p.id);
     });
     cancel.addEventListener('click', () => { clearTimeout(timer); summaryDrafts.delete(p.id); summaryOpen.delete(p.id); editor.remove(); editBtn.hidden = false; show(p.summary); });
-    const editor = el('div', {}, ta, el('div', {class: 'row', style: 'margin:6px 0'}, save, cancel,
+    const editor = el('div', {}, other, ta, el('div', {class: 'row', style: 'margin:6px 0'}, save, cancel,
       el('span', {class: 'hint'}, (draft === undefined ? '' : 'Your text from before, not saved yet. ') + 'Ctrl+Enter saves. Esc closes without saving, and keeps your text for next time. Preview below.')));
     editBtn.hidden = true;
     box.insertBefore(editor, rendered);
@@ -103,6 +105,7 @@ function summaryBox(p) {
   return box;
 }
 const summaryOpen = new Set();     // papers whose summary is being written
+const summaryFrom = new Map();    // paper id -> the summary that the open editor began with
 const summaryDrafts = new Map();  // paper id -> summary typed but left with Esc (while the page is open)
 function buildDetails(p) {
   const td = el('td', {colspan: 8}, detailsGrid(p, true));

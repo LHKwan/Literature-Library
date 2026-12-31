@@ -63,6 +63,7 @@ class Soak:
         self.notes = {}            # paper id -> text that must be in its note
         self.loose = {}            # paper id -> text of a note file renamed outside
         self.entries, self.links, self.marks = {}, {}, {}
+        self.theirs = {}           # paper id -> summary that "another computer" wrote into library.json
         self.attached = set()      # entries that became an attachment of another paper
         self.reused = set()        # keys given to another paper by hand
         self.problems, self.done, self.count, self.kills = {}, {}, 0, 0
@@ -169,6 +170,10 @@ class Soak:
             known = key in keys or old.get(key) == rid
             if rid in papers and not known and rid not in self.attached and key not in self.reused:
                 self.problem(f"{when}: link [[{key}]] leads nowhere")
+        kept = [p.read_text(encoding="utf-8") for p in (self.root / "library_tools").glob("library*.json")]
+        for rid, text in self.theirs.items():
+            if rid in papers and not any(text in db for db in kept):
+                self.problem(f"{when}: a change from another computer is nowhere: {text}")
         for rid, text in self.marks.items():
             if rid in papers and not any(m["note"] == text for m in papers[rid].get("noted") or []):
                 self.problem(f"{when}: a highlight copied to the notes was forgotten")
@@ -249,6 +254,20 @@ def copy_highlight(s, rnd, paper, file):
     mark = {"page": rnd.randrange(1, 4), "rect": [s.count, 10, s.count + 50, 20], "note": f"n{s.count}"}
     if s.call("noted", {"id": paper["id"], "marks": [mark]})[0] == 200:
         s.marks[paper["id"]] = mark["note"]
+
+
+@action()
+def other_computer(s, rnd, paper, file):
+    """OneDrive brings a library.json that another computer made from ours."""
+    path, db = s.root / "library_tools" / "library.json", s.database()
+    record = next((r for r in db["papers"] if r["id"] == paper["id"]), None)
+    if record:
+        record.update(summary=f"theirs {s.count}.", summary_source="manual")
+        db["saves"] = f"{db.get('saves', '')} other:{s.count}".strip()
+        new = path.with_name("incoming.tmp")
+        new.write_text(json.dumps(db, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        os.replace(new, path)
+        s.theirs[paper["id"]] = record["summary"]
 
 
 @action()
@@ -334,6 +353,7 @@ def old_backup(s, rnd, paper, file):
     """Back to an earlier database: files and note texts stay, what was typed since may go."""
     found = s.app.call("/api/backups")[1].get("backups")
     if found and rnd.random() < .4 and s.call("restore_backup", {"name": rnd.choice(found)["name"]})[0] == 200:
+        s.theirs.clear()   # they are in the backup of the state that was left
         for kept in (s.notes, s.loose, s.marks, s.entries, s.links):
             kept.clear()
         s.rescan()
@@ -376,6 +396,7 @@ def there_and_back(s, rnd, paper, file):
     if here is None:
         s.problem("going back made no backup of the present state")
     elif s.call("restore_backup", {"name": here})[0] == 200:
+        s.theirs.clear()
         s.rescan()
         now = state()
         lost = {was["key"]: (was, now.get(rid)) for rid, was in before.items() if now.get(rid) != was}

@@ -1,6 +1,7 @@
 """The library: one folder of PDFs with its database, notes, caches and outputs."""
 from __future__ import annotations
 
+import os
 import threading
 from pathlib import Path
 
@@ -17,6 +18,7 @@ from .comments import CommentsMixin
 from .copies import CopiesMixin
 from .database import DatabaseMixin
 from .edits import EditMixin
+from .elsewhere import ElsewhereMixin
 from .filing import FilingMixin
 from .handedits import HandEditMixin
 from .links import LinksMixin
@@ -38,7 +40,7 @@ from .waiting import WaitingMixin
 from .watching import WatchMixin
 
 
-class Library(DatabaseMixin, NotesMixin, NoteImagesMixin, ScanMixin, SummaryMixin, PageMixin, EditMixin, AddMixin,
+class Library(DatabaseMixin, ElsewhereMixin, NotesMixin, NoteImagesMixin, ScanMixin, SummaryMixin, PageMixin, EditMixin, AddMixin,
               HandEditMixin, SearchMixin, AttachmentMixin, AttachingMixin, VersionMixin,
               CopiesMixin, PlacesMixin, CommentsMixin, ProjectsMixin, RepairMixin,
               BackupMixin, FilingMixin, OutsideMixin, MarksMixin, LinksMixin, NoticesMixin,
@@ -83,7 +85,13 @@ class Library(DatabaseMixin, NotesMixin, NoteImagesMixin, ScanMixin, SummaryMixi
         self._messages, self._telling, self._misprints = None, threading.RLock(), {}
         self.conflicts = ""   # told at the first scan: other versions of library.json lie beside it
         self.rescued = ""   # told at the first scan: library.json was missing, and a backup took its place
+        self._run = os.urandom(3).hex()   # this run of the app, in "saves" of library.json (see elsewhere.py)
+        self._opened = self._run
+        self._stamp, self._unreadable = None, (None, None)   # library.json as last read or written; one that cannot be read, and since when
+        self.arrivals = []   # what each version of library.json from elsewhere changed, since the start
+        self.arrived = []   # the same for people, until read
         self.db = self._load()
+        self._saves = self._saves_of(self.db)
         self._migrate_notes()
 
     def pdf_path(self, f):

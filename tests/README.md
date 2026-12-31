@@ -139,6 +139,8 @@ tests on Windows, macOS and Linux for every push and pull request
 | `test_outside_rules.py` | The rules for changes made outside the app: what is followed, and the questions about another paper under an old name, older and damaged versions, renamed, deleted and doubled notes files |
 | `test_ui_outside_rules.py` | The same on the page: the yellow line, the questions, the message in the reader, the changes found at the start |
 | `test_ui_last_points.py` | The same in the browser: names with initials, years, cards of finished tasks below the header, chatter around a pasted summary, hiding the typing box during a conflict |
+| `test_elsewhere.py` | `library.json` changed on another computer while the app is open: taking turns, changes on both sides, an older or half-written version, changes not written yet, tasks that run |
+| `test_ui_elsewhere.py` | The same on the page: the yellow line, a click that would replace what came in, an open form, a half-written summary, a topic being typed |
 | `test_outside.py` | PDFs changed by another program: never written over, both versions kept each time, half-written files left alone, *Remove my annotations* spares other programs' comments |
 | `test_ui_outside.py` | in the browser: a note or PDF changed outside is shown by itself, changes in different lines are joined, *Keep both*, highlights made meanwhile go into a second PDF, an old tab works with an app started again |
 | `test_ui_keeptext.py` | typed text is never lost: a conflict outlives hidden details and a closed reader, *Quit* saves first and names what it cannot save, typing goes on while a rescan finishes, a half-written summary survives a redraw |

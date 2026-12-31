@@ -1,15 +1,16 @@
 // ---------- dialogs ----------
 // A form that you typed in gives ``unsaved``: Esc, × and a click beside it then ask first.
 let unsaved = null;
+let formSeen = '';   // the version of the library that the open form was filled from (see litlib/library/elsewhere.py)
 function openModal(title, body, foot, wide) {
-  unsaved = null;
+  unsaved = null; formSeen = formSeen || DATA.seen || '';
   const box = $('mbox'); box.className = 'box' + (wide ? ' wide' : '');
   put(box, el('div', {class: 'mhead'}, el('span', {}, title), el('button', {class: 'close', title: 'Close (Esc)', onclick: leaveModal}, '×')),
     el('div', {class: 'mbody'}, body), foot ? el('div', {class: 'mfoot'}, foot) : null);
   box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', title);
   $('modal').hidden = false;
 }
-function closeModal() { unsaved = null; $('modal').hidden = true; put($('mbox')); }
+function closeModal() { unsaved = null; formSeen = ''; $('modal').hidden = true; put($('mbox')); }
 function leaveModal() { if (!unsaved || !unsaved() || confirm('Close without saving what you typed here?')) closeModal(); }
 $('modal').addEventListener('mousedown', e => { if (e.target === $('modal')) leaveModal(); });
 // Papers that should not be cited unawares, for the moment their BibTeX is copied.

@@ -38,6 +38,7 @@ Also:
 - **Imports from Zotero, Mendeley or a `.bib` file**, with PDFs, notes and keywords.
 - **Searches everything**: titles, notes, comments and the full text of the PDFs.
 - **Keeps plain files**: PDFs, Markdown notes and a `library.bib`, which OneDrive or Dropbox can back up.
+- **Works on two computers, one after the other**: it shows what arrives from the other one through OneDrive or Dropbox, and says what changed.
 
 The papers in the pictures are invented.
 
@@ -59,11 +60,6 @@ use `py -3`), then open it in the same way.
 **You already have a folder of papers?** Drag it onto `Open library.bat` once, or run
 `./open-library.sh ~/Papers --remember`. The app shows what it will move and rename, and asks first
 ([details](library_tools/README.md#starting-the-app)).
-
-## Planned
-
-- **Use on two computers**: notice changes that OneDrive or Dropbox brings from the other computer while the app is open.
-  Until then, close the app on one computer before you open it on the other.
 
 ## More
 

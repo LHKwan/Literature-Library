@@ -11,6 +11,7 @@ from ..files import free_path, one_spelling, save_text
 from ..messages import plain_error
 from ..records import normalise_record, ordered, spell_names
 from ..settings import BACKUP_EVERY, BIB_NAME, CACHE_DIR, DB_NAME, HTML_NAME, KEEP_BACKUPS, KEEP_DAILY, KEEP_MONTHLY, notice, say
+from .elsewhere import next_save
 
 BACKUP_FILE = re.compile(r"library_(\d{8}-\d{6})(?:_\d+)?\.json")
 
@@ -64,7 +65,7 @@ class DatabaseMixin:
     # --- database --------------------------------------------------------------------
     def _load(self):
         """Read library.json (an empty library if it does not exist)."""
-        there = self.db_path.exists()
+        there, self._stamp = self.db_path.exists(), self._stamp_now()
         backup = "" if there else newest_backup(self.backup_dir)
         text = (self.db_path if there else self.backup_dir / backup).read_text(encoding="utf-8-sig") if there or backup else "{}"
         self._saved_text = text
@@ -156,22 +157,25 @@ class DatabaseMixin:
                     del rec["inbox"]
             # Reorder in place: code elsewhere may hold references to these records.
             self.records.sort(key=lambda r: (r.get("added", ""), r.get("key") or r.get("title", "")))
-            text = json.dumps({**self.db, "papers": [ordered(r) for r in self.records]},
-                              indent=2, ensure_ascii=False) + "\n"
+            text, saves = self._db_text(self._saves), self._saves
             try:
-                old = self.db_path.read_text(encoding="utf-8") if self.db_path.exists() else None
+                stamp = self._stamp_now()
+                old = self.db_path.read_text(encoding="utf-8") if stamp else None
                 if text != old:
                     if old:
                         self._keep_other(old)
                         self._backup_or_say(old)
-                    save_text(self.db_path, text, tries=1 if self.unsaved else 6)
+                    saves = next_save(saves, self._run, self._saved_text if self._saved_text != "{}" else "")
+                    text = self._db_text(saves)
+                    st = save_text(self.db_path, text, tries=1 if self.unsaved else 6)
+                    stamp = st.st_mtime_ns, st.st_size
             except OSError as err:
                 self.unsaved = plain_error(err)
                 raise
             if self.unsaved:
                 self.unsaved = ""
                 notice(f"{DB_NAME} can be written again: the changes that were only in the app are saved.")
-            self._saved_text = text
+            self._saved_text, self._saves, self._stamp = text, saves, stamp
             while self._old_notes:
                 self._old_notes.pop().unlink(missing_ok=True)
             if outputs:
@@ -179,6 +183,12 @@ class DatabaseMixin:
                            if r.get("state") == "ok" and r.get("key")]
                 self._write_copy(BIB_NAME, "\n\n".join(entries) + "\n")
                 self._write_copy(HTML_NAME, self.page("static"))
+
+    def _db_text(self, saves):
+        """The text of library.json, with these ``saves`` (see :mod:`~litlib.library.elsewhere`)."""
+        db = {k: v for k, v in self.db.items() if k != "saves"}
+        return json.dumps({**db, "papers": [ordered(r) for r in self.records], **({"saves": saves} if saves else {})},
+                          indent=2, ensure_ascii=False) + "\n"
 
     def save_again(self):
         """Try again to write a change that is not in library.json yet.
@@ -208,15 +218,14 @@ class DatabaseMixin:
             self._no_backup = True
 
     def _keep_other(self, text):
-        """Keep a library.json that another computer or program saved while the app was open: beside the
-        app's own, where the page asks about it (see :meth:`questions`)."""
+        """Keep a library.json that another computer or program saved while a task was running (else the
+        app goes on with it, see :meth:`follow`): beside the app's own, where the page asks about it."""
         known = getattr(self, "_saved_text", None)
         if known is None or text.lstrip("\ufeff") == known.lstrip("\ufeff"):
             return
-        path = free_path(self.tools, f"library-from-elsewhere-{_dt.datetime.now():%Y%m%d-%H%M%S}.json", ".json")
-        save_text(path, text)
+        kept = self._put_aside(text, "library-from-elsewhere")
         notice(f"{DB_NAME} was changed outside the app while it was open (on another computer?). That version is kept as "
-               f"{self.tools.name}/{path.name}; the app goes on with its own. "
+               f"{self.tools.name}/{kept}; the app goes on with its own. "
                f"If something of the other computer is missing here, close the app and exchange the names of the two files.")
 
     def _keep_foreign_bib(self, text):

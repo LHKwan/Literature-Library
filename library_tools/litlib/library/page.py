@@ -126,7 +126,8 @@ class PageMixin:
         return {"papers": rows, "trash": trash, "folders": self.folders(), "outside": self.outside(),
                 "questions": self.questions(), "changes": self.changes or {},
                 "colors": dict(self.db.get("colors") or {}), "old_keys": self.old_keys(),
-                "unseen": self.messages()["unseen"], "watch": self.watch(), "waiting": self.waiting(), "unfinished": self.unfinished(), "unwritten": list(self.unwritten), "unsaved": self.unsaved}
+                "unseen": self.messages()["unseen"], "watch": self.watch(), "waiting": self.waiting(), "unfinished": self.unfinished(), "unwritten": list(self.unwritten), "unsaved": self.unsaved,
+                "seen": self.seen(), "arrived": list(self.arrived)}
 
     def page(self, mode, token=""):
         """The library page.
@@ -161,7 +162,7 @@ class PageMixin:
         }
         rows = self.rows()
         if mode != "app":   # library.html can be shared: what you look for on arXiv, and what you read when, stays here
-            del rows["watch"], rows["unwritten"], rows["unsaved"], rows["unseen"]
+            del rows["watch"], rows["unwritten"], rows["unsaved"], rows["unseen"], rows["seen"], rows["arrived"]
             for row in rows["papers"]:
                 del row["read"]
         safe = lambda obj: json.dumps(obj, ensure_ascii=False).replace("</", "<\\/")  # noqa: E731

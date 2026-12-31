@@ -84,6 +84,12 @@ Yes. Drag your library folder onto `Open library.bat` once (macOS, Linux:
 `./open-library.sh ~/OneDrive/Papers --remember`). From then on the launcher opens that folder,
 and updating the program never touches your papers.
 
+**Can I use the library on two computers?**
+Yes, one after the other, with the folder in OneDrive or Dropbox. The app may stay open on both: it
+shows what you changed on the other computer once that has arrived, and says what it was. Changes made
+on both at the same time are not merged: both versions are kept, and the app asks
+([more](../library_tools/README.md#onedrive-dropbox-and-other-cloud-folders)).
+
 **A paper says *unidentified*. What now?**
 Open its *Details* and enter its DOI or arXiv ID. Scanned papers without one can't be
 identified automatically.
