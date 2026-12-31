@@ -10,7 +10,7 @@ import pytest
 pytestmark = pytest.mark.skipif(os.name != "nt", reason="for Windows")
 
 BAT = Path(__file__).parents[1] / "Open library.bat"
-STARTED = "import sys\nprint('PYTHON', ascii(sys.prefix))\nprint('ARGS', ascii(sys.argv[1:]))\n"
+STARTED = "import sys\nprint('PYTHON', ascii(sys.executable))\nprint('ARGS', ascii(sys.argv[1:]))\n"
 
 
 def environment(folder, packages):
@@ -51,7 +51,8 @@ def start(tmp_path):
 
 
 def same(said, folder):
-    return os.path.samefile(eval(said["PYTHON"]), folder)
+    """Whether the Python that ran is the python.exe in this folder."""
+    return os.path.samefile(eval(said["PYTHON"]), folder / "python.exe")
 
 
 def test_conda_comes_first(start, tmp_path):
@@ -83,11 +84,11 @@ def test_without_conda(start, tmp_path):
     ready = environment(tmp_path / "Jérôme (R & D)", packages=True)
     path = [store, bare / "Scripts", ready / "Scripts"]
     done, said = start(path=path)
-    assert same(said, ready) and eval(said["ARGS"]) == ["--serve"], done.stdout + done.stderr
+    assert same(said, ready / "Scripts") and eval(said["ARGS"]) == ["--serve"], done.stdout + done.stderr
     papers = tmp_path / "100% papers & notes"
     papers.mkdir()
     done, said = start(papers, path=path)
-    assert same(said, ready) and eval(said["ARGS"]) == [str(papers), "--remember", "--serve"], done.stdout
+    assert same(said, ready / "Scripts") and eval(said["ARGS"]) == [str(papers), "--remember", "--serve"], done.stdout
 
 
 def test_a_python_without_the_packages(start, tmp_path):
@@ -103,17 +104,33 @@ def test_no_python(start):
     assert done.returncode == 1 and not said and "Could not find Python 3.10 or newer" in done.stdout
 
 
-def test_only_py(start, tmp_path):
-    """python.org's installer leaves python.exe off the PATH unless asked, but adds "py"."""
+@pytest.fixture
+def only_py(tmp_path, monkeypatch):
+    """A folder with nothing but "py", which starts the Python of these tests for ``-3``.
+
+    python.org's installer leaves python.exe off the PATH unless asked, but adds "py".
+    """
     py = shutil.which("py")
     if not py:
         pytest.skip("no py.exe here")
-    only = tmp_path / "py"
-    only.mkdir()
-    shutil.copy(py, only)
-    has = subprocess.run([py, "-3", "-c", "import pypdf"], capture_output=True).returncode == 0
-    done, said = start(path=[only])
-    if has:
-        assert eval(said["ARGS"]) == ["--serve"], done.stdout
-    else:
-        assert done.returncode == 1 and 'py.exe" -3 -m pip install pypdf pypdfium2' in done.stdout, done.stdout
+    monkeypatch.setenv("PY_PYTHON3", "%d.%d" % sys.version_info[:2])
+    found = subprocess.run([py, "-3", "-c", "import sys; print(ascii(sys.executable))"], capture_output=True, text=True)
+    if found.returncode or not os.path.samefile(eval(found.stdout), sys.executable):
+        pytest.skip("py.exe does not know the Python of these tests")
+    (tmp_path / "py").mkdir()
+    shutil.copy(py, tmp_path / "py" / "py.exe")
+    return tmp_path / "py"
+
+
+def test_only_py(start, only_py):
+    pytest.importorskip("pypdf")
+    done, said = start(path=[only_py])
+    assert same(said, Path(sys.executable).parent) and eval(said["ARGS"]) == ["--serve"], done.stdout
+
+
+def test_only_py_without_the_packages(start, only_py, monkeypatch):
+    monkeypatch.setenv("PYTHONPATH", str(only_py))
+    (only_py / "pypdf.py").write_text("raise ImportError")
+    done, said = start(path=[only_py])
+    assert done.returncode == 1 and not said
+    assert f'"{only_py}\\py.exe" -3 -m pip install pypdf pypdfium2' in done.stdout
